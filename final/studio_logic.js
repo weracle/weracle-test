@@ -900,6 +900,7 @@ function saveCardToVault() {
       state: JSON.parse(JSON.stringify(cardState))
     };
     list.unshift(item);
+    if (typeof setActiveCard === 'function') { setActiveCard(item.id); }
     if (typeof saveCardVaultToCloud === 'function') { saveCardVaultToCloud(list); } else { localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list)); }
     showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
     if (currentTool === 'vault') renderToolDrawer();
@@ -914,10 +915,11 @@ function saveCardToVault() {
 
 function loadCardFromVault(idx) {
   try {
-    const raw = localStorage.getItem('weracle_card_vault_v2');
-    const list = raw ? JSON.parse(raw) : [];
-    if (list[idx] && list[idx].state) {
-      cardState = Object.assign({}, DEFAULT_CARD_TEMPLATE, list[idx].state);
+    const list = (typeof getCardVault === 'function') ? getCardVault() : (JSON.parse(localStorage.getItem('weracle_card_vault_v2') || '[]'));
+    if (list[idx]) {
+      const item = list[idx];
+      cardState = Object.assign({}, DEFAULT_CARD_TEMPLATE, item.state || item);
+      if (typeof setActiveCard === 'function') { setActiveCard(item.id); }
       renderToolDrawer();
       renderCardCanvas();
       showToast('보관함에서 명함을 불러왔습니다.');
@@ -1795,7 +1797,7 @@ function renderToolDrawer() {
   }
   // 6. 보관함
   else if (currentTool === 'vault') {
-    const list = getStoredVault();
+    const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
     drawer.innerHTML = `
       <div class="drawer-header">
         <div class="drawer-title"><i class="fa-solid fa-box-archive" style="color:#0284c7;"></i> 내 보관함</div>
@@ -2882,6 +2884,7 @@ function saveDesignToVault() {
     ...coverState
   };
   list.unshift(entry);
+  if (typeof setActiveCover === 'function') { setActiveCover(entry.id); }
   try {
     if (typeof saveCoverVaultToCloud === 'function') { saveCoverVaultToCloud(list); } else { localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list)); }
     showToast('현재 표지가 보관함에 저장되었습니다.');
@@ -2896,13 +2899,17 @@ function saveDesignToVault() {
 }
 
 function loadDesignFromVault(idx) {
-  const list = getStoredVault();
-  if (list[idx]) {
-    coverState = Object.assign({}, coverState, list[idx]);
-    renderCoverCanvas();
-    renderToolDrawer();
-    showToast('보관함에서 표지를 불러왔습니다.');
-  }
+  try {
+    const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
+    if (list[idx]) {
+      const item = list[idx];
+      coverState = Object.assign({}, DEFAULT_COVER_TEMPLATE, item.state || item);
+      if (typeof setActiveCover === 'function') { setActiveCover(item.id); }
+      renderCoverCanvas();
+      renderToolDrawer();
+      showToast('보관함에서 표지를 불러왔습니다.');
+    }
+  } catch(e) {}
 }
 
 function deleteFromVault(idx) {
@@ -3759,11 +3766,7 @@ function renderCardToolDrawer() {
   }
 // 7. 명함 보관함 (vault tool)
   if (currentTool === 'vault') {
-    let list = [];
-    try {
-      const raw = localStorage.getItem('weracle_card_vault_v2');
-      list = raw ? JSON.parse(raw) : [];
-    } catch (e) {}
+    let list = (typeof getCardVault === 'function') ? getCardVault() : [];
 
     drawer.innerHTML = `
       <div class="drawer-header">
@@ -4658,6 +4661,71 @@ function loadLauncherVaultItem(idx) {
 // -------------------------------------------------------------------------
 // App Initialization
 // -------------------------------------------------------------------------
+// =========================================================================
+// AUTO-HYDRATE USER SAVED DESIGN FROM SUPABASE CLOUD & VAULT
+// =========================================================================
+async function autoHydrateFromUserCloudVault() {
+  try {
+    // 1. Fetch user's latest cloud vaults
+    if (typeof syncCardVaultFromCloud === 'function') {
+      try { await syncCardVaultFromCloud(); } catch(e) {}
+    }
+    if (typeof syncCoverVaultFromCloud === 'function') {
+      try { await syncCoverVaultFromCloud(); } catch(e) {}
+    }
+
+    let hydratedCard = false;
+    let hydratedCover = false;
+
+    // 2. Hydrate Digital Card design if saved cards exist
+    if (typeof getCardVault === 'function') {
+      const cards = getCardVault();
+      if (cards && cards.length > 0) {
+        const activeId = (typeof getActiveCard === 'function') ? getActiveCard() : null;
+        const targetCard = cards.find(c => c && c.id === activeId) || cards[0];
+        if (targetCard) {
+          if (targetCard.state) {
+            cardState = Object.assign({}, DEFAULT_CARD_TEMPLATE, targetCard.state);
+          } else {
+            cardState = Object.assign({}, DEFAULT_CARD_TEMPLATE, targetCard);
+          }
+          hydratedCard = true;
+          console.log('[Studio] User saved card design successfully loaded:', targetCard.name, targetCard.id);
+        }
+      }
+    }
+
+    // 3. Hydrate VIP Cover design if saved covers exist
+    if (typeof getCoverVault === 'function') {
+      const covers = getCoverVault();
+      if (covers && covers.length > 0) {
+        const activeId = (typeof getActiveCover === 'function') ? getActiveCover() : null;
+        const targetCover = covers.find(c => c && c.id === activeId) || covers[0];
+        if (targetCover) {
+          coverState = Object.assign({}, DEFAULT_COVER_TEMPLATE, targetCover.state || targetCover);
+          hydratedCover = true;
+          console.log('[Studio] User saved cover design successfully loaded:', targetCover.title, targetCover.id);
+        }
+      }
+    }
+
+    // 4. If no custom card/cover, sync fields from profile
+    if (!hydratedCard || !hydratedCover) {
+      syncFromMyPage(false);
+    }
+
+    // 5. Re-render UI and canvas with user's actual design
+    renderToolDrawer();
+    if (currentMode === 'card') {
+      renderCardCanvas();
+    } else {
+      renderCoverCanvas();
+    }
+  } catch(err) {
+    console.warn('[Studio] Auto-hydration warning:', err);
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const toolParam = urlParams.get('tool');
@@ -4692,6 +4760,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderToolDrawer();
   renderCoverCanvas();
   initCanvasDirectInteraction();
+  autoHydrateFromUserCloudVault();
 
   // Launcher display condition:
   // Show launcher at Step 1 by default, unless ?direct=1 is requested

@@ -900,7 +900,7 @@ function saveCardToVault() {
       state: JSON.parse(JSON.stringify(cardState))
     };
     list.unshift(item);
-    localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+    if (typeof saveCardVaultToCloud === 'function') { saveCardVaultToCloud(list); } else { localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list)); }
     showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
     if (currentTool === 'vault') renderToolDrawer();
   } catch (e) {
@@ -2879,7 +2879,7 @@ function saveDesignToVault() {
   };
   list.unshift(entry);
   try {
-    localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
+    if (typeof saveCoverVaultToCloud === 'function') { saveCoverVaultToCloud(list); } else { localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list)); }
     showToast('현재 표지가 보관함에 저장되었습니다.');
   } catch(e) {
     if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {

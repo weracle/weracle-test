@@ -4105,7 +4105,10 @@ async function executeDriveUpload() {
 // ==========================================
 // QUICK COVER VAULT CHIP LOGIC
 // ==========================================
-function renderQuickCoverVault() {
+async function renderQuickCoverVault() {
+    if (typeof syncCoverVaultFromCloud === "function") {
+        try { await syncCoverVaultFromCloud(); } catch(e) {}
+    }
     const listEl = document.getElementById('quickCoverVaultList');
     if (!listEl) return;
 

@@ -703,14 +703,45 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="login/config.js"></script>
   <script src="shared.js"></script>
   <script>
     let currentFilter = 'all';
     let currentEditingItem = null;
 
-    function renderCardVault() {
+    async function renderCardVault() {
+      if (typeof syncCardVaultFromCloud === 'function') {
+        try { await syncCardVaultFromCloud(); } catch(e) {}
+      }
       const cards = getCardVault();
-      const activeCard = getActiveCard();
+      const activeId = getActiveCard();
+      const activeCard = cards.find(c => c.id === activeId) || cards[0] || null;
+
+      const heroEl = document.getElementById('heroPhoneCard');
+      const emptyHeroEl = document.getElementById('emptyHeroPlaceholder');
+
+      if (!activeCard) {
+        if (heroEl) heroEl.style.display = 'none';
+        document.getElementById('countAll').innerText = '0';
+        document.getElementById('countPreset').innerText = '0';
+        document.getElementById('countCustom').innerText = '0';
+        const grid = document.getElementById('cardGrid');
+        if (grid) {
+          grid.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; background: #ffffff; border: 2px dashed #cbd5e1; border-radius: 18px; margin-top: 10px;">
+              <i class="fa-solid fa-folder-open" style="font-size: 42px; color: #94a3b8; margin-bottom: 14px;"></i>
+              <h3 style="font-size: 16px; font-weight: 850; color: #1e293b; margin-bottom: 6px;">보관된 맞춤 명함이 없습니다</h3>
+              <p style="font-size: 13px; color: #64748b; margin-bottom: 20px;">디자인 스튜디오에서 나만의 명함을 자유롭게 꾸미고 [보관함에 저장하기]를 누르면 여기에 클라우드로 자동 보관됩니다.</p>
+              <a href="studio.html" style="display: inline-flex; align-items: center; gap: 7px; background: #0284c7; color: white; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 800; text-decoration: none;">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> 디자인 스튜디오에서 명함 만들기
+              </a>
+            </div>
+          `;
+        }
+        return;
+      }
+      if (heroEl) heroEl.style.display = 'block';
 
       // Hero Active
       const inner = document.getElementById('heroPhoneInner');
@@ -894,7 +925,7 @@
       document.getElementById('qrModal').style.display = 'none';
     }
 
-    window.addEventListener('DOMContentLoaded', renderCardVault);
+    window.addEventListener('DOMContentLoaded', () => { renderCardVault(); });
   </script>
 </body>
 </html>

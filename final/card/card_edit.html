@@ -3229,7 +3229,10 @@ function saveCardVaultList(list) {
     } catch(e) {}
 }
 
-function renderCardVaultTab() {
+async function renderCardVaultTab() {
+    if (typeof syncCardVaultFromCloud === "function") {
+        try { await syncCardVaultFromCloud(); } catch(e) {}
+    }
     const grid = document.getElementById('card-vault-grid');
     if (!grid) return;
     const cards = getSavedCardVault();

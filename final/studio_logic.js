@@ -904,7 +904,11 @@ function saveCardToVault() {
     showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
     if (currentTool === 'vault') renderToolDrawer();
   } catch (e) {
-    showToast('저장 중 오류가 발생했습니다.');
+    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
+      alert('브라우저 저장 공간(5MB)이 초과되었습니다. 불필요한 보관함 항목을 정리해 주시거나 사진 크기를 줄여주세요.');
+    } else {
+      showToast('저장 중 오류가 발생했습니다.');
+    }
   }
 }
 
@@ -2876,8 +2880,14 @@ function saveDesignToVault() {
   list.unshift(entry);
   try {
     localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
-  } catch(e) {}
-  showToast('현재 표지가 보관함에 저장되었습니다.');
+    showToast('현재 표지가 보관함에 저장되었습니다.');
+  } catch(e) {
+    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
+      alert('브라우저 저장 공간(5MB)이 초과되었습니다. 불필요한 표지를 정리해 주시거나 사진 크기를 줄여주세요.');
+    } else {
+      showToast('저장 중 오류가 발생했습니다.');
+    }
+  }
   if (currentTool === 'vault') renderToolDrawer();
 }
 

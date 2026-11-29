@@ -2913,9 +2913,13 @@
             await new Promise(r => setTimeout(r, 20)); 
         }
         
+        if (document.fonts && document.fonts.ready) {
+            try { await document.fonts.ready; } catch(e) {}
+        }
         let pdfBlob = pdf.output('blob');
         window.lastGeneratedPdfBlob = pdfBlob;
-        const custName = (window.currentDynamicSummary && window.currentDynamicSummary.clientName) ? window.currentDynamicSummary.clientName : (window.detectedClientName || '고객');
+        const rawCust = (window.currentDynamicSummary && window.currentDynamicSummary.clientName) ? window.currentDynamicSummary.clientName : (window.detectedClientName || '고객');
+        const custName = String(rawCust).replace(/[\\/:*?"<>|]/g, '').trim() || '고객';
         const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         window.lastGeneratedPdfFilename = '보장분석_' + custName + '_' + dateStr + '.pdf';
         pdf.save(window.lastGeneratedPdfFilename);

@@ -1593,7 +1593,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="../crm/google_drive_bojang.js"></script>
-    <script src="weracle_brand_badge.js"></script>
 </head>
 <body>
 
@@ -1780,6 +1779,19 @@
                                 </button>
                             </div>
                         </div>
+                        <!-- [신규 기획 반영: 표지 보관함 퀵 바] -->
+                        <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.03); width: 100%; max-width: 500px; box-sizing: border-box;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span style="font-size: 11.5px; font-weight: 800; color: #1e293b; display: flex; align-items: center; gap: 5px;">
+                                    <i class="fa-solid fa-box-archive" style="color: #0284c7;"></i> 표지 보관함 (1클릭 교체)
+                                </span>
+                                <span style="font-size: 10.5px; color: #64748b;">원하는 표지 클릭 시 즉시 적용</span>
+                            </div>
+                            <div id="quickCoverVaultList" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin;">
+                                <!-- Dynamic Chips for 5 Master Presets + Saved Covers -->
+                            </div>
+                        </div>
+
                         <div class="real-doc-sheet preview-img-sheet" style="padding: 0; overflow: hidden; background: #0f172a; border-radius: 12px; width: 100%; max-width: 500px; aspect-ratio: 1 / 1.414; min-height: 580px; position: relative; border: 1px solid #cbd5e1; box-shadow: 0 15px 40px rgba(0,0,0,0.35); margin: 0 auto; display: flex; justify-content: center; align-items: center;">
                             <iframe id="bojangCoverPreviewFrame" src="pdf_cover_studio.html?mode=preview" style="width: 100%; height: 100%; border: none; display: block;"></iframe>
                         </div>
@@ -2901,7 +2913,12 @@
         
         let pdfBlob = pdf.output('blob');
         window.lastGeneratedPdfBlob = pdfBlob;
-        const custName = (window.currentDynamicSummary && window.currentDynamicSummary.clientName) ? window.currentDynamicSummary.clientName : (window.detectedClientName || '고객');
+        // 폰트 로딩 준비 및 파일명 특수문자 살균
+        if (document.fonts && document.fonts.ready) {
+            try { await document.fonts.ready; } catch(e) {}
+        }
+        const rawCust = (window.currentDynamicSummary && window.currentDynamicSummary.clientName) ? window.currentDynamicSummary.clientName : (window.detectedClientName || '고객');
+        const custName = rawCust.replace(/[\\/:*?"<>|]/g, '').trim() || '고객';
         const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         window.lastGeneratedPdfFilename = '보장분석_' + custName + '_' + dateStr + '.pdf';
         pdf.save(window.lastGeneratedPdfFilename);
@@ -3597,68 +3614,91 @@ window.addEventListener('message', function(e) {
 });
 
 // Auto-load MyPage Logo & Profile on page start
-// [설계사 프로필 데이터 조회 - 로컬스토리지 / 부모창 통합]
-function getPlannerProfileData() {
-    let prof = {};
-    try {
-        if (window.parent && window.parent !== window && window.parent.currentProfile) {
-            prof = Object.assign({}, window.parent.currentProfile);
-        }
-    } catch(e) {}
-    try {
-        const raw = localStorage.getItem('cached_profile');
-        if (raw) {
-            const p = JSON.parse(raw);
-            prof = Object.assign({}, p, prof);
-        }
-    } catch(e) {}
-    try {
-        const rawWeracle = localStorage.getItem('weracle_user_profile');
-        if (rawWeracle) {
-            const p = JSON.parse(rawWeracle);
-            prof = Object.assign({}, p, prof);
-        }
-    } catch(e) {}
-    try {
-        const rawUser = localStorage.getItem('user_profile');
-        if (rawUser) {
-            const p = JSON.parse(rawUser);
-            prof = Object.assign({}, p, prof);
-        }
-    } catch(e) {}
-    
-    let userObj = (window.parent && window.parent.currentUser) || null;
-    if (!userObj) {
-        try {
-            const tokenKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-            if (tokenKey) {
-                const sessionData = JSON.parse(localStorage.getItem(tokenKey));
-                userObj = sessionData?.user || null;
-            }
-        } catch(e) {}
-    }
-    if (userObj) {
-        const meta = userObj.user_metadata || {};
-        prof.email = prof.email || userObj.email || '';
-        prof.user_metadata = Object.assign({}, meta, prof.user_metadata || {});
-        if (!prof.name) prof.name = meta.name || meta.full_name || meta.user_name || '';
-        if (!prof.nickname) prof.nickname = meta.nickname || meta.full_name || meta.name || (userObj.email ? userObj.email.split('@')[0] : '');
-        if (!prof.slogan) prof.slogan = meta.slogan || '';
-        if (!prof.position) prof.position = meta.position || meta.job || '';
-        if (!prof.avatar_url) prof.avatar_url = meta.avatar_url || meta.picture || '';
-    }
-    return prof;
-}
-window.getPlannerProfileData = getPlannerProfileData;
-
 // [퍼스널 브랜딩 로고] 시안 2번: 클래식 럭셔리 & 신뢰 (나눔명조 이탤릭 따옴표 + 버티컬 바)
-function generatePersonalBrandLogoSvg(card) {
-    if (window.WeracleBrandBadge && typeof window.WeracleBrandBadge.generateSvgDataUrl === 'function') {
-        return window.WeracleBrandBadge.generateSvgDataUrl(card);
+function generatePersonalBrandLogoSvg(profile) {
+    const p = profile || (typeof getPlannerProfileData === 'function' ? getPlannerProfileData() : (window.currentProfile || (window.parent && window.parent.currentProfile) || {}));
+    
+    // 다중 후보 실명/성함 안전 추출 (담당 설계사 절대 노출 방지)
+    const inpName = document.getElementById('input-name') || document.getElementById('inputAdvisorName');
+    const curAdv = inpName ? (inpName.value || '').trim() : '';
+    const rawCandidates = [
+        p.name,
+        p.full_name,
+        curAdv ? curAdv.split(' ')[0] : '',
+        p.real_name,
+        p.nickname,
+        p.user_name,
+        p.userName,
+        p.user_metadata ? (p.user_metadata.name || p.user_metadata.full_name || p.user_metadata.nickname) : '',
+        p.email ? p.email.split('@')[0] : ''
+    ];
+    let name = '';
+    for (let c of rawCandidates) {
+        if (c && typeof c === 'string') {
+            const tr = c.trim();
+            if (tr && tr !== '담당 설계사' && tr !== '담당설계사' && tr !== '위라클 파트너' && tr !== 'null' && tr !== 'undefined') {
+                name = tr;
+                break;
+            }
+        }
     }
-    return '';
-}
+    if (!name) name = (p.nickname || p.name || '설계사').trim();
 
+    const inpJob = document.getElementById('input-job-title') || document.getElementById('inputJobTitle');
+    const rawRole = (p.position || p.officialTitle || p.official_title || p.job || (inpJob ? inpJob.value : '') || '보험전문가').trim();
+    
+    const inpSlogan = document.getElementById('input-quote') || document.getElementById('inputAdvisorSlogan');
+    const slogan = (p.slogan || (inpSlogan ? inpSlogan.value : '') || (p.user_metadata && p.user_metadata.slogan) || '마음을 전하는').trim();
+    const avatar = p.avatar_url || p.photo_url || p.profile_image || (p.user_metadata && (p.user_metadata.avatar_url || p.user_metadata.picture)) || '';
+
+    let avatarSvg = '';
+    if (avatar && avatar.length > 10 && !avatar.includes('consultant_model.jpg')) {
+        const safeAvatar = avatar.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        avatarSvg = `
+          <circle cx="44" cy="44" r="41" fill="#ffffff" filter="drop-shadow(0px 3px 6px rgba(2, 132, 199, 0.16))"/>
+          <circle cx="44" cy="44" r="41" fill="none" stroke="#0284c7" stroke-width="3"/>
+          <circle cx="44" cy="44" r="37.5" fill="#ffffff"/>
+          <image href="${safeAvatar}" x="6.5" y="6.5" width="75" height="75" clip-path="url(#pbAvatarClip)" preserveAspectRatio="xMidYMid slice"/>
+          <circle cx="44" cy="44" r="37.5" fill="none" stroke="rgba(2, 132, 199, 0.2)" stroke-width="1"/>
+        `;
+    } else {
+        avatarSvg = `
+          <circle cx="44" cy="44" r="41" fill="#ffffff" filter="drop-shadow(0px 3px 6px rgba(2, 132, 199, 0.16))"/>
+          <circle cx="44" cy="44" r="41" fill="none" stroke="#0284c7" stroke-width="3"/>
+          <circle cx="44" cy="44" r="37.5" fill="#f0f9ff"/>
+          <text x="44" y="53" font-family="'Pretendard', sans-serif" font-size="24" font-weight="900" fill="#0284c7" text-anchor="middle">${name.charAt(0)}</text>
+        `;
+    }
+
+    const safeSlogan = slogan.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '');
+    const safeName = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeRole = rawRole.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 92" width="420" height="92">
+      <defs>
+        <clipPath id="pbAvatarClip">
+          <circle cx="44" cy="44" r="37.5"/>
+        </clipPath>
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@500;700;900&display=swap');
+          @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+          .pb-slogan { font-family: 'Nanum Myeongjo', serif; font-size: 17px; font-weight: 700; font-style: italic; fill: #0284c7; letter-spacing: 0.2px; }
+          .pb-name { font-family: 'Pretendard', sans-serif; font-size: 33px; font-weight: 900; fill: #1e1b4b; letter-spacing: -0.6px; }
+          .pb-divider { font-family: 'Pretendard', sans-serif; font-size: 20px; font-weight: 300; fill: #cbd5e1; }
+          .pb-role { font-family: 'Pretendard', sans-serif; font-size: 17px; font-weight: 800; fill: #3b82f6; letter-spacing: 0.3px; }
+        </style>
+      </defs>
+      ${avatarSvg}
+      <text x="104" y="37" class="pb-slogan">“ ${safeSlogan} ”</text>
+      <text x="104" y="76">
+        <tspan class="pb-name">${safeName}</tspan>
+        <tspan dx="12" class="pb-divider">|</tspan>
+        <tspan dx="12" class="pb-role">${safeRole}</tspan>
+      </text>
+    </svg>`;
+
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
 window.generatePersonalBrandLogoSvg = generatePersonalBrandLogoSvg;
 
 function initMyPageLogo() {
@@ -4082,5 +4122,123 @@ async function executeDriveUpload() {
 }
 </script>
 
+
+<script>
+// ================= [표지 보관함 퀵 셀렉터 연동 스크립트] =================
+function renderQuickCoverVault() {
+    const container = document.getElementById('quickCoverVaultList');
+    if (!container) return;
+
+    const masters = [
+        { id: '01', name: '공식 기본', bg: '#0284c7', color: '#fff' },
+        { id: '02', name: '사선 테크니컬', bg: '#113f67', color: '#fff' },
+        { id: '03', name: '매거진', bg: '#f8fafc', color: '#0f172a', border: true },
+        { id: '04', name: '골드 에디션', bg: '#1e293b', color: '#eab308' },
+        { id: '05', name: '패밀리 케어', bg: '#831843', color: '#fff' }
+    ];
+
+    let saved = [];
+    try {
+        saved = JSON.parse(localStorage.getItem('weracle_a4_cover_library_v2') || '[]');
+        const studioList = JSON.parse(localStorage.getItem('weracle_simple_cover_vault') || '[]');
+        if (Array.isArray(studioList) && studioList.length > 0) {
+            studioList.forEach(st => {
+                if (!saved.some(x => x.id === st.id)) {
+                    saved.push({
+                        id: st.id,
+                        title: st.title || (st.clientName ? (st.clientName + ' 맞춤 표지') : '스튜디오 표지'),
+                        themeId: st.themeId || '01',
+                        masterThemeId: st.themeId || '01',
+                        ...st
+                    });
+                }
+            });
+        }
+    } catch(e) {}
+
+    container.innerHTML = '';
+
+    masters.forEach(m => {
+        const chip = document.createElement('div');
+        chip.style.cssText = 'flex-shrink:0; background:' + m.bg + '; color:' + m.color + '; border:' + (m.border ? '1px solid #cbd5e1' : 'none') + '; border-radius:8px; padding:6px 11px; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(0,0,0,0.1); user-select:none;';
+        chip.title = m.name + ' 표지로 즉시 교체';
+        chip.innerHTML = '<span>' + m.name + '</span> <i class="fa-solid fa-pen" style="font-size:9px; opacity:0.75;" title="이 템플릿 수정"></i>';
+        chip.onclick = (e) => {
+            if (e.target.classList.contains('fa-pen')) {
+                openCoverStudioModal();
+                const iframe = document.getElementById('coverStudioModalFrame');
+                if (iframe && iframe.contentWindow && iframe.contentWindow.selectMasterTheme) {
+                    iframe.contentWindow.selectMasterTheme(m.id);
+                }
+            } else {
+                applyMasterThemeToPreview(m.id, m.name);
+            }
+        };
+        container.appendChild(chip);
+    });
+
+    const userSaved = saved.filter(item => item && !item.isPreset);
+    if (userSaved.length === 0) {
+        const emptyChip = document.createElement('div');
+        emptyChip.style.cssText = 'flex-shrink:0; background:#f8fafc; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px; padding:6px 12px; font-size:11px; font-weight:600; display:flex; align-items:center; gap:5px; user-select:none;';
+        emptyChip.innerHTML = '<i class="fa-solid fa-folder-open" style="font-size:10px;"></i> <span>보관함이 비어있습니다. 스튜디오에서 표지를 제작해보세요.</span>';
+        container.appendChild(emptyChip);
+    } else {
+        userSaved.forEach(item => {
+            const chip = document.createElement('div');
+            chip.style.cssText = 'flex-shrink:0; background:#f1f5f9; color:#1e293b; border:1px solid #cbd5e1; border-radius:8px; padding:6px 11px; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(0,0,0,0.05); user-select:none;';
+            chip.innerHTML = '<span style="max-width:85px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (item.title || '내 저장 표지') + '</span> <i class="fa-solid fa-pen" style="font-size:9px; color:#0284c7;" title="이 표지 수정"></i>';
+            chip.onclick = (e) => {
+                if (e.target.classList.contains('fa-pen')) {
+                    openCoverStudioModal();
+                    const iframe = document.getElementById('coverStudioModalFrame');
+                    if (iframe && iframe.contentWindow && iframe.contentWindow.applyLibraryCover) {
+                        iframe.contentWindow.applyLibraryCover(item.id);
+                    }
+                } else {
+                    applySavedCoverToPreview(item.id, item.title);
+                }
+            };
+            container.appendChild(chip);
+        });
+    }
+}
+
+function applyMasterThemeToPreview(themeId, themeName) {
+    const frame = document.getElementById('bojangCoverPreviewFrame');
+    const badge = document.getElementById('previewCoverBadge');
+    if (badge) badge.innerText = themeName || '마스터 표지';
+    localStorage.setItem('weracle_active_cover_id', 'preset_theme_' + themeId);
+    if (frame && frame.contentWindow && frame.contentWindow.selectMasterTheme) {
+        frame.contentWindow.selectMasterTheme(themeId);
+        frame.contentWindow.updateAllValues();
+        showToast('선택하신 마스터 표지가 1클릭 적용되었습니다.');
+    } else if (frame) {
+        frame.src = 'pdf_cover_studio.html?mode=preview&themeId=' + themeId + '&t=' + Date.now();
+    }
+}
+
+function applySavedCoverToPreview(coverId, coverTitle) {
+    const frame = document.getElementById('bojangCoverPreviewFrame');
+    const badge = document.getElementById('previewCoverBadge');
+    if (badge) badge.innerText = coverTitle || '보관함 표지';
+    localStorage.setItem('weracle_active_cover_id', coverId);
+    if (frame && frame.contentWindow && frame.contentWindow.applyLibraryCover) {
+        frame.contentWindow.applyLibraryCover(coverId);
+        showToast('보관함 표지가 1클릭 적용되었습니다.');
+    } else if (frame) {
+        frame.src = 'pdf_cover_studio.html?mode=preview&coverId=' + coverId + '&t=' + Date.now();
+    }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(renderQuickCoverVault, 300);
+});
+window.addEventListener('message', (e) => {
+    if (e.data && (e.data.type === 'COVER_CONFIG_SAVED' || e.data.type === 'RELOAD_COVER_CONFIG')) {
+        renderQuickCoverVault();
+    }
+});
+</script>
 </body>
 </html>

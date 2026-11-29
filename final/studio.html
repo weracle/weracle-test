@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>위라클 디자인 편집 스튜디오 | Weracle Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
+    body { background-color: #f8fafc; color: #0f172a; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* =========================================================
+       1. TOP MASTER HEADER
+       ========================================================= */
+    header.master-header {
+      height: 60px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      flex-shrink: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 850;
+      letter-spacing: -0.3px;
+      color: #0f172a;
+    }
+    .brand-badge {
+      font-size: 11px;
+      background: #e0f2fe;
+      color: #0284c7;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 800;
+      border: 1px solid #bae6fd;
+    }
+
+    /* Center Mode Switcher Tabs */
+    .mode-switcher {
+      display: flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      gap: 4px;
+    }
+    .mode-tab-btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #64748b;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .mode-tab-btn:hover {
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .mode-tab-btn.active {
+      color: #ffffff;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+    }
+
+    /* Right Action Bar */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-action {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      border: none;
+    }
+    .btn-action-ghost {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-action-ghost:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .btn-action-save {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+    }
+    .btn-action-save:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    /* =========================================================
+       2. WORKSPACE LAYOUT (LEFT PALETTE + RIGHT CANVAS STAGE)
+       ========================================================= */
+    .studio-workspace {
+      flex: 1;
+      display: flex;
+      height: calc(100vh - 60px);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 2-A. Slim Tool Icon Rail (72px) - Clean White Rail + Signature Blue Point */
+    .tool-icon-rail {
+      width: 72px;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 50;
+      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.03);
+    }
+    .rail-btn {
+      width: 58px;
+      height: 56px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: #64748b;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 2px;
+    }
+    .rail-btn i {
+      font-size: 17px;
+    }
+    .rail-emoji {
+      font-size: 18px;
+      line-height: 1;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .rail-btn:hover {
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    .rail-btn.active {
+      color: #0284c7;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.18);
+    }
+    
+    /* Alignment Button Group */
+    .btn-align-group {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .btn-align {
+      flex: 1;
+      padding: 7px 10px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .btn-align:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .btn-align.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+    }
+    .slot-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      transition: all 0.15s ease;
+    }
+    .slot-card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+    }
+    .slot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .slot-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .slot-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #f0f9ff;
+      color: #0284c7;
+      border: 1px solid #bae6fd;
+    }
+
+    /* 2-B. Tool Config Drawer (430px) */
+    .tool-config-drawer {
+      width: 430px;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 40;
+      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+    .drawer-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .drawer-title {
+      font-size: 15px;
+      font-weight: 850;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .drawer-badge {
+      font-size: 11px;
+      font-weight: 750;
+      padding: 3px 9px;
+      background: #f0f9ff;
+      color: #0284c7;
+      border-radius: 6px;
+      border: 1px solid #bae6fd;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      background: #f8fafc;
+    }
+    .drawer-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .drawer-body::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    .drawer-footer {
+      padding: 14px 20px;
+      border-top: 1px solid #e2e8f0;
+      background: #ffffff;
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Form Controls */
+    .form-section {
+      margin-bottom: 22px;
+    }
+    .form-section-title {
+      background: transparent;
+      border: none;
+      border-bottom: 2.5px solid #0284c7;
+      border-radius: 0;
+      padding: 4px 0 9px 0;
+      font-size: 13.5px;
+      font-weight: 850;
+      color: #0f172a;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      letter-spacing: -0.2px;
+      box-shadow: none;
+    }
+    .tool-group {
+      margin-bottom: 14px;
+    }
+    .tool-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+    .tool-label span.value-badge {
+      color: #0284c7;
+      font-weight: 800;
+    }
+    .tool-input, .tool-textarea, .tool-select {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: #0f172a;
+      font-size: 13px;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+    .tool-input:focus, .tool-textarea:focus, .tool-select:focus {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+    .tool-textarea {
+      resize: vertical;
+      min-height: 60px;
+      line-height: 1.5;
+    }
+    .tool-range {
+      width: 100%;
+      accent-color: #0284c7;
+      cursor: pointer;
+    }
+
+    /* Subtabs inside Drawer */
+    
+    /* Color Preset Chips for Text and Box */
+    .preset-chips {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .preset-chip {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .preset-chip:hover {
+      transform: scale(1.18);
+      border-color: #0284c7;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+  
+    .drawer-subtabs {
+      display: flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      border: 1px solid #cbd5e1;
+    }
+    .drawer-subtab-btn {
+      flex: 1;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .drawer-subtab-btn.active {
+      color: #ffffff;
+      background: #0284c7;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);
+    }
+    .drawer-subtab-btn.vault-active.active {
+      color: #ffffff;
+      background: #059669;
+    }
+
+    /* Master Theme Cards (The 4 Main Signature Themes + 1 Official) */
+    .theme-card-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .master-theme-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .master-theme-card:hover {
+      border-color: #0284c7;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.12);
+    }
+    .master-theme-card.active {
+      border-color: #0284c7;
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px #0284c7, 0 8px 20px rgba(2, 132, 199, 0.15);
+    }
+    .theme-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .theme-card-title {
+      font-size: 14px;
+      font-weight: 850;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .theme-card-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #0284c7;
+      color: #ffffff;
+    }
+    .theme-card-badge.gold {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+    .theme-card-badge.green {
+      background: #10b981;
+      color: #ffffff;
+    }
+    .theme-card-desc {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+    .theme-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch-chip {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.15);
+      display: inline-block;
+    }
+    .theme-tag-chip {
+      font-size: 10px;
+      background: #f1f5f9;
+      color: #64748b;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    /* Vault Cards */
+    .vault-item-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .vault-item-card:hover {
+      border-color: #0284c7;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.1);
+    }
+    .vault-item-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .vault-item-meta {
+      font-size: 11px;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .vault-item-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn-vault-load {
+      flex: 1;
+      padding: 7px;
+      background: #0284c7;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-vault-load:hover {
+      background: #0369a1;
+    }
+    .btn-vault-del {
+      padding: 7px 12px;
+      background: #fee2e2;
+      color: #ef4444;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-vault-del:hover {
+      background: #ef4444;
+      color: white;
+    }
+
+    /* Color Swatch Rows */
+    .color-swatches-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .palette-btn {
+      height: 36px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+      position: relative;
+    }
+    .palette-btn:hover {
+      transform: scale(1.08);
+    }
+    .palette-btn.active {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px #0284c7;
+    }
+
+    /* 2-C. Right Canvas Stage */
+    .canvas-stage {
+      flex: 1;
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+      background-size: 20px 20px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 40px 20px;
+      position: relative;
+    }
+    .canvas-stage-toolbar {
+      position: absolute;
+      bottom: 24px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 30px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 60;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    .zoom-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    .zoom-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .zoom-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    /* A4 Paper Container (595px x 842px) */
+    .a4-paper-container {
+      width: 595px;
+      height: 842px;
+      background: #ffffff;
+      box-shadow: 0 16px 45px rgba(15, 23, 42, 0.14), 0 2px 10px rgba(15, 23, 42, 0.08);
+      border: 1px solid #e2e8f0;
+      position: relative;
+      overflow: hidden;
+      transform-origin: top center;
+      transition: transform 0.15s ease;
+      flex-shrink: 0;
+      color: #0f172a;
+    }
+
+    /* Interactive Elements on Canvas (Direct Editing) */
+    .canvas-interactive {
+      cursor: pointer !important;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .canvas-interactive:hover {
+      outline: 2px dashed #38bdf8 !important;
+      outline-offset: 3px;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35) !important;
+      border-radius: 6px;
+    }
+    .canvas-interactive:active {
+      transform: scale(0.99);
+    }
+
+    /* Canva-Style Direct Canvas Selection & Drag/Resize */
+    .canvas-movable {
+      cursor: grab !important;
+      user-select: none;
+      position: relative;
+      transition: box-shadow 0.15s ease;
+    }
+    .canvas-movable:hover {
+      outline: 1.5px dashed rgba(56, 189, 248, 0.6) !important;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+    .canvas-movable.canvas-dragging {
+      cursor: grabbing !important;
+      opacity: 0.95;
+    }
+    .canvas-movable.canvas-active {
+      /* Focused frame is handled exclusively by #canvasSelectionOverlay */
+    }
+
+    /* Selection Overlay Box */
+    #canvasSelectionOverlay {
+      position: absolute;
+      pointer-events: none;
+      border: 2px solid #0284c7;
+      box-shadow: 0 0 16px rgba(2, 132, 199, 0.4);
+      border-radius: 6px;
+      box-sizing: border-box;
+      z-index: 1000;
+      display: none;
+    }
+    #canvasSelectionOverlay.active {
+      display: block;
+    }
+
+    /* 4 Corner Resize Handles */
+    .canvas-corner-handle {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      background: #ffffff;
+      border: 2.5px solid #0284c7;
+      border-radius: 50%;
+      pointer-events: auto;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      z-index: 1010;
+    }
+    .canvas-corner-handle.handle-nw { top: -7px; left: -7px; cursor: nwse-resize; }
+    .canvas-corner-handle.handle-ne { top: -7px; right: -7px; cursor: nesw-resize; }
+    .canvas-corner-handle.handle-se { bottom: -7px; right: -7px; cursor: nwse-resize; }
+    .canvas-corner-handle.handle-sw { bottom: -7px; left: -7px; cursor: nesw-resize; }
+
+    /* Canvas Floating Quick Toolbar */
+    .canvas-floating-toolbar {
+      position: absolute;
+      top: -46px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      border: 1.5px solid #38bdf8;
+      border-radius: 30px;
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+      pointer-events: auto;
+      white-space: nowrap;
+      z-index: 1020;
+    }
+    .quick-tb-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f1f5f9;
+      border-radius: 18px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .quick-tb-btn:hover {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+      transform: scale(1.05);
+    }
+    .quick-tb-btn.btn-close:hover {
+      background: #dc2626;
+      border-color: #f87171;
+    }
+    .quick-tb-badge {
+      font-size: 11px;
+      font-weight: 900;
+      color: #38bdf8;
+      background: #172554;
+      padding: 3px 9px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    /* Mobile Smartphone Mockup (Card Mode) */
+    .card-preview-phone {
+      width: 380px;
+      height: 760px;
+      background: #0f172a;
+      border-radius: 44px;
+      border: 10px solid #1e293b;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .phone-notch {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 80px;
+      height: 16px;
+      background: #000000;
+      border-radius: 10px;
+      z-index: 100;
+      pointer-events: none;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+    .card-screen {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .card-screen::-webkit-scrollbar { display: none; }
+
+    /* Mobile Card Photo Frame & Interactive Elements */
+    .card-photo-hero {
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      touch-action: none;
+    }
+    .card-photo-hero:active {
+      cursor: grabbing;
+    }
+    .card-avatar-img {
+      transition: object-position 0.05s ease-out;
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+    .card-logo-overlay {
+      position: absolute;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      transition: outline 0.15s ease, filter 0.15s ease;
+      touch-action: none;
+      z-index: 25;
+    }
+    .card-logo-overlay:hover {
+      filter: brightness(1.06);
+      outline: 2px dashed rgba(2, 132, 199, 0.85);
+      outline-offset: 4px;
+      border-radius: 8px;
+    }
+    .card-logo-overlay:active {
+      cursor: grabbing;
+      outline: 2px solid #0284c7;
+    }
+    .card-stickers-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .card-sticker-item {
+      position: absolute;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      pointer-events: auto;
+      touch-action: none;
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), outline 0.15s ease;
+      z-index: 22;
+    }
+    .card-sticker-item:hover {
+      transform: translate(-50%, -50%) scale(1.08) !important;
+      outline: 2px dashed #0284c7;
+      outline-offset: 3px;
+    }
+    .card-sticker-item:active {
+      cursor: grabbing;
+      transform: translate(-50%, -50%) scale(1.12) !important;
+      outline: 2px solid #0284c7;
+    }
+    .card-sticker-emoji {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    /* Custom Toast */
+    #studioToast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid #10b981;
+      color: #ffffff;
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 13.5px;
+      font-weight: 800;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 999999;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #studioToast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =========================================================
+       LAUNCHER OVERLAY (STEP 1 -> STEP 2 -> STEP 3)
+       ========================================================= */
+    .studio-launcher-overlay {
+      position: fixed;
+      inset: 0;
+      background: #f8fafc;
+      background-image: 
+        radial-gradient(circle at 50% 12%, rgba(2, 132, 199, 0.12) 0%, transparent 60%),
+        radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.08) 0%, transparent 50%);
+      z-index: 5000;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .studio-launcher-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .launcher-inner {
+      max-width: 960px;
+      margin: auto;
+      width: 100%;
+      padding: 50px 24px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .launcher-close-btn {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #64748b;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .launcher-close-btn:hover {
+      color: #0f172a;
+      background: #f1f5f9;
+      transform: scale(1.06);
+    }
+    .launcher-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(2, 132, 199, 0.12);
+      border: 1px solid rgba(2, 132, 199, 0.3);
+      color: #0284c7;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 18px;
+      border-radius: 30px;
+      margin-bottom: 16px;
+    }
+    .launcher-title {
+      font-size: 34px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .launcher-desc {
+      font-size: 15px;
+      color: #64748b;
+      text-align: center;
+      max-width: 620px;
+      line-height: 1.6;
+      margin-bottom: 40px;
+    }
+
+    /* Cards Grid */
+    .launcher-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      width: 100%;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 768px) {
+      .launcher-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .launcher-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 34px 28px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+    .launcher-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: transparent;
+      transition: background 0.2s;
+    }
+    .launcher-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 20px 45px rgba(2, 132, 199, 0.16);
+      border-color: #0284c7;
+    }
+    .launcher-card.card-cover:hover::before {
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+    }
+    .launcher-card.card-card:hover::before {
+      background: linear-gradient(90deg, #6366f1, #a855f7);
+    }
+    .launcher-card.card-new:hover {
+      border-color: #10b981;
+    }
+    .launcher-card.card-new:hover::before {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+    .launcher-card.card-modify:hover {
+      border-color: #0284c7;
+    }
+    .launcher-card.card-modify:hover::before {
+      background: linear-gradient(90deg, #0284c7, #60a5fa);
+    }
+
+    .launcher-card-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      color: #ffffff;
+      margin-bottom: 22px;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.3);
+    }
+    .launcher-card-title {
+      font-size: 22px;
+      font-weight: 850;
+      color: #0f172a;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .launcher-card-desc {
+      font-size: 13.5px;
+      color: #64748b;
+      line-height: 1.6;
+      margin-bottom: 26px;
+      flex: 1;
+    }
+    .launcher-card-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-launcher-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
+    }
+    .btn-launcher-purple {
+      background: linear-gradient(135deg, #6366f1, #7c3aed);
+      color: #ffffff;
+      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+    }
+    .btn-launcher-emerald {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);
+    }
+
+    .launcher-back-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      padding: 10px 22px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 18px;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .launcher-back-btn:hover {
+      color: #0f172a;
+      background: #f1f5f9;
+      border-color: #0284c7;
+    }
+
+    /* Vault Grid inside Launcher Step 3 */
+    .launcher-vault-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+      width: 100%;
+      margin-bottom: 24px;
+      max-height: 480px;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .launcher-vault-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.2s;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .launcher-vault-card:hover {
+      border-color: #0284c7;
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(2, 132, 199, 0.12);
+    }
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .btn-launcher-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-launcher-home:hover {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================
+       STUDIO LAUNCHER OVERLAY (STEP 1 -> STEP 2 -> STEP 3)
+       ========================================================= -->
+  <div id="studioLauncher" class="studio-launcher-overlay">
+    <div class="launcher-inner">
+      <button type="button" class="launcher-close-btn" onclick="closeLauncher()" title="편집기로 바로 이동" id="btnLauncherClose" style="display:none;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <!-- STEP 1: 작업 선택 (보장분석 vs 디지털명함) -->
+      <div id="launcherStep1" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+        <div class="launcher-badge">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> 쉽고 직관적인 맞춤 디자인 도구
+        </div>
+        <h1 class="launcher-title">디자인편집 스튜디오</h1>
+        <p class="launcher-desc">
+          원하시는 작업 유형을 선택하세요. 복잡한 설정 없이 배경과 문구, 사진만 가볍게 변경할 수 있습니다.
+        </p>
+
+        <div class="launcher-cards-grid">
+          <!-- 1. 보장분석 -->
+          <div class="launcher-card card-cover" onclick="selectLauncherMode('cover')">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0284c7, #2563eb);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <line x1="10" y1="9" x2="8" y2="9"></line>
+              </svg>
+            </div>
+            <div class="launcher-card-title">
+              <span>보장분석 VIP 표지</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700;">A4 표지</span>
+            </div>
+            <p class="launcher-card-desc">
+              고객 성함, 대제목, 다짐 슬로건, 설계사 정보와 로고를 원하는 디자인 테마와 함께 직관적으로 편집합니다.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-primary">
+              <span>보장분석 표지 디자인 시작</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+
+          <!-- 2. 디지털명함 -->
+          <div class="launcher-card card-card" onclick="selectLauncherMode('card')">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #6366f1, #a855f7);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="18" rx="3"></rect>
+                <circle cx="8" cy="10" r="3"></circle>
+                <path d="M14 9h4"></path>
+                <path d="M14 13h4"></path>
+                <path d="M4 18c0-2.2 2.5-3.5 5-3.5s5 1.3 5 3.5"></path>
+              </svg>
+            </div>
+            <div class="launcher-card-title">
+              <span>디지털명함 랜딩페이지</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(168,85,247,0.2); color: #c084fc; font-weight: 700;">모바일 최적화</span>
+            </div>
+            <p class="launcher-card-desc">
+              스마트폰에서 바로 열리는 모바일 디지털 명함. 프로필 사진, 연락처, 주요 태그와 컬러 테마를 맞춤 제작합니다.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-purple">
+              <span>디지털명함 디자인 시작</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: 시작 방식 선택 (새로 만들기 vs 기존 디자인 수정하기) -->
+      <div id="launcherStep2" style="width: 100%; display: none; flex-direction: column; align-items: center;">
+        <div class="launcher-badge" id="launcherSelectedModeBadge">
+          <i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 디자인
+        </div>
+        <h1 class="launcher-title">어떻게 시작할까요?</h1>
+        <p class="launcher-desc">
+          새 템플릿으로 새롭게 시작하거나, 내 보관함에 저장해 둔 기존 디자인을 불러와서 수정하세요.
+        </p>
+
+        <div class="launcher-cards-grid">
+          <!-- 1. 새로 만들기 -->
+          <div class="launcher-card card-new" onclick="startNewDesign()">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </div>
+            <div class="launcher-card-title">
+              <span>새로 만들기</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(16,185,129,0.2); color: #34d399; font-weight: 700;">새 템플릿</span>
+            </div>
+            <p class="launcher-card-desc">
+              가장 깔끔하고 세련된 기본 샘플 템플릿으로 편집기가 열립니다. 배경과 텍스트를 자유롭게 변경해 보세요.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-emerald">
+              <i class="fa-solid fa-plus"></i>
+              <span>새 디자인 시작하기</span>
+            </button>
+          </div>
+
+          <!-- 2. 기존 디자인 수정하기 -->
+          <div class="launcher-card card-modify" onclick="openLauncherVault()">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0284c7, #2563eb);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="21 8 21 21 3 21 3 8"></polyline>
+                <rect x="1" y="3" width="22" height="5"></rect>
+                <line x1="10" y1="12" x2="14" y2="12"></line>
+              </svg>
+            </div>
+            <div class="launcher-card-title">
+              <span>기존 디자인 수정하기</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700;">내 보관함</span>
+            </div>
+            <p class="launcher-card-desc">
+              내 보관함에 저장된 이전 디자인 목록을 열고, 원하는 디자인을 선택하여 그대로 이어서 수정합니다.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-primary">
+              <i class="fa-solid fa-folder-open"></i>
+              <span>보관함 목록 보기</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="launcher-back-btn" onclick="backToLauncherStep1()">
+          <i class="fa-solid fa-arrow-left"></i> 다른 작업 선택으로 돌아가기
+        </button>
+      </div>
+
+      <!-- STEP 3: 보관함 목록 (기존 디자인 선택) -->
+      <div id="launcherStep3" style="width: 100%; display: none; flex-direction: column; align-items: center;">
+        <div class="launcher-badge" id="launcherVaultModeBadge">
+          <i class="fa-solid fa-box-archive"></i> 내 보관함 디자인 목록
+        </div>
+        <h1 class="launcher-title">수정할 디자인을 선택하세요</h1>
+        <p class="launcher-desc">
+          보관함에서 원하는 항목을 클릭하시면 해당 디자인이 적용된 상태로 편집기가 열립니다.
+        </p>
+
+        <!-- Dynamic Vault Cards Grid -->
+        <div class="launcher-vault-grid" id="launcherVaultGrid">
+          <!-- Injected dynamically by JS -->
+        </div>
+
+        <button type="button" class="launcher-back-btn" onclick="backToLauncherStep2()">
+          <i class="fa-solid fa-arrow-left"></i> 작업 방식 선택으로 돌아가기
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="studioToast">
+    <i class="fa-solid fa-circle-check" style="color:#10b981;"></i>
+    <span id="studioToastMsg">설정이 완료되었습니다.</span>
+  </div>
+
+  <!-- 1. Top Master Header -->
+  <header class="master-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <div class="brand" onclick="openLauncher()" style="cursor: pointer;" title="스튜디오 런처 화면 열기">
+        <div class="brand-logo"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+        <div class="brand-title">WERACLE DESIGN STUDIO</div>
+        <span class="brand-badge">PRO v3.0</span>
+      </div>
+    </div>
+
+    <!-- Center Mode Switcher -->
+    <div class="mode-switcher">
+      <button type="button" class="mode-tab-btn active" id="btnModeCover" onclick="switchStudioMode('cover')">
+        <i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 디자인
+      </button>
+      <button type="button" class="mode-tab-btn" id="btnModeCard" onclick="switchStudioMode('card')">
+        <i class="fa-solid fa-id-badge"></i> 디지털명함 랜딩페이지 디자인
+      </button>
+    </div>
+
+    <!-- Right Action Bar -->
+    <div class="header-actions">
+      <button type="button" class="btn-action btn-action-ghost" onclick="resetActiveDesign()">
+        <i class="fa-solid fa-rotate-left"></i> 원본 복원
+      </button>
+      <button type="button" class="btn-action btn-action-save" onclick="saveActiveDesign()">
+        <i class="fa-solid fa-floppy-disk"></i> 내 보관함에 저장
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. Studio Workspace -->
+  <div class="studio-workspace">
+
+    <!-- 2-A. Slim Tool Icon Rail (72px) -->
+    <nav class="tool-icon-rail" id="toolIconRail">
+      <!-- Injected dynamically by JS based on currentMode -->
+    </nav>
+
+    <!-- 2-B. Tool Config Drawer (430px) -->
+    <aside class="tool-config-drawer" id="toolDrawer">
+      <!-- Injected dynamically by JS based on selected tool -->
+    </aside>
+
+    <!-- 2-C. Right Canvas Stage -->
+    <main class="canvas-stage" id="canvasStage">
+      
+      <!-- Cover Mode Canvas (A4 Sheet 595 x 842) -->
+      <div id="scalerCover" style="transform-origin: top center; position: relative; width: 595px; height: 842px; margin: 0 auto;">
+        <div class="a4-paper-container" id="canvasCover">
+          <!-- Dynamic A4 Content rendered here -->
+        </div>
+
+        <!-- Canva-Style Direct Canvas Selection & Action Overlay -->
+        <div id="canvasSelectionOverlay">
+          <div class="canvas-corner-handle handle-nw" data-handle="nw"></div>
+          <div class="canvas-corner-handle handle-ne" data-handle="ne"></div>
+          <div class="canvas-corner-handle handle-se" data-handle="se"></div>
+          <div class="canvas-corner-handle handle-sw" data-handle="sw"></div>
+          <div class="canvas-floating-toolbar" id="canvasFloatingToolbar"></div>
+        </div>
+      </div>
+
+      <!-- Card Mode Canvas (Mobile Smartphone Mockup) -->
+      <div id="scalerCard" style="display: none; transform-origin: top center;">
+        <div class="card-preview-phone" id="canvasCard">
+          <div class="phone-notch"></div>
+          <div class="card-screen" id="cardScreen">
+            <!-- Dynamic Mobile Card rendered here -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Zoom Controls -->
+      <div class="canvas-stage-toolbar">
+        <button type="button" class="zoom-btn" onclick="zoomCanvas(-0.1)"><i class="fa-solid fa-minus"></i></button>
+        <span class="zoom-label" id="lblZoom">100%</span>
+        <button type="button" class="zoom-btn" onclick="zoomCanvas(0.1)"><i class="fa-solid fa-plus"></i></button>
+        <button type="button" class="zoom-btn" onclick="resetZoom()" title="100% 리셋"><i class="fa-solid fa-arrows-rotate"></i></button>
+      </div>
+
+    </main>
+
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="studio_logic.js"></script>
+</body>
+</html>

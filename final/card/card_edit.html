@@ -995,6 +995,7 @@
         </div>
 
         <div class="navbar-actions">
+            
             <a href="card.html" class="btn-action-outline" style="background:#f0f9ff; color:#0284c7; border-color:#bae6fd; font-weight:800;" title="명함 보관함 / 라이브 뷰어로 돌아가기">
                 <i class="fa-solid fa-address-card"></i> 명함 보관함 뷰어
             </a>
@@ -1046,41 +1047,6 @@
                 <button type="button" class="editor-tab-btn" data-tab="tab-consult" onclick="switchEditorTab('tab-consult')">
                     <i class="fa-solid fa-calendar-check"></i> 상담 예약 & BGM
                 </button>
-                <button type="button" class="editor-tab-btn" data-tab="tab-vault" id="btn-tab-vault" onclick="switchEditorTab('tab-vault')">
-                    <i class="fa-solid fa-folder-open" style="color:#0284c7;"></i> 내 보관함
-                </button>
-            </div>
-
-            <!-- ================= TAB 5: 내 보관함 (저장된 명함 리스트 & 1클릭 불러오기) ================= -->
-            <div id="tab-vault" class="tab-pane">
-                <div class="tab-pane-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
-                    <div>
-                        <h3 style="font-size:17px; font-weight:850; color:#0f172a; display:flex; align-items:center; gap:8px;">
-                            <i class="fa-solid fa-box-archive" style="color:#0284c7;"></i> 디지털 명함 보관함
-                        </h3>
-                        <p class="tab-pane-desc" style="font-size:12.5px; color:#64748b; margin-top:4px;">
-                            저장된 명함을 선택하면 정보를 불러와 좌측에서 바로 수정하고 우측 실시간 화면으로 확인할 수 있습니다.
-                        </p>
-                    </div>
-                    <button type="button" onclick="renderCardVaultTab()" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:700; color:#334155; cursor:pointer; display:flex; align-items:center; gap:4px;">
-                        <i class="fa-solid fa-rotate"></i> 새로고침
-                    </button>
-                </div>
-
-                <!-- 1. 내가 저장한 맞춤 명함 목록 -->
-                <div style="font-size:13.5px; font-weight:800; color:#1e293b; margin:16px 0 10px; display:flex; align-items:center; justify-content:space-between;">
-                    <span style="display:flex; align-items:center; gap:6px;">
-                        <i class="fa-solid fa-floppy-disk" style="color:#10b981;"></i> 내가 저장한 맞춤 명함 (<span id="userCardVaultCount">0</span>)
-                    </span>
-                    <span style="font-size:11px; color:#64748b;">선택 시 즉시 폼에 로드</span>
-                </div>
-                <div id="userCardVaultList" style="display:flex; flex-direction:column; gap:10px; margin-bottom:24px;"></div>
-
-                <!-- 2. 위라클 공식 추천 템플릿 목록 -->
-                <div style="font-size:13.5px; font-weight:800; color:#1e293b; margin:16px 0 10px; display:flex; align-items:center; gap:6px;">
-                    <i class="fa-solid fa-sparkles" style="color:#0284c7;"></i> 위라클 공식 추천 템플릿 (4종)
-                </div>
-                <div id="presetCardVaultList" style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;"></div>
             </div>
 
             <!-- TAB 1: 기본 프로필 (주소, 사진, 이름, 직책, 소속, 태그, 슬로건) -->
@@ -2664,6 +2630,83 @@
         }
         window.onLogoUrlInput = onLogoUrlInput;
 
+        // Dynamic Personal Brand Logo Generator for users without uploaded logo (시안 2번: 클래식 럭셔리 & 신뢰)
+function generatePersonalBrandLogoSvg(card) {
+    const p = card || (typeof getPlannerProfileData === 'function' ? getPlannerProfileData() : (window.currentProfile || (window.parent && window.parent.currentProfile) || {}));
+    
+    // 다중 후보 실명/성함 안전 추출
+    const inpName = document.getElementById('input-name') || document.getElementById('inputAdvisorName');
+    const curAdv = inpName ? (inpName.value || '').trim() : '';
+    const rawCandidates = [
+        p.name,
+        p.full_name,
+        curAdv ? curAdv.split(' ')[0] : '',
+        p.real_name,
+        p.nickname,
+        p.user_name,
+        p.userName,
+        p.user_metadata ? (p.user_metadata.name || p.user_metadata.full_name || p.user_metadata.nickname) : '',
+        p.email ? p.email.split('@')[0] : ''
+    ];
+    let name = '';
+    for (let c of rawCandidates) {
+        if (c && typeof c === 'string') {
+            const tr = c.trim();
+            if (tr && tr !== '담당 설계사' && tr !== '담당설계사' && tr !== '위라클 파트너' && tr !== 'null' && tr !== 'undefined') {
+                name = tr;
+                break;
+            }
+        }
+    }
+    if (!name) name = (p.nickname || p.name || '설계사').trim();
+
+    const avatar = p.avatar_url || p.photo_url || p.profile_image || (p.user_metadata && (p.user_metadata.avatar_url || p.user_metadata.picture)) || '';
+
+    let avatarSvg = '';
+    if (avatar && avatar.length > 10 && !avatar.includes('consultant_model.jpg')) {
+        const safeAvatar = avatar.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        avatarSvg = `
+          <circle cx="37" cy="35" r="24" fill="#ffffff" filter="drop-shadow(0px 2px 4px rgba(2, 132, 199, 0.2))"/>
+          <image href="${safeAvatar}" x="13" y="11" width="48" height="48" clip-path="url(#pbAvatarClip)" preserveAspectRatio="xMidYMid slice"/>
+          <circle cx="37" cy="35" r="24" fill="none" stroke="#0284c7" stroke-width="1.8"/>
+        `;
+    } else {
+        avatarSvg = `
+          <circle cx="37" cy="35" r="24" fill="#0284c7" filter="drop-shadow(0px 2px 4px rgba(2, 132, 199, 0.2))"/>
+          <text x="37" y="43" font-family="'Pretendard', sans-serif" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle">${name.charAt(0)}</text>
+          <circle cx="37" cy="35" r="24" fill="none" stroke="#0284c7" stroke-width="1.8"/>
+        `;
+    }
+
+    const safeName = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 98" width="276" height="98">
+      <defs>
+        <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+          <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="rgba(0,0,0,0.15)"/>
+        </filter>
+        <clipPath id="pbAvatarClip">
+          <circle cx="37" cy="35" r="24"/>
+        </clipPath>
+      </defs>
+      <!-- [2단 네임표 순백색 배경 박스 및 은은한 테두리] -->
+      <rect x="2" y="2" width="272" height="94" rx="16" ry="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2" filter="url(#softShadow)"/>
+      ${avatarSvg}
+      <!-- 상단 우측: 1행 보험전문가 / 2행 성함 -->
+      <text x="69" y="27" font-family="'Pretendard', sans-serif" font-size="12" font-weight="800" fill="#0284c7" letter-spacing="-0.3">보험전문가</text>
+      <text x="69" y="48" font-family="'Pretendard', sans-serif" font-size="19" font-weight="900" fill="#0f172a" letter-spacing="-0.5">${safeName}</text>
+      <!-- 중간 구분선 -->
+      <line x1="12" y1="65" x2="264" y2="65" stroke="#e2e8f0" stroke-width="1"/>
+      <!-- 하단 슬로건: 블루 체크 아이콘 + 30개 생·손보사 비교 · 청구 전담 파트너 -->
+      <circle cx="21" cy="80" r="6.5" fill="#0284c7"/>
+      <path d="M18 80 L20.2 82.2 L24.2 77.8" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="32" y="83.5" font-family="'Pretendard', sans-serif" font-size="11.5" font-weight="700" fill="#1e293b" letter-spacing="-0.4">30개 생·손보사 비교 · 청구 전담 파트너</text>
+    </svg>`;
+
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+window.generatePersonalBrandLogoSvg = generatePersonalBrandLogoSvg;
+
         function importMyPageLogo() {
             const myLogo = window.myPageRegisteredLogo || (function() {
                 try {
@@ -2676,7 +2719,23 @@
             })();
 
             if (!myLogo) {
-                alert('마이페이지에 등록된 로고가 없습니다.\n마이페이지에서 먼저 로고를 등록하시거나, 직접 파일 업로드 버튼을 이용해 주세요.');
+                // 로고 미등록 시 프로필 기반 퍼스널 브랜드 로고 자동 생성
+                const prof = window.currentProfile || (window.parent && window.parent.currentProfile) || JSON.parse(localStorage.getItem('cached_profile') || '{}');
+                const personalLogo = generatePersonalBrandLogoSvg(prof);
+                currentLogoUrl = personalLogo;
+                const logoUrlInput = document.getElementById('input-logo-url');
+                if (logoUrlInput) logoUrlInput.value = personalLogo;
+                const previewImg = document.getElementById('logo-preview-img');
+                const placeholder = document.getElementById('logo-placeholder');
+                if (previewImg) { previewImg.src = personalLogo; previewImg.style.display = 'block'; }
+                if (placeholder) placeholder.style.display = 'none';
+                const mpBadge = document.getElementById('mypage-logo-badge');
+                if (mpBadge) {
+                    mpBadge.textContent = '✨ 퍼스널 브랜드 로고 생성됨';
+                    mpBadge.style.display = 'inline-flex';
+                }
+                syncLivePreview();
+                showToast('✨ 프로필 기반 퍼스널 브랜드 로고가 자동 생성되어 적용되었습니다!');
                 return;
             }
 
@@ -3148,167 +3207,99 @@
     </script>
 
 <script>
-// ================= [명함 보관함 데이터 및 1클릭 불러오기/수정/저장 로직] =================
-const CARD_VAULT_KEY = 'weracle_card_vault_v2';
-
-const DEFAULT_CARD_PRESETS = [
-    {
-        id: 'preset_card_01',
-        isPreset: true,
-        title: '위라클 공식 시그니처 블루',
-        name: '김위라',
-        job: '지사장 / 수석 자산관리 컨설턴트',
-        comp: '위라클 파이낸셜 VIP 프라이빗센터',
-        phone: '010-1234-5678',
-        email: 'weracle.planner@gmail.com',
-        slogan: '고객님의 든든한 내일을 위해, 오늘부터 빈틈없는 보장을 설계합니다.',
-        avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
-        tags: '보험분석 전문가, 보장 리모델링 컨설턴트, 3대질병케어, VIP자산관리',
-        themeColor: '#0284c7',
-        bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
-    },
-    {
-        id: 'preset_card_02',
-        isPreset: true,
-        title: '럭셔리 오렌지 에디션 (실물 이미지 명함형)',
-        name: '김위라',
-        job: '지사장',
-        comp: '위라클 파이낸셜 HAMPICK 센터',
-        phone: '010-1234-5678',
-        email: 'weracle.planner@gmail.com',
-        slogan: '정직과 신뢰를 바탕으로 한 분 한 분의 소중한 삶을 정성껏 디자인합니다.',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-        tags: '지사장, VIP자산관리, 상속증여전문, 기업CEO컨설팅',
-        themeColor: '#ea580c',
-        bg: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)'
-    },
-    {
-        id: 'preset_card_03',
-        isPreset: true,
-        title: '프레스티지 다크 글래스 (VIP / CEO)',
-        name: '김위라',
-        job: 'VIP 총괄 본부장',
-        comp: '위라클 파이낸셜 프라이빗 웰스본부',
-        phone: '010-1234-5678',
-        email: 'weracle.planner@gmail.com',
-        slogan: '생애 전 주기에 걸친 리스크 헷지와 가문 자산 케어를 전담 동행합니다.',
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-        tags: '가업승계, 은퇴간병자산, 패밀리닥터플랜, 절세포트폴리오',
-        themeColor: '#0f172a',
-        bg: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)'
-    },
-    {
-        id: 'preset_card_04',
-        isPreset: true,
-        title: '클린 미니멀 화이트 (스마트 영타겟)',
-        name: '김위라',
-        job: '스마트 재무설계 수석',
-        comp: '위라클 파이낸셜 MZ 스마트플래닝팀',
-        phone: '010-1234-5678',
-        email: 'weracle.planner@gmail.com',
-        slogan: '복잡한 금융과 보험, 가장 투명하고 객관적인 데이터로 풀어드립니다.',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-        tags: '보험료다이어트, 사회초년생재테크, 실손점검, 보장분석',
-        themeColor: '#2563eb',
-        bg: 'linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%)'
-    }
-];
+// ==========================================
+// DIGITAL CARD VAULT LOGIC (통합 보관함 연동)
+// ==========================================
+const STORAGE_KEY_CARDS = 'weracle_digital_cards_v2';
+const STORAGE_KEY_CARDS_LEGACY = 'weracle_digital_cards';
 
 function getSavedCardVault() {
+    let list = [];
     try {
-        const str = localStorage.getItem(CARD_VAULT_KEY);
-        return str ? JSON.parse(str) : [];
-    } catch(e) {
-        return [];
-    }
+        const raw = localStorage.getItem(STORAGE_KEY_CARDS) || localStorage.getItem(STORAGE_KEY_CARDS_LEGACY);
+        if (raw) list = JSON.parse(raw);
+    } catch(e) {}
+    return Array.isArray(list) ? list : [];
 }
 
 function saveCardVaultList(list) {
-    localStorage.setItem(CARD_VAULT_KEY, JSON.stringify(list));
+    try {
+        localStorage.setItem(STORAGE_KEY_CARDS, JSON.stringify(list));
+        localStorage.setItem(STORAGE_KEY_CARDS_LEGACY, JSON.stringify(list));
+    } catch(e) {}
 }
 
 function renderCardVaultTab() {
-    const userContainer = document.getElementById('userCardVaultList');
-    const presetContainer = document.getElementById('presetCardVaultList');
-    const countEl = document.getElementById('userCardVaultCount');
-    if (!userContainer || !presetContainer) return;
+    const grid = document.getElementById('card-vault-grid');
+    if (!grid) return;
+    const cards = getSavedCardVault();
 
-    const saved = getSavedCardVault();
-    if (countEl) countEl.innerText = saved.length;
-
-    // 1. Render User Saved Cards
-    userContainer.innerHTML = '';
-    if (saved.length === 0) {
-        userContainer.innerHTML = '<div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:24px 16px; text-align:center; color:#64748b; font-size:13px;"><i class="fa-solid fa-folder-open" style="font-size:28px; color:#94a3b8; display:block; margin-bottom:8px;"></i>보관함이 비어있습니다.<br><span style="font-size:11.5px; color:#94a3b8; margin-top:4px; display:inline-block;">상단 [디자인 스튜디오]에서 나만의 명함을 디자인하고 보관함에 저장해보세요.</span></div>';
-    } else {
-        saved.forEach((rawItem, idx) => {
-            const st = rawItem.state || {};
-            const item = {
-                id: rawItem.id || ('card_' + idx),
-                title: rawItem.title || (st.officialTitle ? `${st.name || ''} (${st.officialTitle})` : `${rawItem.name || st.name || '맞춤'} 명함`),
-                name: rawItem.name || st.name || '이름 미설정',
-                job: rawItem.job || st.officialTitle || st.job || '',
-                comp: rawItem.comp || st.company || st.comp || '',
-                avatar: rawItem.avatar || st.avatar || st.photoSrc || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
-                date: rawItem.savedAt ? new Date(rawItem.savedAt).toLocaleDateString('ko-KR') : (rawItem.updatedAt || '')
-            };
-            const cardEl = document.createElement('div');
-            cardEl.style.cssText = 'background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 1px 3px rgba(0,0,0,0.04); transition:all 0.15s;';
-            cardEl.innerHTML = '<div style="display:flex; align-items:center; gap:12px;">' +
-                '<img src="' + item.avatar + '" style="width:42px; height:42px; border-radius:50%; object-fit:cover; border:1.5px solid #0284c7;">' +
-                '<div>' +
-                    '<div style="font-size:13.5px; font-weight:800; color:#0f172a;">' + item.title + '</div>' +
-                    '<div style="font-size:11.5px; color:#64748b; margin-top:2px;">' + item.name + ' ' + item.job + (item.comp ? ' | ' + item.comp : '') + '</div>' +
-                '</div>' +
-            '</div>' +
-            '<div style="display:flex; gap:6px;">' +
-                '<button type="button" onclick="loadCardFromVault(\'' + item.id + '\')" style="background:#0284c7; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;"><i class="fa-solid fa-arrow-down-to-bracket"></i> 불러오기</button>' +
-                '<button type="button" onclick="deleteCardFromVault(\'' + item.id + '\')" style="background:#fee2e2; color:#ef4444; border:none; padding:6px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;" title="삭제"><i class="fa-solid fa-trash-can"></i></button>' +
-            '</div>';
-            userContainer.appendChild(cardEl);
-        });
+    if (cards.length === 0) {
+        grid.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 16px;">
+                <i class="fa-solid fa-folder-open" style="font-size: 36px; color: #94a3b8; margin-bottom: 12px;"></i>
+                <h4 style="font-size: 15px; font-weight: 800; color: #334155; margin-bottom: 6px;">보관된 맞춤 명함이 없습니다</h4>
+                <p style="font-size: 12.5px; color: #64748b; margin-bottom: 16px;">명함 정보 또는 스튜디오에서 나만의 디자인을 완성한 후 저장해 보세요.</p>
+                <a href="../studio.html" style="display: inline-flex; align-items: center; gap: 6px; background: #0284c7; color: white; padding: 8px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 800; text-decoration: none;">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> 스튜디오에서 만들기
+                </a>
+            </div>
+        `;
+        return;
     }
 
-    // 2. Render Official Presets
-    presetContainer.innerHTML = '';
-    DEFAULT_CARD_PRESETS.forEach(item => {
-        const cardEl = document.createElement('div');
-        cardEl.style.cssText = 'background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 1px 3px rgba(0,0,0,0.04);';
-        cardEl.innerHTML = '<div style="display:flex; align-items:center; gap:12px;">' +
-            '<img src="' + item.avatar + '" style="width:42px; height:42px; border-radius:50%; object-fit:cover; border:1.5px solid ' + item.themeColor + ';">' +
-            '<div>' +
-                '<div style="font-size:13.5px; font-weight:800; color:#0f172a;">' + item.title + '</div>' +
-                '<div style="font-size:11.5px; color:#64748b; margin-top:2px;">' + item.name + ' ' + item.job + '</div>' +
-            '</div>' +
-        '</div>' +
-        '<button type="button" onclick="loadCardFromVault(\'' + item.id + '\')" style="background:#f1f5f9; color:#0284c7; border:1px solid #bae6fd; padding:6px 12px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;"><i class="fa-solid fa-arrow-down-to-bracket"></i> 이 템플릿 불러오기</button>';
-        presetContainer.appendChild(cardEl);
-    });
+    grid.innerHTML = cards.map(c => {
+        const rawItem = c.state || c;
+        const name = rawItem.name || '설계사 명함';
+        const job = rawItem.job || rawItem.title || '';
+        const comp = rawItem.comp || '';
+        const phone = rawItem.phone || '';
+        const avatar = rawItem.avatar || '';
+        const updatedAt = c.updatedAt || '최근 저장됨';
+
+        return `
+            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px; transition:transform 0.2s, box-shadow 0.2s;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="width:48px; height:48px; border-radius:50%; background:#f1f5f9; overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; border:1px solid #cbd5e1;">
+                        ${avatar ? `<img src="${avatar}" style="width:100%; height:100%; object-fit:cover;">` : `<i class="fa-solid fa-user" style="color:#94a3b8; font-size:20px;"></i>`}
+                    </div>
+                    <div style="overflow:hidden;">
+                        <h4 style="font-size:14.5px; font-weight:850; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${name}</h4>
+                        <p style="font-size:12px; color:#0284c7; font-weight:700; margin:2px 0;">${comp} ${job ? '· ' + job : ''}</p>
+                        <p style="font-size:11.5px; color:#64748b;">${phone}</p>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid #f1f5f9; padding-top:10px; margin-top:4px;">
+                    <span style="font-size:11px; color:#94a3b8;">${updatedAt}</span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" onclick="loadCardFromVault('${c.id}')" style="background:#0284c7; color:white; border:none; padding:5px 12px; border-radius:6px; font-size:11.5px; font-weight:800; cursor:pointer;">
+                            불러오기
+                        </button>
+                        <button type="button" onclick="deleteCardFromVault('${c.id}')" style="background:transparent; border:1px solid #e2e8f0; color:#94a3b8; padding:5px 8px; border-radius:6px; font-size:11px; cursor:pointer;" title="삭제">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
 }
 
 function loadCardFromVault(cardId) {
-    let rawItem = getSavedCardVault().find(c => c.id === cardId);
-    if (!rawItem) {
-        rawItem = DEFAULT_CARD_PRESETS.find(c => c.id === cardId);
-    }
-    if (!rawItem) {
-        alert('명함 데이터를 찾을 수 없습니다.');
-        return;
-    }
+    const list = getSavedCardVault();
+    const rawItem = list.find(c => c.id === cardId);
+    if (!rawItem) return;
 
     const st = rawItem.state || {};
     const item = {
         name: rawItem.name || st.name || '',
-        job: rawItem.job || st.officialTitle || st.job || '',
-        comp: rawItem.comp || st.company || st.comp || '',
-        slogan: rawItem.slogan || st.quote || st.slogan || '',
+        job: rawItem.job || st.job || '',
+        comp: rawItem.comp || st.comp || '',
+        slogan: rawItem.slogan || st.slogan || '',
         phone: rawItem.phone || st.phone || '',
         email: rawItem.email || st.email || '',
-        avatar: rawItem.avatar || st.avatar || st.photoSrc || '',
-        tags: rawItem.tags || (Array.isArray(st.tags) ? st.tags.join(', ') : (st.tags || '')),
-        title: rawItem.title || st.title || '',
-        cardDesignId: rawItem.cardDesignId || st.cardDesignId || 'design_1',
-        stickers: rawItem.stickers || st.stickers || [],
+        avatar: rawItem.avatar || st.avatar || '',
+        tags: rawItem.tags || st.tags || '',
         photoPosX: rawItem.photoPosX !== undefined ? rawItem.photoPosX : (st.photoPosX !== undefined ? st.photoPosX : 50),
         photoPosY: rawItem.photoPosY !== undefined ? rawItem.photoPosY : (st.photoPosY !== undefined ? st.photoPosY : 50),
         photoZoom: rawItem.photoZoom !== undefined ? rawItem.photoZoom : (st.photoZoom !== undefined ? st.photoZoom : 100),
@@ -3317,7 +3308,6 @@ function loadCardFromVault(cardId) {
         logoSize: rawItem.logoSize !== undefined ? rawItem.logoSize : (st.logoSize !== undefined ? st.logoSize : 100)
     };
 
-    // Populate inputs
     const setVal = (id, val) => {
         const el = document.getElementById(id);
         if (el && val !== undefined) {
@@ -3335,12 +3325,10 @@ function loadCardFromVault(cardId) {
     setVal('input-avatar-url', item.avatar);
     setVal('input-tags', item.tags);
 
-    // Apply photo and logo positions if inputs exist
     setVal('input-photo-pos-x', item.photoPosX);
     setVal('input-photo-pos-y', item.photoPosY);
     setVal('input-photo-zoom', item.photoZoom);
 
-    // Sync live preview directly
     setTimeout(() => {
         if (typeof syncLivePreview === 'function') syncLivePreview();
         const pFrame = document.getElementById('live-preview-frame') || document.getElementById('phone-preview-iframe');
@@ -3352,9 +3340,8 @@ function loadCardFromVault(cardId) {
         }
     }, 150);
 
-    // Switch tab back to profile so user can immediately edit
     switchEditorTab('tab-profile');
-    showToast("'" + (item.title || item.name) + "' 명함 데이터를 성공적으로 불러왔습니다. 확인 후 [저장하기]를 눌러주세요!");
+    showToast("'" + (item.title || item.name) + "' 명함 데이터를 성공적으로 불러왔습니다!");
 }
 
 function deleteCardFromVault(cardId) {
@@ -3365,45 +3352,6 @@ function deleteCardFromVault(cardId) {
     showToast('명함이 보관함에서 삭제되었습니다.');
 }
 
-// Hook into save function to also update vault
-const originalSaveAll = document.getElementById('btn-save-all');
-if (originalSaveAll) {
-    originalSaveAll.addEventListener('click', () => {
-        const name = document.getElementById('input-planner-name') ? document.getElementById('input-planner-name').value.trim() : '내 명함';
-        const job = document.getElementById('input-planner-job') ? document.getElementById('input-planner-job').value.trim() : '';
-        const comp = document.getElementById('input-planner-comp') ? document.getElementById('input-planner-comp').value.trim() : '';
-        const slogan = document.getElementById('input-slogan-text') ? document.getElementById('input-slogan-text').value.trim() : '';
-        const phone = document.getElementById('input-phone') ? document.getElementById('input-phone').value.trim() : '';
-        const email = document.getElementById('input-email') ? document.getElementById('input-email').value.trim() : '';
-        const avatar = document.getElementById('input-avatar-url') ? document.getElementById('input-avatar-url').value.trim() : '';
-        const tags = document.getElementById('input-tags') ? document.getElementById('input-tags').value.trim() : '';
-
-        const list = getSavedCardVault();
-        const existingIdx = list.findIndex(c => c.name === name && c.job === job);
-        const cardItem = {
-            id: 'card_user_' + Date.now(),
-            title: name + ' ' + (job ? '(' + job + ')' : '') + ' 맞춤 명함',
-            name: name,
-            job: job,
-            comp: comp,
-            slogan: slogan,
-            phone: phone,
-            email: email,
-            avatar: avatar,
-            tags: tags,
-            updatedAt: new Date().toLocaleDateString('ko-KR')
-        };
-
-        if (existingIdx >= 0) {
-            list[existingIdx] = cardItem;
-        } else {
-            list.unshift(cardItem);
-        }
-        saveCardVaultList(list);
-        setTimeout(renderCardVaultTab, 200);
-    });
-}
-
 window.addEventListener('DOMContentLoaded', () => {
     setTimeout(renderCardVaultTab, 300);
 });
@@ -3412,5 +3360,6 @@ if (new URLSearchParams(window.location.search).get('embedded') === '1') {
     document.body.classList.add('is-embedded');
 }
 </script>
+
 </body>
 </html>

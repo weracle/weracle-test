@@ -372,8 +372,8 @@ const DEFAULT_COVER_TEMPLATE = {
   headlineColor: '#0f172a',
 
   // 2. 고객명
-  clientName: '홍길동 고객님',
-  clientSub: '홍길동 고객님의 건강한 삶을 위한',
+  clientName: '고객님',
+  clientSub: '고객님의 건강한 삶을 위한',
   clientSize: 13,
   clientColor: '#113f67',
 
@@ -4476,97 +4476,9 @@ function openLauncherVault() {
 
 function getVaultItemsForLauncher(mode) {
   if (mode === 'cover') {
-    let list = getStoredVault();
-    if (!list || list.length === 0) {
-      list = [
-        {
-          id: 'preset_sig',
-          title: '시그니처 사선형 맞춤 제안서',
-          date: '기본 보관 템플릿',
-          themeStyle: 'signature',
-          mainColor: '#113f67',
-          accentColor: '#f59e0b',
-          headline: '보장분석\n제안서',
-          clientName: '홍길동 고객님',
-          clientSub: '홍길동 고객님의 건강한 삶을 위한',
-          sloganTitle: '정직과 신뢰의 금융 파트너',
-          sloganBody: '고객님의 건강과 자산을 지키는 든든한 평생 파트너.\n좋은 보장으로 고객님 신뢰에 보답하겠습니다.',
-          plannerName: '김위라',
-          plannerRole: '수석 컨설턴트',
-          plannerPhone: '010-1234-5678',
-          plannerOrg: '위라클 파이낸셜',
-          showPhoto: true,
-          photoUrl: getCleanSuitSvgUrl(),
-          photoSize: 100,
-          showLogo: true,
-          showSloganBox: true
-        },
-        {
-          id: 'preset_mag',
-          title: '매거진 화보형 VIP 제안서',
-          date: '기본 보관 템플릿',
-          themeStyle: 'magazine',
-          mainColor: '#0f172a',
-          accentColor: '#38bdf8',
-          headline: 'VIP 금융 & 자산\n리모델링 플랜',
-          clientName: '이영희 고객님',
-          clientSub: '프리미엄 자산케어 리포트',
-          sloganTitle: '전문적 데이터와 투명한 설계',
-          sloganBody: '국내 34개 보험사 비교 분석 및 중복·누락 보장 최적화 리포트.\n고객님의 자산을 든든히 지켜드립니다.',
-          plannerName: '김위라',
-          plannerRole: '지사장',
-          plannerPhone: '010-1234-5678',
-          plannerOrg: '위라클 파이낸셜',
-          showPhoto: true,
-          photoUrl: getCleanSuitSvgUrl(),
-          photoSize: 100,
-          showLogo: true,
-          showSloganBox: true
-        },
-        {
-          id: 'preset_clean',
-          title: '심플 모던형 미니멀 제안서',
-          date: '기본 보관 템플릿',
-          themeStyle: 'clean',
-          mainColor: '#0284c7',
-          accentColor: '#2563eb',
-          headline: '3대 질병\n생애 케어 솔루션',
-          clientName: '박지성 고객님',
-          clientSub: '신뢰의 생애 맞춤 컨설팅',
-          sloganTitle: '평생을 함께하는 든든한 약속',
-          sloganBody: '가장 직관적이고 감각적인 한눈에 보는 보장 포트폴리오 다이어그램입니다.',
-          plannerName: '김위라',
-          plannerRole: '수석 컨설턴트',
-          plannerPhone: '010-1234-5678',
-          plannerOrg: '위라클 파이낸셜',
-          showPhoto: true,
-          photoUrl: getCleanSuitSvgUrl(),
-          photoSize: 100,
-          showLogo: true,
-          showSloganBox: true
-        }
-      ];
-    }
-    return list;
+    return (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
   } else {
-    if (typeof DEFAULT_CARDS !== 'undefined' && DEFAULT_CARDS.length > 0) {
-      return DEFAULT_CARDS;
-    }
-    return [
-      {
-        id: 'card_preset_1',
-        themeName: '위라클 공식 시그니처 블루',
-        name: '김위라',
-        officialTitle: '지사장 / 수석 컨설턴트',
-        company: '위라클 파이낸셜',
-        team: 'VIP 프라이빗센터',
-        phone: '010-1234-5678',
-        email: 'weracle.planner@gmail.com',
-        slogan: '고객님의 든든한 내일을 위해, 오늘부터 빈틈없는 보장을 설계합니다.',
-        bgGradient: 'linear-gradient(145deg, #0284c7 0%, #0369a1 50%, #0f172a 100%)',
-        accentColor: '#38bdf8'
-      }
-    ];
+    return (typeof getCardVault === 'function') ? getCardVault() : [];
   }
 }
 
@@ -4574,6 +4486,17 @@ function renderLauncherVaultGrid() {
   const container = document.getElementById('launcherVaultGrid');
   if (!container) return;
   const list = getVaultItemsForLauncher(launcherMode);
+
+  if (!list || list.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 46px 20px; background: #0f172a; border: 1.5px dashed #334155; border-radius: 14px; color: #94a3b8;">
+        <i class="fa-solid fa-folder-open" style="font-size: 36px; color: #64748b; margin-bottom: 12px; display: block;"></i>
+        <div style="font-size: 15px; font-weight: 750; color: #f8fafc; margin-bottom: 6px;">보관함에 저장된 맞춤 디자인이 없습니다</div>
+        <div style="font-size: 12.5px; color: #94a3b8;">하단 [새 디자인 만들기] 버튼을 눌러 나만의 맞춤 디자인을 시작해 보세요.</div>
+      </div>
+    `;
+    return;
+  }
 
   if (launcherMode === 'cover') {
     container.innerHTML = list.map((item, idx) => `
@@ -4592,7 +4515,7 @@ function renderLauncherVaultGrid() {
             <i class="fa-solid fa-user" style="color:#0284c7; font-size:11px;"></i>
             <span>${item.clientName || '고객님'}</span>
             <span style="color:#475569;">|</span>
-            <span>${item.plannerName || '김위라'}</span>
+            <span>${item.plannerName || '설계사'}</span>
           </div>
         </div>
 

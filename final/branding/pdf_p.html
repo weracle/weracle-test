@@ -3402,23 +3402,14 @@ function refreshCoverLibraryDropdown(showAlert = false) {
     if (cfg && cfg.activeCoverId) {
         activeCoverId = cfg.activeCoverId;
     }
-    if (!activeCoverId) {
-        activeCoverId = 'preset_theme_02';
-    }
+    if (!activeCoverId && library && library.length > 0) { activeCoverId = library[0].id; }
+    if (!activeCoverId) { activeCoverId = 'preset_theme_02'; }
 
     let html = '<option value="">-- 표지 디자인 선택 --</option>';
 
-    // Group 1: 5 VIP Master Themes
-    html += '<optgroup label="✨ 추천 VIP 마스터 테마 (5종)">';
-    PRESET_VIP_COVERS.forEach(p => {
-        const isSel = (p.id === activeCoverId) ? ' selected' : '';
-        html += `<option value="${p.id}"${isSel}>${p.title}</option>`;
-    });
-    html += '</optgroup>';
-
-    // Group 2: User custom saved covers
+    // Group 1: User custom saved covers (우선 노출)
     if (library && library.length > 0) {
-        html += '<optgroup label="📁 내 저장 보관함">';
+        html += '<optgroup label="📁 내 맞춤 보관함 표지">';
         library.forEach((item, idx) => {
             const dateStr = item.updatedAt ? new Date(item.updatedAt).toLocaleDateString('ko-KR') : '';
             const title = item.title || `맞춤 표지 #${idx + 1}`;
@@ -3427,6 +3418,14 @@ function refreshCoverLibraryDropdown(showAlert = false) {
         });
         html += '</optgroup>';
     }
+
+    // Group 2: 5 VIP Master Themes
+    html += '<optgroup label="✨ 추천 VIP 마스터 테마 (5종)">';
+    PRESET_VIP_COVERS.forEach(p => {
+        const isSel = (p.id === activeCoverId) ? ' selected' : '';
+        html += `<option value="${p.id}"${isSel}>${p.title}</option>`;
+    });
+    html += '</optgroup>';
 
     select.innerHTML = html;
     if (activeCoverId) {
@@ -3448,7 +3447,7 @@ function applyActiveCoverToPreview() {
     let targetCoverId = (cfg && cfg.activeCoverId) ? cfg.activeCoverId : null;
 
     if (!targetCoverId) {
-        targetCoverId = (library.length > 0 && library[0].id) ? library[0].id : 'preset_theme_02';
+        targetCoverId = (library && library.length > 0 && library[0].id) ? library[0].id : (PRESET_VIP_COVERS[0] ? PRESET_VIP_COVERS[0].id : 'preset_theme_01');
     }
 
     let item = library.find(x => x.id === targetCoverId) || PRESET_VIP_COVERS.find(x => x.id === targetCoverId);

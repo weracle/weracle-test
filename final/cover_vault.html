@@ -690,6 +690,17 @@
       const grid = document.getElementById('vaultGrid');
       grid.innerHTML = '';
 
+      if (displayList.length === 0) {
+        grid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 14px; margin-top: 6px;">
+            <i class="fa-solid fa-layer-group" style="font-size: 32px; color: #94a3b8; margin-bottom: 10px;"></i>
+            <div style="font-size: 14px; font-weight: 700; color: #475569;">선택하신 카테고리에 등록된 표지가 없습니다.</div>
+            <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">상단 [전체] 탭을 누르거나 디자인 스튜디오에서 표지를 추가해 보세요.</div>
+          </div>
+        `;
+        return;
+      }
+
       displayList.forEach(item => {
         const isActive = (item.id === activeCover.id);
         const card = document.createElement('div');
@@ -821,6 +832,10 @@
 
     function printCover() {
       const activeCover = getActiveCover();
+      if (!activeCover) {
+        showToast('인쇄할 대표 표지가 보관함에 없습니다.', 'error');
+        return;
+      }
       const printWindow = window.open('', '_blank');
       printWindow.document.write(`
         <html>

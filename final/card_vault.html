@@ -763,6 +763,13 @@
       });
 
       document.getElementById('heroTitle').innerText = `${activeCard.name} ${activeCard.officialTitle || ''} 대표 명함`;
+
+      // Live Card URL dynamic binding
+      const currentHost = window.location.origin || 'https://weraclelab.com';
+      const pathPrefix = window.location.pathname ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1) : '/final/';
+      const targetCardUrl = (currentHost.startsWith('http') ? currentHost : 'https://weraclelab.com') + pathPrefix + 'card/card_edit.html?id=' + encodeURIComponent(activeCard.id);
+      const urlBarEl = document.getElementById('liveCardUrl');
+      if (urlBarEl) urlBarEl.innerText = targetCardUrl;
       document.getElementById('heroBio').innerText = activeCard.slogan || '위라클 파이낸셜 공식 인증 디지털 명함입니다.';
 
       // Counts
@@ -780,6 +787,17 @@
       // Grid Render
       const grid = document.getElementById('cardGrid');
       grid.innerHTML = '';
+
+      if (displayList.length === 0) {
+        grid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 14px; margin-top: 6px;">
+            <i class="fa-solid fa-layer-group" style="font-size: 32px; color: #94a3b8; margin-bottom: 10px;"></i>
+            <div style="font-size: 14px; font-weight: 700; color: #475569;">선택하신 카테고리에 등록된 명함이 없습니다.</div>
+            <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">상단 [전체] 탭을 누르거나 디자인 스튜디오에서 명함을 추가해 보세요.</div>
+          </div>
+        `;
+        return;
+      }
 
       displayList.forEach(item => {
         const isActive = (item.id === activeCard.id);
@@ -919,6 +937,12 @@
     }
 
     function openQrModal() {
+      const urlEl = document.getElementById('liveCardUrl');
+      const liveUrl = (urlEl && urlEl.innerText && urlEl.innerText !== '-') ? urlEl.innerText : window.location.href;
+      const qrImg = document.querySelector('#qrModal img');
+      if (qrImg) {
+        qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(liveUrl);
+      }
       document.getElementById('qrModal').style.display = 'flex';
     }
 

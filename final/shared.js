@@ -25,10 +25,12 @@ const DEFAULT_CARDS = [];
 async function getCloudUserId() {
   if (window.currentUser && window.currentUser.id) return window.currentUser.id;
   if (window.currentProfile && window.currentProfile.id) return window.currentProfile.id;
-  if (window.parent && window.parent !== window) {
-    if (window.parent.currentUser && window.parent.currentUser.id) return window.parent.currentUser.id;
-    if (window.parent.currentProfile && window.parent.currentProfile.id) return window.parent.currentProfile.id;
-  }
+  try {
+    if (window.parent && window.parent !== window) {
+      if (window.parent.currentUser && window.parent.currentUser.id) return window.parent.currentUser.id;
+      if (window.parent.currentProfile && window.parent.currentProfile.id) return window.parent.currentProfile.id;
+    }
+  } catch(e) {}
   const client = await getSupabaseClient();
   if (client && client.auth) {
     try {
@@ -41,7 +43,9 @@ async function getCloudUserId() {
 
 async function getSupabaseClient() {
   if (window.sb) return window.sb;
-  if (window.parent && window.parent !== window && window.parent.sb) return window.parent.sb;
+  try {
+    if (window.parent && window.parent !== window && window.parent.sb) return window.parent.sb;
+  } catch(e) {}
   if (typeof initSupabaseConfigOnly === 'function') {
     try { return await initSupabaseConfigOnly(); } catch(e) {}
   }
@@ -181,7 +185,7 @@ function getCoverVault() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
-        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_') && c.plannerName !== '김위라');
+        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_'));
         if (cleaned.length !== parsed.length) {
           localStorage.setItem(STORAGE_KEYS.COVERS, JSON.stringify(cleaned));
           localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(cleaned));
@@ -229,7 +233,7 @@ function getCardVault() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
-        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_') && c.name !== '김위라');
+        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_'));
         if (cleaned.length !== parsed.length) {
           localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(cleaned));
           localStorage.setItem(STORAGE_KEYS.CARDS_LEGACY, JSON.stringify(cleaned));

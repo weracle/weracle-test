@@ -385,7 +385,7 @@ const DEFAULT_COVER_TEMPLATE = {
   sloganColor: '#ffffff',
 
   // 4. 설계사 정보
-  plannerName: '김위라',
+  plannerName: '설계사',
   plannerRole: '수석 컨설턴트',
   plannerPhone: '010-1234-5678',
   plannerOrg: '위라클 파이낸셜',
@@ -480,7 +480,7 @@ const DEFAULT_CARD_TEMPLATE = {
   brandSparkle: '✨',
 
   // 2. 프로필 히어로
-  name: '김위라',
+  name: '설계사',
   officialTitle: '지사장 / 수석 컨설턴트',
   company: '위라클 파이낸셜',
   team: 'VIP 프라이빗센터',
@@ -931,7 +931,11 @@ function deleteCardFromVault(idx) {
     const raw = localStorage.getItem('weracle_card_vault_v2');
     let list = raw ? JSON.parse(raw) : [];
     list.splice(idx, 1);
-    localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+    if (typeof saveCardVaultToCloud === 'function') {
+      saveCardVaultToCloud(list);
+    } else {
+      localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+    }
     showToast('보관함에서 삭제되었습니다.');
     if (currentTool === 'vault') renderToolDrawer();
   } catch (e) {}
@@ -2906,7 +2910,11 @@ function deleteFromVault(idx) {
   const list = getStoredVault();
   list.splice(idx, 1);
   try {
-    localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
+    if (typeof saveCoverVaultToCloud === 'function') {
+      saveCoverVaultToCloud(list);
+    } else {
+      localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
+    }
   } catch(e) {}
   renderToolDrawer();
   showToast('보관함에서 삭제되었습니다.');

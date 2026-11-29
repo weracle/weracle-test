@@ -544,12 +544,12 @@
   <div class="container">
     
     <!-- Hero: Currently Active Digital Card -->
-    <div class="hero-banner">
+    <div class="hero-banner" id="heroCardBanner" style="display: none;">
       <div class="phone-mockup-wrapper">
         <div class="phone-inner" id="heroPhoneInner" style="background: linear-gradient(145deg, #0284c7 0%, #0369a1 50%, #0f172a 100%);">
           <img id="heroAvatar" class="phone-avatar" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80" alt="Avatar">
-          <div class="phone-name" id="heroName">김위라</div>
-          <div class="phone-role" id="heroRole">지사장 / 수석 컨설턴트</div>
+          <div class="phone-name" id="heroName">-</div>
+          <div class="phone-role" id="heroRole">-</div>
           <div class="phone-headline" id="heroHeadline">
             "고객님의 든든한 내일을 위해, 오늘부터 빈틈없는 보장을 설계합니다."
           </div>
@@ -570,7 +570,7 @@
 
       <div class="hero-info">
         <div class="hero-label"><i class="fa-solid fa-circle-dot" style="color:#10b981;"></i> LIVE REPRESENTATIVE CARD</div>
-        <h1 class="hero-title" id="heroTitle">김위라 지사장 대표 명함</h1>
+        <h1 class="hero-title" id="heroTitle">대표 명함</h1>
         <p class="hero-desc" id="heroBio">
           현재 고객에게 전송 및 QR 스캔 시 서비스되고 있는 라이브 모바일 명함입니다. 다른 템플릿을 선택하여 1클릭으로 바로 교체할 수 있습니다.
         </p>
@@ -578,7 +578,7 @@
         <!-- URL Share Bar -->
         <div class="card-url-bar">
           <i class="fa-solid fa-link" style="color:#38bdf8;"></i>
-          <span class="card-url-text" id="liveCardUrl">https://weraclelab.com/card/kimwira</span>
+          <span class="card-url-text" id="liveCardUrl">-</span>
           <button class="btn-copy-url" onclick="copyCardUrl()"><i class="fa-solid fa-copy"></i> 링크 복사</button>
         </div>
 
@@ -718,7 +718,7 @@
       const activeId = getActiveCard();
       const activeCard = cards.find(c => c.id === activeId) || cards[0] || null;
 
-      const heroEl = document.getElementById('heroPhoneCard');
+      const heroEl = document.getElementById('heroCardBanner');
       const emptyHeroEl = document.getElementById('emptyHeroPlaceholder');
 
       if (!activeCard) {
@@ -741,7 +741,7 @@
         }
         return;
       }
-      if (heroEl) heroEl.style.display = 'block';
+      if (heroEl) heroEl.style.display = 'grid';
 
       // Hero Active
       const inner = document.getElementById('heroPhoneInner');
@@ -836,7 +836,8 @@
 
     function openEditModalForActive() {
       const active = getActiveCard();
-      openEditModal(active.id);
+      if (!active) return;
+      openEditModal(active.id || active);
     }
 
     function openEditModal(id) {

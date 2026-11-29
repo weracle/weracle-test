@@ -179,7 +179,15 @@ function getCoverVault() {
     const raw = localStorage.getItem(STORAGE_KEYS.COVERS) || localStorage.getItem(STORAGE_KEYS.COVERS_STUDIO);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed.map(normalizeCoverData);
+      if (Array.isArray(parsed)) {
+        // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
+        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_') && c.plannerName !== '김위라');
+        if (cleaned.length !== parsed.length) {
+          localStorage.setItem(STORAGE_KEYS.COVERS, JSON.stringify(cleaned));
+          localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(cleaned));
+        }
+        return cleaned.map(normalizeCoverData);
+      }
     }
   } catch (e) {}
   return [];
@@ -220,7 +228,13 @@ function getCardVault() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.map(normalizeCardData);
+        // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
+        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_') && c.name !== '김위라');
+        if (cleaned.length !== parsed.length) {
+          localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(cleaned));
+          localStorage.setItem(STORAGE_KEYS.CARDS_LEGACY, JSON.stringify(cleaned));
+        }
+        return cleaned.map(normalizeCardData);
       }
     }
   } catch (e) {}

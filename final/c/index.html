@@ -6,23 +6,18 @@
   <title>위라클 모바일 디지털 명함</title>
   <script>
     (function() {
-      // 1. URL Path에서 slug 추출 (/c/mycard 형태)
-      const pathParts = window.location.pathname.split('/').filter(Boolean);
-      let slug = '';
-      const cIdx = pathParts.indexOf('c');
-      if (cIdx !== -1 && pathParts.length > cIdx + 1) {
-        slug = pathParts[cIdx + 1];
-      }
-      // 2. Query 파라미터에서 추출 (?u=mycard)
-      if (!slug) {
-        const params = new URLSearchParams(window.location.search);
-        slug = params.get('u') || params.get('slug') || '';
-      }
-      // 3. Hash에서 추출 (#mycard)
+      const params = new URLSearchParams(window.location.search);
+      let slug = params.get('u') || params.get('slug') || '';
       if (!slug && window.location.hash) {
         slug = window.location.hash.replace('#', '').replace('/', '');
       }
-
+      if (!slug) {
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        const cIdx = pathParts.indexOf('c');
+        if (cIdx !== -1 && pathParts.length > cIdx + 1) {
+          slug = decodeURIComponent(pathParts[cIdx + 1]);
+        }
+      }
       const target = '../card/card.html' + (slug ? '?u=' + encodeURIComponent(slug) : '');
       window.location.replace(target);
     })();

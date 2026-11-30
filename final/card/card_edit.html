@@ -641,6 +641,27 @@
             selectVaultCard(activeItem.id);
         }
 
+        
+        async function syncActiveCardToCloudProfile(cardPayload, slug) {
+            try {
+                const client = (typeof getSupabaseClient === 'function') ? await getSupabaseClient() : (window.sb || null);
+                const uid = (typeof getCloudUserId === 'function') ? await getCloudUserId() : null;
+                if (client && uid) {
+                    const upObj = {
+                        card_data: cardPayload,
+                        updated_at: new Date().toISOString()
+                    };
+                    if (slug && !slug.includes('%')) {
+                        upObj.card_slug = slug;
+                    }
+                    await client.from('profiles').update(upObj).eq('id', uid);
+                    console.log("[Sync] profiles.card_data successfully synced to Supabase!");
+                }
+            } catch(e) {
+                console.warn("[Sync] Cloud sync warning:", e);
+            }
+        }
+    
         function selectVaultCard(cardId) {
             if (currentSelectedCardId === cardId) {
                 clearSelectedCard();
@@ -672,55 +693,66 @@
                 }
             });
 
-            // 2. 상단 고유 URL 생성 및 갱신
+            // 2. 안전한 고유 영문/ID 단축 슬러그(slug) 추출
             const raw = card.state || card;
-            const slug = card.card_slug || raw.card_slug || raw.slug || (card.name ? encodeURIComponent(card.name) : 'mycard');
+            let userProfile = null;
+            try {
+                const cp = localStorage.getItem('cached_profile');
+                if (cp) userProfile = JSON.parse(cp);
+            } catch(e) {}
+            if (!userProfile && window.currentProfile) userProfile = window.currentProfile;
+            if (!userProfile && window.parent && window.parent.currentProfile) userProfile = window.parent.currentProfile;
+
+            let slug = card.card_slug || raw.card_slug || (userProfile && userProfile.card_slug);
+            if (!slug && userProfile && userProfile.id) {
+                slug = userProfile.id;
+            }
+            if (!slug && userProfile && userProfile.email) {
+                slug = userProfile.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            }
+            if (!slug && userProfile && userProfile.nickname) {
+                slug = userProfile.nickname.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            }
+            if (!slug) {
+                slug = 'my';
+            }
+
+            // 한글 인코딩 깨짐 및 404를 원천 방지하는 안전한 명함 직접 접속 주소
             const origin = window.location.origin;
-            const fullUrl = `${origin}/c/${slug}`;
+            const fullUrl = `${origin}/card/card.html?u=${encodeURIComponent(slug)}`;
             window.__currentCardUrl = fullUrl;
 
             const urlDisplay = document.getElementById('card-full-url-display');
             if (urlDisplay) urlDisplay.innerText = fullUrl;
 
             const openBtn = document.getElementById('btn-open-preview');
-            if (openBtn) openBtn.href = `card.html?preview=1&u=${encodeURIComponent(slug)}`;
+            if (openBtn) {
+                openBtn.href = `card.html?u=${encodeURIComponent(slug)}`;
+                openBtn.setAttribute('target', '_blank');
+            }
 
-            // 3. 카드 데이터 페이로드 생성 (보관함 선택값 100% 반영)
-            const payload = {
+            // 3. 편집실(Studio) 전체 디자인 상태 객체 100% 보존 페이로드 생성
+            const payload = Object.assign({}, raw, {
                 id: card.id,
-                name: card.name || raw.name || '설계사',
-                job_title: card.officialTitle || card.job || raw.officialTitle || raw.job || '수석 컨설턴트',
-                company: card.company || card.comp || raw.company || raw.comp || '위라클 파이낸셜',
-                agency: card.company || card.comp || raw.company || raw.comp || '위라클 파이낸셜',
-                phone: card.phone || raw.phone || '',
-                mobile: card.phone || raw.phone || '',
-                email: card.email || raw.email || '',
-                slogan: card.slogan || raw.slogan || raw.quote || '',
-                avatar_url: card.avatar || card.avatarUrl || raw.avatar || raw.avatarUrl || raw.photoSrc || '',
-                logo_url: card.logoUrl || raw.logoUrl || '',
-                card_slug: slug,
-                card_design_id: card.cardDesignId || raw.cardDesignId || raw.designId || 'design_1',
-                stickers: card.stickers || raw.stickers || [],
-                tags: card.tags || raw.tags || [],
-                bgGradient: card.bgGradient || raw.bgGradient || '',
-                mainColor: card.mainColor || raw.mainColor || '#0284c7',
-                accentColor: card.accentColor || raw.accentColor || '#38bdf8',
-                isLight: card.isLight !== undefined ? card.isLight : (raw.isLight !== undefined ? raw.isLight : false),
-                photo_pos_x: card.photoPosX !== undefined ? card.photoPosX : (raw.photoPosX !== undefined ? raw.photoPosX : 50),
-                photo_pos_y: card.photoPosY !== undefined ? card.photoPosY : (raw.photoPosY !== undefined ? raw.photoPosY : 20),
-                photo_zoom: card.photoZoom !== undefined ? card.photoZoom : (raw.photoZoom !== undefined ? raw.photoZoom : 100),
-                logo_x: card.logoPosX !== undefined ? card.logoPosX : (raw.logoPosX !== undefined ? raw.logoPosX : 50),
-                logo_y: card.logoPosY !== undefined ? card.logoPosY : (raw.logoPosY !== undefined ? raw.logoPosY : 50),
-                logo_size: card.logoSize !== undefined ? card.logoSize : (raw.logoSize !== undefined ? raw.logoSize : 100)
-            };
+                cardDesignId: raw.cardDesignId || card.designId || 'card_01',
+                name: raw.name || card.name || '설계사',
+                officialTitle: raw.officialTitle || card.title || '수석 컨설턴트',
+                bgColor: raw.bgColor || '#f6f5ef',
+                elementColor: raw.elementColor || '#ffffff',
+                accentColor: raw.accentColor || '#f97316',
+                card_slug: slug
+            });
 
-            // 4. 로컬스토리지 weracle_preview_card_data에 저장 (이전 임시 데이터 제거하여 덮어쓰기 방지)
+            // 4. 로컬스토리지 weracle_preview_card_data에 저장
             try {
                 localStorage.removeItem('weracle_temp_card_data');
                 localStorage.setItem('weracle_preview_card_data', JSON.stringify(payload));
             } catch(e) {}
 
-            // 5. 우측 스마트폰 iframe으로 메시지 전송 (보관함 선택값 100% 실시간 렌더링)
+            // 5. 클라우드 수파베이스 profiles.card_data 자동 동기화 (외부 방문자도 100% 동일하게 열람)
+            syncActiveCardToCloudProfile(payload, slug);
+
+            // 6. 우측 스마트폰 iframe으로 메시지 전송 (편집실 디자인 100% 실시간 렌더링)
             const iframe = document.getElementById('phone-preview-iframe');
             if (iframe && iframe.contentWindow) {
                 iframe.contentWindow.postMessage({

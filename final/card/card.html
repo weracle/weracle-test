@@ -12,6 +12,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Black+Han+Sans&family=Gaegu:wght@700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
     <script src="../branding/weracle_brand_badge.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
 
@@ -1904,6 +1905,307 @@ function generatePersonalBrandLogoSvg(card) {
     }
     return '';
 }
+
+        
+        // =================================================================
+        // STUDIO CARD ENGINE (모든 편집실 디자인 100% 실물 렌더링 엔진)
+        // =================================================================
+        function isDarkColor(color) {
+            if (!color) return false;
+            let hex = color.replace('#', '');
+            if (hex.length === 3) hex = hex.split('').map(x => x + x).join('');
+            const r = parseInt(hex.substring(0, 2), 16) || 0;
+            const g = parseInt(hex.substring(2, 4), 16) || 0;
+            const b = parseInt(hex.substring(4, 6), 16) || 0;
+            const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+            return yiq < 128;
+        }
+
+        function getCleanSuitSvgUrl() {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500"><rect width="100%" height="100%" fill="#1e293b"/><circle cx="200" cy="160" r="70" fill="#94a3b8"/><path d="M100 450 C100 300 300 300 300 450 Z" fill="#334155"/><polygon points="200,260 170,360 200,380 230,360" fill="#cbd5e1"/><polygon points="190,260 200,280 210,260 200,240" fill="#0284c7"/></svg>';
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+
+        function getCardLogoHtml(c, fallbackTop = null, fallbackRight = null) {
+            if (!c.showLogo && !c.logo_url && !c.logoUrl) return '';
+            const logoSrc = c.logoUrl || c.logo_url || '';
+            if (!logoSrc) return '';
+            const top = (c.logoPosY !== undefined && c.logoPosY !== null) ? c.logoPosY : ((c.logo_y !== undefined && c.logo_y !== null) ? c.logo_y : (fallbackTop ?? 8));
+            const leftOrRight = (c.logoPosX !== undefined && c.logoPosX !== null) 
+                ? `left:${c.logoPosX}%; transform:translate(-50%, -50%);` 
+                : ((c.logo_x !== undefined && c.logo_x !== null) ? `left:${c.logo_x}%; transform:translate(-50%, -50%);` : `right:${fallbackRight ?? 14}px;`);
+            const size = c.logoSize || c.logo_size || 42;
+            return `
+                <div id="cardLogoOverlay" style="position:absolute; top:${top}%; ${leftOrRight} z-index:15; pointer-events:none;">
+                    <img src="${logoSrc}" style="height:${size}px; max-width:180px; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.3)); display:block;" />
+                </div>
+            `;
+        }
+
+        function getCardStickersHtml(c) {
+            const list = c.stickers || [];
+            if (!Array.isArray(list) || !list.length) return '';
+            return list.map((st, i) => {
+                if (typeof st === 'string') {
+                    return `<div class="card-sticker-item" style="position:absolute; right:${12 + i * 36}px; top:18px; z-index:14; font-size:20px;">${st}</div>`;
+                }
+                const x = st.x ?? 80;
+                const y = st.y ?? (18 + i * 14);
+                const bg = st.bg || 'rgba(15,23,42,0.7)';
+                const col = st.color || '#ffffff';
+                const border = st.border || 'rgba(255,255,255,0.3)';
+                return `
+                    <div class="card-sticker-item" style="position:absolute; left:${x}%; top:${y}%; transform:translate(-50%, -50%); z-index:14; padding:4px 10px; border-radius:20px; background:${bg}; color:${col}; border:1px solid ${border}; font-size:11px; font-weight:800; box-shadow:0 3px 10px rgba(0,0,0,0.25); white-space:nowrap; pointer-events:none;">
+                        ${st.text || ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderStudioCard(container, cardState) {
+            if (!container) return;
+            const c = Object.assign({}, cardState);
+            
+            // 데이터 정규화
+            c.cardDesignId = c.cardDesignId || c.card_design_id || c.designId || 'card_01';
+            c.bgColor = c.bgColor || c.bg_color || '#f6f5ef';
+            c.elementColor = c.elementColor || c.element_color || '#ffffff';
+            c.accentColor = c.accentColor || c.accent_color || '#f97316';
+            c.name = c.name || '설계사';
+            c.officialTitle = c.officialTitle || c.job_title || c.title || '수석 컨설턴트';
+            c.company = c.company || '위라클 파이낸셜';
+            c.team = c.team || '';
+            c.avatarUrl = c.avatarUrl || c.avatar_url || c.avatar || '';
+            c.photoPosX = (c.photoPosX !== undefined) ? c.photoPosX : ((c.photo_pos_x !== undefined) ? c.photo_pos_x : 50);
+            c.photoPosY = (c.photoPosY !== undefined) ? c.photoPosY : ((c.photo_pos_y !== undefined) ? c.photo_pos_y : 15);
+            c.photoZoom = (c.photoZoom !== undefined) ? c.photoZoom : ((c.photo_zoom !== undefined) ? c.photo_zoom : 100);
+            c.slogan = c.slogan || '';
+            c.tags = Array.isArray(c.tags) ? c.tags : (c.tags ? [c.tags] : []);
+            c.phone = c.phone || '';
+            c.sms = c.sms || c.phone || '';
+            c.instagram = c.instagram || '#';
+            c.kakao = c.kakao || c.kakao_talk || '#';
+            c.website = c.website || '#';
+            c.websiteLabel = c.websiteLabel || c.website_label || '위라클';
+            c.hoursText = c.hoursText || c.work_hours || '상담 가능 시간: 09:00 ~ 24:00 (연중무휴)';
+            c.noticeDetail = c.noticeDetail || '부재중일 경우 문자나 오픈카카오톡을 남겨주시면 신속히 보장 피드백을 전달해 드립니다.';
+            c.consultBtnText = c.consultBtnText || '보험 상담 예약하기';
+
+            const dark = isDarkColor(c.bgColor);
+            const textTitleColor = dark ? '#ffffff' : '#0f172a';
+            const textSubColor = dark ? 'rgba(255,255,255,0.75)' : '#475569';
+            const cardBg = c.elementColor || '#ffffff';
+            const cardDark = isDarkColor(cardBg);
+            const cardTextColor = cardDark ? '#ffffff' : '#0f172a';
+            const cardSubTextColor = cardDark ? 'rgba(255,255,255,0.7)' : '#64748b';
+
+            // Top Brand Bar
+            const topNavBarHtml = `
+                <div style="display:flex; justify-content:center; align-items:center; padding:24px 18px 8px; background:${c.bgColor}; z-index:10; position:relative;">
+                    <div style="display:flex; align-items:center; gap:6px; font-size:17px; font-weight:800; color:${textTitleColor}; letter-spacing:-0.5px;">
+                        <span style="color:${c.accentColor}; font-size:16px;">${c.brandSparkle || '✨'}</span>
+                        <span style="font-size:13px; font-weight:600; color:${textSubColor};">${c.brandSub || '내 삶의 든든한'}</span>
+                        <strong style="color:${c.accentColor}; font-weight:900; font-size:17px;">${c.brandTitle || '디지털 명함'}</strong>
+                    </div>
+                </div>
+            `;
+
+            // Quick Actions 6 Buttons
+            const quickActionsHtml = `
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin:10px 14px;">
+                    <a href="tel:${c.phone}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:8px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                        <div style="width:26px; height:26px; border-radius:50%; background:${c.accentColor}; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
+                            <i class="fa-solid fa-phone"></i>
+                        </div>
+                        <span style="font-size:11.5px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">전화</span>
+                    </a>
+                    <a href="sms:${c.sms}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:8px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                        <div style="width:26px; height:26px; border-radius:50%; background:#10b981; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
+                            <i class="fa-solid fa-message"></i>
+                        </div>
+                        <span style="font-size:11.5px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">문자</span>
+                    </a>
+                    <a href="${c.instagram}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:8px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                        <div style="width:26px; height:26px; border-radius:50%; background:linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
+                            <i class="fa-brands fa-instagram"></i>
+                        </div>
+                        <span style="font-size:11.5px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">인스타</span>
+                    </a>
+                    <a href="${c.kakao}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:8px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                        <div style="width:26px; height:26px; border-radius:50%; background:#facc15; color:#3b2000; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
+                            <i class="fa-solid fa-comment"></i>
+                        </div>
+                        <span style="font-size:11.5px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">오픈카톡</span>
+                    </a>
+                    <div onclick="window.print ? window.print() : alert('모바일 기기에서 이미지명함을 다운로드하실 수 있습니다.');" style="cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:8px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                        <div style="width:26px; height:26px; border-radius:50%; background:#64748b; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
+                            <i class="fa-solid fa-download"></i>
+                        </div>
+                        <span style="font-size:11.5px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">이미지명함</span>
+                    </div>
+                    <a href="${c.website}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:8px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                        <div style="width:26px; height:26px; border-radius:50%; background:${c.accentColor}; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
+                            <i class="fa-solid fa-globe"></i>
+                        </div>
+                        <span style="font-size:11.5px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.websiteLabel || '위라클'}</span>
+                    </a>
+                </div>
+            `;
+
+            // Notice & Footer
+            const noticeAndFooterHtml = `
+                <div style="margin:8px 14px 12px; padding:10px 12px; border-radius:12px; background:${dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'}; border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="font-size:14px;">💡</span>
+                        <div style="flex:1; display:flex; flex-direction:column; gap:2px;">
+                            <span style="font-size:11.5px; font-weight:800; color:${textTitleColor};">${c.hoursText}</span>
+                            <span style="font-size:10.5px; color:${textSubColor};">${c.noticeDetail}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin:0 14px 24px;">
+                    <a href="${c.kakao}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:12px; border-radius:14px; background:${c.accentColor}; color:#ffffff; font-size:14px; font-weight:850; text-decoration:none; box-shadow:0 4px 14px ${c.accentColor}40;">
+                        <i class="fa-solid fa-calendar-check" style="font-size:14px;"></i> ${c.consultBtnText}
+                    </a>
+                </div>
+            `;
+
+            let designContent = '';
+            const heroH = c.avatarHeight || 540;
+
+            // Template 01: 클래식 리틀리
+            if (c.cardDesignId === 'card_01') {
+                designContent = `
+                    <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08);">
+                        <img id="cardAvatarImg" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX}% ${c.photoPosY}%; display:block;" onerror="this.src=getCleanSuitSvgUrl()" />
+                        <div style="position:absolute; top:0; inset-inline:0; padding:24px 18px 8px; z-index:10; display:flex; justify-content:center; align-items:center; pointer-events:none;">
+                            <div style="display:inline-flex; align-items:center; gap:6px; padding:5px 14px; border-radius:20px; background:rgba(15,23,42,0.45); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.2); box-shadow:0 4px 14px rgba(0,0,0,0.25);">
+                                <span style="color:#ffd166; font-size:13.5px;">${c.brandSparkle || '✨'}</span>
+                                <span style="font-size:11.5px; font-weight:600; color:rgba(255,255,255,0.92);">${c.brandSub || '내 삶의 든든한'}</span>
+                                <strong style="color:#ffffff; font-weight:900; font-size:14.5px; letter-spacing:-0.3px;">${c.brandTitle || '디지털 명함'}</strong>
+                            </div>
+                        </div>
+                        <div style="position:absolute; inset:0; background:linear-gradient(to top, rgba(0,0,0,0.35) 0%, transparent 35%); pointer-events:none;"></div>
+                        ${getCardLogoHtml(c, 24, 14)}
+                        ${getCardStickersHtml(c)}
+                    </div>
+
+                    <div style="margin:-26px 14px 0; position:relative; z-index:2; padding:16px 18px; border-radius:20px; background:${cardBg}; box-shadow:0 8px 24px rgba(0,0,0,0.06); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.04)'};">
+                        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;">
+                            ${(c.tags || []).map(t => `<span style="font-size:10.5px; font-weight:750; padding:2px 8px; border-radius:10px; background:${c.accentColor}15; color:${c.accentColor};">#${t}</span>`).join('')}
+                        </div>
+                        <h2 style="font-size:22px; font-weight:900; color:${cardTextColor}; letter-spacing:-0.5px; margin-bottom:3px; display:flex; align-items:baseline; gap:8px;">
+                            <span>${c.name}</span>
+                            <span style="font-size:13px; font-weight:600; color:${cardSubTextColor};">${c.officialTitle}</span>
+                        </h2>
+                        <p style="font-size:11.5px; color:${cardSubTextColor}; margin-bottom:10px;">${c.company} ${c.team ? '| ' + c.team : ''}</p>
+                        ${c.slogan ? `
+                            <div style="padding:10px 14px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.05)' : '#f8fafc'}; border-left:3px solid ${c.accentColor};">
+                                <p style="font-size:11.5px; line-height:1.5; color:${cardTextColor}; font-weight:500; margin:0;">"${c.slogan}"</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${quickActionsHtml}
+                    ${noticeAndFooterHtml}
+                `;
+            }
+            // Template 02: 모던 포트레이트
+            else if (c.cardDesignId === 'card_02') {
+                designContent = `
+                    ${topNavBarHtml}
+                    <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; margin:0 0 14px; position:relative; height:${heroH}px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:#e2e8f0;">
+                        <img id="cardAvatarImg" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX}% ${c.photoPosY}%; display:block;" onerror="this.src=getCleanSuitSvgUrl()" />
+                        ${getCardLogoHtml(c, 12, 14)}
+                        ${getCardStickersHtml(c)}
+                    </div>
+
+                    <div style="margin:0 14px; padding:16px 18px; border-radius:20px; background:${cardBg}; box-shadow:0 6px 20px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)'}; text-align:center;">
+                        <h2 style="font-size:23px; font-weight:900; color:${cardTextColor}; letter-spacing:-0.5px; margin-bottom:3px;">${c.name}</h2>
+                        <div style="font-size:13px; font-weight:750; color:${c.accentColor}; margin-bottom:3px;">${c.officialTitle}</div>
+                        <div style="font-size:11.5px; color:${cardSubTextColor};">${c.company} ${c.team ? '| ' + c.team : ''}</div>
+                        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin:10px 0 8px;">
+                            ${(c.tags || []).map(t => `<span style="font-size:10px; font-weight:750; padding:2px 8px; border-radius:10px; background:${c.accentColor}18; color:${c.accentColor};">#${t}</span>`).join('')}
+                        </div>
+                        ${c.slogan ? `
+                            <div style="margin:8px 0 2px; padding:10px 14px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.05)' : '#f8fafc'}; font-size:11.5px; line-height:1.5; color:${cardTextColor};">
+                                "${c.slogan}"
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${quickActionsHtml}
+                    ${noticeAndFooterHtml}
+                `;
+            }
+            // Template 03: 다크 럭셔리 VIP (이상수님 저장 스타일!)
+            else if (c.cardDesignId === 'card_03' || dark) {
+                designContent = `
+                    ${topNavBarHtml}
+                    <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 12px; position:relative; height:${heroH}px; border-radius:26px; overflow:hidden; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); background:#1e293b;">
+                        <img id="cardAvatarImg" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX}% ${c.photoPosY}%; display:block;" onerror="this.src=getCleanSuitSvgUrl()" />
+                        ${getCardLogoHtml(c, 12, 12)}
+                        ${getCardStickersHtml(c)}
+                        <div style="position:absolute; bottom:0; inset-inline:0; padding:18px 16px; background:linear-gradient(to top, rgba(15,23,42,0.96) 0%, rgba(15,23,42,0.65) 75%, transparent 100%); backdrop-filter:blur(5px); pointer-events:none;">
+                            <div style="display:inline-block; font-size:9.5px; font-weight:800; color:${c.accentColor}; padding:2px 6px; border-radius:4px; background:${c.accentColor}22; border:1px solid ${c.accentColor}55; margin-bottom:4px;">VIP PRIVATE CONSULTANT</div>
+                            <div style="font-size:23px; font-weight:900; color:#ffffff; letter-spacing:-0.5px;">${c.name} <span style="font-size:13px; font-weight:600; color:${c.accentColor};">${c.officialTitle}</span></div>
+                            <div style="font-size:11.5px; color:rgba(255,255,255,0.75);">${c.company} ${c.team ? '| ' + c.team : ''}</div>
+                        </div>
+                    </div>
+
+                    <div style="margin:0 14px; padding:14px 16px; border-radius:18px; background:rgba(30,41,59,0.75); border:1px solid rgba(255,255,255,0.12); box-shadow:0 10px 30px rgba(0,0,0,0.4); backdrop-filter:blur(10px);">
+                        ${c.slogan ? `
+                            <div style="font-size:11.5px; line-height:1.5; color:#f1f5f9; margin-bottom:10px;">
+                                "${c.slogan}"
+                            </div>
+                        ` : ''}
+                        <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                            ${(c.tags || []).map(t => `<span style="font-size:10px; font-weight:700; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.1); color:#e2e8f0;">#${t}</span>`).join('')}
+                        </div>
+                    </div>
+                    ${quickActionsHtml}
+                    ${noticeAndFooterHtml}
+                `;
+            }
+            // Template 04 / 05 / 06 & Fallback
+            else {
+                designContent = `
+                    ${topNavBarHtml}
+                    <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 12px; position:relative; height:${heroH}px; border-radius:24px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0;">
+                        <img id="cardAvatarImg" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX}% ${c.photoPosY}%; display:block;" onerror="this.src=getCleanSuitSvgUrl()" />
+                        ${getCardLogoHtml(c, 12, 12)}
+                        ${getCardStickersHtml(c)}
+                    </div>
+
+                    <div style="margin:0 14px; padding:16px 18px; border-radius:18px; background:${cardBg}; box-shadow:0 6px 20px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)'};">
+                        <h2 style="font-size:21px; font-weight:900; color:${cardTextColor};
+">${c.name} <span style="font-size:12.5px; font-weight:600; color:${c.accentColor};">${c.officialTitle}</span></h2>
+                        <div style="font-size:11.5px; color:${cardSubTextColor}; margin-top:3px;">${c.company} ${c.team ? '| ' + c.team : ''}</div>
+                        ${c.slogan ? `
+                            <div style="margin-top:10px; padding:10px 14px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.05)' : '#f8fafc'}; font-size:11.5px; line-height:1.5; color:${cardTextColor};">
+                                <i class="fa-solid fa-quote-left" style="color:${c.accentColor}; font-size:11px; margin-right:5px;"></i>${c.slogan}
+                            </div>
+                        ` : ''}
+                        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:8px;">
+                            ${(c.tags || []).map(t => `<span style="font-size:10px; font-weight:700; padding:2px 7px; border-radius:6px; background:${c.accentColor}15; color:${c.accentColor};">#${t}</span>`).join('')}
+                        </div>
+                    </div>
+                    ${quickActionsHtml}
+                    ${noticeAndFooterHtml}
+                `;
+            }
+
+            container.style.backgroundColor = c.bgColor;
+            container.style.borderRadius = '32px';
+            container.style.overflow = 'hidden';
+            container.innerHTML = `
+                <div id="studio-card-rendered-content" style="background:${c.bgColor}; min-height:100%; display:flex; flex-direction:column; position:relative; overflow-x:hidden;">
+                    ${designContent}
+                </div>
+            `;
+            if (c.name) {
+                document.title = `${c.name} ${c.officialTitle || ''} | 디지털 명함`;
+            }
+        }
 
         function showEmptyCardState() {
             const captureArea = document.getElementById('card-capture-area');

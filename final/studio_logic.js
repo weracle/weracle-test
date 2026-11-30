@@ -1901,8 +1901,8 @@ function renderToolDrawer() {
               <button type="button" class="btn-vault-load" onclick="loadDesignFromVault(${idx})">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i> 불러오기
               </button>
-              <button type="button" class="btn-vault-del" onclick="deleteFromVault(${idx})" title="삭제">
-                <i class="fa-solid fa-trash"></i>
+              <button type="button" class="btn-vault-del" onclick="deleteFromVault(${idx})" title="보관함에서 삭제">
+                <i class="fa-solid fa-trash-can"></i> 삭제
               </button>
             </div>
           </div>
@@ -2993,13 +2993,34 @@ function loadDesignFromVault(idx) {
 
 function deleteFromVault(idx) {
   if (!confirm('해당 표지를 보관함에서 삭제하시겠습니까?')) return;
-  const list = getStoredVault();
+  const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
+  if (idx < 0 || idx >= list.length) return;
+  const targetItem = list[idx];
+  const targetId = targetItem ? targetItem.id : null;
   list.splice(idx, 1);
   try {
-    if (typeof saveCoverVaultToCloud === 'function') {
-      saveCoverVaultToCloud(list);
+    if (typeof saveCoverVault === 'function') {
+      saveCoverVault(list, true);
     } else {
       localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
+      localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(list));
+      if (typeof saveCoverVaultToCloud === 'function') {
+        saveCoverVaultToCloud(list);
+      }
+    }
+    if (targetId) {
+      try {
+        const raw1 = localStorage.getItem('weracle_simple_cover_vault');
+        if (raw1) {
+          const l1 = JSON.parse(raw1).filter(c => c && c.id !== targetId);
+          localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(l1));
+        }
+        const raw2 = localStorage.getItem('weracle_a4_cover_library_v2');
+        if (raw2) {
+          const l2 = JSON.parse(raw2).filter(c => c && c.id !== targetId);
+          localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(l2));
+        }
+      } catch(e) {}
     }
   } catch(e) {}
   renderToolDrawer();

@@ -1189,8 +1189,8 @@ function renderToolNav() {
       <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="인물 사진">
         <i class="fa-solid fa-camera"></i><span>사진</span>
       </button>
-      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1px dashed #0284c7; background: #f0f9ff;">
-        <i class="fa-solid fa-scissors" style="color: #0284c7;"></i><span style="font-weight: 800; color: #0284c7;">누끼</span>
+      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1.5px solid #0284c7; background: #f0f9ff;">
+        <i class="fa-solid fa-scissors" style="color: #0284c7; font-size: 16px;"></i><span style="font-weight: 800; color: #0284c7; font-size: 9.5px; letter-spacing: -0.5px; margin-top: 2px;">누끼편집실</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='logo'?'active':''}" onclick="setStudioTool('logo')" title="상단 로고">
         <i class="fa-solid fa-stamp"></i><span>로고</span>
@@ -1219,8 +1219,8 @@ function renderToolNav() {
       <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="프로필 사진 (액자틀 & 이동)">
         <i class="fa-solid fa-camera"></i><span>사진</span>
       </button>
-      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1px dashed #0284c7; background: #f0f9ff;">
-        <i class="fa-solid fa-scissors" style="color: #0284c7;"></i><span style="font-weight: 800; color: #0284c7;">누끼</span>
+      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1.5px solid #0284c7; background: #f0f9ff;">
+        <i class="fa-solid fa-scissors" style="color: #0284c7; font-size: 16px;"></i><span style="font-weight: 800; color: #0284c7; font-size: 9.5px; letter-spacing: -0.5px; margin-top: 2px;">누끼편집실</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='emoticon'?'active':''}" onclick="setStudioTool('emoticon')" title="이모티콘 & 스티커 요소">
         <i class="fa-solid fa-icons"></i><span>이모티콘</span>

@@ -1267,8 +1267,8 @@ function openCutoutStudioModal() {
     modal = div;
   }
   const iframe = document.getElementById('cutoutStudioIframe');
-  if (iframe && (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('profile_studio.html'))) {
-    iframe.src = 'profile_studio.html?from=studio';
+  if (iframe && (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('cutout/'))) {
+    iframe.src = 'cutout/profile_studio.html?from=studio';
   }
   modal.style.display = 'flex';
 }

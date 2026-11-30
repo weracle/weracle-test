@@ -6,257 +6,7 @@
   <title>위라클 AI 누끼 스튜디오 | Weracle</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
-  <script src="samples_data.js">
-    // ==========================================
-    // 누끼 결과 세부 수정 (지우개, 복원, 테두리 다듬기, Undo)
-    // ==========================================
-    let refineMode = 'eraser'; // 'eraser' | 'restore'
-    let brushSize = 25;
-    let isDrawing = false;
-    let lastRefineX = 0, lastRefineY = 0;
-    let historyStack = [];
-    const MAX_HISTORY = 12;
-    let originalOffscreenCanvas = null;
-
-    function initRefineTools() {
-      const tb = document.getElementById('refineToolbar');
-      if (tb) tb.style.display = 'flex';
-
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
-
-      // 원본 이미지를 오프스크린 캔버스에 동일한 해상도로 캐싱 (복원 브러시용)
-      originalOffscreenCanvas = document.createElement('canvas');
-      originalOffscreenCanvas.width = canvas.width;
-      originalOffscreenCanvas.height = canvas.height;
-      const oCtx = originalOffscreenCanvas.getContext('2d');
-      oCtx.save();
-      if (isFlipped) {
-        oCtx.translate(originalOffscreenCanvas.width, 0);
-        oCtx.scale(-1, 1);
-      }
-      const b = document.getElementById('brightness') ? document.getElementById('brightness').value : 100;
-      const c = document.getElementById('contrast') ? document.getElementById('contrast').value : 100;
-      oCtx.filter = 'brightness(' + b + '%) contrast(' + c + '%)';
-      oCtx.drawImage(imgOriginal, 0, 0, originalOffscreenCanvas.width, originalOffscreenCanvas.height);
-      oCtx.restore();
-
-      // 히스토리 초기화
-      historyStack = [];
-      saveHistory();
-      setRefineMode('eraser');
-      updateBrushSize(25);
-      setupCanvasDrawEvents();
-    }
-
-    function saveHistory() {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
-      const ctx = canvas.getContext('2d');
-      if (historyStack.length >= MAX_HISTORY) {
-        historyStack.shift();
-      }
-      historyStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
-      updateUndoButton();
-    }
-
-    function undoRefine() {
-      if (historyStack.length <= 1) return;
-      historyStack.pop(); // 현재 상태 제거
-      const prev = historyStack[historyStack.length - 1];
-      const canvas = document.getElementById('canvasResult');
-      const ctx = canvas.getContext('2d');
-      ctx.putImageData(prev, 0, 0);
-      updateUndoButton();
-    }
-
-    function updateUndoButton() {
-      const btn = document.getElementById('btnUndo');
-      if (btn) btn.disabled = (historyStack.length <= 1);
-    }
-
-    function setRefineMode(mode) {
-      refineMode = mode;
-      const btnE = document.getElementById('btnToolEraser');
-      const btnR = document.getElementById('btnToolRestore');
-      if (btnE) btnE.classList.toggle('active', mode === 'eraser');
-      if (btnR) btnR.classList.toggle('active', mode === 'restore');
-      const cursor = document.getElementById('brushCursor');
-      if (cursor) {
-        cursor.style.borderColor = (mode === 'eraser') ? 'rgba(239, 68, 68, 0.9)' : 'rgba(16, 185, 129, 0.9)';
-      }
-    }
-
-    function updateBrushSize(val) {
-      brushSize = parseInt(val, 10);
-      const valEl = document.getElementById('brushSizeVal');
-      if (valEl) valEl.innerText = brushSize + 'px';
-      updateCursorSize();
-    }
-
-    function updateCursorSize() {
-      const cursor = document.getElementById('brushCursor');
-      const canvas = document.getElementById('canvasResult');
-      if (!cursor || !canvas || !canvas.width) return;
-      const rect = canvas.getBoundingClientRect();
-      const scale = rect.width / canvas.width;
-      const displaySize = Math.max(6, brushSize * scale);
-      cursor.style.width = displaySize + 'px';
-      cursor.style.height = displaySize + 'px';
-    }
-
-    function trimEdges(pixels = 1) {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
-      saveHistory();
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width, h = canvas.height;
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const data = imgData.data;
-      const alpha = new Uint8Array(w * h);
-      for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
-
-      for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          const idx = y * w + x;
-          if (alpha[idx] > 0) {
-            if (alpha[idx - 1] === 0 || alpha[idx + 1] === 0 || alpha[idx - w] === 0 || alpha[idx + w] === 0) {
-              data[idx * 4 + 3] = 0;
-            }
-          }
-        }
-      }
-      ctx.putImageData(imgData, 0, 0);
-
-      const btn = document.getElementById('btnTrimEdge');
-      if (btn) {
-        const origText = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> 1px 다듬기 완료!';
-        btn.style.borderColor = '#10b981';
-        btn.style.color = '#059669';
-        setTimeout(() => {
-          btn.innerHTML = origText;
-          btn.style.borderColor = '';
-          btn.style.color = '';
-        }, 1200);
-      }
-    }
-
-    function drawCircleAt(x, y) {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      ctx.save();
-      if (refineMode === 'eraser') {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.beginPath();
-        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (refineMode === 'restore' && originalOffscreenCanvas) {
-        ctx.beginPath();
-        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(originalOffscreenCanvas, 0, 0, canvas.width, canvas.height);
-      }
-      ctx.restore();
-    }
-
-    function drawInterpolated(x1, y1, x2, y2) {
-      const dist = Math.hypot(x2 - x1, y2 - y1);
-      const step = Math.max(1, brushSize / 4);
-      const steps = Math.ceil(dist / step);
-      for (let i = 0; i <= steps; i++) {
-        const t = steps === 0 ? 0 : i / steps;
-        drawCircleAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
-      }
-    }
-
-    function getCanvasCoords(e) {
-      const canvas = document.getElementById('canvasResult');
-      const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return {
-        x: (clientX - rect.left) * scaleX,
-        y: (clientY - rect.top) * scaleY
-      };
-    }
-
-    let drawEventsBound = false;
-    function setupCanvasDrawEvents() {
-      if (drawEventsBound) return;
-      drawEventsBound = true;
-
-      const viewport = document.getElementById('viewportRight');
-      const canvas = document.getElementById('canvasResult');
-      const cursor = document.getElementById('brushCursor');
-      if (!viewport || !canvas) return;
-
-      // 마우스 커서 원형 인디케이터
-      viewport.addEventListener('mousemove', (e) => {
-        if (!cursor) return;
-        const tb = document.getElementById('refineToolbar');
-        if (!tb || tb.style.display === 'none') {
-          cursor.style.display = 'none';
-          return;
-        }
-        const rect = viewport.getBoundingClientRect();
-        cursor.style.display = 'block';
-        cursor.style.left = (e.clientX - rect.left) + 'px';
-        cursor.style.top = (e.clientY - rect.top) + 'px';
-        updateCursorSize();
-      });
-
-      viewport.addEventListener('mouseleave', () => {
-        if (cursor) cursor.style.display = 'none';
-        if (isDrawing) {
-          isDrawing = false;
-          saveHistory();
-        }
-      });
-
-      const onStart = (e) => {
-        const tb = document.getElementById('refineToolbar');
-        if (!tb || tb.style.display === 'none') return;
-        if (e.target !== canvas && e.target !== viewport && e.target !== cursor) return;
-        isDrawing = true;
-        const coords = getCanvasCoords(e);
-        lastRefineX = coords.x;
-        lastRefineY = coords.y;
-        drawCircleAt(coords.x, coords.y);
-      };
-
-      const onMove = (e) => {
-        if (!isDrawing) return;
-        e.preventDefault();
-        const coords = getCanvasCoords(e);
-        drawInterpolated(lastRefineX, lastRefineY, coords.x, coords.y);
-        lastRefineX = coords.x;
-        lastRefineY = coords.y;
-      };
-
-      const onEnd = () => {
-        if (isDrawing) {
-          isDrawing = false;
-          saveHistory();
-        }
-      };
-
-      // Mouse
-      viewport.addEventListener('mousedown', onStart);
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onEnd);
-
-      // Touch
-      viewport.addEventListener('touchstart', onStart, { passive: false });
-      window.addEventListener('touchmove', onMove, { passive: false });
-      window.addEventListener('touchend', onEnd);
-    }
-
-  </script>
+  <script src="samples_data.js"></script>
   <style>
     :root {
       --bg: #f8fafc;
@@ -1180,6 +930,258 @@
         alert('🎉 누끼 이미지가 저장되었습니다!\n디자인 편집 스튜디오에서 바로 불러와 적용하실 수 있습니다.');
       }
     }
+  
+
+    // ==========================================
+    // 누끼 결과 세부 수정 (지우개, 복원, 테두리 다듬기, Undo)
+    // ==========================================
+    let refineMode = 'eraser'; // 'eraser' | 'restore'
+    let brushSize = 25;
+    let isDrawing = false;
+    let lastRefineX = 0, lastRefineY = 0;
+    let historyStack = [];
+    const MAX_HISTORY = 12;
+    let originalOffscreenCanvas = null;
+
+    function initRefineTools() {
+      console.log(">> initRefineTools 실행!");
+      const tb = document.getElementById('refineToolbar');
+      if (tb) tb.style.display = 'flex';
+
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+
+      // 원본 이미지를 오프스크린 캔버스에 동일한 해상도로 캐싱 (복원 브러시용)
+      originalOffscreenCanvas = document.createElement('canvas');
+      originalOffscreenCanvas.width = canvas.width;
+      originalOffscreenCanvas.height = canvas.height;
+      const oCtx = originalOffscreenCanvas.getContext('2d');
+      oCtx.save();
+      if (isFlipped) {
+        oCtx.translate(originalOffscreenCanvas.width, 0);
+        oCtx.scale(-1, 1);
+      }
+      const b = (document.getElementById('sliderB') ? document.getElementById('sliderB').value : 100) / 100;
+      const c = (document.getElementById('sliderC') ? document.getElementById('sliderC').value : 100) / 100;
+      oCtx.filter = 'brightness(' + b + ') contrast(' + c + ')';
+      oCtx.drawImage(imgOriginal, 0, 0, originalOffscreenCanvas.width, originalOffscreenCanvas.height);
+      oCtx.restore();
+
+      // 히스토리 초기화
+      historyStack = [];
+      saveHistory();
+      setRefineMode('eraser');
+      updateBrushSize(25);
+      setupCanvasDrawEvents();
+    }
+
+    function saveHistory() {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+      const ctx = canvas.getContext('2d');
+      if (historyStack.length >= MAX_HISTORY) {
+        historyStack.shift();
+      }
+      historyStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      updateUndoButton();
+    }
+
+    function undoRefine() {
+      if (historyStack.length <= 1) return;
+      historyStack.pop(); // 현재 상태 제거
+      const prev = historyStack[historyStack.length - 1];
+      const canvas = document.getElementById('canvasResult');
+      const ctx = canvas.getContext('2d');
+      ctx.putImageData(prev, 0, 0);
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btnUndo');
+      if (btn) btn.disabled = (historyStack.length <= 1);
+    }
+
+    function setRefineMode(mode) {
+      refineMode = mode;
+      const btnE = document.getElementById('btnToolEraser');
+      const btnR = document.getElementById('btnToolRestore');
+      if (btnE) btnE.classList.toggle('active', mode === 'eraser');
+      if (btnR) btnR.classList.toggle('active', mode === 'restore');
+      const cursor = document.getElementById('brushCursor');
+      if (cursor) {
+        cursor.style.borderColor = (mode === 'eraser') ? 'rgba(239, 68, 68, 0.9)' : 'rgba(16, 185, 129, 0.9)';
+      }
+    }
+
+    function updateBrushSize(val) {
+      brushSize = parseInt(val, 10);
+      const valEl = document.getElementById('brushSizeVal');
+      if (valEl) valEl.innerText = brushSize + 'px';
+      updateCursorSize();
+    }
+
+    function updateCursorSize() {
+      const cursor = document.getElementById('brushCursor');
+      const canvas = document.getElementById('canvasResult');
+      if (!cursor || !canvas || !canvas.width) return;
+      const rect = canvas.getBoundingClientRect();
+      const scale = rect.width / canvas.width;
+      const displaySize = Math.max(6, brushSize * scale);
+      cursor.style.width = displaySize + 'px';
+      cursor.style.height = displaySize + 'px';
+    }
+
+    function trimEdges(pixels = 1) {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+      saveHistory();
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const alpha = new Uint8Array(w * h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
+
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = y * w + x;
+          if (alpha[idx] > 0) {
+            if (alpha[idx - 1] === 0 || alpha[idx + 1] === 0 || alpha[idx - w] === 0 || alpha[idx + w] === 0) {
+              data[idx * 4 + 3] = 0;
+            }
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      const btn = document.getElementById('btnTrimEdge');
+      if (btn) {
+        const origText = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> 1px 다듬기 완료!';
+        btn.style.borderColor = '#10b981';
+        btn.style.color = '#059669';
+        setTimeout(() => {
+          btn.innerHTML = origText;
+          btn.style.borderColor = '';
+          btn.style.color = '';
+        }, 1200);
+      }
+    }
+
+    function drawCircleAt(x, y) {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      if (refineMode === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (refineMode === 'restore' && originalOffscreenCanvas) {
+        ctx.beginPath();
+        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(originalOffscreenCanvas, 0, 0, canvas.width, canvas.height);
+      }
+      ctx.restore();
+    }
+
+    function drawInterpolated(x1, y1, x2, y2) {
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      const step = Math.max(1, brushSize / 4);
+      const steps = Math.ceil(dist / step);
+      for (let i = 0; i <= steps; i++) {
+        const t = steps === 0 ? 0 : i / steps;
+        drawCircleAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+      }
+    }
+
+    function getCanvasCoords(e) {
+      const canvas = document.getElementById('canvasResult');
+      const rect = canvas.getBoundingClientRect();
+      const clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+      const clientY = (e.touches && e.touches.length > 0) ? e.touches[0].clientY : e.clientY;
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (clientX - rect.left) * scaleX,
+        y: (clientY - rect.top) * scaleY
+      };
+    }
+
+    let drawEventsBound = false;
+    function setupCanvasDrawEvents() {
+      if (drawEventsBound) return;
+      drawEventsBound = true;
+
+      const viewport = document.getElementById('viewportRight');
+      const canvas = document.getElementById('canvasResult');
+      const cursor = document.getElementById('brushCursor');
+      if (!viewport || !canvas) return;
+
+      // 마우스 커서 원형 인디케이터
+      viewport.addEventListener('mousemove', (e) => {
+        if (!cursor) return;
+        const tb = document.getElementById('refineToolbar');
+        if (!tb || tb.style.display === 'none') {
+          cursor.style.display = 'none';
+          return;
+        }
+        const rect = viewport.getBoundingClientRect();
+        cursor.style.display = 'block';
+        cursor.style.left = (e.clientX - rect.left) + 'px';
+        cursor.style.top = (e.clientY - rect.top) + 'px';
+        updateCursorSize();
+      });
+
+      viewport.addEventListener('mouseleave', () => {
+        if (cursor) cursor.style.display = 'none';
+        if (isDrawing) {
+          isDrawing = false;
+          saveHistory();
+        }
+      });
+
+      const onStart = (e) => {
+        const tb = document.getElementById('refineToolbar');
+        if (!tb || tb.style.display === 'none') return;
+        if (e.target !== canvas && e.target !== viewport && e.target !== cursor) return;
+        isDrawing = true;
+        const coords = getCanvasCoords(e);
+        lastRefineX = coords.x;
+        lastRefineY = coords.y;
+        drawCircleAt(coords.x, coords.y);
+      };
+
+      const onMove = (e) => {
+        if (!isDrawing) return;
+        if (e.cancelable) e.preventDefault();
+        const coords = getCanvasCoords(e);
+        drawInterpolated(lastRefineX, lastRefineY, coords.x, coords.y);
+        lastRefineX = coords.x;
+        lastRefineY = coords.y;
+      };
+
+      const onEnd = () => {
+        if (isDrawing) {
+          isDrawing = false;
+          saveHistory();
+        }
+      };
+
+      // Mouse
+      viewport.addEventListener('mousedown', onStart);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onEnd);
+
+      // Touch
+      viewport.addEventListener('touchstart', onStart, { passive: false });
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('touchend', onEnd);
+    }
+
   </script>
 </body>
 </html>

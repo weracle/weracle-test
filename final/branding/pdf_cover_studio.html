@@ -1208,7 +1208,7 @@
   }
   .header-logo-box img {
     height: var(--logo-height, 58px) !important;
-    max-height: 180px !important;
+    max-height: 280px !important; max-width: 480px !important;
     width: auto !important;
     max-width: 380px !important;
     object-fit: contain !important;
@@ -1319,7 +1319,7 @@
   }
   .header-logo-box img {
     height: var(--logo-height, 58px) !important;
-    max-height: 160px !important;
+    max-height: 280px !important; max-width: 480px !important;
     object-fit: contain !important;
     transition: height 0.12s ease;
   }
@@ -3348,9 +3348,9 @@
       <div class="element-floating-dock" id="logoQuickToolbar" data-html2canvas-ignore="true" style="top: -44px; left: 0; min-width: 320px;">
         <div class="dock-group">
           <span class="dock-label"><i class="fa-solid fa-stamp" style="color:#38bdf8;"></i> 로고 크기</span>
-          <button type="button" class="dock-btn" onclick="adjustLogoSize(-5, event)">◀ 작게</button>
+          <button type="button" class="dock-btn" onclick="adjustLogoSize(-10, event)">◀ 작게</button>
           <span class="dock-val" id="tbLogoSizeVal">58px</span>
-          <button type="button" class="dock-btn" onclick="adjustLogoSize(5, event)">크게 ▶</button>
+          <button type="button" class="dock-btn" onclick="adjustLogoSize(10, event)">크게 ▶</button>
         </div>
 
         <div class="dock-divider"></div>
@@ -5493,7 +5493,7 @@
 
     function adjustLogoSize(delta, e) {
       if (e) e.stopPropagation();
-      let newSize = Math.max(30, Math.min(150, currentLogoSize + delta));
+      let newSize = Math.max(20, Math.min(260, currentLogoSize + delta));
       updateLogoSize(newSize);
       const tbVal = document.getElementById('tbLogoSizeVal');
       if (tbVal) tbVal.textContent = newSize + 'px';
@@ -5533,7 +5533,7 @@
     }
 
     function updateLogoSize(size) {
-      currentLogoSize = Math.round(Math.max(25, Math.min(180, parseInt(size, 10) || 58)));
+      currentLogoSize = Math.round(Math.max(20, Math.min(260, parseInt(size, 10) || 58)));
       const valEl = document.getElementById('logoSizeVal');
       if (valEl) valEl.textContent = currentLogoSize + 'px';
       const tbVal = document.getElementById('tbLogoSizeVal');
@@ -5544,7 +5544,7 @@
       document.documentElement.style.setProperty('--logo-height', currentLogoSize + 'px');
       canvasPage.querySelectorAll('img[data-slot="logo"], #sheetLogoImg, .header-logo-box img').forEach(img => {
         img.style.setProperty('height', currentLogoSize + 'px', 'important');
-        img.style.setProperty('max-height', '200px', 'important');
+        img.style.setProperty('max-height', '280px', 'important'); img.style.setProperty('max-width', '480px', 'important');
         img.style.setProperty('width', 'auto', 'important');
       });
     }

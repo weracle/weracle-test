@@ -3572,6 +3572,7 @@ window.addEventListener('message', function(e) {
     }
     if (e.data && e.data.type === 'setLogo' && e.data.data) {
         initMyPageLogo();
+    initReportLogoScaleUI();
     }
     if (e.data && e.data.type === 'WERACLE_COVER_SAVED') {
         const targetCoverId = e.data.coverId;
@@ -4335,6 +4336,48 @@ function applyQuickVaultCover(coverId) {
             frame.contentWindow.postMessage({ type: 'APPLY_LIBRARY_COVER', coverId: coverId }, '*');
         }
     }
+}
+
+
+function setReportLogoScale(scale, btn) {
+    localStorage.setItem('weracle_report_logo_scale', scale);
+    const lbl = document.getElementById('lblReportLogoScale');
+    if (lbl) lbl.innerText = Math.round(scale * 100) + '%';
+    document.querySelectorAll('.btn-report-logo-scale').forEach(b => {
+        b.style.background = '#f8fafc';
+        b.style.color = '#475569';
+        b.style.borderColor = '#cbd5e1';
+        b.style.fontWeight = '750';
+    });
+    if (btn) {
+        btn.style.background = '#0284c7';
+        btn.style.color = '#ffffff';
+        btn.style.borderColor = '#0284c7';
+        btn.style.fontWeight = '800';
+    }
+}
+
+// 초기 로고 스케일 버튼 동기화
+function initReportLogoScaleUI() {
+    const saved = parseFloat(localStorage.getItem('weracle_report_logo_scale')) || 1.3;
+    const lbl = document.getElementById('lblReportLogoScale');
+    if (lbl) lbl.innerText = Math.round(saved * 100) + '%';
+    const btns = document.querySelectorAll('.btn-report-logo-scale');
+    btns.forEach(b => {
+        const text = b.innerText;
+        const matches = text.includes(Math.round(saved * 100) + '%');
+        if (matches) {
+            b.style.background = '#0284c7';
+            b.style.color = '#ffffff';
+            b.style.borderColor = '#0284c7';
+            b.style.fontWeight = '800';
+        } else {
+            b.style.background = '#f8fafc';
+            b.style.color = '#475569';
+            b.style.borderColor = '#cbd5e1';
+            b.style.fontWeight = '750';
+        }
+    });
 }
 
 // 스튜디오에서 표지 디자인 편집 바로가기

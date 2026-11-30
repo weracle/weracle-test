@@ -1745,11 +1745,17 @@ function renderToolDrawer() {
               </label>
             </div>
             <div class="tool-group">
-              <label class="tool-label">
-                <span>로고 크기</span>
-                <span class="value-badge" id="lblLogoSize">${s.logoSize}px</span>
-              </label>
-              <input type="range" class="tool-range" min="28" max="70" value="${s.logoSize}" oninput="updateRange('logoSize', this.value, 'lblLogoSize', 'px')">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label class="tool-label" style="margin:0;">로고 크기</label>
+                <span class="value-badge" id="lblLogoSize" style="font-size:12px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:6px;">${s.logoSize}px</span>
+              </div>
+              <input type="range" class="tool-range" min="20" max="250" step="2" value="${s.logoSize}" oninput="updateRange('logoSize', this.value, 'lblLogoSize', 'px')" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+              <div style="display:flex; gap:4px; margin-top:8px; justify-content:space-between;">
+                <button type="button" class="btn-sm" style="flex:1; padding:4px 0; font-size:10.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:5px; cursor:pointer;" onclick="updateRange('logoSize', 55, 'lblLogoSize', 'px'); const inp=document.querySelector('input[oninput*=\'logoSize\']'); if(inp) inp.value=55;">보통(55)</button>
+                <button type="button" class="btn-sm" style="flex:1; padding:4px 0; font-size:10.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:5px; cursor:pointer;" onclick="updateRange('logoSize', 95, 'lblLogoSize', 'px'); const inp=document.querySelector('input[oninput*=\'logoSize\']'); if(inp) inp.value=95;">크게(95)</button>
+                <button type="button" class="btn-sm" style="flex:1; padding:4px 0; font-size:10.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:5px; cursor:pointer;" onclick="updateRange('logoSize', 150, 'lblLogoSize', 'px'); const inp=document.querySelector('input[oninput*=\'logoSize\']'); if(inp) inp.value=150;">대형(150)</button>
+                <button type="button" class="btn-sm" style="flex:1; padding:4px 0; font-size:10.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:5px; cursor:pointer;" onclick="updateRange('logoSize', 210, 'lblLogoSize', 'px'); const inp=document.querySelector('input[oninput*=\'logoSize\']'); if(inp) inp.value=210;">특대(210)</button>
+              </div>
             </div>
             <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
               ${hasMyPageLogo ? `
@@ -2369,7 +2375,7 @@ function stepCanvasElementSize(delta) {
     const inp = document.querySelector('input[oninput*="photoSize"]');
     if (inp) inp.value = coverState.photoSize;
   } else if (selectedElementId === 'logo') {
-    coverState.logoSize = Math.max(20, Math.min(80, coverState.logoSize + delta * 3));
+    coverState.logoSize = Math.max(20, Math.min(260, coverState.logoSize + delta * 3));
     const lbl = document.getElementById('lblLogoSize');
     if (lbl) lbl.innerText = coverState.logoSize + 'px';
     const inp = document.querySelector('input[oninput*="logoSize"]');
@@ -2619,7 +2625,7 @@ function renderCoverCanvas() {
     if (logoSrc) {
       logoInnerHtml = `
         <div style="display:inline-flex; align-items:center; padding:4px;">
-          <img src="${logoSrc}" style="height:${s.logoSize || 42}px; max-width:180px; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.12));" />
+          <img src="${logoSrc}" style="height:${s.logoSize || 42}px; max-width:480px; width:auto; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.12));" />
         </div>
       `;
     } else {
@@ -3638,7 +3644,7 @@ function renderCardToolDrawer() {
               <span>로고 크기</span>
               <span id="lblCardLogoSize" style="color:#d97706; font-weight:800;">${ls}px</span>
             </div>
-            <input type="range" id="rangeCardLogoSize" min="20" max="70" value="${ls}" oninput="updateCardLogoSize(this.value)" style="width:100%; accent-color:#d97706; cursor:pointer;">
+            <input type="range" id="rangeCardLogoSize" min="20" max="160" step="2" value="${ls}" oninput="updateCardLogoSize(this.value)" style="width:100%; accent-color:#d97706; cursor:pointer;">
           </div>
 
           <!-- 로고 직접 업로드 -->

@@ -1489,6 +1489,11 @@
                                     </div>
 
                                     <div class="studio-field-item">
+                                        <label for="input-card-slug">나만의 모바일 명함 주소 (영문 슬러그)</label>
+                                        <input type="text" id="input-card-slug" value="${this.escapeHtml(profile.card_slug || '')}" placeholder="예: sangsoo, leesangsoo" />
+                                    </div>
+
+                                    <div class="studio-field-item">
                                         <label for="input-company">소속 회사 / 지점 <span style="color:#ef4444;">*</span></label>
                                         <input type="text" id="input-company" value="${this.escapeHtml(profile.company || '')}" placeholder="예: 한화생명 금융서비스 강남지점" required />
                                     </div>
@@ -1687,6 +1692,7 @@
             }
             const name = (this.container.querySelector('#input-name')?.value || '').trim();
             const nickname = (this.container.querySelector('#input-nickname')?.value || '').trim();
+            const card_slug = (this.container.querySelector('#input-card-slug')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
             const company = (this.container.querySelector('#input-company')?.value || '').trim();
             const position = (this.container.querySelector('#input-position')?.value || '').trim();
             const phone = (this.container.querySelector('#input-phone')?.value || '').trim();
@@ -1709,6 +1715,7 @@
                 phone: phone,
                 slogan: slogan
             };
+            if (card_slug) { payload.card_slug = card_slug; }
 
             try {
                 const activeSb = (window.parent && window.parent.sb) || sb || window.sb;

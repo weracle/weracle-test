@@ -338,11 +338,16 @@
             </div>
             
             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                <div style="flex: 1; min-width: 260px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <i class="fa-solid fa-globe" style="color: #38bdf8; font-size: 14px;"></i>
-                    <span id="card-full-url-display" style="font-size: 13.5px; font-weight: 750; color: #38bdf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all;">
-                        https://weracle.kr/c/mycard
-                    </span>
+                <div style="flex: 1; min-width: 260px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; overflow: hidden; flex: 1;">
+                        <i class="fa-solid fa-globe" style="color: #38bdf8; font-size: 14px; flex-shrink: 0;"></i>
+                        <span id="card-full-url-display" style="font-size: 13.5px; font-weight: 750; color: #38bdf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all;">
+                            https://weracle.kr/c/mycard
+                        </span>
+                    </div>
+                    <button type="button" onclick="editCardSlugModal()" style="background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; padding: 5px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 4px; flex-shrink: 0; transition: all 0.15s ease;" title="나만의 맞춤 주소(영문 슬러그)로 변경합니다">
+                        <i class="fa-solid fa-pen"></i> <span>주소 변경</span>
+                    </button>
                 </div>
                 <button type="button" id="btn-copy-card-link-main" onclick="copyCardLink()" style="background: #0284c7; color: #ffffff; border: none; padding: 11px 20px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35); transition: all 0.15s ease;">
                     <i class="fa-regular fa-clone"></i> <span>링크 복사</span>
@@ -660,6 +665,74 @@
             } catch(e) {
                 console.warn("[Sync] Cloud sync warning:", e);
             }
+        }
+    
+        
+        let __currentCardSlug = '';
+        async function editCardSlugModal() {
+            let currentSlug = window.__currentCardSlug || 'mycard';
+            const newSlug = prompt('고객에게 전달할 나만의 맞춤 명함 주소(영문/숫자)를 입력해주세요:\n\n예: sangsoo, leesangsoo, vip_planner', currentSlug);
+            if (newSlug === null) return;
+            const clean = newSlug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            if (!clean) {
+                alert('영문 알파벳, 숫자, 하이픈(-), 밑줄(_)만 사용하여 주소를 입력해주세요.');
+                return;
+            }
+
+            window.__currentCardSlug = clean;
+
+            // 1. 프로필 로컬 캐시 업데이트
+            try {
+                let cp = null;
+                const stored = localStorage.getItem('cached_profile');
+                if (stored) cp = JSON.parse(stored);
+                if (cp) {
+                    cp.card_slug = clean;
+                    localStorage.setItem('cached_profile', JSON.stringify(cp));
+                }
+            } catch(e) {}
+
+            // 2. 현재 선택된 보관함 카드의 card_slug 갱신
+            if (currentSelectedCardId) {
+                let list = (typeof getCardVault === 'function') ? getCardVault() : [];
+                const item = list.find(c => c && c.id === currentSelectedCardId);
+                if (item) {
+                    item.card_slug = clean;
+                    if (item.state) item.state.card_slug = clean;
+                    if (typeof saveCardVault === 'function') saveCardVault(list, true);
+                }
+            }
+
+            // 3. Supabase DB profiles.card_slug 클라우드 즉시 동기화
+            try {
+                const client = (typeof getSupabaseClient === 'function') ? await getSupabaseClient() : (window.sb || null);
+                const uid = (typeof getCloudUserId === 'function') ? await getCloudUserId() : null;
+                if (client && uid) {
+                    await client.from('profiles').update({
+                        card_slug: clean,
+                        updated_at: new Date().toISOString()
+                    }).eq('id', uid);
+                    console.log("[Slug] Successfully saved card_slug to Supabase:", clean);
+                }
+            } catch(e) {
+                console.warn("[Slug] Save slug warning:", e);
+            }
+
+            // 4. 상단 주소 표시 및 새 창 열기 링크 즉시 갱신
+            const origin = window.location.origin;
+            const fullUrl = `${origin}/card/card.html?u=${encodeURIComponent(clean)}`;
+            window.__currentCardUrl = fullUrl;
+            window.__currentCardSlug = clean;
+
+            const urlDisplay = document.getElementById('card-full-url-display');
+            if (urlDisplay) urlDisplay.innerText = fullUrl;
+
+            const openBtn = document.getElementById('btn-open-preview');
+            if (openBtn) {
+                openBtn.href = `card.html?u=${encodeURIComponent(clean)}`;
+            }
+
+            showToast(`명함 주소가 '${clean}'(으)로 안전하게 설정되었습니다!`);
         }
     
         function selectVaultCard(cardId) {

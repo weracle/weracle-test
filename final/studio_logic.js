@@ -930,17 +930,23 @@ function loadCardFromVault(idx) {
 function deleteCardFromVault(idx) {
   if (!confirm('이 디지털명함을 보관함에서 삭제하시겠습니까?')) return;
   try {
-    const raw = localStorage.getItem('weracle_card_vault_v2');
-    let list = raw ? JSON.parse(raw) : [];
+    const list = (typeof getCardVault === 'function') ? getCardVault() : [];
+    if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
-    if (typeof saveCardVaultToCloud === 'function') {
-      saveCardVaultToCloud(list);
+    if (typeof saveCardVault === 'function') {
+      saveCardVault(list, true);
     } else {
       localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+      localStorage.setItem('weracle_digital_cards', JSON.stringify(list));
+      if (typeof saveCardVaultToCloud === 'function') {
+        saveCardVaultToCloud(list);
+      }
     }
-    showToast('보관함에서 삭제되었습니다.');
+    showToast('선택한 명함이 보관함에서 삭제되었습니다.');
     if (currentTool === 'vault') renderToolDrawer();
-  } catch (e) {}
+  } catch (e) {
+    console.error('Delete card error:', e);
+  }
 }
 
 
@@ -2994,9 +3000,7 @@ function loadDesignFromVault(idx) {
 function deleteFromVault(idx) {
   if (!confirm('해당 표지를 보관함에서 삭제하시겠습니까?')) return;
   const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
-  if (idx < 0 || idx >= list.length) return;
-  const targetItem = list[idx];
-  const targetId = targetItem ? targetItem.id : null;
+  if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
   list.splice(idx, 1);
   try {
     if (typeof saveCoverVault === 'function') {
@@ -3008,23 +3012,11 @@ function deleteFromVault(idx) {
         saveCoverVaultToCloud(list);
       }
     }
-    if (targetId) {
-      try {
-        const raw1 = localStorage.getItem('weracle_simple_cover_vault');
-        if (raw1) {
-          const l1 = JSON.parse(raw1).filter(c => c && c.id !== targetId);
-          localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(l1));
-        }
-        const raw2 = localStorage.getItem('weracle_a4_cover_library_v2');
-        if (raw2) {
-          const l2 = JSON.parse(raw2).filter(c => c && c.id !== targetId);
-          localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(l2));
-        }
-      } catch(e) {}
-    }
-  } catch(e) {}
-  renderToolDrawer();
-  showToast('보관함에서 삭제되었습니다.');
+  } catch(e) {
+    console.error('Delete cover error:', e);
+  }
+  if (currentTool === 'vault') renderToolDrawer();
+  showToast('선택한 표지가 보관함에서 삭제되었습니다.');
 }
 
 // -------------------------------------------------------------------------
@@ -4696,11 +4688,9 @@ function loadLauncherVaultItem(idx) {
 
 function deleteLauncherVaultItem(idx) {
   if (launcherMode === 'cover') {
-    if (!confirm('이 표지 디자인을 보관함에서 영구 삭제하시겠습니까?')) return;
-    const list = getVaultItemsForLauncher('cover');
-    if (idx < 0 || idx >= list.length) return;
-    const targetItem = list[idx];
-    const targetId = targetItem ? targetItem.id : null;
+    if (!confirm('이 표지 디자인을 보관함에서 삭제하시겠습니까?')) return;
+    const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
+    if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
     try {
       if (typeof saveCoverVault === 'function') {
@@ -4712,26 +4702,31 @@ function deleteLauncherVaultItem(idx) {
           saveCoverVaultToCloud(list);
         }
       }
-      if (targetId) {
-        try {
-          const raw1 = localStorage.getItem('weracle_simple_cover_vault');
-          if (raw1) {
-            const l1 = JSON.parse(raw1).filter(c => c && c.id !== targetId);
-            localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(l1));
-          }
-          const raw2 = localStorage.getItem('weracle_a4_cover_library_v2');
-          if (raw2) {
-            const l2 = JSON.parse(raw2).filter(c => c && c.id !== targetId);
-            localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(l2));
-          }
-        } catch(e) {}
-      }
-    } catch(e) {}
+    } catch(e) {
+      console.error('Delete cover error:', e);
+    }
     renderLauncherVaultGrid();
-    showToast('보관함에서 표지가 삭제되었습니다.');
+    showToast('선택한 표지가 보관함에서 삭제되었습니다.');
   } else {
-    deleteCardFromVault(idx);
+    if (!confirm('이 디지털명함을 보관함에서 삭제하시겠습니까?')) return;
+    const list = (typeof getCardVault === 'function') ? getCardVault() : [];
+    if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
+    list.splice(idx, 1);
+    try {
+      if (typeof saveCardVault === 'function') {
+        saveCardVault(list, true);
+      } else {
+        localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+        localStorage.setItem('weracle_digital_cards', JSON.stringify(list));
+        if (typeof saveCardVaultToCloud === 'function') {
+          saveCardVaultToCloud(list);
+        }
+      }
+    } catch(e) {
+      console.error('Delete card error:', e);
+    }
     renderLauncherVaultGrid();
+    showToast('선택한 명함이 보관함에서 삭제되었습니다.');
   }
 }
 

@@ -83,7 +83,7 @@ async function syncCardVaultFromCloud() {
 }
 
 async function saveCardVaultToCloud(items) {
-  saveCardVault(items); // 로컬 즉시 저장
+  saveCardVault(items, false); // 로컬 즉시 저장 (재귀 호출 방지)
   const client = await getSupabaseClient();
   const uid = await getCloudUserId();
   if (client && uid) {
@@ -125,7 +125,7 @@ async function syncCoverVaultFromCloud() {
 }
 
 async function saveCoverVaultToCloud(items) {
-  saveCoverVault(items); // 로컬 즉시 저장
+  saveCoverVault(items, false); // 로컬 즉시 저장 (재귀 호출 방지)
   const client = await getSupabaseClient();
   const uid = await getCloudUserId();
   if (client && uid) {
@@ -150,12 +150,13 @@ function initVaultStorage() {
   // 가짜 샘플 자동 주입 코드 완전 배제
 }
 
-function normalizeCoverData(item) {
+function normalizeCoverData(item, idx) {
   if (!item) return null;
   const rawState = item.state || item;
+  const uniqueId = item.id || ('cover_' + Date.now() + '_' + (idx !== undefined ? idx : '') + '_' + Math.random().toString(36).substring(2, 7));
   return {
     ...item,
-    id: item.id || ('cover_' + Date.now()),
+    id: uniqueId,
     title: item.title || rawState.title || rawState.headline || '보장분석 보고서',
     subtitle: item.subtitle || rawState.subtitle || rawState.subHeadline || '',
     badgeText: item.badgeText || rawState.badgeText || rawState.badge || 'CONFIDENTIAL REPORT',
@@ -186,11 +187,16 @@ function getCoverVault() {
       if (Array.isArray(parsed)) {
         // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
         const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_'));
-        if (cleaned.length !== parsed.length) {
-          localStorage.setItem(STORAGE_KEYS.COVERS, JSON.stringify(cleaned));
-          localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(cleaned));
+        let needsResave = (cleaned.length !== parsed.length);
+        const normalized = cleaned.map((c, i) => {
+          if (!c || !c.id) needsResave = true;
+          return normalizeCoverData(c, i);
+        });
+        if (needsResave) {
+          localStorage.setItem(STORAGE_KEYS.COVERS, JSON.stringify(normalized));
+          localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(normalized));
         }
-        return cleaned.map(normalizeCoverData);
+        return normalized;
       }
     }
   } catch (e) {}
@@ -234,26 +240,32 @@ function getCardVault() {
       if (Array.isArray(parsed)) {
         // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
         const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_'));
-        if (cleaned.length !== parsed.length) {
-          localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(cleaned));
-          localStorage.setItem(STORAGE_KEYS.CARDS_LEGACY, JSON.stringify(cleaned));
+        let needsResave = (cleaned.length !== parsed.length);
+        const normalized = cleaned.map((c, i) => {
+          if (!c || !c.id) needsResave = true;
+          return normalizeCardData(c, i);
+        });
+        if (needsResave) {
+          localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(normalized));
+          localStorage.setItem(STORAGE_KEYS.CARDS_LEGACY, JSON.stringify(normalized));
         }
-        return cleaned.map(normalizeCardData);
+        return normalized;
       }
     }
   } catch (e) {}
   return [];
 }
 
-function normalizeCardData(item) {
+function normalizeCardData(item, idx) {
   if (!item) return null;
   const rawState = item.state || item;
+  const uniqueId = item.id || ('card_' + Date.now() + '_' + (idx !== undefined ? idx : '') + '_' + Math.random().toString(36).substring(2, 7));
   const tags = item.tags || rawState.tags || [];
   const tagsArray = Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',').map(t => t.trim()).filter(Boolean) : []);
 
   return {
     ...item,
-    id: item.id || 'card_' + Date.now(),
+    id: uniqueId,
     title: item.title || rawState.title || (rawState.name ? (rawState.name + ' 명함') : '설계사 명함'),
     name: item.name || rawState.name || '설계사',
     job: item.job || rawState.job || item.officialTitle || rawState.officialTitle || '수석 컨설턴트',

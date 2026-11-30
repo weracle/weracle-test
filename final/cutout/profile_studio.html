@@ -568,38 +568,36 @@
         <!-- Viewport Right: Pure Transparent Background -->
         
         <!-- Refine Toolbar (누끼 완성 후 세부 다듬기 툴바) -->
-        <div class="refine-toolbar" id="refineToolbar">
-          <div class="refine-tip">
-            <i class="fa-solid fa-circle-info"></i>
-            <span>덜 빠진 배경은 <b>지우개</b>로 문지르고, 실수로 잘린 부분은 <b>복원</b>으로 살려보세요!</span>
-          </div>
-          <div class="refine-row">
-            <div class="refine-tool-group">
-              <button type="button" class="btn-refine-tool active" id="btnToolEraser" onclick="setRefineMode('eraser')">
-                <i class="fa-solid fa-eraser" style="color:#ef4444;"></i> 잔여 배경 지우개
-              </button>
-              <button type="button" class="btn-refine-tool" id="btnToolRestore" onclick="setRefineMode('restore')">
-                <i class="fa-solid fa-paintbrush" style="color:#10b981;"></i> 잘린 부분 복원
-              </button>
-            </div>
+                <!-- Refine Toolbar: 지우개 & 브러시 + 원본 복원 -->
+        <div class="refine-toolbar" id="refineToolbar" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 14px; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             
-            <div class="refine-slider-wrap">
-              <span>브러시:</span>
-              <input type="range" id="brushSize" min="6" max="90" value="25" oninput="updateBrushSize(this.value)">
-              <span id="brushSizeVal" style="min-width:32px;">25px</span>
+            <!-- 지우개 & 브러시 크기 (한 세트) -->
+            <div style="display:flex; align-items:center; gap:10px; background:#ffffff; padding:6px 14px; border-radius:10px; border:1.5px solid #0284c7; box-shadow:0 1px 4px rgba(2,132,199,0.1);">
+              <div style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:800; color:#0284c7;">
+                <i class="fa-solid fa-eraser" style="color:#ef4444; font-size:14px;"></i>
+                <span>배경 지우개</span>
+              </div>
+              <div style="height:16px; width:1px; background:#cbd5e1; margin:0 4px;"></div>
+              <div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#475569;">
+                <span>브러시 크기:</span>
+                <input type="range" id="brushSize" min="6" max="90" value="25" oninput="updateBrushSize(this.value)" style="width:100px; accent-color:#0284c7; cursor:pointer;">
+                <span id="brushSizeVal" style="min-width:32px; font-weight:800; color:#0f172a;">25px</span>
+              </div>
             </div>
 
-            <div style="display:flex; align-items:center; gap:6px;">
-              <button type="button" class="btn-refine-sub" id="btnTrimEdge" onclick="trimEdges(1)" title="지저분한 외곽 테두리를 1픽셀 안쪽으로 매끄럽게 깎아냅니다">
-                <i class="fa-solid fa-crop-simple"></i> 테두리 1px 다듬기
-              </button>
-              <button type="button" class="btn-refine-sub" id="btnUndo" onclick="undoRefine()" title="마지막 수정을 되돌립니다" disabled>
+            <!-- 되돌리기 & 원본 복원 버튼 -->
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" class="btn-refine-sub" id="btnUndo" onclick="undoRefine()" title="마지막 지우기 작업을 되돌립니다" disabled style="padding:7px 12px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:5px;">
                 <i class="fa-solid fa-rotate-left"></i> 되돌리기
               </button>
+              <button type="button" class="btn-refine-sub" id="btnRestoreOriginal" onclick="restoreInitialCutout()" title="처음 추출된 원래 누끼 상태로 되돌립니다" style="padding:7px 14px; border:1px solid #86efac; background:#f0fdf4; color:#15803d; font-size:12.5px; font-weight:800; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(22,163,74,0.15);">
+                <i class="fa-solid fa-arrow-rotate-left"></i> 원본 복원
+              </button>
             </div>
+
           </div>
         </div>
-
         <div class="viewport transparent-bg" id="viewportRight">
           <div class="empty-state" id="emptyRight">
             <i class="fa-solid fa-wand-magic-sparkles"></i>
@@ -932,45 +930,31 @@
     }
   
 
+    
     // ==========================================
-    // 누끼 결과 세부 수정 (지우개, 복원, 테두리 다듬기, Undo)
+    // 누끼 결과 세부 수정: 배경 지우개 + 브러시 + 원본 복원
     // ==========================================
-    let refineMode = 'eraser'; // 'eraser' | 'restore'
     let brushSize = 25;
     let isDrawing = false;
     let lastRefineX = 0, lastRefineY = 0;
     let historyStack = [];
     const MAX_HISTORY = 12;
-    let originalOffscreenCanvas = null;
+    let initialCutoutImageData = null;
 
     function initRefineTools() {
-      console.log(">> initRefineTools 실행!");
       const tb = document.getElementById('refineToolbar');
-      if (tb) tb.style.display = 'flex';
+      if (tb) tb.style.display = 'block';
 
       const canvas = document.getElementById('canvasResult');
       if (!canvas || !canvas.width) return;
+      const ctx = canvas.getContext('2d');
 
-      // 원본 이미지를 오프스크린 캔버스에 동일한 해상도로 캐싱 (복원 브러시용)
-      originalOffscreenCanvas = document.createElement('canvas');
-      originalOffscreenCanvas.width = canvas.width;
-      originalOffscreenCanvas.height = canvas.height;
-      const oCtx = originalOffscreenCanvas.getContext('2d');
-      oCtx.save();
-      if (isFlipped) {
-        oCtx.translate(originalOffscreenCanvas.width, 0);
-        oCtx.scale(-1, 1);
-      }
-      const b = (document.getElementById('sliderB') ? document.getElementById('sliderB').value : 100) / 100;
-      const c = (document.getElementById('sliderC') ? document.getElementById('sliderC').value : 100) / 100;
-      oCtx.filter = 'brightness(' + b + ') contrast(' + c + ')';
-      oCtx.drawImage(imgOriginal, 0, 0, originalOffscreenCanvas.width, originalOffscreenCanvas.height);
-      oCtx.restore();
+      // 1. 처음 추출된 누끼 원본 이미지 상태 백업 (원본 복원용)
+      initialCutoutImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-      // 히스토리 초기화
+      // 2. 히스토리 초기화
       historyStack = [];
       saveHistory();
-      setRefineMode('eraser');
       updateBrushSize(25);
       setupCanvasDrawEvents();
     }
@@ -998,19 +982,22 @@
 
     function updateUndoButton() {
       const btn = document.getElementById('btnUndo');
-      if (btn) btn.disabled = (historyStack.length <= 1);
+      if (btn) {
+        btn.disabled = (historyStack.length <= 1);
+        btn.style.opacity = (historyStack.length <= 1) ? '0.45' : '1';
+        btn.style.cursor = (historyStack.length <= 1) ? 'not-allowed' : 'pointer';
+      }
     }
 
-    function setRefineMode(mode) {
-      refineMode = mode;
-      const btnE = document.getElementById('btnToolEraser');
-      const btnR = document.getElementById('btnToolRestore');
-      if (btnE) btnE.classList.toggle('active', mode === 'eraser');
-      if (btnR) btnR.classList.toggle('active', mode === 'restore');
-      const cursor = document.getElementById('brushCursor');
-      if (cursor) {
-        cursor.style.borderColor = (mode === 'eraser') ? 'rgba(239, 68, 68, 0.9)' : 'rgba(16, 185, 129, 0.9)';
-      }
+    // 원본 복원 버튼: 처음 누끼 상태로 완전 리셋
+    function restoreInitialCutout() {
+      if (!initialCutoutImageData) return;
+      if (!confirm('지우개로 다듬기 전의 처음 누끼 결과로 복원하시겠습니까?')) return;
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+      const ctx = canvas.getContext('2d');
+      ctx.putImageData(initialCutoutImageData, 0, 0);
+      saveHistory();
     }
 
     function updateBrushSize(val) {
@@ -1031,60 +1018,15 @@
       cursor.style.height = displaySize + 'px';
     }
 
-    function trimEdges(pixels = 1) {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
-      saveHistory();
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width, h = canvas.height;
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const data = imgData.data;
-      const alpha = new Uint8Array(w * h);
-      for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
-
-      for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          const idx = y * w + x;
-          if (alpha[idx] > 0) {
-            if (alpha[idx - 1] === 0 || alpha[idx + 1] === 0 || alpha[idx - w] === 0 || alpha[idx + w] === 0) {
-              data[idx * 4 + 3] = 0;
-            }
-          }
-        }
-      }
-      ctx.putImageData(imgData, 0, 0);
-
-      const btn = document.getElementById('btnTrimEdge');
-      if (btn) {
-        const origText = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> 1px 다듬기 완료!';
-        btn.style.borderColor = '#10b981';
-        btn.style.color = '#059669';
-        setTimeout(() => {
-          btn.innerHTML = origText;
-          btn.style.borderColor = '';
-          btn.style.color = '';
-        }, 1200);
-      }
-    }
-
     function drawCircleAt(x, y) {
       const canvas = document.getElementById('canvasResult');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       ctx.save();
-      if (refineMode === 'eraser') {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.beginPath();
-        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (refineMode === 'restore' && originalOffscreenCanvas) {
-        ctx.beginPath();
-        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(originalOffscreenCanvas, 0, 0, canvas.width, canvas.height);
-      }
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 

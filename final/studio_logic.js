@@ -1173,7 +1173,7 @@ function restoreToMyPageLogo() {
 }
 
 // -------------------------------------------------------------------------
-// Left Tool Rail (6 Simple Core Components: 배경, 텍스트, 사진, 로고, 프로필, 보관함)
+// Left Tool Rail (6 Simple Core Components: 배경, 텍스트, 사진, 로고, 프로필, 보관함 + 누끼 편집실)
 // -------------------------------------------------------------------------
 function renderToolNav() {
   const rail = document.getElementById('toolIconRail');
@@ -1188,6 +1188,9 @@ function renderToolNav() {
       </button>
       <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="인물 사진">
         <i class="fa-solid fa-camera"></i><span>사진</span>
+      </button>
+      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1px dashed #0284c7; background: #f0f9ff;">
+        <i class="fa-solid fa-scissors" style="color: #0284c7;"></i><span style="font-weight: 800; color: #0284c7;">누끼</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='logo'?'active':''}" onclick="setStudioTool('logo')" title="상단 로고">
         <i class="fa-solid fa-stamp"></i><span>로고</span>
@@ -1216,6 +1219,9 @@ function renderToolNav() {
       <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="프로필 사진 (액자틀 & 이동)">
         <i class="fa-solid fa-camera"></i><span>사진</span>
       </button>
+      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1px dashed #0284c7; background: #f0f9ff;">
+        <i class="fa-solid fa-scissors" style="color: #0284c7;"></i><span style="font-weight: 800; color: #0284c7;">누끼</span>
+      </button>
       <button type="button" class="rail-btn ${currentTool==='emoticon'?'active':''}" onclick="setStudioTool('emoticon')" title="이모티콘 & 스티커 요소">
         <i class="fa-solid fa-icons"></i><span>이모티콘</span>
       </button>
@@ -1224,6 +1230,76 @@ function renderToolNav() {
       </button>
     `;
   }
+}
+
+// -------------------------------------------------------------------------
+// AI Cutout Studio Modal Handlers & 1-Click Canvas Apply
+// -------------------------------------------------------------------------
+function openCutoutStudioModal() {
+  let modal = document.getElementById('cutoutStudioModal');
+  if (!modal) {
+    const div = document.createElement('div');
+    div.id = 'cutoutStudioModal';
+    div.style.cssText = 'display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.72); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:24px;';
+    div.innerHTML = `
+      <div style="background:#ffffff; border-radius:18px; width:100%; max-width:1180px; height:90vh; max-height:860px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 60px -15px rgba(0,0,0,0.45); border:1px solid #cbd5e1;">
+        <div style="height:56px; padding:0 22px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; background:#ffffff;">
+          <div style="display:flex; align-items:center; gap:10px; font-weight:800; font-size:15px; color:#0f172a;">
+            <span style="display:flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd;">
+              <i class="fa-solid fa-scissors"></i>
+            </span>
+            <span>위라클 AI 누끼 편집실</span>
+            <span style="font-size:11px; font-weight:700; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; padding:3px 9px; border-radius:12px;">원클릭 배경 자동 제거</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:12px; color:#64748b;">작업 후 [캔버스 디자인에 적용]을 누르면 즉시 반영됩니다</span>
+            <button type="button" onclick="closeCutoutStudioModal()" style="border:none; background:#f1f5f9; color:#475569; width:34px; height:34px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:16px; transition:all 0.15s ease;" title="닫기">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+        <div style="flex:1; position:relative; background:#f8fafc;">
+          <iframe id="cutoutStudioIframe" src="" style="width:100%; height:100%; border:none;" title="AI 누끼 편집실"></iframe>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(div);
+    modal = div;
+  }
+  const iframe = document.getElementById('cutoutStudioIframe');
+  if (iframe && (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('profile_studio.html'))) {
+    iframe.src = 'profile_studio.html?from=studio';
+  }
+  modal.style.display = 'flex';
+}
+
+function closeCutoutStudioModal() {
+  const modal = document.getElementById('cutoutStudioModal');
+  if (modal) {
+    modal.style.display = 'none';
+  }
+}
+
+function applyCutoutToStudio(dataUrl) {
+  if (!dataUrl) {
+    dataUrl = localStorage.getItem('weracle_profile_cutout_latest') || localStorage.getItem('weracle_user_photo');
+  }
+  if (!dataUrl) {
+    showToast('적용할 누끼 이미지를 찾을 수 없습니다.');
+    return;
+  }
+
+  if (currentMode === 'cover') {
+    coverState.photoUrl = dataUrl;
+    coverState.showPhoto = true;
+    renderCoverCanvas();
+  } else {
+    cardState.avatarUrl = dataUrl;
+    renderCardCanvas();
+  }
+  renderToolDrawer();
+  closeCutoutStudioModal();
+  showToast('🎉 누끼 사진이 현재 캔버스에 즉시 반영되었습니다!');
 }
 
 function setStudioTool(tool) {
@@ -1596,6 +1672,9 @@ function renderToolDrawer() {
                 <i class="fa-solid fa-arrow-up-from-bracket"></i> 사진 파일 선택 (PNG/JPG)
                 <input type="file" id="inpPhotoUpload" accept="image/*" style="display:none;" onchange="handlePhotoUpload(this)">
               </label>
+              <button type="button" class="btn-action" style="width:100%; justify-content:center; margin-top:8px; background:linear-gradient(135deg, #0284c7, #10b981); color:#fff; font-size:12px; font-weight:800; padding:10px;" onclick="openCutoutStudioModal()">
+                <i class="fa-solid fa-scissors"></i> AI 누끼 편집실 열기 (배경 제거)
+              </button>
             </div>
             <div class="tool-group">
               <label class="tool-label">
@@ -3391,6 +3470,9 @@ function renderCardToolDrawer() {
               <input type="file" id="cardAvatarUploadInput" accept="image/*" style="display:none;" onchange="handleCardAvatarUpload(event)">
               <button type="button" onclick="document.getElementById('cardAvatarUploadInput').click()" style="cursor:pointer; width:100%; padding:9px 12px; border-radius:8px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; font-size:12px; font-weight:850; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 3px 10px rgba(2,132,199,0.25); margin-bottom:6px;">
                 <i class="fa-solid fa-cloud-arrow-up"></i> 내 사진 직접 업로드
+              </button>
+              <button type="button" onclick="openCutoutStudioModal()" style="cursor:pointer; width:100%; padding:9px 12px; border-radius:8px; background:linear-gradient(135deg, #10b981, #0284c7); color:#ffffff; border:none; font-size:12px; font-weight:850; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 3px 10px rgba(16,185,129,0.25); margin-bottom:6px;">
+                <i class="fa-solid fa-scissors"></i> AI 누끼 편집실 (배경 자동 제거)
               </button>
               <div style="font-size:10.5px; color:#64748b; line-height:1.4;">인물 사진을 올리시면 액자틀 안에서 얼굴 위치를 자유롭게 조절할 수 있습니다.</div>
             </div>

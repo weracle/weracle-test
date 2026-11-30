@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>위라클 AI 누끼 스튜디오 | Weracle</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
+  <script src="samples_data.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --emerald: #10b981;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Minimal Header */
+    header.header-bar {
+      height: 56px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .brand i { color: var(--primary); }
+    .badge-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      padding: 4px 10px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* 2-Column Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      flex: 1;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    /* Clean Card */
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+    }
+    .card-title-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Upload Button */
+    .upload-btn-bar {
+      display: flex;
+    }
+    .btn-upload {
+      flex: 1;
+      background: #f0f9ff;
+      border: 1.5px dashed #7dd3fc;
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 750;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-upload:hover {
+      background: #e0f2fe;
+      border-color: var(--primary);
+    }
+
+    /* Viewports */
+    .viewport {
+      height: 440px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .viewport-dark {
+      background: #0f172a;
+    }
+    .viewport img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      transition: filter 0.1s ease;
+    }
+    .viewport canvas {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      z-index: 2;
+    }
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: #94a3b8;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .empty-state i {
+      font-size: 36px;
+      color: #64748b;
+    }
+
+    /* Pure Transparent Background */
+    .transparent-bg {
+      background-image: 
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 18px 18px;
+      background-color: #f1f5f9;
+    }
+
+    /* Simple Sliders Box */
+    .controls-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .control-label {
+      font-size: 12.5px;
+      font-weight: 750;
+      color: #475569;
+      width: 80px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .control-slider {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .control-val {
+      font-size: 12px;
+      font-weight: 750;
+      color: var(--primary);
+      width: 44px;
+      text-align: right;
+    }
+    .btn-tool {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-tool:hover {
+      background: #f1f5f9;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Big Action Button */
+    .btn-cutout-main {
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 16px 20px;
+      font-size: 16px;
+      font-weight: 850;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+    .btn-cutout-main:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
+    }
+    .btn-cutout-main:active {
+      transform: translateY(0);
+    }
+
+    /* Result Action Buttons */
+    .result-actions {
+      display: none;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-action-apply {
+      flex: 1.2;
+      background: linear-gradient(135deg, #10b981, #059669);
+      border: none;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-action-apply:hover {
+      background: linear-gradient(135deg, #059669, #047857);
+      transform: translateY(-1px);
+    }
+    .btn-action-save {
+      flex: 1.2;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border: none;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-action-save:hover {
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+      transform: translateY(-1px);
+    }
+    .btn-action-download {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 750;
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-action-download:hover {
+      background: #f0f9ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Loading Overlay */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 4px solid #334155;
+      border-top-color: #38bdf8;
+      border-right-color: #34d399;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Success Pop */
+    @keyframes tadaResult {
+      0% { transform: scale(0.92); opacity: 0; }
+      50% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .tada-anim {
+      animation: tadaResult 0.35s ease forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Minimal Header -->
+  <header class="header-bar" id="topHeader">
+    <div class="brand">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <span>위라클 AI 누끼 스튜디오</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div class="badge-count" id="countBadge">
+        <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i>
+        <span>무료 테스트: <strong id="remainText">10</strong>회 남음</span>
+        <button onclick="resetCount()" style="background:none; border:none; color:#64748b; cursor:pointer; font-size:11px; text-decoration:underline;">리셋</button>
+      </div>
+      <button id="btnEmbedClose" onclick="if(window.parent && window.parent.closeCutoutStudioModal) window.parent.closeCutoutStudioModal();" style="display:none; padding:6px 12px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; color:#475569; cursor:pointer; align-items:center; gap:6px;">
+        <i class="fa-solid fa-xmark"></i> 닫기
+      </button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid">
+
+      <!-- Left: Upload & Simple Adjustments -->
+      <div class="card">
+        <div class="card-title-bar">
+          <div class="card-title">
+            <i class="fa-solid fa-image" style="color:var(--primary);"></i>
+            <span>1. 사진 업로드</span>
+          </div>
+        </div>
+
+        <!-- Upload Button -->
+        <div class="upload-btn-bar">
+          <div class="btn-upload" onclick="document.getElementById('fileInput').click()">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>사진 선택 (또는 여기로 드래그)</span>
+          </div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="onFileSelected(event)">
+        </div>
+
+        <!-- Viewport Left -->
+        <div class="viewport viewport-dark" id="viewportLeft">
+          <div class="empty-state" id="emptyLeft">
+            <i class="fa-regular fa-image"></i>
+            <span>사진을 업로드해 주세요</span>
+          </div>
+          <img id="imgOriginal" src="" alt="원본 사진" style="display:none;">
+        </div>
+
+        <!-- Minimal Sliders -->
+        <div class="controls-box">
+          <div class="control-row">
+            <span class="control-label"><i class="fa-regular fa-sun"></i> 밝기:</span>
+            <input type="range" class="control-slider" id="sliderB" min="70" max="150" value="100" oninput="updateFilters()">
+            <span class="control-val" id="valB">0%</span>
+          </div>
+
+          <div class="control-row">
+            <span class="control-label"><i class="fa-solid fa-circle-half-stroke"></i> 대비:</span>
+            <input type="range" class="control-slider" id="sliderC" min="80" max="130" value="100" oninput="updateFilters()">
+            <span class="control-val" id="valC">0%</span>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:2px;">
+            <button class="btn-tool" style="flex:1; justify-content:center;" onclick="toggleFlip()">
+              <i class="fa-solid fa-arrows-left-right"></i> 좌우 반전
+            </button>
+            <button class="btn-tool" style="flex:1; justify-content:center;" onclick="resetFilters()">
+              <i class="fa-solid fa-rotate-left"></i> 조정 초기화
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Pure Cutout Result -->
+      <div class="card">
+        <div class="card-title-bar">
+          <div class="card-title">
+            <i class="fa-solid fa-scissors" style="color:var(--emerald);"></i>
+            <span>2. 누끼 결과 (투명 배경)</span>
+          </div>
+        </div>
+
+        <!-- Viewport Right: Pure Transparent Background -->
+        <div class="viewport transparent-bg" id="viewportRight">
+          <div class="empty-state" id="emptyRight">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>누끼 따기 버튼을 누르면 완성됩니다</span>
+          </div>
+          <canvas id="canvasResult" style="display:none;"></canvas>
+
+          <!-- Loading -->
+          <div class="loading-overlay" id="loading">
+            <div class="spinner"></div>
+            <div style="font-size:13.5px; font-weight:700; color:#f8fafc;">AI가 배경 누끼를 추출하고 있습니다...</div>
+          </div>
+        </div>
+
+        <!-- Main Button -->
+        <button class="btn-cutout-main" id="btnCutout" onclick="runCutout()">
+          <i class="fa-solid fa-scissors"></i>
+          <span>누끼 따기</span>
+        </button>
+
+        <!-- Actions after cutout -->
+        <div class="result-actions" id="resultActions">
+          <button class="btn-action-apply" id="btnApplyStudio" onclick="applyToStudioDesign()" style="display:none;">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> 캔버스 디자인에 적용
+          </button>
+          <button class="btn-action-save" onclick="applyToProfile()">
+            <i class="fa-solid fa-user-check"></i> 프로필 사진으로 저장
+          </button>
+          <button class="btn-action-download" onclick="downloadPng()">
+            <i class="fa-solid fa-download"></i> PNG 다운로드
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const PHOTOROOM_KEY = 'sk_pr_default_78544789e722d555e5cb6ed55c5baf192107a090';
+    let imgOriginal = document.getElementById('imgOriginal');
+    let isFlipped = false;
+    let hasImage = false;
+
+    // Trial count
+    const COUNT_KEY = 'weracle_cutout_trial_count';
+    function getCount() {
+      const v = localStorage.getItem(COUNT_KEY);
+      if (v === null) { localStorage.setItem(COUNT_KEY, '10'); return 10; }
+      return parseInt(v, 10);
+    }
+    function setCount(n) {
+      localStorage.setItem(COUNT_KEY, Math.max(0, n).toString());
+      document.getElementById('remainText').innerText = getCount();
+    }
+    function resetCount() {
+      setCount(10);
+      alert('테스트 횟수가 10회로 리셋되었습니다!');
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      // Hide header if in iframe
+      if (window.self !== window.top) {
+        const h = document.getElementById('topHeader');
+        if (h) h.style.display = 'none';
+      }
+      setCount(getCount());
+
+      // If sample1 available, preload sample 1
+      if (window.SAMPLES && window.SAMPLES.sample1) {
+        setImage(window.SAMPLES.sample1);
+      }
+    });
+
+    // File Selected
+    function onFileSelected(e) {
+      const f = e.target.files ? e.target.files[0] : (e.dataTransfer ? e.dataTransfer.files[0] : null);
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => setImage(ev.target.result);
+      reader.readAsDataURL(f);
+    }
+
+    // Set Image
+    function setImage(src) {
+      hasImage = true;
+      document.getElementById('emptyLeft').style.display = 'none';
+      imgOriginal.style.display = 'block';
+      imgOriginal.src = src;
+      imgOriginal.onload = () => updateFilters();
+    }
+
+    // Drag and Drop
+    const dropTarget = document.querySelector('.btn-upload');
+    if (dropTarget) {
+      ['dragenter', 'dragover'].forEach(name => {
+        dropTarget.addEventListener(name, e => { e.preventDefault(); dropTarget.style.background = '#e0f2fe'; }, false);
+      });
+      ['dragleave', 'drop'].forEach(name => {
+        dropTarget.addEventListener(name, e => { e.preventDefault(); dropTarget.style.background = '#f0f9ff'; }, false);
+      });
+      dropTarget.addEventListener('drop', e => onFileSelected(e), false);
+    }
+
+    // Adjustments
+    function updateFilters() {
+      if (!hasImage) return;
+      const b = document.getElementById('sliderB').value / 100;
+      const c = document.getElementById('sliderC').value / 100;
+
+      const diffB = parseInt(document.getElementById('sliderB').value) - 100;
+      const diffC = parseInt(document.getElementById('sliderC').value) - 100;
+      document.getElementById('valB').innerText = (diffB >= 0 ? '+' : '') + diffB + '%';
+      document.getElementById('valC').innerText = (diffC >= 0 ? '+' : '') + diffC + '%';
+
+      imgOriginal.style.filter = `brightness(${b}) contrast(${c})`;
+      imgOriginal.style.transform = isFlipped ? 'scaleX(-1)' : 'none';
+    }
+
+    function toggleFlip() {
+      isFlipped = !isFlipped;
+      updateFilters();
+    }
+
+    function resetFilters() {
+      document.getElementById('sliderB').value = 100;
+      document.getElementById('sliderC').value = 100;
+      isFlipped = false;
+      updateFilters();
+    }
+
+    // Helper: DataURI to Blob
+    function dataURItoBlob(dataURI) {
+      const byteString = atob(dataURI.split(',')[1]);
+      const mimeString = dataURI.split(',')[0].split(':')[1].split(';')[0];
+      const ab = new ArrayBuffer(byteString.length);
+      const ia = new Uint8Array(ab);
+      for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
+      return new Blob([ab], {type: mimeString});
+    }
+
+    // Run Cutout API
+    async function runCutout() {
+      if (!hasImage) {
+        alert('먼저 사진을 업로드해 주세요!');
+        return;
+      }
+
+      const count = getCount();
+      if (count <= 0) {
+        alert('무료 테스트 10회를 모두 사용하셨습니다!\n우측 상단의 [리셋] 버튼을 누르시면 다시 충전됩니다.');
+        return;
+      }
+
+      const loading = document.getElementById('loading');
+      loading.style.display = 'flex';
+
+      try {
+        // Prepare blob
+        let blob = null;
+        const b = document.getElementById('sliderB').value / 100;
+        const c = document.getElementById('sliderC').value / 100;
+
+        try {
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = imgOriginal.naturalWidth || 600;
+          tempCanvas.height = imgOriginal.naturalHeight || 800;
+          const tCtx = tempCanvas.getContext('2d');
+          tCtx.save();
+          if (isFlipped) {
+            tCtx.translate(tempCanvas.width, 0);
+            tCtx.scale(-1, 1);
+          }
+          tCtx.filter = `brightness(${b}) contrast(${c})`;
+          tCtx.drawImage(imgOriginal, 0, 0, tempCanvas.width, tempCanvas.height);
+          tCtx.restore();
+
+          blob = await new Promise((res, rej) => {
+            tempCanvas.toBlob(rb => rb ? res(rb) : rej(new Error('Canvas null')), 'image/jpeg', 0.95);
+          });
+        } catch (e) {
+          if (imgOriginal.src.startsWith('data:')) {
+            blob = dataURItoBlob(imgOriginal.src);
+          } else {
+            const resp = await fetch(imgOriginal.src);
+            blob = await resp.blob();
+          }
+        }
+
+        const isHttp = window.location.protocol.startsWith('http');
+        const apiUrl = isHttp ? '/api/photoroom' : 'https://image-api.photoroom.com/v2/edit';
+
+        const formData = new FormData();
+        formData.append('imageFile', blob, 'portrait.jpg');
+        formData.append('removeBackground', 'true');
+
+        const headers = {};
+        if (!isHttp) {
+          headers['x-api-key'] = PHOTOROOM_KEY;
+        }
+
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: headers,
+          body: formData
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`처리 실패 (${response.status}): ${errText}`);
+        }
+
+        const resBlob = await response.blob();
+        const imgUrl = URL.createObjectURL(resBlob);
+
+        const resultImg = new Image();
+        resultImg.onload = () => {
+          const canvas = document.getElementById('canvasResult');
+          const ctx = canvas.getContext('2d');
+          canvas.width = resultImg.naturalWidth;
+          canvas.height = resultImg.naturalHeight;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(resultImg, 0, 0);
+
+          document.getElementById('emptyRight').style.display = 'none';
+          canvas.style.display = 'block';
+
+          canvas.classList.remove('tada-anim');
+          void canvas.offsetWidth;
+          canvas.classList.add('tada-anim');
+
+          loading.style.display = 'none';
+          setCount(count - 1);
+          document.getElementById('resultActions').style.display = 'flex';
+        };
+        resultImg.src = imgUrl;
+
+      } catch (err) {
+        loading.style.display = 'none';
+        alert('누끼 처리 안내:\n' + err.message);
+      }
+    }
+
+    // Download PNG
+    function downloadPng() {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `위라클_누끼_${Date.now()}.png`;
+      a.click();
+    }
+
+    // Apply to User Profile (프로필 사진으로 저장)
+    async function applyToProfile() {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+      const dataUrl = canvas.toDataURL('image/png');
+
+      // 1. Save locally across all weracle profile keys
+      try {
+        localStorage.setItem('weracle_user_avatar', dataUrl);
+        localStorage.setItem('weracle_user_photo', dataUrl);
+        localStorage.setItem('weracle_profile_cutout_latest', dataUrl);
+
+        // Update cached_profile
+        const cached = JSON.parse(localStorage.getItem('cached_profile') || '{}');
+        cached.avatar_url = dataUrl;
+        localStorage.setItem('cached_profile', JSON.stringify(cached));
+      } catch (e) {
+        console.warn('LocalStorage save warning:', e);
+      }
+
+      // 2. Save to Supabase DB if logged in
+      try {
+        const sb = window.sb || (window.parent && window.parent.sb);
+        const user = window.currentUser || (window.parent && window.parent.currentUser);
+
+        if (sb && user) {
+          const { error } = await sb.from('profiles').update({ avatar_url: dataUrl }).eq('id', user.id);
+          if (error) console.warn('Supabase profile avatar update error:', error);
+        }
+
+        // Update in-memory profile
+        if (window.currentProfile) window.currentProfile.avatar_url = dataUrl;
+        if (window.parent && window.parent.currentProfile) window.parent.currentProfile.avatar_url = dataUrl;
+
+        // Update parent top header UI in real-time
+        if (window.parent && typeof window.parent.updateProfileUI === 'function') {
+          window.parent.updateProfileUI(user, window.parent.currentProfile);
+        } else if (typeof updateProfileUI === 'function') {
+          updateProfileUI(user, window.currentProfile);
+        }
+      } catch (err) {
+        console.error('Profile DB sync error:', err);
+      }
+
+      alert('🎉 프로필 사진으로 성공적으로 저장되었습니다!\n\n홈페이지 상단 아바타 및 마이페이지 프로필에 즉시 반영되었습니다.');
+    }
+
+    // Check if embedded in Design Studio modal
+    window.addEventListener('DOMContentLoaded', () => {
+      const isEmbedded = (window.parent && window.parent !== window) || new URLSearchParams(window.location.search).get('from') === 'studio';
+      if (isEmbedded) {
+        const btnClose = document.getElementById('btnEmbedClose');
+        if (btnClose) btnClose.style.display = 'inline-flex';
+        const btnApply = document.getElementById('btnApplyStudio');
+        if (btnApply) btnApply.style.display = 'inline-flex';
+      }
+    });
+
+    // Apply to Design Studio Canvas
+    function applyToStudioDesign() {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return;
+      const dataUrl = canvas.toDataURL('image/png');
+      try {
+        localStorage.setItem('weracle_profile_cutout_latest', dataUrl);
+        localStorage.setItem('weracle_user_photo', dataUrl);
+      } catch (e) {
+        console.warn('LocalStorage save warning:', e);
+      }
+      if (window.parent && typeof window.parent.applyCutoutToStudio === 'function') {
+        window.parent.applyCutoutToStudio(dataUrl);
+      } else {
+        alert('🎉 누끼 이미지가 저장되었습니다!\n디자인 편집 스튜디오에서 바로 불러와 적용하실 수 있습니다.');
+      }
+    }
+  </script>
+</body>
+</html>

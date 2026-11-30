@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>모바일 디지털 명함 에디터 | WERACLE</title>
+    <title>모바일 디지털 명함 | WERACLE</title>
     
     <!-- Supabase JS SDK & Auth Config -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../login/config.js"></script>
     <script src="../login/auth.js"></script>
+    <script src="../shared.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
 
@@ -23,8 +24,8 @@
             --border-color: #e2e8f0;
             --text-main: #1e293b;
             --text-sub: #64748b;
-            --radius-md: 16px;
-            --radius-lg: 24px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
         }
 
         * {
@@ -62,18 +63,16 @@
         }
 
         .btn-back {
-            background: #f1f5f9;
-            border: none;
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #f1f5f9;
             color: var(--text-sub);
-            cursor: pointer;
             text-decoration: none;
-            transition: all 0.2s;
+            transition: all 0.2s ease;
         }
 
         .btn-back:hover {
@@ -82,19 +81,19 @@
         }
 
         .brand-title {
-            font-size: 19px;
+            font-size: 18px;
             font-weight: 850;
-            color: var(--text-main);
-            letter-spacing: -0.5px;
+            color: var(--navy-dark);
+            letter-spacing: -0.3px;
         }
 
         .brand-tag {
             font-size: 11px;
-            background: var(--primary-light);
-            color: var(--primary);
-            padding: 4px 10px;
-            border-radius: 9999px;
             font-weight: 750;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 3px 8px;
+            border-radius: 6px;
         }
 
         .navbar-actions {
@@ -104,337 +103,106 @@
         }
 
         .btn-action-outline {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            padding: 9px 16px;
-            border-radius: 12px;
-            font-size: 13.5px;
-            font-weight: 700;
-            color: var(--text-main);
-            cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            transition: all 0.2s;
+            gap: 6px;
+            padding: 9px 15px;
+            font-size: 12.5px;
+            font-weight: 750;
+            color: var(--text-sub);
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
             text-decoration: none;
+            transition: all 0.15s ease;
         }
 
         .btn-action-outline:hover {
-            background: #f8fafc;
-            border-color: var(--primary);
-            color: var(--primary);
+            background: #f1f5f9;
+            color: var(--text-main);
+            border-color: #cbd5e1;
         }
 
-        .btn-save-primary {
-            background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-            border: none;
-            padding: 10px 22px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 800;
-            color: #ffffff;
-            cursor: pointer;
+        .btn-action-primary {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
-            transition: all 0.2s;
+            gap: 6px;
+            padding: 9px 18px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #ffffff;
+            background: var(--primary);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+            transition: all 0.15s ease;
+            text-decoration: none;
         }
 
-        .btn-save-primary:hover {
+        .btn-action-primary:hover {
+            background: var(--primary-dark);
             transform: translateY(-1px);
-            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.45);
         }
 
-        .btn-save-primary:active {
-            transform: translateY(0);
-        }
-
-        /* Main Workspace Container */
+        /* Workspace Grid */
         .workspace-container {
-            max-width: 1400px;
-            margin: 24px auto;
+            max-width: 1280px;
+            margin: 24px auto 0;
             padding: 0 24px;
+        }
+
+        .workspace-grid {
             display: grid;
-            grid-template-columns: 1fr 470px;
-            gap: 32px;
+            grid-template-columns: minmax(0, 1.35fr) 420px;
+            gap: 28px;
             align-items: start;
         }
 
-        @media (max-width: 1080px) {
-            .workspace-container {
+        @media (max-width: 960px) {
+            .workspace-grid {
                 grid-template-columns: 1fr;
             }
             .preview-sticky-col {
-                display: none !important;
+                order: -1;
             }
         }
 
-        /* Form Editor Card */
-        .editor-card {
+        /* Left Vault Card Container */
+        .vault-panel-card {
             background: #ffffff;
             border-radius: var(--radius-lg);
             border: 1px solid var(--border-color);
             box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-            padding: 32px;
+            padding: 24px;
         }
 
-        .section-header {
-            margin-bottom: 24px;
-            padding-bottom: 14px;
-            border-bottom: 1px solid #f1f5f9;
+        /* Vault Item Card */
+        .vault-card-item {
+            padding: 16px 18px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.18s ease;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 14px;
         }
 
-        .section-header h3 {
-            font-size: 18px;
-            font-weight: 850;
-            color: var(--text-main);
-            display: flex;
-            align-items: center;
-            gap: 10px;
+        .vault-card-item:hover {
+            border-color: var(--primary) !important;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.08);
+            transform: translateY(-1px);
         }
 
-        .section-header h3 i {
-            color: var(--primary);
-            font-size: 16px;
+        .vault-card-item.is-active {
+            border: 2px solid var(--primary) !important;
+            background: #f0f9ff !important;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.14) !important;
         }
 
-        .section-desc {
-            font-size: 13px;
-            color: var(--text-sub);
-            margin-top: 4px;
-            font-weight: 500;
-        }
-
-        /* URL Slug Box */
-        .slug-banner {
-            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-            border: 1px solid #bae6fd;
-            border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 30px;
-        }
-
-        .slug-input-wrapper {
-            display: flex;
-            align-items: center;
-            background: #ffffff;
-            border: 2px solid #38bdf8;
-            border-radius: 12px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        .slug-prefix {
-            padding: 12px 14px;
-            background: #f8fafc;
-            color: var(--text-sub);
-            font-size: 14px;
-            font-weight: 700;
-            border-right: 1px solid #e2e8f0;
-            white-space: nowrap;
-        }
-
-        .slug-input {
-            flex: 1;
-            border: none;
-            padding: 12px 14px;
-            font-size: 15px;
-            font-weight: 800;
-            color: var(--primary);
-            outline: none;
-        }
-
-        .slug-input::placeholder {
-            color: #94a3b8;
-            font-weight: 500;
-        }
-
-        /* Form Controls */
-        .form-grid-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 18px;
-            margin-bottom: 20px;
-        }
-
-        .form-item {
-            margin-bottom: 20px;
-        }
-
-        .form-label {
-            display: block;
-            font-size: 13px;
-            font-weight: 750;
-            color: var(--text-main);
-            margin-bottom: 8px;
-        }
-
-        .form-label span.req {
-            color: #ef4444;
-            margin-left: 2px;
-        }
-
-        .form-label span.sub {
-            font-size: 11.5px;
-            font-weight: 500;
-            color: var(--text-sub);
-            margin-left: 6px;
-        }
-
-        .form-control {
-            width: 100%;
-            padding: 12px 16px;
-            border-radius: 12px;
-            border: 1px solid #cbd5e1;
-            font-size: 14px;
-            color: var(--text-main);
-            background: #ffffff;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            outline: none;
-        }
-
-        .form-control:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-        }
-
-        textarea.form-control {
-            resize: vertical;
-            min-height: 75px;
-            line-height: 1.55;
-        }
-
-        /* Avatar Upload Block */
-        .avatar-uploader-box {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            background: #f8fafc;
-            padding: 18px 20px;
-            border-radius: 16px;
-            border: 1px dashed #cbd5e1;
-            margin-bottom: 24px;
-        }
-
-        .avatar-thumb-preview {
-            width: 80px;
-            height: 80px;
-            border-radius: 20px;
-            object-fit: cover;
-            background: #ffffff;
-            border: 2px solid #ffffff;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-            flex-shrink: 0;
-        }
-
-        .avatar-uploader-info {
-            flex: 1;
-        }
-
-        .btn-upload-file {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            padding: 8px 16px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: 750;
-            color: var(--text-main);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s;
-        }
-
-        .btn-upload-file:hover {
-            border-color: var(--primary);
-            color: var(--primary);
-        }
-
-        /* Logo Uploader Block */
-        .logo-uploader-box {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            background: #f8fafc;
-            border: 1.5px dashed #cbd5e1;
-            border-radius: 14px;
-            padding: 14px 18px;
-            margin-bottom: 20px;
-            transition: all 0.2s ease;
-        }
-
-        .logo-uploader-box:hover {
-            border-color: #0284c7;
-            background: #f0f9ff;
-        }
-
-        .logo-thumb-wrapper {
-            width: 80px;
-            height: 64px;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
-            background: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            flex-shrink: 0;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
-            padding: 4px;
-            transition: all 0.2s;
-        }
-
-        .logo-thumb-wrapper:hover {
-            border-color: #0284c7;
-            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.15);
-        }
-
-        .logo-thumb-preview {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-            display: block;
-        }
-
-        .logo-thumb-placeholder {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            color: #64748b;
-        }
-
-        .logo-uploader-info {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .btn-clear-logo {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            background: #fee2e2;
-            color: #dc2626;
-            border: 1px solid #fecaca;
-            border-radius: 10px;
-            font-size: 12.5px;
-            font-weight: 700;
-            transition: all 0.2s;
-        }
-
-        .btn-clear-logo:hover {
-            background: #fca5a5;
-            color: #b91c1c;
-        }
-
-        /* Right Preview Sticky Column */
+        /* Right Live Preview Column */
         .preview-sticky-col {
             position: sticky;
             top: 90px;
@@ -449,16 +217,16 @@
             align-items: center;
             justify-content: space-between;
             margin-bottom: 12px;
-            padding: 0 10px;
+            padding: 0 4px;
         }
 
         .preview-label {
-            font-size: 13.5px;
-            font-weight: 800;
-            color: var(--text-sub);
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--text-main);
         }
 
         .preview-live-dot {
@@ -466,36 +234,37 @@
             height: 8px;
             border-radius: 50%;
             background: #10B981;
-            animation: pulse 1.5s infinite;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+            animation: pulseLive 2s infinite;
         }
 
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.3); opacity: 0.6; }
+        @keyframes pulseLive {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
 
         /* Phone Mockup Frame */
         .phone-mockup-frame {
-            width: 400px;
+            width: 380px;
             height: 720px;
-            max-height: calc(100vh - 130px);
+            max-height: calc(100vh - 150px);
             background: #1E293B;
             border-radius: 44px;
             padding: 11px;
             box-shadow: 0 25px 60px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(255,255,255,0.08);
             position: relative;
-            box-sizing: border-box;
         }
 
         .phone-notch {
-            width: 120px;
-            height: 20px;
-            background: #1E293B;
-            border-radius: 0 0 14px 14px;
             position: absolute;
-            top: 11px;
+            top: 18px;
             left: 50%;
             transform: translateX(-50%);
+            width: 100px;
+            height: 20px;
+            background: #0f172a;
+            border-radius: 12px;
             z-index: 20;
         }
 
@@ -513,500 +282,49 @@
             position: fixed;
             bottom: 30px;
             right: 30px;
-            background: #1e293b;
+            background: #0f172a;
             color: #ffffff;
-            padding: 14px 24px;
-            border-radius: 14px;
-            font-size: 14px;
-            font-weight: 700;
+            padding: 12px 22px;
+            border-radius: 10px;
             display: flex;
             align-items: center;
             gap: 10px;
-            box-shadow: 0 12px 30px rgba(0,0,0,0.25);
-            z-index: 99999;
+            font-size: 13.5px;
+            font-weight: 750;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+            z-index: 1000;
+            transform: translateY(80px);
             opacity: 0;
-            transform: translateY(15px);
-            transition: all 0.25s ease;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
             pointer-events: none;
         }
 
         .custom-toast.show {
-            opacity: 1;
             transform: translateY(0);
-        }
-    
-        /* Brand Sparkle Shimmer in Editor */
-        .brand-preview-banner {
-            background: #ffffff;
-            border: 1px solid var(--border-color);
-            padding: 10px 16px;
-            border-radius: 12px;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--text-main);
-            margin-top: 8px;
-        }
-        .preview-highlight-shiny {
-            font-weight: 900;
-            background: linear-gradient(to right, #EA580C 0%, #F97316 25%, #FFFFFF 50%, #F97316 75%, #EA580C 100%);
-            background-size: 200% auto;
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: shine-effect 1.8s linear infinite;
-        }
-        @keyframes shine-effect {
-            0% { background-position: 0% center; }
-            100% { background-position: -200% center; }
-        }
-
-        /* Crocs Jibbitz Sticker Palette */
-        .jibbitz-editor-box {
-            background: #f8fafc;
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 16px;
-            margin-top: 14px;
-        }
-        .btn-clear-jibbitz {
-            background: #fee2e2;
-            border: none;
-            color: #ef4444;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 9999px;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .btn-clear-jibbitz:hover {
-            background: #fecaca;
-        }
-        .jibbitz-hint {
-            font-size: 12px;
-            color: var(--text-sub);
-            margin-bottom: 12px;
-            line-height: 1.4;
-        }
-        .jibbitz-palette {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-        .jibbitz-item {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            background: #ffffff;
-            border: 1.5px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            user-select: none;
-        }
-        .jibbitz-item:hover {
-            transform: scale(1.15) rotate(6deg);
-            border-color: #f97316;
-        }
-        .jibbitz-item.active {
-            background: #fff7ed;
-            border-color: #f97316;
-            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);
-            transform: scale(1.1);
-        }
-        .jibbitz-selected-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            color: var(--text-sub);
-            font-weight: 600;
-            min-height: 32px;
-        }
-        .selected-jibbitz-chip {
-            background: #ffffff;
-            border: 1px solid var(--border-color);
-            padding: 3px 8px;
-            border-radius: 9999px;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-size: 13px;
-        }
-        .selected-jibbitz-chip .btn-del-chip {
-            cursor: pointer;
-            color: #94a3b8;
-            font-size: 11px;
-        }
-        .selected-jibbitz-chip .btn-del-chip:hover {
-            color: #ef4444;
-        }
-
-        /* BGM Editor Card */
-        .bgm-editor-card {
-            background: #ffffff;
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 20px;
-            margin-top: 14px;
-        }
-        /* Toggle Switch */
-        .switch {
-            position: relative;
-            display: inline-block;
-            width: 44px;
-            height: 24px;
-        }
-        .switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-color: #cbd5e1;
-            transition: .3s;
-            border-radius: 24px;
-        }
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 18px;
-            width: 18px;
-            left: 3px;
-            bottom: 3px;
-            background-color: white;
-            transition: .3s;
-            border-radius: 50%;
-        }
-        input:checked + .slider {
-            background-color: #f97316;
-        }
-        input:checked + .slider:before {
-            transform: translateX(20px);
-        }
-
-    
-        /* Brand Icon Selector */
-        .brand-icon-btn {
-            padding: 4px 10px;
-            background: #ffffff;
-            border: 1.5px solid var(--border-color);
-            border-radius: 9999px;
-            font-size: 15px;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            user-select: none;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 36px;
-            height: 32px;
-        }
-        .brand-icon-btn:hover {
-            border-color: #f97316;
-            transform: scale(1.1);
-        }
-        .brand-icon-btn.active {
-            background: #fff7ed;
-            border-color: #f97316;
-            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.3);
-            font-weight: bold;
-        }
-        .brand-icon-btn.btn-none {
-            font-size: 11px;
-            font-weight: 700;
-            color: #64748b;
-        }
-
-    
-        /* Brand Color Chips */
-        .brand-color-chip {
-            padding: 5px 12px;
-            background: #ffffff;
-            border: 1.5px solid var(--border-color);
-            border-radius: 9999px;
-            font-size: 12px;
-            font-weight: 700;
-            color: #334155;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            user-select: none;
-            display: inline-flex;
-            align-items: center;
-        }
-        .brand-color-chip:hover {
-            transform: translateY(-1px);
-            border-color: #94a3b8;
-        }
-        .brand-color-chip.active {
-            background: #eff6ff;
-            border-color: #0284c7;
-            color: #0284c7;
-            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
-        }
-
-        /* Sticker Palette & Active Chips */
-        .sticker-preset-btn {
-            padding: 5px 10px;
-            background: #ffffff;
-            border: 1.5px solid var(--border-color);
-            border-radius: 8px;
-            font-size: 13px;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            user-select: none;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 34px;
-            height: 32px;
-        }
-        .sticker-preset-btn:hover {
-            border-color: #0284c7;
-            transform: scale(1.1);
-        }
-        .active-sticker-card {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            padding: 4px 8px;
-            font-size: 12px;
-        }
-        .active-sticker-card select {
-            border: 1px solid #e2e8f0;
-            border-radius: 4px;
-            font-size: 11px;
-            background: #fff;
-            padding: 2px 4px;
-            color: #334155;
-        }
-        .active-sticker-card .btn-remove-sticker {
-            background: none;
-            border: none;
-            color: #94a3b8;
-            font-size: 13px;
-            cursor: pointer;
-            padding: 0 2px;
-            transition: color 0.15s;
-        }
-        .active-sticker-card .btn-remove-sticker:hover {
-            color: #ef4444;
-        }
-
-    
-        .sticker-preset-btn.active {
-            background: #eff6ff !important;
-            border-color: #0284c7 !important;
-            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25) !important;
-            font-weight: 800 !important;
-            transform: scale(1.05) !important;
-        }
-    
-    
-        /* Editor Tabs Navigation */
-        .editor-tabs-nav {
-            display: flex;
-            gap: 8px;
-            background: #f1f5f9;
-            padding: 6px;
-            border-radius: 14px;
-            margin-bottom: 24px;
-            overflow-x: auto;
-        }
-        .editor-tab-btn {
-            flex: 1;
-            min-width: 120px;
-            padding: 11px 14px;
-            background: transparent;
-            border: none;
-            border-radius: 10px;
-            font-size: 13.5px;
-            font-weight: 700;
-            color: #64748b;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            white-space: nowrap;
-        }
-        .editor-tab-btn:hover {
-            color: #0f172a;
-            background: rgba(255, 255, 255, 0.6);
-        }
-        .editor-tab-btn.active {
-            background: #ffffff;
-            color: #0284c7;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
-            font-weight: 850;
-        }
-        .tab-pane {
-            display: none;
-        }
-        .tab-pane.active {
-            display: block;
-            animation: fadeInTab 0.22s ease-out;
-        }
-        @keyframes fadeInTab {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .tab-pane-header {
-            margin-bottom: 18px;
-            border-bottom: 1px solid #f1f5f9;
-            padding-bottom: 12px;
-        }
-        .tab-pane-header h3 {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 850;
-            color: #0f172a;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .tab-pane-header h3 i {
-            color: #0284c7;
-        }
-        .tab-pane-desc {
-            margin: 4px 0 0 0;
-            font-size: 12.5px;
-            color: #64748b;
-        }
-        .tab-nav-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 24px;
-            padding-top: 18px;
-            border-top: 1px solid #f1f5f9;
-        }
-        .btn-tab-nav {
-            padding: 9px 18px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: 750;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #334155;
-        }
-        .btn-tab-nav:hover {
-            background: #f8fafc;
-            border-color: #94a3b8;
-        }
-        .btn-tab-next {
-            background: #0284c7;
-            border-color: #0284c7;
-            color: #ffffff;
-        }
-        .btn-tab-next:hover {
-            background: #0369a1;
-            border-color: #0369a1;
-        }
-
-    
-        /* Custom Sticker Studio Styles */
-        .btn-font-chip {
-            padding: 5px 12px;
-            background: #ffffff;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 12px;
-            color: #334155;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .btn-font-chip:hover {
-            border-color: #0284c7;
-        }
-        .btn-font-chip.active {
-            background: #eff6ff;
-            border-color: #0284c7;
-            color: #0284c7;
-            font-weight: 800;
-            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
-        }
-        .btn-sticker-color-chip {
-            padding: 4px 10px;
-            background: #ffffff;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 9999px;
-            font-size: 11.5px;
-            font-weight: 700;
-            color: #334155;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            display: inline-flex;
-            align-items: center;
-        }
-        .btn-sticker-color-chip:hover {
-            border-color: #0284c7;
-        }
-        .btn-sticker-color-chip.active {
-            border-color: #0284c7;
-            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
-        }
-
-    
-        /* [통합 디자인 스튜디오 임베디드 뷰 최적화] */
-        body.is-embedded {
-            padding-top: 0 !important;
-            background: #0b0f19 !important;
-        }
-        body.is-embedded .editor-navbar {
-            display: none !important;
-        }
-        body.is-embedded .workspace-container {
-            max-width: 100% !important;
-            margin: 0 !important;
-            padding: 16px 24px 30px !important;
+            opacity: 1;
         }
     </style>
-    <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Black+Han+Sans&family=Gaegu:wght@700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 </head>
 <body>
 
-    <!-- Top Navbar -->
+    <!-- Top Header Navbar -->
     <header class="editor-navbar">
         <div class="navbar-brand">
-            <a href="../login/mypage.html" class="btn-back" title="마이페이지로 돌아가기">
+            <a href="javascript:void(0)" onclick="goToDashboard()" class="btn-back" title="대시보드로 돌아가기">
                 <i class="fa-solid fa-arrow-left"></i>
             </a>
-            <h1 class="brand-title">모바일 디지털 명함 에디터</h1>
-            <span class="brand-tag">Weracle Card v1.0</span>
+            <div>
+                <h1 class="brand-title">모바일 디지털 명함</h1>
+            </div>
+            <span class="brand-tag">내 보관함 바로 사용</span>
         </div>
 
         <div class="navbar-actions">
-            
-            <a href="card.html" class="btn-action-outline" style="background:#f0f9ff; color:#0284c7; border-color:#bae6fd; font-weight:800;" title="명함 보관함 / 라이브 뷰어로 돌아가기">
-                <i class="fa-solid fa-address-card"></i> 명함 보관함 뷰어
+            <a href="javascript:void(0)" onclick="goToStudioCard()" class="btn-action-outline" style="background:#f0f9ff; color:#0284c7; border-color:#bae6fd; font-weight:800;" title="디자인 스튜디오에서 명함 편집">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> 스튜디오 편집
             </a>
-            <button type="button" class="btn-action-outline" id="btn-copy-card-link">
-                <i class="fa-regular fa-clone"></i> 내 명함 주소 복사
-            </button>
-            <a href="card.html?preview=1" target="_blank" class="btn-action-outline" id="btn-open-preview" title="공유될 화면 미리보기" onclick="handleOpenPreviewClick(event)">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> 공유될 화면 미리보기
-            </a>
-            <button type="button" class="btn-save-primary" id="btn-save-all">
-                <i class="fa-solid fa-cloud-arrow-up"></i> 저장하기
+            <button type="button" class="btn-action-primary" id="btn-copy-top" onclick="copyCardLink()">
+                <i class="fa-regular fa-clone"></i> 내 명함 링크 복사
             </button>
         </div>
     </header>
@@ -1014,581 +332,80 @@
     <!-- Main Workspace -->
     <main class="workspace-container">
         
-        <!-- Left: Form Controls Card -->
-        <div class="editor-card">
-            
-                        <!-- Demo / Local Editing Mode Banner -->
-            <div id="demo-mode-banner" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:12px; padding:14px 18px; margin-bottom:20px; box-shadow:0 2px 6px rgba(2,132,199,0.06);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                    <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:#0369a1; font-weight:700;">
-                        <i class="fa-solid fa-wand-magic-sparkles" style="color:#0284c7; font-size:16px;"></i>
-                        <span>체험 / 로컬 편집 모드 (비로그인 상태)</span>
-                    </div>
-                    <a href="../login/login.html" style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#0284c7; background:#ffffff; border:1px solid #bae6fd; padding:5px 12px; border-radius:6px; text-decoration:none; transition:0.2s;">
-                        <i class="fa-solid fa-right-to-bracket"></i> 로그인하러 가기
-                    </a>
-                </div>
-                <div style="font-size:12.5px; color:#475569; margin-top:8px; line-height:1.5;">
-                    💡 현재 비로그인 상태로 에디터를 열람 중입니다. 에디터의 모든 기능과 우측 실시간 미리보기를 자유롭게 수정·테스트하실 수 있으며, [저장하기] 클릭 시 브라우저(로컬)에 안전하게 임시 보관됩니다. (서버 영구 저장은 로그인 후 연동됩니다)
-                </div>
-            </div>
-
-            <!-- Editor Navigation Tabs -->
-            <div class="editor-tabs-nav">
-                <button type="button" class="editor-tab-btn active" data-tab="tab-profile" onclick="switchEditorTab('tab-profile')">
-                    <i class="fa-solid fa-user-tie"></i> 기본 프로필
-                </button>
-                <button type="button" class="editor-tab-btn" data-tab="tab-brand" onclick="switchEditorTab('tab-brand')">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> 브랜딩 & 스티커
-                </button>
-                <button type="button" class="editor-tab-btn" data-tab="tab-contact" onclick="switchEditorTab('tab-contact')">
-                    <i class="fa-solid fa-phone-volume"></i> 연락처 & SNS
-                </button>
-                <button type="button" class="editor-tab-btn" data-tab="tab-consult" onclick="switchEditorTab('tab-consult')">
-                    <i class="fa-solid fa-calendar-check"></i> 상담 예약 & BGM
-                </button>
-            </div>
-
-            <!-- TAB 1: 기본 프로필 (주소, 사진, 이름, 직책, 소속, 태그, 슬로건) -->
-            <div id="tab-profile" class="tab-pane active">
-                <div class="tab-pane-header">
-                    <h3><i class="fa-solid fa-id-card"></i> 기본 프로필 및 고유 주소</h3>
-                    <p class="tab-pane-desc">명함의 고유 주소와 대표 프로필 사진, 인적 사항을 입력합니다.</p>
-                </div>
-                <!-- 1. 고유 주소 설정 -->
-            <div class="slug-banner">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span style="font-size:14px; font-weight:850; color:#0369a1;">
-                        <i class="fa-solid fa-link"></i> 내 명함 고유 주소 (URL)
+        <!-- Top: 내 명함 고유 주소 (URL) 및 원클릭 복사 배너 -->
+        <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px; padding: 20px 24px; color: #ffffff; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.15);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 11.5px; font-weight: 800; background: #0284c7; color: #ffffff; padding: 3px 8px; border-radius: 6px;">
+                        <i class="fa-solid fa-link"></i> 공유 링크
                     </span>
-                    <span style="font-size:12px; color:#0284c7; font-weight:600;">고객에게 전송할 주소입니다</span>
+                    <span style="font-size: 14px; font-weight: 850; color: #f8fafc;">고객 전달용 모바일 명함 주소</span>
                 </div>
-                <div class="slug-input-wrapper">
-                    <span class="slug-prefix" id="slug-domain-prefix">https://weracle.kr/c/</span>
-                    <input type="text" id="input-card-slug" class="slug-input" placeholder="mycard" spellcheck="false" autocomplete="off">
-                </div>
-                <div style="font-size:12px; color:#64748b; margin-top:8px;">
-                    * 영문 소문자, 숫자, 하이픈(-)만 사용하여 나만의 멋진 주소를 만들어보세요.
+                <div style="font-size: 12px; color: #94a3b8;">
+                    카카오톡, 문자, SNS 프로필에 붙여넣어 고객에게 바로 전달하세요
                 </div>
             </div>
-
             
-                <div class="form-label">프로필 사진</div>
-            <div class="avatar-uploader-box">
-                <img id="avatar-preview-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 480' width='400' height='480'%3E%3Crect width='400' height='480' fill='%23F1F5F9'/%3E%3Ccircle cx='200' cy='180' r='75' fill='%23CBD5E1'/%3E%3Cpath d='M80 440 C80 320, 140 280, 200 280 C260 280, 320 320, 320 440 Z' fill='%23CBD5E1'/%3E%3Crect x='120' y='410' width='160' height='32' rx='16' fill='%230284C7'/%3E%3Ctext x='200' y='431' font-family='sans-serif' font-size='12' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3E%ED%94%84%EB%A1%9C%ED%95%84%20%EC%82%AC%EC%A7%84%20%EB%93%B1%EB%A1%9D%3C/text%3E%3C/svg%3E" class="avatar-thumb-preview" alt="프로필 미리보기" style="cursor:pointer;" title="클릭하여 내 사진 선택" onclick="triggerAvatarFileInput()">
-                <div class="avatar-uploader-info">
-                    <button type="button" class="btn-upload-file" id="btn-trigger-upload" style="cursor:pointer;" onclick="triggerAvatarFileInput()">
-                        <i class="fa-solid fa-camera"></i> 사진 업로드 (내 컴퓨터 / 스마트폰)
-                    </button>
-                    <input type="file" id="file-avatar-input" accept="image/*" style="display:none;" onchange="handleAvatarFileSelect(this)">
-                    <div style="font-size:11.5px; color:#64748b; margin-top:6px;">권장: 가로세로 비율이 정돈된 깔끔한 인물 사진 (자동 최적화)</div>
-                    <div style="margin-top:10px;">
-                        <input type="text" id="input-avatar-url" class="form-control" style="font-size:12px; padding:8px 12px;" placeholder="또는 직접 이미지 URL 링크 입력">
-                    </div>
-                </div>
-            </div>
-
-            <!-- 프로필 사진 구도 & 크기 정밀 조절 패널 -->
-            <div class="photo-controls-card" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px; margin-top:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <span style="font-size:12.5px; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
-                        <i class="fa-solid fa-crop-simple" style="color:#0284c7;"></i> 사진 크기 & 구도 조절
-                    </span>
-                    <span style="font-size:11px; color:#64748b;">우측 화면에서 마우스 드래그로도 이동 가능</span>
-                </div>
-                
-                <!-- 1. 사진 크기(줌) -->
-                <div style="margin-bottom:10px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#475569; margin-bottom:4px;">
-                        <span><i class="fa-solid fa-magnifying-glass-plus"></i> 사진 크기 (Zoom)</span>
-                        <span id="label-photo-zoom" style="font-weight:700; color:#0284c7;">100%</span>
-                    </div>
-                    <input type="range" id="input-photo-zoom" min="70" max="200" value="100" step="2" style="width:100%; accent-color:#0284c7; cursor:pointer;" oninput="updatePhotoSettings()">
-                </div>
-
-                <!-- 2. 상하 위치 (Y축) -->
-                <div style="margin-bottom:10px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#475569; margin-bottom:4px;">
-                        <span><i class="fa-solid fa-arrows-up-down"></i> 상하 위치 (얼굴 높이)</span>
-                        <span id="label-photo-pos-y" style="font-weight:700; color:#0284c7;">상단 20%</span>
-                    </div>
-                    <input type="range" id="input-photo-pos-y" min="0" max="100" value="20" step="1" style="width:100%; accent-color:#0284c7; cursor:pointer;" oninput="updatePhotoSettings()">
-                </div>
-
-                <!-- 3. 좌우 위치 (X축) -->
-                <div style="margin-bottom:10px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#475569; margin-bottom:4px;">
-                        <span><i class="fa-solid fa-arrows-left-right"></i> 좌우 위치 (가로 중심)</span>
-                        <span id="label-photo-pos-x" style="font-weight:700; color:#0284c7;">중앙 50%</span>
-                    </div>
-                    <input type="range" id="input-photo-pos-x" min="0" max="100" value="50" step="1" style="width:100%; accent-color:#0284c7; cursor:pointer;" oninput="updatePhotoSettings()">
-                </div>
-
-                <!-- 빠른 프리셋 버튼 -->
-                <div style="display:flex; gap:6px; margin-top:8px;">
-                    <button type="button" class="btn-subtle" style="flex:1; padding:6px 8px; font-size:11px; font-weight:600; background:#fff; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;" onclick="setPhotoPreset(100, 50, 20)">
-                        👤 얼굴 중심 (추천)
-                    </button>
-                    <button type="button" class="btn-subtle" style="flex:1; padding:6px 8px; font-size:11px; font-weight:600; background:#fff; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;" onclick="setPhotoPreset(100, 50, 50)">
-                        🎯 정중앙
-                    </button>
-                    <button type="button" class="btn-subtle" style="flex:1; padding:6px 8px; font-size:11px; font-weight:600; background:#fff; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;" onclick="setPhotoPreset(100, 50, 20)">
-                        ↺ 기본 리셋
-                    </button>
-                </div>
-            </div>
-
-            <!-- 소속 / 회사 로고 (프로필 사진 위에 마우스로 자유롭게 배치) -->
-            <div class="form-label" style="margin-top:18px; display:flex; justify-content:space-between; align-items:center;">
-                <span><i class="fa-solid fa-shield-halved" style="color:#0284c7;"></i> 소속 / 회사 로고 <span class="sub">(프로필 사진 위에 표시)</span></span>
-                <span style="font-size:11.5px; color:#0284c7; font-weight:600;"><i class="fa-solid fa-arrows-up-down-left-right"></i> 마우스로 위치 이동 가능</span>
-            </div>
-            <div class="logo-uploader-box">
-                <div class="logo-thumb-wrapper" style="cursor:pointer;" title="클릭하여 로고 이미지 업로드" onclick="triggerLogoFileInput()">
-                    <img id="logo-preview-img" src="" class="logo-thumb-preview" alt="로고 미리보기" style="display:none;">
-                    <div id="logo-placeholder" class="logo-thumb-placeholder">
-                        <i class="fa-solid fa-shield-halved" style="font-size:22px; color:#94a3b8; margin-bottom:4px;"></i>
-                        <span style="font-size:11px; font-weight:700; color:#64748b;">로고 등록</span>
-                    </div>
-                </div>
-                <div class="logo-uploader-info">
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <button type="button" class="btn-upload-file" id="btn-trigger-logo-upload" style="cursor:pointer; flex:1.2; min-width:140px;" onclick="triggerLogoFileInput()">
-                            <i class="fa-solid fa-arrow-up-from-bracket"></i> 로고 파일 직접 업로드
-                        </button>
-                        <button type="button" class="btn-subtle" id="btn-import-mypage-logo" style="cursor:pointer; padding:8px 12px; font-size:12px; font-weight:700; background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd; border-radius:8px; display:inline-flex; align-items:center; gap:5px;" onclick="importMyPageLogo()" title="마이페이지에 등록된 로고 가져오기">
-                            <i class="fa-solid fa-cloud-arrow-down"></i> 마이페이지 로고 연동
-                        </button>
-                        <button type="button" class="btn-clear-logo" id="btn-clear-logo" style="cursor:pointer;" onclick="clearLogo()" title="로고 제거">
-                            <i class="fa-solid fa-trash-can"></i> 삭제
-                        </button>
-                    </div>
-                    <div id="mypage-logo-badge" style="display:none; font-size:11.5px; color:#0284c7; font-weight:600; margin-top:6px; align-items:center; gap:4px;">
-                        <i class="fa-solid fa-circle-check"></i> 마이페이지 등록 로고가 자동으로 연동되었습니다.
-                    </div>
-                    <input type="file" id="file-logo-input" accept="image/*" style="display:none;" onchange="handleLogoFileSelect(this)">
-                    <div style="font-size:11.5px; color:#64748b; margin-top:6px;">
-                        * 배경이 투명한 PNG 로고를 권장합니다. 기본 위치는 사진 맨 왼쪽 위입니다.
-                    </div>
-                    <div style="margin-top:8px;">
-                        <input type="text" id="input-logo-url" class="form-control" style="font-size:12px; padding:7px 12px;" placeholder="또는 직접 로고 이미지 URL 링크 입력" oninput="onLogoUrlInput(this.value)">
-                    </div>
-                </div>
-            </div>
-
-            <!-- 로고 배경 스타일 및 투명도 조절 패널 -->
-            <div class="logo-controls-card" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px; margin-top:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <span style="font-size:12.5px; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
-                        <i class="fa-solid fa-wand-magic-sparkles" style="color:#0284c7;"></i> 로고 배경 스타일 & 투명도
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 260px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; overflow: hidden;">
+                    <i class="fa-solid fa-globe" style="color: #38bdf8; font-size: 14px;"></i>
+                    <span id="card-full-url-display" style="font-size: 13.5px; font-weight: 750; color: #38bdf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all;">
+                        https://weracle.kr/c/mycard
                     </span>
                 </div>
-
-                <!-- 로고 배경 스타일 선택 -->
-                <div style="margin-bottom:10px;">
-                    <div style="font-size:11.5px; color:#475569; margin-bottom:6px;">로고 하얀 배경 형태</div>
-                    <div style="display:flex; gap:6px;">
-                        <label style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:7px 8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
-                            <input type="radio" name="logo-bg-shape" value="diecut" checked onchange="updateLogoSettings()">
-                            <span>✨ 모양 맞춤(스티커형)</span>
-                        </label>
-                        <label style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:7px 8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
-                            <input type="radio" name="logo-bg-shape" value="round" onchange="updateLogoSettings()">
-                            <span>🔲 둥근 박스형</span>
-                        </label>
-                        <label style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:7px 8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
-                            <input type="radio" name="logo-bg-shape" value="none" onchange="updateLogoSettings()">
-                            <span>🚫 배경 없음</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- 로고 배경 투명도 조절 -->
-                <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#475569; margin-bottom:4px;">
-                        <span>하얀 배경 투명도 (불투명도)</span>
-                        <span id="label-logo-bg-opacity" style="font-weight:700; color:#0284c7;">85%</span>
-                    </div>
-                    <input type="range" id="input-logo-bg-opacity" min="0" max="100" value="85" step="5" style="width:100%; accent-color:#0284c7; cursor:pointer;" oninput="updateLogoSettings()">
-                </div>
-            </div>
-
-            
-                <div class="form-grid-2" style="margin-top:16px;">
-                <div>
-                    <label class="form-label">설계사 성함 <span class="req">*</span></label>
-                    <input type="text" id="input-name" class="form-control" placeholder="성함을 입력해 주세요">
-                </div>
-                <div>
-                    <label class="form-label">직책 <span class="sub">(예: 지사장, 팀장, 수석FC)</span></label>
-                    <input type="text" id="input-job-title" class="form-control" placeholder="직책 입력">
-                </div>
-            </div>
-
-            <div class="form-item">
-                <label class="form-label">소속 회사 및 지점</label>
-                <input type="text" id="input-company" class="form-control" placeholder="소속 회사 및 지점 입력">
-            </div>
-
-            <div class="form-grid-2">
-                <div>
-                    <label class="form-label">전문 분야 태그 1</label>
-                    <input type="text" id="input-tag-1" class="form-control" placeholder="전문 분야 (예: 보험분석 전문가)">
-                </div>
-                <div>
-                    <label class="form-label">전문 분야 태그 2</label>
-                    <input type="text" id="input-tag-2" class="form-control" placeholder="전문 분야 (예: 보장 리모델링 컨설턴트)">
-                </div>
-            </div>
-
-            <div class="form-item">
-                <label class="form-label">슬로건 / 한 줄 소개</label>
-                <textarea id="input-slogan" class="form-control" placeholder="고객님께 전달할 슬로건 / 소개글을 입력해 주세요."></textarea>
-            </div>
-
-            
-                <div class="tab-nav-footer">
-                    <div></div>
-                    <button type="button" class="btn-tab-nav btn-tab-next" onclick="switchEditorTab('tab-brand')">
-                        다음: 브랜딩 & 스티커 <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- TAB 2: 브랜딩 & 스티커 (수식어, 강조명, 색상, 아이콘, 명함 스티커) -->
-            <div id="tab-brand" class="tab-pane">
-                <div class="tab-pane-header">
-                    <h3><i class="fa-solid fa-wand-magic-sparkles"></i> 브랜드 타이틀 & 스티커 꾸미기</h3>
-                    <p class="tab-pane-desc">상단에 반짝이는 브랜드명 색상과 프로필 사진 위 감성 스티커를 꾸며보세요.</p>
-                </div>
-                <!-- 브랜드 타이틀 & 반짝이는 글자 설정 -->
-            <div class="form-grid-2">
-                <div>
-                    <label class="form-label">브랜드 앞 수식어 <span class="sub">(앞부분 텍스트)</span></label>
-                    <input type="text" id="input-brand-sub" class="form-control" placeholder="예: 내 삶의 든든한, 신뢰할 수 있는" value="내 삶의 든든한">
-                </div>
-                <div>
-                    <label class="form-label">반짝이는 강조 브랜드명 <span class="sub">(쉬머 광택 효과)</span></label>
-                    <input type="text" id="input-brand-highlight" class="form-control" placeholder="예: 위라클, 행복플랜, 홍길동" value="디지털 명함">
-                </div>
-            </div>
-
-            <!-- 반짝이 브랜드명 색상 선택 -->
-            <div style="margin-top:12px; margin-bottom:14px; background:#f8fafc; border:1px solid var(--border-color); border-radius:14px; padding:12px 14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <label class="form-label" style="margin-bottom:0; font-size:12.5px; font-weight:700;">
-                        🎨 반짝이는 강조 브랜드명 색상 선택
-                    </label>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span style="font-size:11.5px; color:#64748b;">직접 선택:</span>
-                        <input type="color" id="input-brand-color-custom" value="#f97316" style="width:26px; height:26px; border:none; border-radius:6px; cursor:pointer; background:none;">
-                    </div>
-                </div>
-                <div id="brand-color-palette" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
-                <input type="hidden" id="input-brand-color" value="#f97316">
-            </div>
-
-            <!-- 브랜드 앞 아이콘 선택 -->
-            <div style="margin-top:10px; margin-bottom:14px; background:#f8fafc; border:1px solid var(--border-color); border-radius:14px; padding:12px 14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <label class="form-label" style="margin-bottom:0; font-size:12.5px; font-weight:700;">
-                        ✨ 브랜드 앞 아이콘 선택 <span class="sub">(클릭 시 우측 스마트폰 화면에 즉시 반영)</span>
-                    </label>
-                </div>
-                <div class="brand-icon-palette" id="brand-icon-palette" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
-                <input type="hidden" id="input-brand-icon" value="✨">
-                <input type="hidden" id="input-brand-sparkle" value="true">
-            </div>
-            <input type="hidden" id="input-brand-title" value="내 삶의 든든한 디지털 명함">
-
-            
-                <!-- 스티커로 디지털 명함 꾸미기 -->
-            <div class="sticker-editor-box" style="background:#f8fafc; border:1px solid var(--border-color); border-radius:14px; padding:16px; margin-bottom:16px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <label class="form-label" style="margin-bottom:0; font-size:13.5px; font-weight:800; color:#0f172a;">
-                        ✨ 스티커로 디지털 명함 꾸미기 <span class="sub" style="font-size:11.5px; color:#64748b; font-weight:600;">(최대 6개)</span>
-                    </label>
-                    <button type="button" class="btn-clear-stickers" id="btn-clear-stickers" style="background:#fee2e2; border:none; color:#dc2626; font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:6px; cursor:pointer;">
-                        전체 삭제
-                    </button>
-                </div>
-                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-hand-pointer" style="color:#0284c7; font-size:16px;"></i>
-                    <div style="font-size:12.5px; color:#1e40af; line-height:1.4;">
-                        <strong>마우스로 자유 이동:</strong> 우측 스마트폰 화면의 스티커를 <strong>마우스로 꾹 잡고 드래그</strong>하면 원하는 위치 어디든 자유롭게 이동할 수 있습니다!
-                    </div>
-                </div>
-
-                <!-- 1. 추천 스티커 팔레트 -->
-                <div style="font-size:11.5px; font-weight:700; color:#475569; margin-bottom:6px;">
-                    📌 추천 스티커 <span style="font-size:11px; font-weight:normal; color:#94a3b8;">(클릭하면 바로 추가)</span>
-                </div>
-                <div class="sticker-preset-palette" id="sticker-preset-palette" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;"></div>
-
-                <!-- 스티커 배경 스타일 및 투명도 조절 패널 -->
-                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; margin-bottom:16px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <span style="font-size:12px; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:5px;">
-                            <i class="fa-solid fa-circle-half-stroke" style="color:#0284c7;"></i> 스티커 하얀 배경 형태 & 투명도
-                        </span>
-                        <span id="label-sticker-bg-opacity" style="font-size:11.5px; font-weight:700; color:#0284c7;">95%</span>
-                    </div>
-
-                    <div style="display:flex; gap:6px; margin-bottom:10px;">
-                        <label style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:6px 8px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer;">
-                            <input type="radio" name="sticker-bg-shape" value="diecut" checked onchange="updateStickerSettings()">
-                            <span>✨ 이모지 모양 맞춤</span>
-                        </label>
-                        <label style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:6px 8px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer;">
-                            <input type="radio" name="sticker-bg-shape" value="box" onchange="updateStickerSettings()">
-                            <span>⚪ 둥근 캡슐형</span>
-                        </label>
-                    </div>
-
-                    <div>
-                        <input type="range" id="input-sticker-bg-opacity" min="0" max="100" value="95" step="5" style="width:100%; accent-color:#0284c7; cursor:pointer;" oninput="updateStickerSettings()">
-                    </div>
-                </div>
-
-                <!-- 2. 나만의 맞춤 텍스트 스티커 스튜디오 (폰트, 색상, 위치) -->
-                <div class="custom-sticker-studio" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,0.03);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                        <span style="font-size:13px; font-weight:800; color:#0284c7; display:inline-flex; align-items:center; gap:6px;">
-                            <i class="fa-solid fa-paintbrush"></i> 나만의 텍스트 스티커 스튜디오
-                        </span>
-                        <span style="font-size:11.5px; color:#64748b;">폰트와 색상을 정해 나만의 뱃지를 만들어보세요</span>
-                    </div>
-
-                    <!-- 1. 문구 입력 -->
-                    <div style="margin-bottom:12px;">
-                        <label class="form-label" style="font-size:12px; margin-bottom:4px;">스티커 문구 (최대 12자)</label>
-                        <input type="text" id="input-custom-sticker-text" placeholder="예: 👑 VIP, 🥇 1위, 든든한 파트너, 친절상담" maxlength="12" class="form-control" style="font-size:13px; padding:8px 12px;" value="👑 VIP" oninput="updateCustomStickerPreview()">
-                    </div>
-
-                    <!-- 2. 폰트 스타일 선택 -->
-                    <div style="margin-bottom:12px;">
-                        <label class="form-label" style="font-size:12px; margin-bottom:6px;">폰트 스타일</label>
-                        <div class="font-style-chips" style="display:flex; gap:6px; flex-wrap:wrap;">
-                            <button type="button" class="btn-font-chip active" data-font="sans" style="font-family:'Pretendard', sans-serif;" onclick="setStickerFont('sans')">깔끔 고딕</button>
-                            <button type="button" class="btn-font-chip" data-font="myeongjo" style="font-family:'Nanum Myeongjo', serif; font-weight:bold;" onclick="setStickerFont('myeongjo')">품격 명조</button>
-                            <button type="button" class="btn-font-chip" data-font="black" style="font-family:'Black Han Sans', sans-serif;" onclick="setStickerFont('black')">강렬 볼드</button>
-                            <button type="button" class="btn-font-chip" data-font="gaegu" style="font-family:'Gaegu', cursive; font-size:14px; font-weight:bold;" onclick="setStickerFont('gaegu')">감성 손글씨</button>
-                            <button type="button" class="btn-font-chip" data-font="pen" style="font-family:'Nanum Pen Script', cursive; font-size:15px;" onclick="setStickerFont('pen')">펜 필기체</button>
-                        </div>
-                    </div>
-
-                    <!-- 3. 색상 테마 선택 -->
-                    <div style="margin-bottom:14px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                            <label class="form-label" style="font-size:12px; margin-bottom:0;">스티커 색상 테마</label>
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:11px; color:#64748b;">직접 배색:</span>
-                                <label style="display:flex; align-items:center; gap:3px; font-size:11px; color:#475569;">
-                                    배경 <input type="color" id="input-sticker-bg-custom" value="#facc15" style="width:20px; height:20px; border:none; cursor:pointer; background:none;">
-                                </label>
-                                <label style="display:flex; align-items:center; gap:3px; font-size:11px; color:#475569;">
-                                    글자 <input type="color" id="input-sticker-color-custom" value="#0f172a" style="width:20px; height:20px; border:none; cursor:pointer; background:none;">
-                                </label>
-                            </div>
-                        </div>
-                        <div class="sticker-color-chips" id="sticker-color-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-                    </div>
-
-                    <!-- 4. 실시간 스티커 미리보기 & 추가 버튼 바 -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px;">
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <span style="font-size:11.5px; font-weight:700; color:#64748b;">스티커 미리보기:</span>
-                            <div id="custom-sticker-live-badge" style="padding:6px 15px; border-radius:9999px; background:linear-gradient(135deg, #facc15, #eab308); color:#0f172a; border:2px solid #fef08a; font-size:13px; font-weight:900; box-shadow:0 4px 12px rgba(0,0,0,0.12); display:inline-flex; align-items:center; font-family:'Pretendard', sans-serif;">
-                                👑 VIP
-                            </div>
-                        </div>
-                        <button type="button" id="btn-add-custom-sticker" style="padding:9px 18px; background:#0284c7; color:#fff; font-size:13px; font-weight:800; border:none; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                            <i class="fa-solid fa-plus"></i> 스티커 생성 & 부착하기
-                        </button>
-                    </div>
-                </div>
-
-                <!-- 3. 현재 부착된 스티커 목록 & 위치 조절 -->
-                <div style="font-size:11.5px; font-weight:700; color:#475569; margin-bottom:6px;">
-                    현재 부착된 스티커 (<span id="sticker-count-badge">0</span>/6) - 💡 우측 스마트폰 화면에서 마우스로 자유롭게 끌어다 옮길 수 있습니다
-                </div>
-                <div id="active-stickers-list" style="display:flex; flex-wrap:wrap; gap:8px; min-height:36px; align-items:center; background:#ffffff; border:1px dashed #cbd5e1; border-radius:10px; padding:8px 12px;"></div>
-            </div>
-
-            
-                <div class="tab-nav-footer">
-                    <button type="button" class="btn-tab-nav btn-tab-prev" onclick="switchEditorTab('tab-profile')">
-                        <i class="fa-solid fa-arrow-left"></i> 이전: 기본 프로필
-                    </button>
-                    <button type="button" class="btn-tab-nav btn-tab-next" onclick="switchEditorTab('tab-contact')">
-                        다음: 연락처 & SNS <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- TAB 3: 연락처 & SNS (전화번호, 인스타, 카톡, 홈페이지, 상담 시간) -->
-            <div id="tab-contact" class="tab-pane">
-                <div class="tab-pane-header">
-                    <h3><i class="fa-solid fa-phone-volume"></i> 다이렉트 연락처 및 SNS 연결</h3>
-                    <p class="tab-pane-desc">고객이 원클릭으로 전화, 문자, 카톡 상담을 진행할 수 있는 채널을 등록합니다.</p>
-                </div>
-                <!-- 3. 다이렉트 연락처 및 SNS 연결 -->
-            <div class="section-header" style="margin-top:36px;">
-                <div>
-                    <h3><i class="fa-solid fa-comments"></i> 다이렉트 연락처 및 SNS</h3>
-                    <p class="section-desc">버튼을 눌렀을 때 연결될 전화번호와 카톡, 인스타그램 링크입니다.</p>
-                </div>
-            </div>
-
-            <div class="form-grid-2">
-                <div>
-                    <label class="form-label">전화 및 문자 번호 <span class="req">*</span></label>
-                    <input type="tel" id="input-phone" class="form-control" placeholder="010-0000-0000">
-                </div>
-                <div>
-                    <label class="form-label">오픈카카오톡 링크</label>
-                    <input type="url" id="input-kakao" class="form-control" placeholder="https://open.kakao.com/o/...">
-                </div>
-            </div>
-
-            <div class="form-grid-2">
-                <div>
-                    <label class="form-label">인스타그램 링크 또는 계정</label>
-                    <input type="text" id="input-instagram" class="form-control" placeholder="https://instagram.com/아이디">
-                </div>
-                <div>
-                    <label class="form-label">개인 홈페이지 또는 블로그</label>
-                    <input type="url" id="input-website" class="form-control" placeholder="http://www.위라클.com">
-                </div>
-            </div>
-
-            <div class="form-item">
-                <label class="form-label">홈페이지 버튼 이름</label>
-                <input type="text" id="input-website-label" class="form-control" placeholder="버튼명 (예: 위라클)">
-            </div>
-
-            <div class="form-item">
-                <label class="form-label">상담 가능 시간 안내</label>
-                <textarea id="input-work-hours" class="form-control" placeholder="상담 가능 시간: 09:00 ~ 24:00 (연중무휴)&#10;부재중일 경우 문자나 오픈카카오톡을 남겨주시면 가장 신속히 보장 진단 및 피드백을 전달해 드리겠습니다."></textarea>
-            </div>
-
-            
-                <div class="tab-nav-footer">
-                    <button type="button" class="btn-tab-nav btn-tab-prev" onclick="switchEditorTab('tab-brand')">
-                        <i class="fa-solid fa-arrow-left"></i> 이전: 브랜딩 & 스티커
-                    </button>
-                    <button type="button" class="btn-tab-nav btn-tab-next" onclick="switchEditorTab('tab-consult')">
-                        다음: 상담 예약 & BGM <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- TAB 4: 상담 예약 & BGM (예약 알림 수신 이메일, 배경음악 설정) -->
-            <div id="tab-consult" class="tab-pane">
-                <div class="tab-pane-header">
-                    <h3><i class="fa-solid fa-calendar-check"></i> 간편 상담 예약 & 배경음악(BGM)</h3>
-                    <p class="tab-pane-desc">고객 상담 예약 접수 알림을 받을 이메일과 명함 분위기를 돋우는 배경음악을 설정합니다.</p>
-                </div>
-                <!-- 5. 고객 상담 예약 알림 설정 -->
-            <div class="section-header" style="margin-top:36px;">
-                <div>
-                    <h3><i class="fa-solid fa-bell"></i> 📩 고객 상담 예약 알림 설정</h3>
-                    <p class="section-desc">명함 방문자가 상담 예약을 신청하면 시스템 DB에 자동 누적되며 아래 이메일로 알림이 발송됩니다.</p>
-                </div>
-            </div>
-
-            <div class="form-item">
-                <label class="form-label">
-                    상담 예약 알림 수신 이메일 <span class="req">*</span> <span class="sub">(고객 예약 신청서가 이 메일로 자동 전송됩니다)</span>
-                </label>
-                <input type="email" id="input-consult-email" class="form-control" placeholder="예: your_email@naver.com">
-            </div>
-
-            
-
-            
-                <!-- 4. 감성 배경음악 (BGM 플레이어) -->
-            <div class="section-header" style="margin-top:36px;">
-                <div>
-                    <h3><i class="fa-solid fa-music"></i> 🎵 감성 배경음악 (BGM 플레이어)</h3>
-                    <p class="section-desc">명함 방문자에게 잔잔하게 흐르는 BGM을 100% 무료로 설정합니다.</p>
-                </div>
-            </div>
-
-            <div class="bgm-editor-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                    <div>
-                        <div style="font-size:14px; font-weight:800; color:var(--text-main);">배경음악 활성화</div>
-                        <div style="font-size:12px; color:var(--text-sub);">명함 상단에 회전하는 미니 바이닐(LP판) 플레이어가 나타납니다.</div>
-                    </div>
-                    <label class="switch">
-                        <input type="checkbox" id="input-bgm-enabled">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-
-                <div id="bgm-options-panel" style="display:none; flex-direction:column; gap:14px; border-top:1px dashed var(--border-color); padding-top:14px;">
-                    <div>
-                        <label class="form-label">BGM 모드 선택</label>
-                        <select id="select-bgm-type" class="form-control">
-                            <option value="cafe">☕ [무료] 잔잔한 카페 피아노 (Lo-Fi Piano Relax)</option>
-                            <option value="lofi">🎧 [무료] 감성 충만 로파이 비트 (Chill Study Beat)</option>
-                            <option value="acoustic">🌿 [무료] 따스한 어쿠스틱 기타 (Morning Acoustic)</option>
-                            <option value="jazz">🎷 [무료] 부드러운 이브닝 재즈 라운지 (Smooth Jazz)</option>
-                            <option value="youtube">🔗 [유튜브] 유튜브 노래 링크 직접 입력</option>
-                        </select>
-                    </div>
-
-                    <div id="box-youtube-url" style="display:none;">
-                        <label class="form-label">유튜브 영상 링크</label>
-                        <input type="text" id="input-bgm-youtube-url" class="form-control" placeholder="유튜브 링크를 붙여넣으세요">
-                    </div>
-
-                    <div>
-                        <label class="form-label">표시 문구</label>
-                        <input type="text" id="input-bgm-title" class="form-control" placeholder="예: 오늘의 BGM ♫" value="잔잔한 카페 피아노">
-                    </div>
-
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        <button type="button" class="btn-action-outline" id="btn-test-play-bgm" style="padding:8px 14px; font-size:12px;">
-                            <i class="fa-solid fa-volume-high"></i> <span id="test-bgm-btn-text">BGM 미리듣기 테스트</span>
-                        </button>
-                        <span id="test-bgm-status" style="font-size:12px; color:var(--text-sub);"></span>
-                    </div>
-                </div>
-            </div>
-
-            
-                <div class="tab-nav-footer">
-                    <button type="button" class="btn-tab-nav btn-tab-prev" onclick="switchEditorTab('tab-contact')">
-                        <i class="fa-solid fa-arrow-left"></i> 이전: 연락처 & SNS
-                    </button>
-                    <div></div>
-                </div>
-            </div>
-<!-- 하단 저장 버튼 -->
-            <div style="margin-top:36px; padding-top:20px; border-top:1px solid #f1f5f9; display:flex; justify-content:flex-end;">
-                <button type="button" class="btn-save-primary" id="btn-save-bottom" style="padding:14px 32px; font-size:15px;">
-                    <i class="fa-solid fa-cloud-arrow-up"></i> 변경사항 저장하기
+                <button type="button" id="btn-copy-card-link-main" onclick="copyCardLink()" style="background: #0284c7; color: #ffffff; border: none; padding: 11px 20px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35); transition: all 0.15s ease;">
+                    <i class="fa-regular fa-clone"></i> <span>링크 복사</span>
                 </button>
+                <a href="card.html?preview=1" target="_blank" id="btn-open-preview" style="background: rgba(255, 255, 255, 0.12); color: #f1f5f9; border: 1px solid rgba(255, 255, 255, 0.25); padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 750; cursor: pointer; display: flex; align-items: center; gap: 6px; text-decoration: none; transition: all 0.15s ease;">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>새 창 열기</span>
+                </a>
             </div>
-
         </div>
 
-        <!-- Right: Live Smartphone Preview -->
-        <div class="preview-sticky-col">
-            <div class="preview-header-bar">
-                <div class="preview-label">
-                    <span class="preview-live-dot"></span>
-                    <span>실시간 스마트폰 미리보기</span>
+        <div class="workspace-grid">
+            
+            <!-- Left: 보관함 명함 선택 패널 -->
+            <div class="vault-panel-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 12.5px; font-weight: 850; background: #e0f2fe; color: #0284c7; padding: 4px 10px; border-radius: 8px;">
+                            <i class="fa-solid fa-box-archive"></i> 보관함 명함 목록
+                        </span>
+                        <span id="vaultCardCount" style="font-size: 13px; font-weight: 800; color: #64748b;">0개 보관 중</span>
+                    </div>
+                    <button type="button" onclick="goToStudioCard()" class="btn-action-primary" style="background: #0284c7; color: #ffffff; border: none; font-size: 12px; font-weight: 800; padding: 7px 13px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(2,132,199,0.25);">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> <span>새 명함 만들기 (스튜디오)</span>
+                    </button>
                 </div>
-                <div style="font-size:12px; color:#94a3b8;">입력 시 즉시 반영됩니다</div>
+
+                <!-- 안내 멘트 -->
+                <div style="font-size: 12px; color: #64748b; margin-bottom: 14px; display: flex; align-items: center; gap: 5px;">
+                    <i class="fa-solid fa-circle-check" style="color: #0284c7;"></i>
+                    <span>명함을 클릭하여 선택하면 우측 스마트폰 화면에 즉시 적용되며 링크가 활성화됩니다.</span>
+                </div>
+
+                <!-- 보관함 카드 목록 -->
+                <div id="vaultCardList" style="display: flex; flex-direction: column; gap: 10px;">
+                    <!-- Dynamic Items from Vault -->
+                </div>
             </div>
 
-            <div class="phone-mockup-frame">
-                <div class="phone-notch"></div>
-                <iframe id="phone-preview-iframe" class="phone-screen-iframe" src="card.html"></iframe>
+            <!-- Right: 실시간 스마트폰 미리보기 (고객에게 보이는 화면) -->
+            <div class="preview-sticky-col">
+                <div class="preview-header-bar">
+                    <div class="preview-label">
+                        <span class="preview-live-dot"></span>
+                        <span>실시간 스마트폰 뷰어</span>
+                    </div>
+                    <div style="font-size: 12px; color: #94a3b8;">고객에게 전송되는 화면</div>
+                </div>
+
+                <div class="phone-mockup-frame">
+                    <div class="phone-notch"></div>
+                    <iframe id="phone-preview-iframe" class="phone-screen-iframe" src="card.html?preview=1"></iframe>
+                </div>
             </div>
+
         </div>
 
     </main>
@@ -1596,1773 +413,305 @@
     <!-- Custom Toast Message -->
     <div class="custom-toast" id="editor-toast">
         <i class="fa-solid fa-circle-check" style="color: #10B981; font-size: 18px;"></i>
-        <span id="toast-message">저장되었습니다.</span>
+        <span id="toast-message">링크가 복사되었습니다!</span>
     </div>
 
     <!-- LOGIC SCRIPT -->
     <script>
-        // 전역 상태
-        let currentUserId = null;
-        let userProfile = null;
-        let cardData = {};
+        let currentSelectedCardId = null;
+        window.__currentCardUrl = '';
 
-        // 토스트 알림 함수
         function showToast(msg) {
             const toast = document.getElementById('editor-toast');
             const toastMsg = document.getElementById('toast-message');
-            if (toast && toastMsg) {
-                toastMsg.textContent = msg;
-                toast.classList.add('show');
-                setTimeout(() => { toast.classList.remove('show'); }, 3000);
-            }
+            if (!toast || !toastMsg) return;
+            toastMsg.innerText = msg;
+            toast.classList.add('show');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2600);
         }
 
-        // 기준 도메인 주소 추출 도우미
-        function getBaseCardUrl() {
-            let origin = window.location.origin;
-            if (!origin || origin === 'null' || window.location.protocol === 'file:' || origin.includes('localhost') || origin.includes('127.0.0.1')) {
-                origin = 'https://weracle.kr';
-            }
-            return origin;
-        }
-
-        // 도메인 접두사 세팅 (심플한 단축 주소 형식)
-        const domainPrefixEl = document.getElementById('slug-domain-prefix');
-        if (domainPrefixEl) {
-            domainPrefixEl.textContent = `${getBaseCardUrl()}/c/`;
-        }
-
-        // 실시간 미리보기 아이프레임 업데이트
-        
-        // 브랜드 색상 & 이모티콘 & 스티커 로직
-        const BRAND_COLOR_OPTIONS = [
-            { id: 'orange', name: '선셋 오렌지', hex: '#f97316', dark: '#ea580c', glow: 'rgba(249, 115, 22, 0.3)' },
-            { id: 'blue', name: '오션 블루', hex: '#0284c7', dark: '#0369a1', glow: 'rgba(2, 132, 199, 0.3)' },
-            { id: 'gold', name: '로열 골드', hex: '#d97706', dark: '#b45309', glow: 'rgba(217, 119, 6, 0.3)' },
-            { id: 'purple', name: '네온 바이올렛', hex: '#7c3aed', dark: '#6d28d9', glow: 'rgba(124, 58, 237, 0.3)' },
-            { id: 'green', name: '에메랄드', hex: '#059669', dark: '#047857', glow: 'rgba(5, 150, 105, 0.3)' },
-            { id: 'pink', name: '로즈 핑크', hex: '#e11d48', dark: '#be123c', glow: 'rgba(225, 29, 72, 0.3)' },
-            { id: 'dark', name: '모던 다크', hex: '#1e293b', dark: '#0f172a', glow: 'rgba(30, 41, 59, 0.25)' },
-            { id: 'cyan', name: '아쿠아 민트', hex: '#0891b2', dark: '#0e7490', glow: 'rgba(8, 145, 178, 0.3)' }
-        ];
-
-        let selectedBrandColor = '#f97316';
-        let selectedBrandIcon = '✨';
-        const BRAND_ICONS = ['✨', '⭐', '🌟', '🔥', '👑', '💎', '🍀', '💡', '🚀', '🎯', '🛡️', '❤️', '🏆', '🌈', '⚡', 'None'];
-
-        // 스티커 목록: [{ text: '👑', pos: 'top-right' }, ...]
-        let selectedStickers = [
-            { text: '👑', pos: 'top-right' },
-            { text: '🍀', pos: 'top-left' }
-        ];
-
-        // 회사 / 소속 로고 상태 변수 (전역)
-        let currentLogoUrl = '';
-        let currentLogoX = null;
-        let currentLogoY = null;
-
-        const STICKER_PRESETS = ['👑', '🍀', '🔥', '💎', '🏆', '⭐', '🎖️', '💖', '🚀', '☕', '💼', '🌸', 'VIP', '1위', '인기', '추천', 'BEST'];
-
-        // 1. 브랜드 색상 팔레트 초기화
-        function initBrandColorPalette() {
-            const wrap = document.getElementById('brand-color-palette');
-            if (!wrap) return;
-            wrap.innerHTML = '';
-
-            BRAND_COLOR_OPTIONS.forEach(opt => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'brand-color-chip' + (selectedBrandColor === opt.hex ? ' active' : '');
-                btn.innerHTML = `<span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${opt.hex}; margin-right:5px; box-shadow:0 1px 3px rgba(0,0,0,0.15);"></span>${opt.name}`;
-                btn.addEventListener('click', () => {
-                    selectedBrandColor = opt.hex;
-                    document.getElementById('input-brand-color').value = opt.hex;
-                    document.getElementById('input-brand-color-custom').value = opt.hex;
-                    initTabs();
-            initBrandColorPalette();
-                    updateBrandBanner();
-                    syncLivePreview();
-                });
-                wrap.appendChild(btn);
-            });
-
-            // 직접 컬러 피커 이벤트
-            const customColorInput = document.getElementById('input-brand-color-custom');
-            if (customColorInput) {
-                customColorInput.oninput = (e) => {
-                    selectedBrandColor = e.target.value;
-                    document.getElementById('input-brand-color').value = selectedBrandColor;
-                    initBrandColorPalette();
-                    updateBrandBanner();
-                    syncLivePreview();
-                };
-            }
-        }
-
-        // 2. 브랜드 아이콘 팔레트 초기화
-        function initBrandIconPalette() {
-            const wrap = document.getElementById('brand-icon-palette');
-            if (!wrap) return;
-            wrap.innerHTML = '';
-
-            BRAND_ICONS.forEach(icon => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'brand-icon-btn' + (icon === 'None' ? ' btn-none' : '') + (selectedBrandIcon === icon ? ' active' : '');
-                btn.textContent = icon === 'None' ? '없음' : icon;
-                btn.title = icon === 'None' ? '아이콘 없이 텍스트만 표시' : icon;
-                btn.addEventListener('click', () => {
-                    selectedBrandIcon = icon;
-                    document.getElementById('input-brand-icon').value = icon;
-                    initBrandIconPalette();
-                    updateBrandBanner();
-                    syncLivePreview();
-                });
-                wrap.appendChild(btn);
-            });
-
-            // 직접 입력 이모티콘 적용 버튼
-            const customIconBtn = document.getElementById('btn-apply-custom-brand-icon');
-            const customIconInput = document.getElementById('input-custom-brand-icon');
-            if (customIconBtn && customIconInput) {
-                customIconBtn.onclick = () => {
-                    const val = customIconInput.value.trim();
-                    if (val) {
-                        selectedBrandIcon = val;
-                        document.getElementById('input-brand-icon').value = val;
-                        initBrandIconPalette();
-                        updateBrandBanner();
-                        syncLivePreview();
-                        showToast(`브랜드 아이콘이 '${val}'(으)로 적용되었습니다.`);
-                    }
-                };
-            }
-        }
-
-        // 브랜드 수식어 & 반짝이 배너 동기화
-        function updateBrandBanner() {
-            const sub = document.getElementById('input-brand-sub') ? document.getElementById('input-brand-sub').value.trim() : '내 삶의 든든한';
-            const highlight = (document.getElementById('input-brand-highlight') ? document.getElementById('input-brand-highlight').value.trim() : '') || '디지털 명함';
-            const icon = selectedBrandIcon;
-
-            const pSparkle = document.getElementById('preview-sparkle');
-            const pSub = document.getElementById('preview-sub');
-            const pHighlight = document.getElementById('preview-highlight');
-
-            if (pSparkle) {
-                if (icon && icon !== 'None') {
-                    pSparkle.textContent = icon;
-                    pSparkle.style.display = 'inline-block';
-                } else {
-                    pSparkle.style.display = 'none';
-                }
-            }
-
-            if (pSub) {
-                pSub.textContent = sub;
-                pSub.style.display = sub ? 'inline' : 'none';
-            }
-
-            if (pHighlight) {
-                pHighlight.textContent = highlight;
-                const foundOpt = BRAND_COLOR_OPTIONS.find(o => o.hex.toLowerCase() === selectedBrandColor.toLowerCase());
-                const dark = foundOpt ? foundOpt.dark : selectedBrandColor;
-                const main = selectedBrandColor;
-                pHighlight.style.background = `linear-gradient(to right, ${dark} 0%, ${main} 25%, #FFFFFF 50%, ${main} 75%, ${dark} 100%)`;
-                pHighlight.style.backgroundSize = '200% auto';
-                pHighlight.style.webkitBackgroundClip = 'text';
-                pHighlight.style.webkitTextFillColor = 'transparent';
-                pHighlight.style.animation = 'shine-effect 1.8s linear infinite';
-            }
-        }
-
-        // 3. 스티커 초기화 및 렌더링 (원클릭 토글 & 실시간 연동)
-        
-        // 스티커 스튜디오 프리셋 & 상태
-        const STICKER_COLOR_PRESETS = [
-            { id: 'gold', name: '로열 골드', bg: 'linear-gradient(135deg, #facc15, #eab308)', color: '#0f172a', border: '#fef08a' },
-            { id: 'blue', name: '오션 블루', bg: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#ffffff', border: '#7dd3fc' },
-            { id: 'black', name: '올블랙', bg: '#0f172a', color: '#ffffff', border: '#475569' },
-            { id: 'pink', name: '로즈 핑크', bg: 'linear-gradient(135deg, #f43f5e, #e11d48)', color: '#ffffff', border: '#fecdd3' },
-            { id: 'green', name: '에메랄드', bg: 'linear-gradient(135deg, #10b981, #059669)', color: '#ffffff', border: '#a7f3d0' },
-            { id: 'orange', name: '선셋 오렌지', bg: 'linear-gradient(135deg, #f97316, #ea580c)', color: '#ffffff', border: '#fed7aa' },
-            { id: 'white', name: '퓨어 글래스', bg: 'rgba(255, 255, 255, 0.95)', color: '#0f172a', border: '#ffffff' },
-            { id: 'purple', name: '네온 바이올렛', bg: 'linear-gradient(135deg, #8b5cf6, #6d28d9)', color: '#ffffff', border: '#ddd6fe' }
-        ];
-
-        let curStickerFont = 'sans';
-        let curStickerBg = STICKER_COLOR_PRESETS[0].bg;
-        let curStickerColor = STICKER_COLOR_PRESETS[0].color;
-        let curStickerBorder = STICKER_COLOR_PRESETS[0].border;
-
-        const STICKER_FONT_MAP = {
-            sans: "'Pretendard', sans-serif",
-            myeongjo: "'Nanum Myeongjo', serif",
-            black: "'Black Han Sans', sans-serif",
-            gaegu: "'Gaegu', cursive",
-            pen: "'Nanum Pen Script', cursive"
-        };
-
-        function updateCustomStickerPreview() {
-            const badge = document.getElementById('custom-sticker-live-badge');
-            const textInput = document.getElementById('input-custom-sticker-text');
-            if (!badge || !textInput) return;
-
-            const text = textInput.value.trim() || '스티커 문구';
-            badge.textContent = text;
-            badge.style.fontFamily = STICKER_FONT_MAP[curStickerFont] || STICKER_FONT_MAP.sans;
-            badge.style.background = curStickerBg;
-            badge.style.color = curStickerColor;
-            badge.style.borderColor = curStickerBorder;
-        }
-        window.updateCustomStickerPreview = updateCustomStickerPreview;
-
-        function setStickerFont(fontKey) {
-            curStickerFont = fontKey;
-            document.querySelectorAll('.btn-font-chip').forEach(btn => {
-                if (btn.getAttribute('data-font') === fontKey) {
-                    btn.classList.add('active');
-                } else {
-                    btn.classList.remove('active');
-                }
-            });
-            updateCustomStickerPreview();
-        }
-        window.setStickerFont = setStickerFont;
-
-        function initCustomStickerStudio() {
-            // 폰트 선택 버튼 이벤트
-            document.querySelectorAll('.btn-font-chip').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    document.querySelectorAll('.btn-font-chip').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    curStickerFont = btn.getAttribute('data-font');
-                    updateCustomStickerPreview();
-                });
-            });
-
-            // 색상 테마 칩 생성
-            const colorWrap = document.getElementById('sticker-color-chips');
-            if (colorWrap) {
-                colorWrap.innerHTML = '';
-                STICKER_COLOR_PRESETS.forEach((preset, idx) => {
-                    const chip = document.createElement('button');
-                    chip.type = 'button';
-                    chip.className = 'btn-sticker-color-chip' + (idx === 0 ? ' active' : '');
-                    chip.innerHTML = `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${preset.bg}; margin-right:5px; box-shadow:0 1px 3px rgba(0,0,0,0.15);"></span>${preset.name}`;
-                    chip.addEventListener('click', () => {
-                        document.querySelectorAll('.btn-sticker-color-chip').forEach(c => c.classList.remove('active'));
-                        chip.classList.add('active');
-                        curStickerBg = preset.bg;
-                        curStickerColor = preset.color;
-                        curStickerBorder = preset.border;
-                        updateCustomStickerPreview();
-                    });
-                    colorWrap.appendChild(chip);
-                });
-            }
-
-            // 직접 컬러 피커 이벤트
-            const bgInput = document.getElementById('input-sticker-bg-custom');
-            const colorInput = document.getElementById('input-sticker-color-custom');
-            if (bgInput) {
-                bgInput.oninput = (e) => {
-                    curStickerBg = e.target.value;
-                    curStickerBorder = e.target.value;
-                    document.querySelectorAll('.btn-sticker-color-chip').forEach(c => c.classList.remove('active'));
-                    updateCustomStickerPreview();
-                };
-            }
-            if (colorInput) {
-                colorInput.oninput = (e) => {
-                    curStickerColor = e.target.value;
-                    document.querySelectorAll('.btn-sticker-color-chip').forEach(c => c.classList.remove('active'));
-                    updateCustomStickerPreview();
-                };
-            }
-
-            // 텍스트 입력 시 실시간 미리보기 갱신
-            const textInput = document.getElementById('input-custom-sticker-text');
-            if (textInput) {
-                textInput.addEventListener('input', updateCustomStickerPreview);
-            }
-
-            // 스티커 생성 & 부착 버튼 이벤트
-            const addBtn = document.getElementById('btn-add-custom-sticker');
-            if (addBtn && textInput) {
-                addBtn.onclick = () => {
-                    const text = textInput.value.trim();
-                    if (!text) {
-                        alert('스티커에 넣을 문구를 입력해 주세요.');
-                        textInput.focus();
-                        return;
-                    }
-                    if (selectedStickers.length >= 6) {
-                        alert('스티커는 최대 6개까지 부착할 수 있습니다.');
-                        return;
-                    }
-                    const spot = getNextAvailableSpot();
-                    selectedStickers.push({
-                        text: text,
-                        font: curStickerFont,
-                        bg: curStickerBg,
-                        color: curStickerColor,
-                        border: curStickerBorder,
-                        x: spot.x,
-                        y: spot.y,
-                        pos: "custom"
-                    });
-                    initStickersUi();
-                    syncLivePreview();
-                    showToast(`✨ '${text}' 스티커가 부착되었습니다! 우측 화면에서 마우스로 드래그해보세요.`);
-                };
-            }
-
-            updateCustomStickerPreview();
-        }
-
-        function initStickersUi() {
-            // 추천 스티커 팔레트
-            const presetWrap = document.getElementById('sticker-preset-palette');
-            if (presetWrap) {
-                presetWrap.innerHTML = '';
-                STICKER_PRESETS.forEach(item => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    const isSelected = selectedStickers.some(s => s.text === item);
-                    btn.className = 'sticker-preset-btn' + (isSelected ? ' active' : '');
-                    btn.textContent = item;
-                    btn.title = isSelected ? `'${item}' 스티커 해제` : `'${item}' 스티커 부착`;
-                    btn.addEventListener('click', () => {
-                        toggleSticker(item);
-                    });
-                    presetWrap.appendChild(btn);
-                });
-            }
-
-            // 직접 입력 스티커 추가 버튼
-            const addCustomBtn = document.getElementById('btn-add-custom-sticker');
-            const customTextInput = document.getElementById('input-custom-sticker-text');
-            const customPosSelect = document.getElementById('select-custom-sticker-pos');
-
-            if (addCustomBtn && customTextInput && customPosSelect) {
-                addCustomBtn.onclick = () => {
-                    const text = customTextInput.value.trim();
-                    const pos = customPosSelect.value;
-                    if (!text) {
-                        alert('스티커에 넣을 텍스트나 이모티콘을 입력해 주세요.');
-                        customTextInput.focus();
-                        return;
-                    }
-                    addSticker(text, pos);
-                    customTextInput.value = '';
-                };
-            }
-
-            // 전체 삭제 버튼
-            const clearBtn = document.getElementById('btn-clear-stickers');
-            if (clearBtn) {
-                clearBtn.onclick = () => {
-                    if (selectedStickers.length === 0) return;
-                    selectedStickers = [];
-                    initStickersUi();
-            initAvatarUploader();
-                    syncLivePreview();
-                };
-            }
-
-            renderActiveStickers();
-        }
-
-        // 스티커 클릭 시 즉시 추가 또는 제거 (토글)
-        function toggleSticker(text) {
-            const existingIdx = selectedStickers.findIndex(s => s.text === text);
-            if (existingIdx !== -1) {
-                // 이미 있으면 제거
-                selectedStickers.splice(existingIdx, 1);
+        function goToDashboard() {
+            if (window.parent && typeof window.parent.showDashboardHome === 'function') {
+                window.parent.showDashboardHome();
+            } else if (window.parent && typeof window.parent.loadSubPage === 'function') {
+                window.parent.loadSubPage('홈', '대시보드', 'dashboard/dashboard.html');
             } else {
-                // 없으면 추가
-                if (selectedStickers.length >= 6) {
-                    alert('스티커는 최대 6개까지 부착할 수 있습니다.');
-                    return;
-                }
-                const spot = getNextAvailableSpot();
-                selectedStickers.push({ text: text, x: spot.x, y: spot.y, pos: "custom" });
+                window.location.href = '../index.html';
             }
-            initStickersUi();
-            syncLivePreview();
         }
 
-        const DEFAULT_MOUSE_SPOTS = [
-            { x: 80, y: 18 },
-            { x: 20, y: 18 },
-            { x: 80, y: 68 },
-            { x: 20, y: 68 },
-            { x: 50, y: 16 },
-            { x: 50, y: 70 }
-        ];
-
-        function getNextAvailableSpot() {
-            const spot = DEFAULT_MOUSE_SPOTS[selectedStickers.length % DEFAULT_MOUSE_SPOTS.length];
-            return { x: spot.x, y: spot.y };
-        }
-
-        function addSticker(text, pos = null) {
-            if (selectedStickers.length >= 6) {
-                alert('스티커는 최대 6개까지 부착할 수 있습니다.');
-                return;
+        function goToStudioCard(cardId) {
+            if (cardId && typeof setActiveCard === 'function') {
+                setActiveCard(cardId);
             }
-            const spot = getNextAvailableSpot();
-            selectedStickers.push({ text: text, x: spot.x, y: spot.y, pos: "custom" });
-            initStickersUi();
-            syncLivePreview();
+            if (window.parent && typeof window.parent.loadSubPage === 'function') {
+                window.parent.loadSubPage('브랜딩', '디자인 스튜디오', 'studio.html?mode=card');
+            } else {
+                window.location.href = '../studio.html?mode=card';
+            }
         }
 
-        function renderActiveStickers() {
-            const listWrap = document.getElementById('active-stickers-list');
-            const countBadge = document.getElementById('sticker-count-badge');
-            if (countBadge) countBadge.textContent = selectedStickers.length;
+        async function initCardVaultUI() {
+            // 1. 클라우드 최신 명함 목록 동기화
+            if (typeof syncCardVaultFromCloud === 'function') {
+                try { await syncCardVaultFromCloud(); } catch(e) {}
+            }
 
-            if (!listWrap) return;
-            listWrap.innerHTML = '';
+            renderVaultCardList();
+        }
 
-            if (selectedStickers.length === 0) {
-                listWrap.innerHTML = '<span style="font-size:12px; color:#94a3b8;">부착된 스티커가 없습니다. 위의 추천 스티커를 클릭하거나 직접 만들어보세요!</span>';
+        function renderVaultCardList() {
+            const listEl = document.getElementById('vaultCardList');
+            const countEl = document.getElementById('vaultCardCount');
+            if (!listEl) return;
+
+            const list = (typeof getCardVault === 'function') ? getCardVault() : [];
+            if (countEl) countEl.innerText = list.length + '개 보관 중';
+
+            if (list.length === 0) {
+                listEl.innerHTML = `
+                    <div style="text-align: center; padding: 46px 20px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; color: #64748b;">
+                        <i class="fa-solid fa-id-card-clip" style="font-size: 38px; color: #94a3b8; margin-bottom: 12px; display: block;"></i>
+                        <div style="font-size: 15px; font-weight: 800; color: #1e293b; margin-bottom: 6px;">보관함에 저장된 명함이 없습니다</div>
+                        <div style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">디자인 스튜디오에서 나만의 세련된 모바일 명함을 만들어 저장해보세요.</div>
+                        <button type="button" onclick="goToStudioCard()" style="background: #0284c7; color: #ffffff; border: none; font-size: 13px; font-weight: 800; padding: 10px 20px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> <span>스튜디오에서 명함 만들기</span>
+                        </button>
+                    </div>
+                `;
                 return;
             }
 
-            selectedStickers.forEach((st, idx) => {
-                const card = document.createElement('div');
-                card.className = 'active-sticker-card';
-                card.style.display = 'inline-flex';
-                card.style.alignItems = 'center';
-                card.style.gap = '6px';
-                card.style.background = '#f8fafc';
-                card.style.border = '1px solid #cbd5e1';
-                card.style.borderRadius = '9999px';
-                card.style.padding = '4px 10px 4px 6px';
+            // 활성 명함 결정
+            const activeId = (typeof getActiveCard === 'function') ? getActiveCard() : null;
+            const validActive = list.find(c => c && c.id === activeId);
+            const activeItem = validActive || list[0];
+            currentSelectedCardId = activeItem.id;
 
-                // 미니 스티커 뱃지 표시
-                const badgePill = document.createElement('span');
-                badgePill.style.padding = '3px 10px';
-                badgePill.style.borderRadius = '9999px';
-                badgePill.style.fontSize = '12px';
-                badgePill.style.fontWeight = '850';
-                badgePill.style.display = 'inline-flex';
-                badgePill.style.alignItems = 'center';
+            listEl.innerHTML = list.map((item, idx) => {
+                const isAct = (item.id === activeItem.id);
+                const raw = item.state || item;
+                const name = item.name || raw.name || '설계사';
+                const title = item.officialTitle || item.job || raw.officialTitle || raw.job || '수석 컨설턴트';
+                const comp = item.company || item.comp || raw.company || raw.comp || '위라클 파이낸셜';
+                const phone = item.phone || raw.phone || '';
+                const avatar = item.avatar || item.avatarUrl || raw.avatar || raw.avatarUrl || raw.photoSrc || '';
+                const tag = item.tag || raw.tag || '모바일 명함';
+                const date = item.savedAt || item.updatedAt || item.date || '최근 저장됨';
+                const mainColor = item.mainColor || raw.mainColor || '#0284c7';
+                const accentColor = item.accentColor || raw.accentColor || '#38bdf8';
 
-                if (st.bg) badgePill.style.background = st.bg;
-                else badgePill.style.background = '#ffffff';
+                const borderStyle = isAct 
+                    ? 'border: 2px solid #0284c7; background: #f0f9ff; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.15);' 
+                    : 'border: 1.5px solid #e2e8f0; background: #ffffff;';
 
-                if (st.color) badgePill.style.color = st.color;
-                else badgePill.style.color = '#0f172a';
+                return `
+                    <div class="vault-card-item ${isAct ? 'is-active' : ''}" data-card-id="${item.id}" onclick="selectVaultCard('${item.id}')"
+                         style="padding: 15px 18px; border-radius: 14px; cursor: pointer; transition: all 0.18s ease; ${borderStyle} display: flex; align-items: center; justify-content: space-between; gap: 14px;">
+                        
+                        <div style="display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0;">
+                            <!-- 아바타 썸네일 -->
+                            <div style="width: 50px; height: 50px; border-radius: 12px; overflow: hidden; background: #f1f5f9; border: 1.5px solid ${isAct ? '#0284c7' : '#cbd5e1'}; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
+                                ${avatar ? `<img src="${avatar}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.parentElement.innerHTML='<i class=\\'fa-solid fa-user\\' style=\\'color:#94a3b8; font-size:20px;\\'></i>';">` : `<i class="fa-solid fa-user" style="color:#94a3b8; font-size:20px;"></i>`}
+                            </div>
 
-                if (st.border) badgePill.style.border = `1.5px solid ${st.border}`;
-                else badgePill.style.border = '1.5px solid #e2e8f0';
+                            <!-- 명함 정보 -->
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
+                                    <span style="font-size: 15px; font-weight: 850; color: #0f172a;">${name}</span>
+                                    <span style="font-size: 12.5px; font-weight: 750; color: #0284c7;">${title}</span>
+                                    <span style="font-size: 10.5px; padding: 2px 6px; border-radius: 4px; background: #f1f5f9; color: #475569; font-weight: 750; border: 1px solid #e2e8f0;">${tag}</span>
+                                </div>
+                                <div style="font-size: 12px; color: #64748b; margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    ${comp} ${phone ? '· ' + phone : ''}
+                                </div>
+                                <div style="font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 6px;">
+                                    <span style="width: 8px; height: 8px; border-radius: 50%; background: ${mainColor}; display: inline-block;"></span>
+                                    <span>${date}</span>
+                                </div>
+                            </div>
+                        </div>
 
-                if (st.font && STICKER_FONT_MAP[st.font]) {
-                    badgePill.style.fontFamily = STICKER_FONT_MAP[st.font];
-                }
+                        <!-- 우측 액션 & 선택 버튼 -->
+                        <div style="display: flex; align-items: center; gap: 7px; flex-shrink: 0;">
+                            ${isAct ? `
+                                <span style="background: #0284c7; color: #ffffff; font-size: 11.5px; font-weight: 800; padding: 5px 11px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
+                                    <i class="fa-solid fa-check"></i> 사용 중
+                                </span>
+                            ` : `
+                                <button type="button" onclick="event.stopPropagation(); selectVaultCard('${item.id}')" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #475569; font-size: 11.5px; font-weight: 750; padding: 5px 11px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
+                                    선택
+                                </button>
+                            `}
+                            <button type="button" onclick="event.stopPropagation(); goToStudioCard('${item.id}')" title="스튜디오에서 이 디자인 편집" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #0284c7; font-size: 12px; font-weight: 750; padding: 5px 9px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" onclick="deleteCardItem('${item.id}', event)" title="보관함에서 삭제" style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); color: #ef4444; font-size: 12px; font-weight: 750; padding: 5px 9px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
-                badgePill.textContent = st.text;
-
-                // 마우스 배치 안내 아이콘 뱃지
-                const posHint = document.createElement('span');
-                posHint.style.fontSize = '11px';
-                posHint.style.color = '#64748b';
-                posHint.style.fontWeight = '600';
-                if (st.x !== undefined && st.y !== undefined) {
-                    posHint.innerHTML = `<i class="fa-solid fa-arrows-up-down-left-right" style="color:#0284c7; margin-right:2px;"></i> ${st.x}%, ${st.y}%`;
-                    posHint.title = '마우스로 드래그하여 옮긴 위치입니다.';
-                } else {
-                    posHint.innerHTML = `<i class="fa-solid fa-hand-pointer" style="color:#0284c7; margin-right:2px;"></i> 드래그 이동`;
-                    posHint.title = '우측 스마트폰 화면에서 마우스로 잡고 원하는 위치로 옮겨보세요!';
-                }
-
-                // 삭제 버튼
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn-remove-sticker';
-                delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
-                delBtn.title = '스티커 삭제';
-                delBtn.style.background = 'none';
-                delBtn.style.border = 'none';
-                delBtn.style.color = '#94a3b8';
-                delBtn.style.cursor = 'pointer';
-                delBtn.style.fontSize = '13px';
-                delBtn.style.padding = '0 2px';
-                delBtn.style.marginLeft = '4px';
-                delBtn.onclick = () => {
-                    selectedStickers.splice(idx, 1);
-                    initStickersUi();
-                    syncLivePreview();
-                };
-
-                card.appendChild(badgePill);
-                card.appendChild(posHint);
-                card.appendChild(delBtn);
-                listWrap.appendChild(card);
-            });
+            // 선택된 카드 미리보기 동기화
+            selectVaultCard(activeItem.id);
         }
 
-        // 현재 작성 중인 명함 데이터 수집
-        function collectCurrentCardData() {
-            const getVal = (id) => {
-                const el = document.getElementById(id);
-                return el ? el.value.trim() : '';
-            };
+        function selectVaultCard(cardId) {
+            const list = (typeof getCardVault === 'function') ? getCardVault() : [];
+            const card = list.find(c => c && c.id === cardId) || list[0];
+            if (!card) return;
 
-            const getChecked = (id) => {
-                const el = document.getElementById(id);
-                return el ? el.checked : false;
-            };
-
-            const avatarUrl = getVal('input-avatar-url') || (document.getElementById('avatar-preview-img') ? document.getElementById('avatar-preview-img').src : '');
-            const logoUrl = getVal('input-logo-url') || currentLogoUrl || (document.getElementById('logo-preview-img') && document.getElementById('logo-preview-img').style.display !== 'none' ? document.getElementById('logo-preview-img').src : '');
-
-            return {
-                brand_sub: getVal('input-brand-sub'),
-                brand_highlight: getVal('input-brand-highlight') || '디지털 명함',
-                brand_color: selectedBrandColor || '#f97316',
-                brand_icon: selectedBrandIcon,
-                show_sparkle: selectedBrandIcon !== 'None',
-                brand_title: (getVal('input-brand-sub') ? getVal('input-brand-sub') + ' ' : '') + (getVal('input-brand-highlight') || '디지털 명함'),
-                stickers: Array.isArray(selectedStickers) ? [...selectedStickers] : [],
-                logo_url: logoUrl,
-                logo_x: currentLogoX,
-                logo_y: currentLogoY,
-                photo_zoom: document.getElementById('input-photo-zoom') ? Number(document.getElementById('input-photo-zoom').value) : 100,
-                photo_pos_x: document.getElementById('input-photo-pos-x') ? Number(document.getElementById('input-photo-pos-x').value) : 50,
-                photo_pos_y: document.getElementById('input-photo-pos-y') ? Number(document.getElementById('input-photo-pos-y').value) : 20,
-                logo_bg_shape: (document.querySelector('input[name="logo-bg-shape"]:checked') || {}).value || 'diecut',
-                logo_bg_opacity: document.getElementById('input-logo-bg-opacity') ? Number(document.getElementById('input-logo-bg-opacity').value) : 85,
-                sticker_bg_shape: (document.querySelector('input[name="sticker-bg-shape"]:checked') || {}).value || 'diecut',
-                sticker_bg_opacity: document.getElementById('input-sticker-bg-opacity') ? Number(document.getElementById('input-sticker-bg-opacity').value) : 95,
-                bgm: {
-                    enabled: getChecked('input-bgm-enabled'),
-                    type: getVal('select-bgm-type') || 'cafe',
-                    title: getVal('input-bgm-title') || '오늘의 추천 음악',
-                    youtube_url: getVal('input-bgm-youtube-url')
-                },
-                name: getVal('input-name') || '성함',
-                job_title: getVal('input-job-title'),
-                company: getVal('input-company'),
-                tags: [getVal('input-tag-1'), getVal('input-tag-2')].filter(Boolean),
-                slogan: getVal('input-slogan'),
-                phone: getVal('input-phone'),
-                instagram: getVal('input-instagram'),
-                kakao_talk: getVal('input-kakao'),
-                website: getVal('input-website'),
-                website_label: getVal('input-website-label'),
-                work_hours: getVal('input-work-hours'),
-                avatar_url: avatarUrl,
-                consult_email: getVal('input-consult-email')
-            };
-        }
-        window.collectCurrentCardData = collectCurrentCardData;
-
-        // 공유될 화면 미리보기 클릭 핸들러
-        function handleOpenPreviewClick(e) {
-            if (e && e.preventDefault) e.preventDefault();
-            const cardData = collectCurrentCardData();
-            const slugInput = document.getElementById('input-card-slug');
-            const cleanSlug = slugInput ? slugInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
-
-            try {
-                localStorage.setItem('weracle_preview_card_data', JSON.stringify(cardData));
-                localStorage.setItem('weracle_temp_card_data', JSON.stringify({
-                    slug: cleanSlug,
-                    card_data: cardData
-                }));
-            } catch (err) {
-                console.warn('localStorage save failed in handleOpenPreviewClick:', err);
+            currentSelectedCardId = card.id;
+            if (typeof setActiveCard === 'function') {
+                setActiveCard(card.id);
             }
 
-            const targetUrl = cleanSlug ? `card.html?preview=1&u=${encodeURIComponent(cleanSlug)}` : `card.html?preview=1`;
-            window.open(targetUrl, '_blank');
-        }
-        window.handleOpenPreviewClick = handleOpenPreviewClick;
-
-        // 실시간 미리보기 동기화
-        function syncLivePreview() {
-            try {
-                const previewData = collectCurrentCardData();
-                try {
-                    localStorage.setItem('weracle_preview_card_data', JSON.stringify(previewData));
-                } catch (e) {}
-
-                const iframe = document.getElementById('phone-preview-iframe') || document.getElementById('live-preview-frame');
-                if (!iframe || !iframe.contentWindow) return;
-
-                iframe.contentWindow.postMessage({
-                    type: 'UPDATE_CARD_PREVIEW',
-                    card: previewData
-                }, '*');
-            } catch (err) {
-                console.warn('syncLivePreview non-fatal error:', err);
-            }
-        }
-
-        // 1. Supabase에서 사용자 프로필 불러오기 또는 로컬 체험 모드 실행
-        let isDemoMode = false;
-
-        function populateFormFields(cardData, fallbackUser = {}) {
-            // 브랜드 및 쉬머 반짝이 로드
-            const bSub = cardData.brand_sub !== undefined ? cardData.brand_sub : '내 삶의 든든한';
-            const bHighlight = cardData.brand_highlight || cardData.brand_title || fallbackUser.brand_name || '디지털 명함';
-            const bSparkle = cardData.show_sparkle !== false;
-            selectedBrandColor = cardData.brand_color || '#f97316';
-            document.getElementById('input-brand-color').value = selectedBrandColor;
-            if (document.getElementById('input-brand-color-custom')) {
-                document.getElementById('input-brand-color-custom').value = selectedBrandColor;
-            }
-            initBrandColorPalette();
-
-            document.getElementById('input-brand-sub').value = bSub;
-            document.getElementById('input-brand-highlight').value = bHighlight;
-            selectedBrandIcon = cardData.brand_icon || (bSparkle ? '✨' : 'None');
-            document.getElementById('input-brand-icon').value = selectedBrandIcon;
-            initBrandIconPalette();
-            updateBrandBanner();
-
-            // 스티커 로드 (하위 호환 지원 및 마우스 이동 좌표 x, y 유지)
-            if (Array.isArray(cardData.stickers)) {
-                selectedStickers = cardData.stickers.map((st, idx) => {
-                    if (typeof st === 'object' && st !== null) {
-                        return {
-                            text: st.text || st.content || '',
-                            pos: st.pos || 'custom',
-                            x: (st.x !== undefined && st.x !== null) ? Number(st.x) : null,
-                            y: (st.y !== undefined && st.y !== null) ? Number(st.y) : null,
-                            font: st.font,
-                            bg: st.bg,
-                            color: st.color,
-                            border: st.border
-                        };
+            // 1. 좌측 카드 UI 활성 스타일 동기화
+            document.querySelectorAll('.vault-card-item').forEach(el => {
+                const id = el.getAttribute('data-card-id');
+                const isAct = (id === card.id);
+                if (isAct) {
+                    el.classList.add('is-active');
+                    el.style.border = '2px solid #0284c7';
+                    el.style.background = '#f0f9ff';
+                    el.style.boxShadow = '0 4px 14px rgba(2, 132, 199, 0.15)';
+                    const btnBox = el.children[1];
+                    if (btnBox && !btnBox.innerHTML.includes('fa-check')) {
+                        renderVaultCardList();
                     }
-                    const defaultPositions = ['top-right', 'top-left', 'bottom-right', 'bottom-left', 'center-top', 'center-bottom'];
-                    return { text: String(st), pos: defaultPositions[idx % defaultPositions.length] };
-                }).filter(s => Boolean(s.text));
-            } else {
-                selectedStickers = [
-                    { text: '👑', pos: 'top-right' },
-                    { text: '🍀', pos: 'top-left' }
-                ];
-            }
-            initStickersUi();
-
-            // BGM 배경음악 로드
-            const bgm = cardData.bgm || { enabled: false, type: 'cafe', title: '잔잔한 카페 피아노' };
-            const bgmEnabledEl = document.getElementById('input-bgm-enabled');
-            if (bgmEnabledEl) bgmEnabledEl.checked = !!bgm.enabled;
-            const bgmPanelEl = document.getElementById('bgm-options-panel');
-            if (bgmPanelEl) bgmPanelEl.style.display = bgm.enabled ? 'flex' : 'none';
-            const bgmTypeEl = document.getElementById('select-bgm-type');
-            if (bgmTypeEl) bgmTypeEl.value = bgm.type || 'cafe';
-            const bgmYtEl = document.getElementById('input-bgm-youtube-url');
-            if (bgmYtEl) bgmYtEl.value = bgm.youtube_url || '';
-            const boxYtEl = document.getElementById('box-youtube-url');
-            if (boxYtEl) boxYtEl.style.display = (bgm.type === 'youtube') ? 'block' : 'none';
-            const bgmTitleEl = document.getElementById('input-bgm-title');
-            if (bgmTitleEl) bgmTitleEl.value = bgm.title || '잔잔한 카페 피아노';
-
-            document.getElementById('input-name').value = cardData.name || fallbackUser.name || fallbackUser.nickname || '';
-            document.getElementById('input-job-title').value = cardData.job_title || fallbackUser.job_title || '';
-            document.getElementById('input-company').value = cardData.company || fallbackUser.company || '';
-            
-            const tags = Array.isArray(cardData.tags) ? cardData.tags : [];
-            document.getElementById('input-tag-1').value = tags[0] || '';
-            document.getElementById('input-tag-2').value = tags[1] || '';
-
-            document.getElementById('input-slogan').value = cardData.slogan || fallbackUser.slogan || '';
-            document.getElementById('input-phone').value = cardData.phone || fallbackUser.phone || fallbackUser.contact_phone || '';
-            document.getElementById('input-instagram').value = cardData.instagram || fallbackUser.instagram_url || '';
-            document.getElementById('input-kakao').value = cardData.kakao_talk || fallbackUser.kakao_url || '';
-            document.getElementById('input-website').value = cardData.website || fallbackUser.website_url || '';
-            document.getElementById('input-website-label').value = cardData.website_label || '';
-            document.getElementById('input-work-hours').value = cardData.work_hours || '';
-            document.getElementById('input-consult-email').value = cardData.consult_email || fallbackUser.email || '';
-
-            const avatar = cardData.avatar_url || fallbackUser.avatar_url || '';
-            if (avatar) {
-                document.getElementById('avatar-preview-img').src = avatar;
-                document.getElementById('input-avatar-url').value = avatar;
-            } else {
-                document.getElementById('avatar-preview-img').src = DEFAULT_PLACEHOLDER_AVATAR;
-                document.getElementById('input-avatar-url').value = '';
-            }
-
-            // 프로필 사진 줌 및 위치 로드
-            const pZoom = (cardData.photo_zoom !== undefined && cardData.photo_zoom !== null) ? cardData.photo_zoom : 100;
-            const pX = (cardData.photo_pos_x !== undefined && cardData.photo_pos_x !== null) ? cardData.photo_pos_x : 50;
-            const pY = (cardData.photo_pos_y !== undefined && cardData.photo_pos_y !== null) ? cardData.photo_pos_y : 20;
-
-            if (document.getElementById('input-photo-zoom')) document.getElementById('input-photo-zoom').value = pZoom;
-            if (document.getElementById('input-photo-pos-x')) document.getElementById('input-photo-pos-x').value = pX;
-            if (document.getElementById('input-photo-pos-y')) document.getElementById('input-photo-pos-y').value = pY;
-            if (document.getElementById('label-photo-zoom')) document.getElementById('label-photo-zoom').textContent = pZoom + '%';
-            if (document.getElementById('label-photo-pos-x')) document.getElementById('label-photo-pos-x').textContent = '가로 ' + pX + '%';
-            if (document.getElementById('label-photo-pos-y')) document.getElementById('label-photo-pos-y').textContent = '높이 ' + pY + '%';
-
-            // 로고 배경 형태 & 투명도 로드
-            const lShape = cardData.logo_bg_shape || 'diecut';
-            const lOpacity = (cardData.logo_bg_opacity !== undefined && cardData.logo_bg_opacity !== null) ? cardData.logo_bg_opacity : 85;
-            const rLogoShape = document.querySelector(`input[name="logo-bg-shape"][value="${lShape}"]`);
-            if (rLogoShape) rLogoShape.checked = true;
-            if (document.getElementById('input-logo-bg-opacity')) document.getElementById('input-logo-bg-opacity').value = lOpacity;
-            if (document.getElementById('label-logo-bg-opacity')) document.getElementById('label-logo-bg-opacity').textContent = lOpacity + '%';
-
-            // 스티커 배경 형태 & 투명도 로드
-            const sShape = cardData.sticker_bg_shape || 'diecut';
-            const sOpacity = (cardData.sticker_bg_opacity !== undefined && cardData.sticker_bg_opacity !== null) ? cardData.sticker_bg_opacity : 95;
-            const rStickerShape = document.querySelector(`input[name="sticker-bg-shape"][value="${sShape}"]`);
-            if (rStickerShape) rStickerShape.checked = true;
-            if (document.getElementById('input-sticker-bg-opacity')) document.getElementById('input-sticker-bg-opacity').value = sOpacity;
-            if (document.getElementById('label-sticker-bg-opacity')) document.getElementById('label-sticker-bg-opacity').textContent = sOpacity + '%';
-
-            // 마이페이지 등록 로고 자동 탐색
-            window.myPageRegisteredLogo = (function() {
-                try {
-                    return (fallbackUser && fallbackUser.logo_url) ||
-                           localStorage.getItem('weracle_user_logo') ||
-                           (window.currentProfile && window.currentProfile.logo_url) ||
-                           (window.parent && window.parent.currentProfile && window.parent.currentProfile.logo_url) ||
-                           (JSON.parse(localStorage.getItem('weracle_current_profile') || '{}').logo_url) ||
-                           '';
-                } catch(e) { return ''; }
-            })();
-
-            // 카드에 저장된 로고가 없으면 마이페이지 로고를 1순위로 자동 연동!
-            currentLogoUrl = cardData.logo_url || window.myPageRegisteredLogo || '';
-
-            // 마이페이지 로고 자동 연동 뱃지 표시 제어
-            const mpBadge = document.getElementById('mypage-logo-badge');
-            if (mpBadge) {
-                if (currentLogoUrl && window.myPageRegisteredLogo && currentLogoUrl === window.myPageRegisteredLogo) {
-                    mpBadge.style.display = 'inline-flex';
                 } else {
-                    mpBadge.style.display = 'none';
-                }
-            }
-            currentLogoX = (cardData.logo_x !== undefined && cardData.logo_x !== null) ? cardData.logo_x : null;
-            currentLogoY = (cardData.logo_y !== undefined && cardData.logo_y !== null) ? cardData.logo_y : null;
-
-            const logoUrlInput = document.getElementById('input-logo-url');
-            if (logoUrlInput) logoUrlInput.value = currentLogoUrl;
-            const logoPreviewImg = document.getElementById('logo-preview-img');
-            const logoPlaceholder = document.getElementById('logo-placeholder');
-            if (currentLogoUrl) {
-                if (logoPreviewImg) { logoPreviewImg.src = currentLogoUrl; logoPreviewImg.style.display = 'block'; }
-                if (logoPlaceholder) logoPlaceholder.style.display = 'none';
-            } else {
-                if (logoPreviewImg) { logoPreviewImg.src = ''; logoPreviewImg.style.display = 'none'; }
-                if (logoPlaceholder) logoPlaceholder.style.display = 'flex';
-            }
-        }
-
-        function enableDemoMode() {
-            isDemoMode = true;
-            currentUserId = 'demo-user';
-
-            const banner = document.getElementById('demo-mode-banner');
-            if (banner) banner.style.display = 'block';
-
-            // 로컬스토리지에 저장해둔 임시 데이터 확인
-            let savedLocal = null;
-            try {
-                const localStr = localStorage.getItem('weracle_temp_card_data');
-                if (localStr) savedLocal = JSON.parse(localStr);
-            } catch (e) {}
-
-            const defaultCard = {
-                brand_sub: '내 삶의 든든한',
-                brand_highlight: '디지털 명함',
-                brand_icon: '✨',
-                show_sparkle: true,
-                stickers: ['👑', '🍀'],
-                logo_url: '',
-                logo_x: null,
-                logo_y: null,
-                bgm: { enabled: false, type: 'cafe', title: '잔잔한 카페 피아노' },
-                name: (window.currentProfile && window.currentProfile.nickname) ? window.currentProfile.nickname : '설계사',
-                job_title: '공인 보험 재정 플래너',
-                company: '한화생명 금융서비스',
-                tags: ['전문상담', '보장분석'],
-                slogan: '고객님의 든든한 내일을 위해 빈틈없는 보장을 설계합니다.',
-                phone: '010-1234-5678',
-                instagram: 'https://instagram.com',
-                kakao_talk: 'https://open.kakao.com',
-                website: 'http://www.위라클.com',
-                website_label: '공식 사이트',
-                work_hours: '상담 가능 시간: 09:00 ~ 24:00 (연중무휴)',
-                avatar_url: DEFAULT_PLACEHOLDER_AVATAR,
-                consult_email: 'planner@example.com'
-            };
-
-            const dataToApply = (savedLocal && savedLocal.card_data) ? savedLocal.card_data : defaultCard;
-            const slugToApply = (savedLocal && savedLocal.slug) ? savedLocal.slug : 'my-card';
-
-            document.getElementById('input-card-slug').value = slugToApply;
-            populateFormFields(dataToApply);
-            updatePreviewButtonUrl(slugToApply);
-            setTimeout(syncLivePreview, 400);
-        }
-
-        // 탭 전환 기능
-        function switchEditorTab(tabId) {
-            const btns = document.querySelectorAll('.editor-tab-btn');
-            btns.forEach(btn => {
-                if (btn.getAttribute('data-tab') === tabId) {
-                    btn.classList.add('active');
-                } else {
-                    btn.classList.remove('active');
+                    el.classList.remove('is-active');
+                    el.style.border = '1.5px solid #e2e8f0';
+                    el.style.background = '#ffffff';
+                    el.style.boxShadow = 'none';
                 }
             });
 
-            const panes = document.querySelectorAll('.tab-pane');
-            panes.forEach(pane => {
-                if (pane.id === tabId) {
-                    pane.classList.add('active');
-                } else {
-                    pane.classList.remove('active');
-                }
-            });
+            // 2. 상단 고유 URL 생성 및 갱신
+            const slug = card.card_slug || card.slug || (card.name ? encodeURIComponent(card.name) : 'mycard');
+            const origin = window.location.origin;
+            const fullUrl = `${origin}/c/${slug}`;
+            window.__currentCardUrl = fullUrl;
 
-            // 탭 변경 시 부드럽게 상단으로 스크롤 정돈
-            const card = document.querySelector('.editor-card');
-            if (card) {
-                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }
-        window.switchEditorTab = switchEditorTab;
+            const urlDisplay = document.getElementById('card-full-url-display');
+            if (urlDisplay) urlDisplay.innerText = fullUrl;
 
-        function initTabs() {
-            const btns = document.querySelectorAll('.editor-tab-btn');
-            btns.forEach(btn => {
-                btn.onclick = (e) => {
-                    e.preventDefault();
-                    const tabId = btn.getAttribute('data-tab');
-                    switchEditorTab(tabId);
-                };
-            });
-        }
-        window.initTabs = initTabs;
+            const openBtn = document.getElementById('btn-open-preview');
+            if (openBtn) openBtn.href = `card.html?preview=1&u=${encodeURIComponent(slug)}`;
 
-        async function initEditor() {
-            // 1. Supabase 클라이언트 초기화 보장
-            if (!window.sb && window.parent && window.parent !== window && window.parent.sb) {
-                window.sb = window.parent.sb;
-            }
-            if (!window.sb && typeof initSupabaseConfigOnly === 'function') {
-                try { window.sb = await initSupabaseConfigOnly(); } catch(e) {}
-            }
-            if (!window.sb && window.supabase && window.SUPABASE_CONFIG) {
-                try {
-                    window.sb = window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey);
-                } catch(e) {}
-            }
+            // 3. 우측 iframe에 전달할 명함 규격 정규화
+            const raw = card.state || card;
+            const payload = {
+                id: card.id,
+                name: card.name || raw.name || '설계사',
+                job_title: card.officialTitle || card.job || raw.officialTitle || raw.job || '수석 컨설턴트',
+                company: card.company || card.comp || raw.company || raw.comp || '위라클 파이낸셜',
+                agency: card.company || card.comp || raw.company || raw.comp || '위라클 파이낸셜',
+                phone: card.phone || raw.phone || '',
+                mobile: card.phone || raw.phone || '',
+                email: card.email || raw.email || '',
+                slogan: card.slogan || raw.slogan || raw.quote || '',
+                avatar_url: card.avatar || card.avatarUrl || raw.avatar || raw.avatarUrl || raw.photoSrc || '',
+                logo_url: card.logoUrl || raw.logoUrl || '',
+                card_slug: slug,
+                card_design_id: card.cardDesignId || raw.cardDesignId || raw.designId || 'design_1',
+                stickers: card.stickers || raw.stickers || [],
+                tags: card.tags || raw.tags || [],
+                bgGradient: card.bgGradient || raw.bgGradient || '',
+                mainColor: card.mainColor || raw.mainColor || '#0284c7',
+                accentColor: card.accentColor || raw.accentColor || '#38bdf8',
+                isLight: card.isLight !== undefined ? card.isLight : (raw.isLight !== undefined ? raw.isLight : false),
+                photoPosX: card.photoPosX !== undefined ? card.photoPosX : (raw.photoPosX !== undefined ? raw.photoPosX : 50),
+                photoPosY: card.photoPosY !== undefined ? card.photoPosY : (raw.photoPosY !== undefined ? raw.photoPosY : 50),
+                photoZoom: card.photoZoom !== undefined ? card.photoZoom : (raw.photoZoom !== undefined ? raw.photoZoom : 100),
+                logoPosX: card.logoPosX !== undefined ? card.logoPosX : (raw.logoPosX !== undefined ? raw.logoPosX : 50),
+                logoPosY: card.logoPosY !== undefined ? card.logoPosY : (raw.logoPosY !== undefined ? raw.logoPosY : 50),
+                logoSize: card.logoSize !== undefined ? card.logoSize : (raw.logoSize !== undefined ? raw.logoSize : 100)
+            };
 
-            let waitCount = 0;
-            while (!window.sb && waitCount < 10) {
-                await new Promise(r => setTimeout(r, 50));
-                waitCount++;
-            }
-
-            let session = null;
-            let activeUser = null;
-
-            // 부모 iframe 또는 전역 상태에서 로그인 유저/프로필 승계
-            if (window.parent && window.parent !== window) {
-                if (window.parent.currentUser) activeUser = window.parent.currentUser;
-                if (window.parent.currentProfile) userProfile = window.parent.currentProfile;
-            }
-            if (!activeUser && window.currentUser) activeUser = window.currentUser;
-            if (!userProfile && window.currentProfile) userProfile = window.currentProfile;
-
+            // 4. 로컬스토리지 임시 저장
             try {
-                if (window.sb && window.sb.auth) {
-                    const res = await window.sb.auth.getSession();
-                    session = res && res.data ? res.data.session : null;
-                    if (session && session.user) {
-                        activeUser = session.user;
-                    }
-                }
-            } catch (err) {
-                console.warn("Session check fallback:", err);
-            }
-
-            if (!activeUser && (!session || !session.user)) {
-                // 비로그인 상태일 때는 강제 튕김 없이 로컬 체험/수정 모드로 활성화
-                enableDemoMode();
-                return;
-            }
-
-            currentUserId = activeUser ? activeUser.id : session.user.id;
-            isDemoMode = false;
-            const banner = document.getElementById('demo-mode-banner');
-            if (banner) banner.style.display = 'none';
-
-            try {
-                let data = userProfile;
-                if ((!data || !data.nickname) && window.sb && currentUserId) {
-                    const res = await window.sb
-                        .from('profiles')
-                        .select('*')
-                        .eq('id', currentUserId)
-                        .maybeSingle();
-                    if (!res.error && res.data) {
-                        data = res.data;
-                    }
-                }
-
-                if (data) {
-                    userProfile = data;
-                    cardData = data.card_data || {};
-
-                    // 슬러그 기본값 생성
-                    let slug = data.card_slug;
-                    if (!slug) {
-                        const emailPrefix = (activeUser && activeUser.email) ? activeUser.email.split('@')[0] : '';
-                        slug = (data.nickname || emailPrefix)
-                            .toLowerCase()
-                            .replace(/[^a-z0-9_-]/g, '');
-                        if (!slug) slug = 'card' + Math.floor(Math.random() * 8999 + 1000);
-                    }
-                    document.getElementById('input-card-slug').value = slug;
-
-                    populateFormFields(cardData, data);
-                    updatePreviewButtonUrl(slug);
-                    setTimeout(syncLivePreview, 600);
-                    return;
-                }
-            } catch(e) {
-                console.warn("Profile fetch error, fallback to demo mode:", e);
-            }
-
-            enableDemoMode();
-        }
-
-        // 새 창 미리보기 버튼 URL 설정
-        function updatePreviewButtonUrl(slug) {
-            const btn = document.getElementById('btn-open-preview');
-            if (btn) {
-                const clean = slug ? encodeURIComponent(slug) : '';
-                btn.href = clean ? `card.html?preview=1&u=${clean}` : `card.html?preview=1`;
-            }
-        }
-
-        // 회사 / 소속 로고 처리 함수들 (전역)
-        function triggerLogoFileInput() {
-            const fileInput = document.getElementById('file-logo-input');
-            if (fileInput) fileInput.click();
-        }
-        window.triggerLogoFileInput = triggerLogoFileInput;
-
-        function handleLogoFileSelect(input) {
-            if (!input || !input.files || !input.files[0]) return;
-            compressAndApplyLogo(input.files[0]);
-        }
-        window.handleLogoFileSelect = handleLogoFileSelect;
-
-        function compressAndApplyLogo(file) {
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 360;
-                    const MAX_HEIGHT = 160;
-                    let width = img.width;
-                    let height = img.height;
-
-                    if (width > MAX_WIDTH || height > MAX_HEIGHT) {
-                        const ratio = Math.min(MAX_WIDTH / width, MAX_HEIGHT / height);
-                        width = Math.round(width * ratio);
-                        height = Math.round(height * ratio);
-                    }
-
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.clearRect(0, 0, width, height);
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    const logoDataUrl = canvas.toDataURL('image/png');
-                    currentLogoUrl = logoDataUrl;
-
-                    const previewImg = document.getElementById('logo-preview-img');
-                    const placeholder = document.getElementById('logo-placeholder');
-                    if (previewImg) {
-                        previewImg.src = logoDataUrl;
-                        previewImg.style.display = 'block';
-                    }
-                    if (placeholder) {
-                        placeholder.style.display = 'none';
-                    }
-                    const logoUrlInput = document.getElementById('input-logo-url');
-                    if (logoUrlInput) logoUrlInput.value = logoDataUrl;
-
-                    syncLivePreview();
-                    const mpBadge = document.getElementById('mypage-logo-badge');
-                    if (mpBadge) mpBadge.style.display = 'none';
-                    showToast('🛡️ 회사 / 소속 로고가 직접 등록되었습니다! 스마트폰 화면에서 마우스로 원하는 위치로 옮겨보세요.');
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-        window.compressAndApplyLogo = compressAndApplyLogo;
-
-        function onLogoUrlInput(val) {
-            val = (val || '').trim();
-            currentLogoUrl = val;
-            const previewImg = document.getElementById('logo-preview-img');
-            const placeholder = document.getElementById('logo-placeholder');
-            if (val) {
-                if (previewImg) { previewImg.src = val; previewImg.style.display = 'block'; }
-                if (placeholder) placeholder.style.display = 'none';
-            } else {
-                if (previewImg) { previewImg.src = ''; previewImg.style.display = 'none'; }
-                if (placeholder) placeholder.style.display = 'flex';
-            }
-            syncLivePreview();
-        }
-        window.onLogoUrlInput = onLogoUrlInput;
-
-        // Dynamic Personal Brand Logo Generator for users without uploaded logo (시안 2번: 클래식 럭셔리 & 신뢰)
-function generatePersonalBrandLogoSvg(card) {
-    const p = card || (typeof getPlannerProfileData === 'function' ? getPlannerProfileData() : (window.currentProfile || (window.parent && window.parent.currentProfile) || {}));
-    
-    // 다중 후보 실명/성함 안전 추출
-    const inpName = document.getElementById('input-name') || document.getElementById('inputAdvisorName');
-    const curAdv = inpName ? (inpName.value || '').trim() : '';
-    const rawCandidates = [
-        p.name,
-        p.full_name,
-        curAdv ? curAdv.split(' ')[0] : '',
-        p.real_name,
-        p.nickname,
-        p.user_name,
-        p.userName,
-        p.user_metadata ? (p.user_metadata.name || p.user_metadata.full_name || p.user_metadata.nickname) : '',
-        p.email ? p.email.split('@')[0] : ''
-    ];
-    let name = '';
-    for (let c of rawCandidates) {
-        if (c && typeof c === 'string') {
-            const tr = c.trim();
-            if (tr && tr !== '담당 설계사' && tr !== '담당설계사' && tr !== '위라클 파트너' && tr !== 'null' && tr !== 'undefined') {
-                name = tr;
-                break;
-            }
-        }
-    }
-    if (!name) name = (p.nickname || p.name || '설계사').trim();
-
-    const avatar = p.avatar_url || p.photo_url || p.profile_image || (p.user_metadata && (p.user_metadata.avatar_url || p.user_metadata.picture)) || '';
-
-    let avatarSvg = '';
-    if (avatar && avatar.length > 10 && !avatar.includes('consultant_model.jpg')) {
-        const safeAvatar = avatar.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-        avatarSvg = `
-          <circle cx="37" cy="35" r="24" fill="#ffffff" filter="drop-shadow(0px 2px 4px rgba(2, 132, 199, 0.2))"/>
-          <image href="${safeAvatar}" x="13" y="11" width="48" height="48" clip-path="url(#pbAvatarClip)" preserveAspectRatio="xMidYMid slice"/>
-          <circle cx="37" cy="35" r="24" fill="none" stroke="#0284c7" stroke-width="1.8"/>
-        `;
-    } else {
-        avatarSvg = `
-          <circle cx="37" cy="35" r="24" fill="#0284c7" filter="drop-shadow(0px 2px 4px rgba(2, 132, 199, 0.2))"/>
-          <text x="37" y="43" font-family="'Pretendard', sans-serif" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle">${name.charAt(0)}</text>
-          <circle cx="37" cy="35" r="24" fill="none" stroke="#0284c7" stroke-width="1.8"/>
-        `;
-    }
-
-    const safeName = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 98" width="276" height="98">
-      <defs>
-        <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
-          <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="rgba(0,0,0,0.15)"/>
-        </filter>
-        <clipPath id="pbAvatarClip">
-          <circle cx="37" cy="35" r="24"/>
-        </clipPath>
-      </defs>
-      <!-- [2단 네임표 순백색 배경 박스 및 은은한 테두리] -->
-      <rect x="2" y="2" width="272" height="94" rx="16" ry="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2" filter="url(#softShadow)"/>
-      ${avatarSvg}
-      <!-- 상단 우측: 1행 보험전문가 / 2행 성함 -->
-      <text x="69" y="27" font-family="'Pretendard', sans-serif" font-size="12" font-weight="800" fill="#0284c7" letter-spacing="-0.3">보험전문가</text>
-      <text x="69" y="48" font-family="'Pretendard', sans-serif" font-size="19" font-weight="900" fill="#0f172a" letter-spacing="-0.5">${safeName}</text>
-      <!-- 중간 구분선 -->
-      <line x1="12" y1="65" x2="264" y2="65" stroke="#e2e8f0" stroke-width="1"/>
-      <!-- 하단 슬로건: 블루 체크 아이콘 + 30개 생·손보사 비교 · 청구 전담 파트너 -->
-      <circle cx="21" cy="80" r="6.5" fill="#0284c7"/>
-      <path d="M18 80 L20.2 82.2 L24.2 77.8" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="32" y="83.5" font-family="'Pretendard', sans-serif" font-size="11.5" font-weight="700" fill="#1e293b" letter-spacing="-0.4">30개 생·손보사 비교 · 청구 전담 파트너</text>
-    </svg>`;
-
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-}
-window.generatePersonalBrandLogoSvg = generatePersonalBrandLogoSvg;
-
-        function importMyPageLogo() {
-            const myLogo = window.myPageRegisteredLogo || (function() {
-                try {
-                    return localStorage.getItem('weracle_user_logo') ||
-                           (window.currentProfile && window.currentProfile.logo_url) ||
-                           (window.parent && window.parent.currentProfile && window.parent.currentProfile.logo_url) ||
-                           (JSON.parse(localStorage.getItem('weracle_current_profile') || '{}').logo_url) ||
-                           '';
-                } catch(e) { return ''; }
-            })();
-
-            if (!myLogo) {
-                // 로고 미등록 시 프로필 기반 퍼스널 브랜드 로고 자동 생성
-                const prof = window.currentProfile || (window.parent && window.parent.currentProfile) || JSON.parse(localStorage.getItem('cached_profile') || '{}');
-                const personalLogo = generatePersonalBrandLogoSvg(prof);
-                currentLogoUrl = personalLogo;
-                const logoUrlInput = document.getElementById('input-logo-url');
-                if (logoUrlInput) logoUrlInput.value = personalLogo;
-                const previewImg = document.getElementById('logo-preview-img');
-                const placeholder = document.getElementById('logo-placeholder');
-                if (previewImg) { previewImg.src = personalLogo; previewImg.style.display = 'block'; }
-                if (placeholder) placeholder.style.display = 'none';
-                const mpBadge = document.getElementById('mypage-logo-badge');
-                if (mpBadge) {
-                    mpBadge.textContent = '✨ 퍼스널 브랜드 로고 생성됨';
-                    mpBadge.style.display = 'inline-flex';
-                }
-                syncLivePreview();
-                showToast('✨ 프로필 기반 퍼스널 브랜드 로고가 자동 생성되어 적용되었습니다!');
-                return;
-            }
-
-            currentLogoUrl = myLogo;
-            const logoUrlInput = document.getElementById('input-logo-url');
-            if (logoUrlInput) logoUrlInput.value = myLogo;
-
-            const previewImg = document.getElementById('logo-preview-img');
-            const placeholder = document.getElementById('logo-placeholder');
-            if (previewImg) {
-                previewImg.src = myLogo;
-                previewImg.style.display = 'block';
-            }
-            if (placeholder) placeholder.style.display = 'none';
-
-            const mpBadge = document.getElementById('mypage-logo-badge');
-            if (mpBadge) mpBadge.style.display = 'inline-flex';
-
-            syncLivePreview();
-            showToast('🏢 마이페이지의 로고가 디지털 명함에 성공적으로 연동되었습니다!');
-        }
-        window.importMyPageLogo = importMyPageLogo;
-
-        function clearLogo() {
-            currentLogoUrl = '';
-            currentLogoX = null;
-            currentLogoY = null;
-            const fileInput = document.getElementById('file-logo-input');
-            if (fileInput) fileInput.value = '';
-            const logoUrlInput = document.getElementById('input-logo-url');
-            if (logoUrlInput) logoUrlInput.value = '';
-            const previewImg = document.getElementById('logo-preview-img');
-            const placeholder = document.getElementById('logo-placeholder');
-            if (previewImg) { previewImg.src = ''; previewImg.style.display = 'none'; }
-            if (placeholder) placeholder.style.display = 'flex';
-            syncLivePreview();
-            showToast('🗑️ 로고가 제거되었습니다.');
-        }
-        window.clearLogo = clearLogo;
-
-        // 사진 업로드 트리거 및 파일 처리 함수 (전역)
-        function triggerAvatarFileInput() {
-            const fileInput = document.getElementById('file-avatar-input');
-            if (fileInput) {
-                fileInput.click();
-            }
-        }
-        window.triggerAvatarFileInput = triggerAvatarFileInput;
-
-        function handleAvatarFileSelect(input) {
-            if (!input || !input.files || !input.files[0]) return;
-            compressAndApplyImage(input.files[0]);
-        }
-        window.handleAvatarFileSelect = handleAvatarFileSelect;
-
-        function compressAndApplyImage(file) {
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 480;
-                    const MAX_HEIGHT = 580;
-                    let width = img.width;
-                    let height = img.height;
-
-                    if (width > height) {
-                        if (width > MAX_WIDTH) {
-                            height *= MAX_WIDTH / width;
-                            width = MAX_WIDTH;
-                        }
-                    } else {
-                        if (height > MAX_HEIGHT) {
-                            width *= MAX_HEIGHT / height;
-                            height = MAX_HEIGHT;
-                        }
-                    }
-
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-                    const previewImg = document.getElementById('avatar-preview-img');
-                    if (previewImg) previewImg.src = compressedDataUrl;
-                    const avatarUrlInput = document.getElementById('input-avatar-url');
-                    if (avatarUrlInput) avatarUrlInput.value = compressedDataUrl;
-                    
-                    // 우측 스마트폰 화면에 즉시 실시간 전송
-                    syncLivePreview();
-                    showToast('📸 프로필 사진이 업로드되었습니다!');
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function initAvatarUploader() {
-            const uploadBtn = document.getElementById('btn-trigger-upload');
-            const fileInput = document.getElementById('file-avatar-input');
-            const previewImg = document.getElementById('avatar-preview-img');
-
-            if (uploadBtn && fileInput) {
-                uploadBtn.onclick = () => fileInput.click();
-            }
-            if (previewImg && fileInput) {
-                previewImg.onclick = () => fileInput.click();
-            }
-            if (fileInput) {
-                fileInput.onchange = (e) => {
-                    const file = e.target.files && e.target.files[0];
-                    if (!file) return;
-                    compressAndApplyImage(file);
-                };
-            }
-        }
-        window.initAvatarUploader = initAvatarUploader;
-
-        // 3. DB 또는 로컬 저장 로직
-        async function saveCardSettings() {
-            const rawSlug = document.getElementById('input-card-slug').value.trim();
-            const cleanSlug = rawSlug.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'my-card';
-
-            const name = document.getElementById('input-name').value.trim() || '성함';
-
-            const saveBtn = document.getElementById('btn-save-all');
-            const bottomBtn = document.getElementById('btn-save-bottom');
-            
-            const setBtnLoading = (loading) => {
-                [saveBtn, bottomBtn].forEach(b => {
-                    if (b) {
-                        b.disabled = loading;
-                        b.innerHTML = loading 
-                            ? '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...' 
-                            : '<i class="fa-solid fa-cloud-arrow-up"></i> 저장하기';
-                    }
-                });
-            };
-
-            setBtnLoading(true);
-
-            const bSub = document.getElementById('input-brand-sub').value.trim();
-            const bHighlight = document.getElementById('input-brand-highlight').value.trim() || '디지털 명함';
-            const bSparkle = selectedBrandIcon !== 'None';
-            const bIcon = selectedBrandIcon;
-
-            const updatedCardData = {
-                brand_sub: bSub,
-                brand_highlight: bHighlight,
-                brand_color: selectedBrandColor || '#f97316',
-                brand_icon: bIcon,
-                show_sparkle: bSparkle,
-                brand_title: (bSub ? bSub + ' ' : '') + bHighlight,
-                stickers: Array.isArray(selectedStickers) ? [...selectedStickers] : [],
-                bgm: {
-                    enabled: document.getElementById('input-bgm-enabled') ? document.getElementById('input-bgm-enabled').checked : false,
-                    type: document.getElementById('select-bgm-type') ? document.getElementById('select-bgm-type').value : 'cafe',
-                    title: (document.getElementById('input-bgm-title') ? document.getElementById('input-bgm-title').value.trim() : '') || '오늘의 추천 음악',
-                    youtube_url: document.getElementById('input-bgm-youtube-url') ? document.getElementById('input-bgm-youtube-url').value.trim() : ''
-                },
-                name: name,
-                job_title: document.getElementById('input-job-title').value.trim(),
-                company: document.getElementById('input-company').value.trim(),
-                tags: [
-                    document.getElementById('input-tag-1').value.trim(),
-                    document.getElementById('input-tag-2').value.trim()
-                ].filter(Boolean),
-                slogan: document.getElementById('input-slogan').value.trim(),
-                phone: document.getElementById('input-phone').value.trim(),
-                instagram: document.getElementById('input-instagram').value.trim(),
-                kakao_talk: document.getElementById('input-kakao').value.trim(),
-                website: document.getElementById('input-website').value.trim(),
-                website_label: document.getElementById('input-website-label').value.trim(),
-                work_hours: document.getElementById('input-work-hours').value.trim(),
-                avatar_url: document.getElementById('input-avatar-url').value.trim() || (document.getElementById('avatar-preview-img') ? document.getElementById('avatar-preview-img').src : ''),
-                logo_url: currentLogoUrl || (document.getElementById('input-logo-url') ? document.getElementById('input-logo-url').value.trim() : '') || '',
-                logo_x: currentLogoX,
-                logo_y: currentLogoY,
-                photo_zoom: document.getElementById('input-photo-zoom') ? Number(document.getElementById('input-photo-zoom').value) : 100,
-                photo_pos_x: document.getElementById('input-photo-pos-x') ? Number(document.getElementById('input-photo-pos-x').value) : 50,
-                photo_pos_y: document.getElementById('input-photo-pos-y') ? Number(document.getElementById('input-photo-pos-y').value) : 20,
-                logo_bg_shape: (document.querySelector('input[name="logo-bg-shape"]:checked') || {}).value || 'diecut',
-                logo_bg_opacity: document.getElementById('input-logo-bg-opacity') ? Number(document.getElementById('input-logo-bg-opacity').value) : 85,
-                sticker_bg_shape: (document.querySelector('input[name="sticker-bg-shape"]:checked') || {}).value || 'diecut',
-                sticker_bg_opacity: document.getElementById('input-sticker-bg-opacity') ? Number(document.getElementById('input-sticker-bg-opacity').value) : 95,
-                consult_email: document.getElementById('input-consult-email').value.trim(),
-                updated_at: new Date().toISOString()
-            };
-
-            // 3. 로컬 스토리지에 즉시 동기화 (오프라인, 체험모드 및 공유될 화면 미리보기를 위해 항상 보관)
-            try {
-                localStorage.setItem('weracle_preview_card_data', JSON.stringify(updatedCardData));
-                localStorage.setItem('weracle_temp_card_data', JSON.stringify({
-                    slug: cleanSlug,
-                    card_data: updatedCardData
-                }));
-                localStorage.setItem(`weracle_card_${cleanSlug}`, JSON.stringify(updatedCardData));
+                localStorage.setItem('weracle_preview_card_data', JSON.stringify(payload));
             } catch(e) {}
 
-            // 4. Supabase 클라이언트 확인 및 보강
-            if (!window.sb && window.parent && window.parent !== window && window.parent.sb) {
-                window.sb = window.parent.sb;
-            }
-            if (!window.sb && typeof initSupabaseConfigOnly === 'function') {
-                try { window.sb = await initSupabaseConfigOnly(); } catch(e) {}
-            }
-            if (!window.sb && window.supabase && window.SUPABASE_CONFIG) {
-                try {
-                    window.sb = window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey);
-                } catch(e) {}
-            }
-
-            // 5. 로그인 유저 재확인 (iframe 부모 세션 또는 getSession 동기화)
-            if (!currentUserId || currentUserId === 'demo-user') {
-                if (window.parent && window.parent !== window && window.parent.currentUser) {
-                    currentUserId = window.parent.currentUser.id;
-                    isDemoMode = false;
-                } else if (window.sb && window.sb.auth) {
-                    try {
-                        const sRes = await window.sb.auth.getSession();
-                        if (sRes && sRes.data && sRes.data.session && sRes.data.session.user) {
-                            currentUserId = sRes.data.session.user.id;
-                            isDemoMode = false;
-                        }
-                    } catch(e) {}
-                }
-            }
-
-            try {
-                let savedToProfiles = false;
-                // A. 로그인 사용자인 경우 profiles 테이블 업데이트
-                if (window.sb && currentUserId && currentUserId !== 'demo-user') {
-                    // 슬러그 중복 확인 (다른 사용자가 이미 선점했는지)
-                    const { data: existingUser } = await window.sb
-                        .from('profiles')
-                        .select('id')
-                        .eq('card_slug', cleanSlug)
-                        .neq('id', currentUserId)
-                        .maybeSingle();
-
-                    if (existingUser) {
-                        alert(`'${cleanSlug}' 주소는 이미 다른 회원이 사용 중입니다.\n다른 주소를 입력해 주세요.`);
-                        setBtnLoading(false);
-                        return;
-                    }
-
-                    const { error: updateErr } = await window.sb
-                        .from('profiles')
-                        .update({
-                            card_slug: cleanSlug,
-                            card_data: updatedCardData,
-                            avatar_url: updatedCardData.avatar_url,
-                            nickname: name
-                        })
-                        .eq('id', currentUserId);
-
-                    if (updateErr) {
-                        console.warn("profiles update warning:", updateErr);
-                    } else {
-                        savedToProfiles = true;
-                    }
-
-                    // 부모 창 프로필 객체도 즉시 갱신
-                    if (window.parent && window.parent !== window && window.parent.currentProfile) {
-                        window.parent.currentProfile.card_slug = cleanSlug;
-                        window.parent.currentProfile.card_data = updatedCardData;
-                        window.parent.currentProfile.avatar_url = updatedCardData.avatar_url;
-                        window.parent.currentProfile.nickname = name;
-                    }
-                }
-
-                // B. [핵심] partners_settings 테이블에 100% 보존 백업 업서트 (모든 환경에서 고유 주소 즉각 조회 보장)
-                if (window.sb) {
-                    try {
-                        await window.sb
-                            .from('partners_settings')
-                            .upsert({
-                                key: `card_${cleanSlug}`,
-                                value: updatedCardData,
-                                description: `디지털 명함 [${cleanSlug}] 설정 데이터`
-                            }, { onConflict: 'key' });
-                    } catch(upsertErr) {
-                        console.warn("partners_settings upsert warning:", upsertErr);
-                    }
-                }
-
-                updatePreviewButtonUrl(cleanSlug);
-                syncLivePreview();
-                const shareUrl = `${getBaseCardUrl()}/c/${cleanSlug}`;
-                showToast(`✨ 디지털 명함 설정이 안전하게 저장되었습니다!\n공유 주소: ${shareUrl}`);
-            } catch (err) {
-                console.error("Save error:", err);
-                alert("저장 중 오류가 발생했습니다: " + err.message);
-            } finally {
-                setBtnLoading(false);
+            // 5. 우측 스마트폰 iframe으로 메시지 전송
+            const iframe = document.getElementById('phone-preview-iframe');
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage({
+                    type: 'UPDATE_CARD_PREVIEW',
+                    card: payload
+                }, '*');
             }
         }
 
-        document.getElementById('btn-save-all').addEventListener('click', saveCardSettings);
-        document.getElementById('btn-save-bottom').addEventListener('click', saveCardSettings);
-
-        // 4. 명함 링크 복사하기
-        document.getElementById('btn-copy-card-link').addEventListener('click', () => {
-            const slug = document.getElementById('input-card-slug').value.trim() || 'my';
-            const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'my';
-            const fullUrl = `${getBaseCardUrl()}/c/${encodeURIComponent(cleanSlug)}`;
-            
-            navigator.clipboard.writeText(fullUrl).then(() => {
-                showToast(`📋 고객 공유용 명함 주소가 복사되었습니다!\n${fullUrl}\n\n고객에게 전송하여 모바일 명함을 공유하세요.`);
-            }).catch(() => {
-                prompt("아래 주소를 복사해 주세요:", fullUrl);
-            });
-        });
-
-        // 5. 초기 실행 & 전체 입력창 실시간 동기화
-        document.addEventListener('DOMContentLoaded', () => {
-            initTabs();
-            initBrandColorPalette();
-            initBrandIconPalette();
-            initStickersUi();
-            initCustomStickerStudio();
-            initAvatarUploader();
-            initEditor();
-
-            // 모든 폼 요소에 실시간 입력/변경 이벤트 연결
-            document.querySelectorAll('input, select, textarea').forEach(el => {
-                el.addEventListener('input', () => {
-                    if (el.id === 'input-brand-sub' || el.id === 'input-brand-highlight') {
-                        updateBrandBanner();
-                    }
-                    syncLivePreview();
+        function copyCardLink() {
+            const url = window.__currentCardUrl || document.getElementById('card-full-url-display')?.innerText || window.location.href;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    showToast('내 명함 링크가 복사되었습니다!');
+                }).catch(() => {
+                    fallbackCopy(url);
                 });
-                el.addEventListener('change', () => {
-                    if (el.id === 'input-brand-sub' || el.id === 'input-brand-highlight') {
-                        updateBrandBanner();
-                    }
-                    syncLivePreview();
-                });
-            });
-
-            
-            
-            // 스마트폰 화면에서 마우스로 스티커 및 로고를 드래그 이동했을 때 좌표 수신 및 동기화
-            function handlePositionUpdate(type, data) {
-                if (type === 'STICKER_DRAGGED') {
-                    const { index, x, y } = data;
-                    if (selectedStickers && selectedStickers[index]) {
-                        selectedStickers[index].x = x;
-                        selectedStickers[index].y = y;
-                        selectedStickers[index].pos = 'custom';
-                        renderActiveStickers();
-
-                        // 즉시 로컬스토리지 동기화
-                        try {
-                            const cur = collectCurrentCardData();
-                            localStorage.setItem('weracle_preview_card_data', JSON.stringify(cur));
-                            const slugInput = document.getElementById('input-card-slug');
-                            const cleanSlug = slugInput ? slugInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
-                            localStorage.setItem('weracle_temp_card_data', JSON.stringify({ slug: cleanSlug, card_data: cur }));
-                        } catch (e) {}
-
-                        showToast(`🎯 스티커 위치가 이동되었습니다! (${x}%, ${y}%)\n상단 [저장하기]를 누르면 서버에도 보관됩니다.`);
-                    }
-                }
-                if (type === 'LOGO_DRAGGED') {
-                    const { x, y } = data;
-                    currentLogoX = x;
-                    currentLogoY = y;
-
-                    // 즉시 로컬스토리지 동기화
-                    try {
-                        const cur = collectCurrentCardData();
-                        localStorage.setItem('weracle_preview_card_data', JSON.stringify(cur));
-                        const slugInput = document.getElementById('input-card-slug');
-                        const cleanSlug = slugInput ? slugInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
-                        localStorage.setItem('weracle_temp_card_data', JSON.stringify({ slug: cleanSlug, card_data: cur }));
-                    } catch (e) {}
-
-                    showToast(`🎯 로고 위치가 이동되었습니다! (${x}%, ${y}%)\n상단 [저장하기]를 누르면 서버에도 보관됩니다.`);
-                }
+            } else {
+                fallbackCopy(url);
             }
-
-
-        // 사진, 로고, 스티커 인터랙티브 제어 함수들
-        function updatePhotoSettings() {
-            const zEl = document.getElementById('input-photo-zoom');
-            const xEl = document.getElementById('input-photo-pos-x');
-            const yEl = document.getElementById('input-photo-pos-y');
-            const zoom = zEl ? zEl.value : 100;
-            const posX = xEl ? xEl.value : 50;
-            const posY = yEl ? yEl.value : 20;
-
-            if (document.getElementById('label-photo-zoom')) document.getElementById('label-photo-zoom').textContent = zoom + '%';
-            if (document.getElementById('label-photo-pos-x')) document.getElementById('label-photo-pos-x').textContent = '가로 ' + posX + '%';
-            if (document.getElementById('label-photo-pos-y')) document.getElementById('label-photo-pos-y').textContent = '높이 ' + posY + '%';
-
-            syncLivePreview();
         }
 
-        function setPhotoPreset(zoom, posX, posY) {
-            if (document.getElementById('input-photo-zoom')) document.getElementById('input-photo-zoom').value = zoom;
-            if (document.getElementById('input-photo-pos-x')) document.getElementById('input-photo-pos-x').value = posX;
-            if (document.getElementById('input-photo-pos-y')) document.getElementById('input-photo-pos-y').value = posY;
-            updatePhotoSettings();
-        }
-
-        function updateLogoSettings() {
-            const opEl = document.getElementById('input-logo-bg-opacity');
-            if (opEl && document.getElementById('label-logo-bg-opacity')) {
-                document.getElementById('label-logo-bg-opacity').textContent = opEl.value + '%';
-            }
-            syncLivePreview();
-        }
-
-        function updateStickerSettings() {
-            const opEl = document.getElementById('input-sticker-bg-opacity');
-            if (opEl && document.getElementById('label-sticker-bg-opacity')) {
-                document.getElementById('label-sticker-bg-opacity').textContent = opEl.value + '%';
-            }
-            syncLivePreview();
-        }
-
-            window.addEventListener('message', (event) => {
-                if (event.data && (event.data.type === 'STICKER_DRAGGED' || event.data.type === 'LOGO_DRAGGED')) {
-                    handlePositionUpdate(event.data.type, event.data);
-                }
-                if (event.data && event.data.type === 'PHOTO_POSITION_CHANGED') {
-                    const posX = event.data.posX;
-                    const posY = event.data.posY;
-                    if (posX !== undefined && document.getElementById('input-photo-pos-x')) {
-                        document.getElementById('input-photo-pos-x').value = posX;
-                        document.getElementById('label-photo-pos-x').textContent = '가로 ' + posX + '%';
-                    }
-                    if (posY !== undefined && document.getElementById('input-photo-pos-y')) {
-                        document.getElementById('input-photo-pos-y').value = posY;
-                        document.getElementById('label-photo-pos-y').textContent = '높이 ' + posY + '%';
-                    }
-                }
-            });
-
+        function fallbackCopy(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
             try {
-                if (window.BroadcastChannel) {
-                    const bc = new BroadcastChannel('weracle_card_channel');
-                    bc.onmessage = (event) => {
-                        if (event.data && (event.data.type === 'STICKER_DRAGGED' || event.data.type === 'LOGO_DRAGGED')) {
-                            handlePositionUpdate(event.data.type, event.data);
-                        }
-                    };
-                }
-            } catch (e) {}
+                document.execCommand('copy');
+                showToast('내 명함 링크가 복사되었습니다!');
+            } catch(e) {
+                alert('명함 링크: ' + text);
+            }
+            document.body.removeChild(ta);
+        }
 
-            // 아이프레임이 준비 완료 신호를 보냈을 때 즉시 실시간 동기화
-            window.addEventListener('message', (event) => {
-                if (event.data && event.data.type === 'CARD_PREVIEW_READY') {
-                    syncLivePreview();
+        function deleteCardItem(cardId, event) {
+            if (event) event.stopPropagation();
+            if (!confirm('이 디지털 명함을 보관함에서 삭제하시겠습니까?')) return;
+            let list = (typeof getCardVault === 'function') ? getCardVault() : [];
+            const idx = list.findIndex(c => c && c.id === cardId);
+            if (idx !== -1) {
+                list.splice(idx, 1);
+                if (typeof saveCardVault === 'function') {
+                    saveCardVault(list, true);
+                } else {
+                    localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+                    localStorage.setItem('weracle_digital_cards', JSON.stringify(list));
+                    if (typeof saveCardVaultToCloud === 'function') saveCardVaultToCloud(list);
                 }
-            });
+                showToast('명함이 보관함에서 삭제되었습니다.');
+                renderVaultCardList();
+            }
+        }
 
-            // 아이프레임 로드 완료 시 즉시 실시간 미리보기 동기화
-            const iframe = document.getElementById('live-preview-frame') || document.getElementById('phone-preview-iframe');
+        // 초기화 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            initCardVaultUI();
+
+            const iframe = document.getElementById('phone-preview-iframe');
             if (iframe) {
                 iframe.onload = () => {
-                    setTimeout(syncLivePreview, 250);
+                    setTimeout(() => {
+                        if (currentSelectedCardId) {
+                            selectVaultCard(currentSelectedCardId);
+                        }
+                    }, 200);
                 };
             }
         });
     </script>
-
-<script>
-// ==========================================
-// DIGITAL CARD VAULT LOGIC (통합 보관함 연동)
-// ==========================================
-const STORAGE_KEY_CARDS = 'weracle_digital_cards_v2';
-const STORAGE_KEY_CARDS_LEGACY = 'weracle_digital_cards';
-
-function getSavedCardVault() {
-    let list = [];
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY_CARDS) || localStorage.getItem(STORAGE_KEY_CARDS_LEGACY);
-        if (raw) list = JSON.parse(raw);
-    } catch(e) {}
-    return Array.isArray(list) ? list : [];
-}
-
-function saveCardVaultList(list) {
-    try {
-        localStorage.setItem(STORAGE_KEY_CARDS, JSON.stringify(list));
-        localStorage.setItem(STORAGE_KEY_CARDS_LEGACY, JSON.stringify(list));
-    } catch(e) {}
-}
-
-async function renderCardVaultTab() {
-    if (typeof syncCardVaultFromCloud === "function") {
-        try { await syncCardVaultFromCloud(); } catch(e) {}
-    }
-    const grid = document.getElementById('card-vault-grid');
-    if (!grid) return;
-    const cards = getSavedCardVault();
-
-    if (cards.length === 0) {
-        grid.innerHTML = `
-            <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 16px;">
-                <i class="fa-solid fa-folder-open" style="font-size: 36px; color: #94a3b8; margin-bottom: 12px;"></i>
-                <h4 style="font-size: 15px; font-weight: 800; color: #334155; margin-bottom: 6px;">보관된 맞춤 명함이 없습니다</h4>
-                <p style="font-size: 12.5px; color: #64748b; margin-bottom: 16px;">명함 정보 또는 스튜디오에서 나만의 디자인을 완성한 후 저장해 보세요.</p>
-                <a href="../studio.html" style="display: inline-flex; align-items: center; gap: 6px; background: #0284c7; color: white; padding: 8px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 800; text-decoration: none;">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> 스튜디오에서 만들기
-                </a>
-            </div>
-        `;
-        return;
-    }
-
-    grid.innerHTML = cards.map(c => {
-        const rawItem = c.state || c;
-        const name = rawItem.name || '설계사 명함';
-        const job = rawItem.job || rawItem.title || '';
-        const comp = rawItem.comp || '';
-        const phone = rawItem.phone || '';
-        const avatar = rawItem.avatar || '';
-        const updatedAt = c.updatedAt || '최근 저장됨';
-
-        return `
-            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px; transition:transform 0.2s, box-shadow 0.2s;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <div style="width:48px; height:48px; border-radius:50%; background:#f1f5f9; overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; border:1px solid #cbd5e1;">
-                        ${avatar ? `<img src="${avatar}" style="width:100%; height:100%; object-fit:cover;">` : `<i class="fa-solid fa-user" style="color:#94a3b8; font-size:20px;"></i>`}
-                    </div>
-                    <div style="overflow:hidden;">
-                        <h4 style="font-size:14.5px; font-weight:850; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${name}</h4>
-                        <p style="font-size:12px; color:#0284c7; font-weight:700; margin:2px 0;">${comp} ${job ? '· ' + job : ''}</p>
-                        <p style="font-size:11.5px; color:#64748b;">${phone}</p>
-                    </div>
-                </div>
-                <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid #f1f5f9; padding-top:10px; margin-top:4px;">
-                    <span style="font-size:11px; color:#94a3b8;">${updatedAt}</span>
-                    <div style="display:flex; gap:6px;">
-                        <button type="button" onclick="loadCardFromVault('${c.id}')" style="background:#0284c7; color:white; border:none; padding:5px 12px; border-radius:6px; font-size:11.5px; font-weight:800; cursor:pointer;">
-                            불러오기
-                        </button>
-                        <button type="button" onclick="deleteCardFromVault('${c.id}')" style="background:transparent; border:1px solid #e2e8f0; color:#94a3b8; padding:5px 8px; border-radius:6px; font-size:11px; cursor:pointer;" title="삭제">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-function loadCardFromVault(cardId) {
-    const list = getSavedCardVault();
-    const rawItem = list.find(c => c.id === cardId);
-    if (!rawItem) return;
-
-    const st = rawItem.state || {};
-    const item = {
-        name: rawItem.name || st.name || '',
-        job: rawItem.job || st.job || '',
-        comp: rawItem.comp || st.comp || '',
-        slogan: rawItem.slogan || st.slogan || '',
-        phone: rawItem.phone || st.phone || '',
-        email: rawItem.email || st.email || '',
-        avatar: rawItem.avatar || st.avatar || '',
-        tags: rawItem.tags || st.tags || '',
-        photoPosX: rawItem.photoPosX !== undefined ? rawItem.photoPosX : (st.photoPosX !== undefined ? st.photoPosX : 50),
-        photoPosY: rawItem.photoPosY !== undefined ? rawItem.photoPosY : (st.photoPosY !== undefined ? st.photoPosY : 50),
-        photoZoom: rawItem.photoZoom !== undefined ? rawItem.photoZoom : (st.photoZoom !== undefined ? st.photoZoom : 100),
-        logoPosX: rawItem.logoPosX !== undefined ? rawItem.logoPosX : (st.logoPosX !== undefined ? st.logoPosX : 50),
-        logoPosY: rawItem.logoPosY !== undefined ? rawItem.logoPosY : (st.logoPosY !== undefined ? st.logoPosY : 50),
-        logoSize: rawItem.logoSize !== undefined ? rawItem.logoSize : (st.logoSize !== undefined ? st.logoSize : 100)
-    };
-
-    const setVal = (id, val) => {
-        const el = document.getElementById(id);
-        if (el && val !== undefined) {
-            el.value = val;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-    };
-
-    setVal('input-planner-name', item.name);
-    setVal('input-planner-job', item.job);
-    setVal('input-planner-comp', item.comp);
-    setVal('input-slogan-text', item.slogan);
-    setVal('input-phone', item.phone);
-    setVal('input-email', item.email);
-    setVal('input-avatar-url', item.avatar);
-    setVal('input-tags', item.tags);
-
-    setVal('input-photo-pos-x', item.photoPosX);
-    setVal('input-photo-pos-y', item.photoPosY);
-    setVal('input-photo-zoom', item.photoZoom);
-
-    setTimeout(() => {
-        if (typeof syncLivePreview === 'function') syncLivePreview();
-        const pFrame = document.getElementById('live-preview-frame') || document.getElementById('phone-preview-iframe');
-        if (pFrame && pFrame.contentWindow) {
-            pFrame.contentWindow.postMessage({
-                type: 'CARD_LIVE_UPDATE',
-                data: item
-            }, '*');
-        }
-    }, 150);
-
-    switchEditorTab('tab-profile');
-    showToast("'" + (item.title || item.name) + "' 명함 데이터를 성공적으로 불러왔습니다!");
-}
-
-function deleteCardFromVault(cardId) {
-    if (!confirm('해당 명함을 보관함에서 삭제하시겠습니까?')) return;
-    const list = getSavedCardVault().filter(c => c.id !== cardId);
-    saveCardVaultList(list);
-    renderCardVaultTab();
-    showToast('명함이 보관함에서 삭제되었습니다.');
-}
-
-window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(renderCardVaultTab, 300);
-});
-
-if (new URLSearchParams(window.location.search).get('embedded') === '1') {
-    document.body.classList.add('is-embedded');
-}
-</script>
-
 </body>
 </html>

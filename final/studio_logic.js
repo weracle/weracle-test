@@ -4627,9 +4627,14 @@ function renderLauncherVaultGrid() {
             <span style="width:14px; height:14px; border-radius:50%; background:${item.mainColor || '#0284c7'}; border:1.5px solid #fff;"></span>
             <span style="width:14px; height:14px; border-radius:50%; background:${item.accentColor || '#f59e0b'}; border:1.5px solid #fff;"></span>
           </div>
-          <button type="button" class="btn-action btn-action-save" style="padding:6px 14px; font-size:12px; pointer-events:none;">
-            <i class="fa-solid fa-pen-to-square"></i> 이 디자인 편집
-          </button>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="btn-launcher-vault-del" onclick="event.stopPropagation(); deleteLauncherVaultItem(${idx})" title="보관함에서 삭제">
+              <i class="fa-solid fa-trash-can"></i> 삭제
+            </button>
+            <button type="button" class="btn-action btn-action-save" style="padding:6px 14px; font-size:12px; pointer-events:none;">
+              <i class="fa-solid fa-pen-to-square"></i> 이 디자인 편집
+            </button>
+          </div>
         </div>
       </div>
     `).join('');
@@ -4654,9 +4659,14 @@ function renderLauncherVaultGrid() {
 
         <div style="display:flex; justify-content:space-between; align-items:center; padding-top:14px; border-top:1px solid #1e293b; margin-top:8px;">
           <div style="width:24px; height:24px; border-radius:6px; background:${item.bgGradient || '#0284c7'}; border:1px solid #475569;"></div>
-          <button type="button" class="btn-action btn-action-save" style="padding:6px 14px; font-size:12px; pointer-events:none;">
-            <i class="fa-solid fa-pen-to-square"></i> 이 디자인 편집
-          </button>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="btn-launcher-vault-del" onclick="event.stopPropagation(); deleteLauncherVaultItem(${idx})" title="보관함에서 삭제">
+              <i class="fa-solid fa-trash-can"></i> 삭제
+            </button>
+            <button type="button" class="btn-action btn-action-save" style="padding:6px 14px; font-size:12px; pointer-events:none;">
+              <i class="fa-solid fa-pen-to-square"></i> 이 디자인 편집
+            </button>
+          </div>
         </div>
       </div>
     `).join('');
@@ -4681,6 +4691,47 @@ function loadLauncherVaultItem(idx) {
     renderCardCanvas();
     closeLauncher();
     showToast(`'${item.themeName || item.name}' 명함 디자인을 불러왔습니다.`);
+  }
+}
+
+function deleteLauncherVaultItem(idx) {
+  if (launcherMode === 'cover') {
+    if (!confirm('이 표지 디자인을 보관함에서 영구 삭제하시겠습니까?')) return;
+    const list = getVaultItemsForLauncher('cover');
+    if (idx < 0 || idx >= list.length) return;
+    const targetItem = list[idx];
+    const targetId = targetItem ? targetItem.id : null;
+    list.splice(idx, 1);
+    try {
+      if (typeof saveCoverVault === 'function') {
+        saveCoverVault(list, true);
+      } else {
+        localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
+        localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(list));
+        if (typeof saveCoverVaultToCloud === 'function') {
+          saveCoverVaultToCloud(list);
+        }
+      }
+      if (targetId) {
+        try {
+          const raw1 = localStorage.getItem('weracle_simple_cover_vault');
+          if (raw1) {
+            const l1 = JSON.parse(raw1).filter(c => c && c.id !== targetId);
+            localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(l1));
+          }
+          const raw2 = localStorage.getItem('weracle_a4_cover_library_v2');
+          if (raw2) {
+            const l2 = JSON.parse(raw2).filter(c => c && c.id !== targetId);
+            localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(l2));
+          }
+        } catch(e) {}
+      }
+    } catch(e) {}
+    renderLauncherVaultGrid();
+    showToast('보관함에서 표지가 삭제되었습니다.');
+  } else {
+    deleteCardFromVault(idx);
+    renderLauncherVaultGrid();
   }
 }
 

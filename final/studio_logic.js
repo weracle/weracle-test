@@ -1249,7 +1249,7 @@ function openCutoutStudioModal() {
               <i class="fa-solid fa-scissors"></i>
             </span>
             <span>위라클 AI 누끼 편집실</span>
-            <span style="font-size:11px; font-weight:700; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; padding:3px 9px; border-radius:12px;">원클릭 배경 자동 제거</span>
+            <span style="font-size:11px; font-weight:700; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; padding:3px 9px; border-radius:12px;">배경 자동 제거</span>
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
             <span style="font-size:12px; color:#64748b;">작업 후 [캔버스 디자인에 적용]을 누르면 즉시 반영됩니다</span>

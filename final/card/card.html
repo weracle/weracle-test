@@ -1905,7 +1905,42 @@ function generatePersonalBrandLogoSvg(card) {
     return '';
 }
 
+        function showEmptyCardState() {
+            const captureArea = document.getElementById('card-capture-area');
+            const bottomArea = document.querySelector('.bottom-fixed-dock');
+            let emptyEl = document.getElementById('card-empty-state-view');
+            if (!emptyEl) {
+                emptyEl = document.createElement('div');
+                emptyEl.id = 'card-empty-state-view';
+                emptyEl.style.cssText = 'min-height: 520px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; color: #94a3b8; background: #ffffff; width: 100%; border-radius: 28px; box-sizing: border-box;';
+                emptyEl.innerHTML = `
+                    <div style="width: 64px; height: 64px; border-radius: 50%; background: #f8fafc; border: 1.5px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; margin-bottom: 14px;">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+                    </div>
+                    <div style="font-size: 14.5px; font-weight: 800; color: #475569; margin-bottom: 5px;">선택된 명함이 없습니다</div>
+                    <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">
+                        좌측 보관함에서 명함을 선택하시면<br>이곳에 실제 명함 화면이 표시됩니다.
+                    </div>
+                `;
+                const container = document.querySelector('.app-container');
+                if (container) container.appendChild(emptyEl);
+            }
+            if (emptyEl) emptyEl.style.display = 'flex';
+            if (captureArea) captureArea.style.display = 'none';
+            if (bottomArea) bottomArea.style.display = 'none';
+        }
+
         function applyCardData(card) {
+            if (!card) {
+                showEmptyCardState();
+                return;
+            }
+            const emptyEl = document.getElementById('card-empty-state-view');
+            if (emptyEl) emptyEl.style.display = 'none';
+            const captureArea = document.getElementById('card-capture-area');
+            if (captureArea) captureArea.style.display = 'block';
+            const bottomArea = document.querySelector('.bottom-fixed-dock');
+            if (bottomArea) bottomArea.style.display = 'flex';
             if (!card) return;
             currentCardData = Object.assign(currentCardData || {}, card);
             const successPlannerName = document.getElementById('success-planner-name');
@@ -2159,9 +2194,14 @@ function generatePersonalBrandLogoSvg(card) {
                 console.warn("[Card] Failed to parse local card data:", e);
             }
 
-            // 1. 에디터에서 '공유될 화면 미리보기'를 누른 경우, 로컬 데이터를 즉시 최우선 적용
-            if (isPreviewMode && localCardData) {
-                applyCardData(localCardData);
+            // 1. 에디터 미리보기 모드인 경우
+            if (isPreviewMode) {
+                if (localCardData && (localCardData.name || localCardData.id || localCardData.avatar_url)) {
+                    applyCardData(localCardData);
+                } else {
+                    // 보관함에 아무것도 없거나 선택되지 않았을 때는 견본이나 과거 임시값을 띄우지 않고 빈 화면 유지
+                    showEmptyCardState();
+                }
                 return;
             }
 

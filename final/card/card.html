@@ -1709,6 +1709,8 @@
         // 프로필 사진 마우스/터치 드래그 위치 이동 이벤트
         // ==========================================
         function initPhotoDrag() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('readonly') === '1' || params.get('preview') === '1') return;
             const wrapper = document.querySelector('.large-profile-wrapper');
             const avatarEl = document.getElementById('planner-avatar');
             if (!wrapper || !avatarEl || wrapper.dataset.photoDragInit) return;
@@ -2125,7 +2127,7 @@ function generatePersonalBrandLogoSvg(card) {
         async function loadCardData() {
             const params = new URLSearchParams(window.location.search);
             let slug = params.get('u') || params.get('id');
-            const isPreviewMode = params.get('preview') === '1' || params.has('preview');
+            const isPreviewMode = params.get('preview') === '1' || params.has('preview') || params.get('readonly') === '1';
 
             if (!slug) {
                 const pathParts = window.location.pathname.split('/').filter(Boolean);

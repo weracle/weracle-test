@@ -4103,10 +4103,64 @@ async function executeDriveUpload() {
 // QUICK COVER VAULT CHIP LOGIC
 // ==========================================
 // ==========================================
-// [표지 보관함 선택 및 A4 실사 미리보기 연동]
-// 디자인 편집은 스튜디오에서, 여기선 보관함에서 꺼내서 선택 시 밑에 미리보기 연동
+// [표지 보관함 전용 연동]
+// 기존 샘플 프리셋(다크골드 등)은 모두 제거하고, 
+// 오직 사용자가 스튜디오에서 저장한 진짜 보관함 표지만 불러와 선택 및 미리보기
 // ==========================================
 let currentSelectedCoverId = '';
+
+function getVaultLibrary() {
+    let list = [];
+    const seen = new Set();
+
+    // 1. 스튜디오 보관함 (weracle_simple_cover_vault)
+    try {
+        const raw1 = localStorage.getItem('weracle_simple_cover_vault');
+        if (raw1) {
+            const parsed1 = JSON.parse(raw1);
+            if (Array.isArray(parsed1)) {
+                parsed1.forEach(item => {
+                    const id = item.id || ('sv_' + Math.random().toString(36).substr(2, 9));
+                    if (!seen.has(id)) {
+                        seen.add(id);
+                        list.push({
+                            id: id,
+                            title: item.title || item.headline || '스튜디오 맞춤 표지',
+                            date: item.date || '',
+                            raw: item,
+                            source: 'studio'
+                        });
+                    }
+                });
+            }
+        }
+    } catch(e) {}
+
+    // 2. A4 표지 보관함 (weracle_a4_cover_library_v2)
+    try {
+        const raw2 = localStorage.getItem('weracle_a4_cover_library_v2') || localStorage.getItem('weracle_cover_library_v2');
+        if (raw2) {
+            const parsed2 = JSON.parse(raw2);
+            if (Array.isArray(parsed2)) {
+                parsed2.forEach(item => {
+                    const id = item.id || ('a4_' + Math.random().toString(36).substr(2, 9));
+                    if (!seen.has(id)) {
+                        seen.add(id);
+                        list.push({
+                            id: id,
+                            title: item.title || '내 보관 표지',
+                            date: item.date || item.createdAt || '',
+                            raw: item,
+                            source: 'a4'
+                        });
+                    }
+                });
+            }
+        }
+    } catch(e) {}
+
+    return list;
+}
 
 async function renderQuickCoverVault() {
     if (typeof syncCoverVaultFromCloud === "function") {
@@ -4114,93 +4168,61 @@ async function renderQuickCoverVault() {
     }
     const listEl = document.getElementById('quickCoverVaultList');
     const selectEl = document.getElementById('selectCoverVault');
+    const badgeEl = document.getElementById('previewCoverBadge');
     if (!listEl) return;
 
-    let library = [];
-    try {
-        library = JSON.parse(localStorage.getItem('weracle_a4_cover_library_v2') || localStorage.getItem('weracle_cover_library_v2') || '[]');
-    } catch(e) {}
+    // 순수 보관함 표지 목록만 조회 (기존 샘플 프리셋 완전 배제)
+    const library = getVaultLibrary();
 
-    const presets = (typeof PRESET_VIP_COVERS !== 'undefined') ? PRESET_VIP_COVERS : [
-        { id: 'preset_theme_01', title: '프레스티지 다크 골드', accent: '#d4af37' },
-        { id: 'preset_theme_02', title: '클래식 네이비', accent: '#0284c7' },
-        { id: 'preset_theme_03', title: '모던 에메랄드', accent: '#059669' },
-        { id: 'preset_theme_04', title: '미니멀 화이트', accent: '#475569' },
-        { id: 'preset_theme_05', title: '로열 버건디', accent: '#b91c1c' }
-    ];
-
-    // 저장된 활성 표지 ID 확인
-    const savedActiveId = localStorage.getItem('weracle_active_cover_id') || (library.length > 0 ? library[0].id : presets[0].id);
-    currentSelectedCoverId = savedActiveId;
-
-    // 1. 드롭다운 옵션 렌더링
-    if (selectEl) {
-        let optHtml = '';
-        if (library.length > 0) {
-            optHtml += '<optgroup label="📁 내 맞춤 보관함 표지">';
-            library.forEach((item, idx) => {
-                const title = item.title || ('맞춤 표지 #' + (idx + 1));
-                const sel = (item.id === savedActiveId) ? 'selected' : '';
-                optHtml += '<option value="' + item.id + '" ' + sel + '>' + title + '</option>';
-            });
-            optHtml += '</optgroup>';
+    if (library.length === 0) {
+        // 보관함이 비어있을 때
+        if (selectEl) {
+            selectEl.innerHTML = '<option value="">보관함에 저장된 표지가 없습니다 (스튜디오에서 저장)</option>';
         }
-        optHtml += '<optgroup label="🎨 기본 마스터 테마">';
-        presets.forEach(p => {
-            const sel = (p.id === savedActiveId) ? 'selected' : '';
-            optHtml += '<option value="' + p.id + '" ' + sel + '>' + p.title + '</option>';
-        });
-        optHtml += '</optgroup>';
-        selectEl.innerHTML = optHtml;
+        listEl.innerHTML = '<div style="font-size:11.5px; color:#64748b; padding:4px 2px; display:flex; align-items:center; gap:6px;"><i class="fa-solid fa-circle-info" style="color:#0284c7;"></i> <span>보관함에 저장된 표지가 없습니다. 우측 [스튜디오 편집]에서 표지를 저장해보세요.</span></div>';
+        if (badgeEl) badgeEl.innerText = '저장된 표지 없음';
+        return;
     }
 
-    // 2. 가로 퀵 칩 리스트 렌더링
-    let chipsHtml = '';
-    if (library.length > 0) {
-        chipsHtml += library.map(item => {
-            const isAct = (item.id === savedActiveId);
-            const bg = isAct ? '#2563eb' : '#eff6ff';
-            const color = isAct ? '#ffffff' : '#1d4ed8';
-            const border = isAct ? '#1d4ed8' : '#bfdbfe';
-            return '<button type="button" class="vault-chip-btn" data-cover-id="' + item.id + '" onclick="applyQuickVaultCover(\'' + item.id + '\')" style="flex-shrink:0; background:' + bg + '; border:1px solid ' + border + '; border-radius:20px; padding:4px 11px; font-size:11px; font-weight:800; color:' + color + '; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease;"><i class="fa-solid fa-bookmark" style="font-size:10px;"></i> ' + (item.title || '내 보관 표지') + '</button>';
+    // 저장된 활성 표지 ID 확인
+    const savedActiveId = localStorage.getItem('weracle_active_cover_id');
+    const validActive = library.find(x => x.id === savedActiveId);
+    const activeItem = validActive || library[0];
+    currentSelectedCoverId = activeItem.id;
+
+    // 1. 드롭다운 옵션 렌더링 (순수 보관함 전용)
+    if (selectEl) {
+        selectEl.innerHTML = library.map((item, idx) => {
+            const title = item.title || ('맞춤 표지 #' + (idx + 1));
+            const sel = (item.id === activeItem.id) ? 'selected' : '';
+            return '<option value="' + item.id + '" ' + sel + '>📁 ' + title + '</option>';
         }).join('');
     }
 
-    chipsHtml += presets.map(p => {
-        const isAct = (p.id === savedActiveId);
-        const bg = isAct ? '#0f172a' : '#f8fafc';
-        const color = isAct ? '#ffffff' : '#334155';
-        const border = isAct ? '#0f172a' : '#cbd5e1';
-        return '<button type="button" class="vault-chip-btn" data-cover-id="' + p.id + '" onclick="applyQuickVaultCover(\'' + p.id + '\')" style="flex-shrink:0; background:' + bg + '; border:1px solid ' + border + '; border-radius:20px; padding:4px 10px; font-size:11px; font-weight:750; color:' + color + '; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease;"><span style="width:7px; height:7px; border-radius:50%; background:' + (p.accent || '#0284c7') + '; display:inline-block;"></span> ' + p.title + '</button>';
+    // 2. 가로 퀵 칩 리스트 렌더링
+    listEl.innerHTML = library.map(item => {
+        const isAct = (item.id === activeItem.id);
+        const bg = isAct ? '#2563eb' : '#eff6ff';
+        const color = isAct ? '#ffffff' : '#1d4ed8';
+        const border = isAct ? '#1d4ed8' : '#bfdbfe';
+        return '<button type="button" class="vault-chip-btn" data-cover-id="' + item.id + '" onclick="applyQuickVaultCover(\'' + item.id + '\')" style="flex-shrink:0; background:' + bg + '; border:1px solid ' + border + '; border-radius:20px; padding:5px 12px; font-size:11px; font-weight:800; color:' + color + '; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease;"><i class="fa-solid fa-bookmark" style="font-size:10px;"></i> ' + (item.title || '내 보관 표지') + '</button>';
     }).join('');
 
-    listEl.innerHTML = chipsHtml;
-
     // 3. 타이틀 뱃지 업데이트
-    updateCoverTitleBadge(savedActiveId, library, presets);
+    if (badgeEl) badgeEl.innerText = activeItem.title;
 
     // 4. 최초 1회 iframe에 자동 로드
     setTimeout(() => {
-        applyQuickVaultCover(savedActiveId, true);
-    }, 300);
-}
-
-function updateCoverTitleBadge(coverId, library, presets) {
-    const badge = document.getElementById('previewCoverBadge');
-    if (!badge) return;
-    if (!library) {
-        try { library = JSON.parse(localStorage.getItem('weracle_a4_cover_library_v2') || localStorage.getItem('weracle_cover_library_v2') || '[]'); } catch(e) {}
-    }
-    if (!presets) {
-        presets = (typeof PRESET_VIP_COVERS !== 'undefined') ? PRESET_VIP_COVERS : [];
-    }
-    let found = (library || []).find(x => x.id === coverId);
-    if (!found) found = (presets || []).find(x => x.id === coverId);
-    badge.innerText = found ? (found.title || '선택 표지') : '맞춤 표지';
+        applyQuickVaultCover(activeItem.id);
+    }, 250);
 }
 
 function applyQuickVaultCover(coverId) {
     if (!coverId) return;
+    const library = getVaultLibrary();
+    const item = library.find(x => x.id === coverId);
+    if (!item) return;
+
     currentSelectedCoverId = coverId;
     localStorage.setItem('weracle_active_cover_id', coverId);
 
@@ -4214,25 +4236,24 @@ function applyQuickVaultCover(coverId) {
     document.querySelectorAll('.vault-chip-btn').forEach(btn => {
         const bId = btn.getAttribute('data-cover-id');
         const isAct = (bId === coverId);
-        if (btn.querySelector('.fa-bookmark')) {
-            btn.style.background = isAct ? '#2563eb' : '#eff6ff';
-            btn.style.color = isAct ? '#ffffff' : '#1d4ed8';
-            btn.style.borderColor = isAct ? '#1d4ed8' : '#bfdbfe';
-        } else {
-            btn.style.background = isAct ? '#0f172a' : '#f8fafc';
-            btn.style.color = isAct ? '#ffffff' : '#334155';
-            btn.style.borderColor = isAct ? '#0f172a' : '#cbd5e1';
-        }
+        btn.style.background = isAct ? '#2563eb' : '#eff6ff';
+        btn.style.color = isAct ? '#ffffff' : '#1d4ed8';
+        btn.style.borderColor = isAct ? '#1d4ed8' : '#bfdbfe';
     });
 
     // 3. 상단 뱃지 타이틀 동기화
-    updateCoverTitleBadge(coverId);
+    const badgeEl = document.getElementById('previewCoverBadge');
+    if (badgeEl) badgeEl.innerText = item.title;
 
     // 4. 하단 A4 미리보기 프레임으로 메시지 전송 (실시간 즉시 반영)
     const frame = document.getElementById('bojangCoverPreviewFrame');
     if (frame && frame.contentWindow) {
-        frame.contentWindow.postMessage({ type: 'APPLY_LIBRARY_COVER', coverId: coverId }, '*');
-        frame.contentWindow.postMessage({ type: 'APPLY_COVER_PRESET', coverId: coverId }, '*');
+        if (item.source === 'a4') {
+            frame.contentWindow.postMessage({ type: 'APPLY_LIBRARY_COVER', coverId: coverId }, '*');
+        } else if (item.source === 'studio') {
+            frame.contentWindow.postMessage({ type: 'APPLY_COVER_CONFIG', config: item.raw }, '*');
+            frame.contentWindow.postMessage({ type: 'APPLY_LIBRARY_COVER', coverId: coverId }, '*');
+        }
     }
 }
 
@@ -4245,7 +4266,6 @@ function goToDesignStudioCover() {
     }
 }
 
-// 호환성 유지용 빈 함수 (다른 곳에서 호출 시 에러 방지)
 function openCoverStudioModal() {
     goToDesignStudioCover();
 }

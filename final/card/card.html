@@ -1908,6 +1908,14 @@ function generatePersonalBrandLogoSvg(card) {
         function showEmptyCardState() {
             const captureArea = document.getElementById('card-capture-area');
             const bottomArea = document.querySelector('.bottom-fixed-dock');
+            const noticeBanner = document.querySelector('.notice-banner');
+            const bottomSticky = document.querySelector('.bottom-sticky-action');
+
+            if (captureArea) captureArea.style.display = 'none';
+            if (bottomArea) bottomArea.style.display = 'none';
+            if (noticeBanner) noticeBanner.style.display = 'none';
+            if (bottomSticky) bottomSticky.style.display = 'none';
+
             let emptyEl = document.getElementById('card-empty-state-view');
             if (!emptyEl) {
                 emptyEl = document.createElement('div');
@@ -1928,11 +1936,9 @@ function generatePersonalBrandLogoSvg(card) {
                     </button>
                 `;
                 const container = document.querySelector('.app-container');
-                if (container) container.appendChild(emptyEl);
+                if (container) container.prepend(emptyEl);
             }
             if (emptyEl) emptyEl.style.display = 'flex';
-            if (captureArea) captureArea.style.display = 'none';
-            if (bottomArea) bottomArea.style.display = 'none';
         }
 
         function applyCardData(card) {
@@ -1946,6 +1952,10 @@ function generatePersonalBrandLogoSvg(card) {
             if (captureArea) captureArea.style.display = 'block';
             const bottomArea = document.querySelector('.bottom-fixed-dock');
             if (bottomArea) bottomArea.style.display = 'flex';
+            const noticeBanner = document.querySelector('.notice-banner');
+            if (noticeBanner) noticeBanner.style.display = 'flex';
+            const bottomSticky = document.querySelector('.bottom-sticky-action');
+            if (bottomSticky) bottomSticky.style.display = 'block';
             if (!card) return;
             currentCardData = Object.assign(currentCardData || {}, card);
             const successPlannerName = document.getElementById('success-planner-name');

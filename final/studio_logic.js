@@ -2322,19 +2322,51 @@ function adjustPlannerPos(deltaY) {
   setTimeout(updateSelectionOverlay, 30);
 }
 
+function highlightLeftDrawerCard(cardId) {
+  if (!cardId) return;
+  setTimeout(() => {
+    document.querySelectorAll('.slot-card.canvas-linked-highlight').forEach(el => {
+      el.classList.remove('canvas-linked-highlight');
+      el.style.outline = '';
+      el.style.boxShadow = '';
+    });
+    const card = document.getElementById(cardId);
+    if (card) {
+      card.classList.add('canvas-linked-highlight');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.style.outline = '2px solid #0284c7';
+      card.style.boxShadow = '0 0 0 4px rgba(2, 132, 199, 0.15)';
+      clearTimeout(window.__drawerHighlightTimer);
+      window.__drawerHighlightTimer = setTimeout(() => {
+        card.style.outline = '';
+        card.style.boxShadow = '';
+        card.classList.remove('canvas-linked-highlight');
+      }, 2200);
+    }
+  }, 40);
+}
+
 function selectCanvasElement(elementId, event) {
   if (event) event.stopPropagation();
   selectedElementId = elementId;
 
-  // Sync left tool config drawer
-  if (elementId === 'headline' || elementId === 'client' || elementId === 'slogan') {
-    setStudioTool('text');
-  } else if (elementId === 'photo') {
-    setStudioTool('photo');
-  } else if (elementId === 'logo') {
-    setStudioTool('logo');
-  } else if (elementId === 'planner') {
-    setStudioTool('profile');
+  // 캔버스 요소 -> 좌측 패널 탭 및 정확히 연결되는 카드 매핑 (7종 전체 100% 연결)
+  const linkMap = {
+    headline: { tool: 'text', cardId: 'cardSecTitle' },
+    client:   { tool: 'text', cardId: 'cardSecClient' },
+    slogan:   { tool: 'text', cardId: 'cardSecSlogan' },
+    summary:  { tool: 'text', cardId: 'cardSecSummary' },
+    photo:    { tool: 'photo', cardId: 'cardSecPhoto' },
+    logo:     { tool: 'logo', cardId: 'cardSecLogo' },
+    planner:  { tool: 'profile', cardId: 'cardSecPlanner' }
+  };
+
+  const linked = linkMap[elementId];
+  if (linked) {
+    if (currentTool !== linked.tool) {
+      setStudioTool(linked.tool);
+    }
+    highlightLeftDrawerCard(linked.cardId);
   }
 
   updateSelectionOverlay();
@@ -2473,6 +2505,11 @@ function renderFloatingToolbar(elementId, topPos) {
     ${isText ? `
       <button type="button" class="quick-tb-btn" onclick="enableDirectInlineTextEdit('${elementId}')" title="글자 바로 수정">
         <i class="fa-solid fa-pen"></i> 글자수정
+      </button>
+    ` : ''}
+    ${elementId === 'summary' ? `
+      <button type="button" class="quick-tb-btn" onclick="focusCanvasElement('cardSecSummary', 'inpSummaryItems')" title="좌측 패널에서 항목 수정">
+        <i class="fa-solid fa-pen"></i> 내용수정
       </button>
     ` : ''}
     ${elementId === 'photo' ? `

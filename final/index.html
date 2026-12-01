@@ -5629,6 +5629,7 @@ function updateProfileUI(user, profile) {
     const hasFamily = gradeTokens.includes('family') || gradeTokens.includes('식구');
     const hasVip = gradeTokens.includes('vip') || gradeTokens.includes('premium');
     const isDbAdmin = profile && (hasMgr || profile.team === '관리자' || profile.team === '본사');
+    const grade = (isOfficialAdminUser || isDbAdmin) ? 'manager' : ((profile && profile.user_grade) ? profile.user_grade : 'basic');
     let badgeStyle = 'badge-user';
     let label = '일반(basic)';
     if (isOfficialAdminUser || isDbAdmin) { badgeStyle = 'badge-admin'; label = '관리자'; }

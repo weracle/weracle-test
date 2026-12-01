@@ -4111,7 +4111,7 @@ function renderCardCanvas() {
     const heroH = 540;
     designContent = `
       <!-- LARGE PROFILE HERO IMAGE -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab; isolation:isolate;">
+      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; flex-shrink:0; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab; isolation:isolate;">
         <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         
         <!-- 상단 플로팅 브랜드 바 -->
@@ -4158,10 +4158,12 @@ function renderCardCanvas() {
       ${topNavBarHtml}
 
       <!-- FULL IMAGE PORTRAIT CARD (하단 잘림 없이 이미지 전체 비율 그대로 표시) -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; margin:0 0 12px; position:relative; height:auto; min-height:240px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:${c.bgColor}; cursor:grab; isolation:isolate; clip-path:inset(0 round 0 0 28px 28px);">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
-        ${getCardLogoHtml(c, 12, 14)}
-        ${getCardStickersHtml(c)}
+      <div style="width:100%; margin:0 0 12px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:${c.bgColor}; flex-shrink:0;">
+        <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; position:relative; height:auto; border-radius:0 0 28px 28px; overflow:hidden; background:${c.bgColor}; cursor:grab; isolation:isolate; clip-path:inset(0 round 0 0 28px 28px); flex-shrink:0;">
+          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+          ${getCardLogoHtml(c, 12, 14)}
+          ${getCardStickersHtml(c)}
+        </div>
       </div>
 
       <!-- CENTER INFO CARD -->
@@ -4190,7 +4192,7 @@ function renderCardCanvas() {
       ${topNavBarHtml}
 
       <!-- LARGE VIP EXECUTIVE PORTRAIT (상하단 곡선 모서리 완벽 클리핑 - 이미지 튀어나감 차단) -->
-      <div style="margin:0 14px 10px; border-radius:26px; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); overflow:hidden; background:#1e293b;">
+      <div style="margin:0 14px 10px; border-radius:26px; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); overflow:hidden; background:#1e293b; flex-shrink:0;">
         <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b; cursor:grab;">
           <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
           ${getCardLogoHtml(c, 12, 12)}
@@ -4225,7 +4227,7 @@ function renderCardCanvas() {
       ${topNavBarHtml}
 
       <!-- FINTECH WIDE PORTRAIT HERO -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab; isolation:isolate; clip-path:inset(0 round 22px);">
+      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; flex-shrink:0; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab; isolation:isolate; clip-path:inset(0 round 22px);">
         <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
@@ -4253,8 +4255,8 @@ function renderCardCanvas() {
       ${topNavBarHtml}
 
       <!-- SOFT PORTRAIT FRAME (하단 잘림 없이 이미지 전체 비율 그대로 표시) -->
-      <div style="margin:0 14px 10px; border-radius:26px; border:2.5px solid #ffffff; box-shadow:0 10px 30px rgba(0,0,0,0.06); overflow:hidden; background:${c.bgColor};">
-        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:auto; min-height:240px; border-radius:23px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 23px); background:${c.bgColor}; cursor:grab;">
+      <div style="margin:0 14px 10px; border-radius:26px; border:2.5px solid #ffffff; box-shadow:0 10px 30px rgba(0,0,0,0.06); overflow:hidden; background:${c.bgColor}; flex-shrink:0;">
+        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:auto; flex-shrink:0; border-radius:23px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 23px); background:${c.bgColor}; cursor:grab;">
           <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
           ${getCardLogoHtml(c, 12, 12)}
           ${getCardStickersHtml(c)}
@@ -4290,7 +4292,7 @@ function renderCardCanvas() {
       </div>
 
       <!-- FULL BLEED PHOTO HERO -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; background:#111827; cursor:grab; isolation:isolate;">
+      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; flex-shrink:0; overflow:hidden; background:#111827; cursor:grab; isolation:isolate;">
         <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
@@ -4314,7 +4316,7 @@ function renderCardCanvas() {
   }
 
   screen.innerHTML = `
-    <div style="background:${c.bgColor}; min-height:100%; display:flex; flex-direction:column; position:relative; overflow-x:hidden;">
+    <div style="background:${c.bgColor}; min-height:100%; display:block; position:relative; overflow-x:hidden;">
       ${designContent}
     </div>
   `;

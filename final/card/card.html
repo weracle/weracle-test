@@ -2150,10 +2150,12 @@ function generatePersonalBrandLogoSvg(card) {
             else if (c.cardDesignId === 'card_02') {
                 designContent = `
                     ${topNavBarHtml}
-                    <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; margin:0 0 12px; position:relative; height:auto; min-height:240px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:${c.bgColor}; isolation:isolate; clip-path:inset(0 round 0 0 28px 28px);">
-                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
-                        ${getCardLogoHtml(c, 12, 14)}
-                        ${getCardStickersHtml(c)}
+                    <div style="width:100%; margin:0 0 12px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:${c.bgColor}; flex-shrink:0;">
+                        <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; position:relative; height:auto; border-radius:0 0 28px 28px; overflow:hidden; background:${c.bgColor}; isolation:isolate; clip-path:inset(0 round 0 0 28px 28px); flex-shrink:0;">
+                            <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+                            ${getCardLogoHtml(c, 12, 14)}
+                            ${getCardStickersHtml(c)}
+                        </div>
                     </div>
 
                     <div style="margin:0 14px; padding:14px 16px; border-radius:20px; background:${cardBg}; box-shadow:0 6px 20px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)'}; text-align:center;">
@@ -2306,7 +2308,7 @@ function generatePersonalBrandLogoSvg(card) {
                 studioBox.id = 'studio-card-rendered-content';
                 container.prepend(studioBox);
             }
-            studioBox.style.cssText = `background:${c.bgColor}; min-height:100%; width:100%; display:flex; flex-direction:column; position:relative; overflow-x:hidden;`;
+            studioBox.style.cssText = `background:${c.bgColor}; min-height:100%; width:100%; display:block; position:relative; overflow-x:hidden;`;
             studioBox.innerHTML = designContent;
 
             if (c.name) {

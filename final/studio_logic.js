@@ -626,31 +626,46 @@ function applyCardAvatarTransformToDOM() {
   img.style.transform = getCardAvatarTransform(cardState);
 }
 
-function ensureCardPhotoSlack(axis) {
+function getCardPhotoMetrics() {
   const img = document.getElementById('cardAvatarImg');
   const hero = document.getElementById('cardPhotoHero');
-  if (!img || !hero) return;
-  const curZoom = Math.max(100, Number(cardState.photoZoom) || 100);
-  if (curZoom > 105) return;
-
+  if (!img || !hero) return null;
   const rect = hero.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const nw = img.naturalWidth || rect.width;
-  const nh = img.naturalHeight || rect.height;
+  if (!rect.width || !rect.height) return null;
+  const W = rect.width;
+  const H = rect.height;
+  const nw = img.naturalWidth || W;
+  const nh = img.naturalHeight || H;
   const imgRatio = nw / nh;
-  const boxRatio = rect.width / rect.height;
-
+  const boxRatio = W / H;
   const isAutoHeight = (cardState.cardDesignId === 'card_02' || cardState.cardDesignId === 'card_05');
-  const hasSlackX = !isAutoHeight && (imgRatio > boxRatio + 0.03);
-  const hasSlackY = !isAutoHeight && (imgRatio < boxRatio - 0.03);
+  const rw = isAutoHeight ? W : ((imgRatio > boxRatio) ? H * imgRatio : W);
+  const rh = isAutoHeight ? H : ((imgRatio < boxRatio) ? W / imgRatio : H);
+  const scale = Math.max(100, Number(cardState.photoZoom) || 100) / 100;
+  return {
+    W, H, rw, rh, scale, isAutoHeight,
+    slackX: Math.max(0, rw * scale - W),
+    slackY: Math.max(0, rh * scale - H)
+  };
+}
 
-  const needsZoom =
-    (axis === 'x' && !hasSlackX) ||
-    (axis === 'y' && !hasSlackY) ||
-    (axis === 'both' && (!hasSlackX || !hasSlackY));
+function ensureCardPhotoSlack(axis) {
+  const m = getCardPhotoMetrics();
+  if (!m) return;
 
-  if (needsZoom) {
-    const targetZoom = isAutoHeight ? 145 : 130;
+  let targetZoom = Math.max(100, Number(cardState.photoZoom) || 100);
+  const minRatio = 0.50; // 최소 프레임 크기의 50% 이상 이동 여유 보장 (1~6번 모두 동일하게 자유로운 이동)
+
+  if ((axis === 'x' || axis === 'both') && m.slackX < m.W * 0.45) {
+    const neededX = Math.ceil(((m.W * (1 + minRatio)) / m.rw) * 100);
+    targetZoom = Math.max(targetZoom, Math.min(165, neededX));
+  }
+  if ((axis === 'y' || axis === 'both') && m.slackY < m.H * 0.45) {
+    const neededY = Math.ceil(((m.H * (1 + minRatio)) / m.rh) * 100);
+    targetZoom = Math.max(targetZoom, Math.min(165, neededY));
+  }
+
+  if (targetZoom > (Number(cardState.photoZoom) || 100)) {
     cardState.photoZoom = targetZoom;
     const lblZ = document.getElementById('lblCardPhotoZoom');
     const rZ = document.getElementById('rangeCardPhotoZoom');
@@ -4339,14 +4354,14 @@ function initCardCanvasInteraction() {
       const dx = clientX - startX;
       const dy = clientY - startY;
 
-      // 액자틀 안에서 자연스러운 1:1 직접 드래그 (모든 템플릿에서 4번처럼 부드럽고 넓게 이동)
+      // 모든 디자인(1~6번)에서 동일한 실제 픽셀 기반 1:1 직접 드래그
       const dragAxis = (Math.abs(dx) > 4 && Math.abs(dy) > 4) ? 'both' : (Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y');
       ensureCardPhotoSlack(dragAxis);
-      const curScale = Math.max(1.0, (Number(cardState.photoZoom) || 100) / 100);
-      const isAutoH = (cardState.cardDesignId === 'card_02' || cardState.cardDesignId === 'card_05');
-      const sensitivity = isAutoH ? Math.min(280, Math.round(100 / Math.max(0.35, curScale - 1))) : 120;
-      let newX = startPosX - (dx / rect.width) * sensitivity;
-      let newY = startPosY - (dy / rect.height) * sensitivity;
+      const m = getCardPhotoMetrics();
+      const effSlackX = Math.max(60, m ? m.slackX : rect.width * 0.5);
+      const effSlackY = Math.max(60, m ? m.slackY : rect.height * 0.5);
+      let newX = startPosX - (dx / effSlackX) * 100;
+      let newY = startPosY - (dy / effSlackY) * 100;
       newX = Math.max(0, Math.min(100, Math.round(newX)));
       newY = Math.max(0, Math.min(100, Math.round(newY)));
       updateCardPhotoPos(newX, newY);

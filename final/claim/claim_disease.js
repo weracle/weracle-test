@@ -1533,8 +1533,9 @@ async function confirmAndSendFax() {
   const rawFaxCount = planner.fax_count !== undefined ? planner.fax_count : (window.parent && window.parent.currentProfile && window.parent.currentProfile.fax_count !== undefined ? window.parent.currentProfile.fax_count : null);
   const currentFaxCount = rawFaxCount !== null ? Number(rawFaxCount) : 0;
 
-  // 팩스 전송 가능 횟수(0회 소진 여부) 사전 검증 (관리자/식구는 무제한 통과)
-  const isUnlimited = ['manager', 'admin', 'family', 'svip'].includes(userGrade);
+  // 팩스 전송 가능 횟수(0회 소진 여부) 사전 검증 (관리자/식구 및 vip,family는 무제한 통과)
+  const userGradeTokens = String(userGrade || 'basic').toLowerCase().split(',').map(s => s.trim());
+  const isUnlimited = userGradeTokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g));
   if (!isUnlimited && currentUid && rawFaxCount !== null && currentFaxCount <= 0) {
     alert('[팩스 발송 제한]\n\n보유하신 팩스 무료 전송 횟수(0회)를 모두 소진하셨습니다.\n관리자에게 팩스 횟수 충전을 요청해 주세요.');
     if (sendBtn) {

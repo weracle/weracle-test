@@ -128,10 +128,10 @@ async function checkUserFaxQuota(userId) {
     if (!Array.isArray(users) || users.length === 0) return { allowed: true };
 
     const u = users[0];
-    const grade = (u.user_grade || 'basic').toLowerCase();
+    const gradeTokens = String(u.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
 
-    // 관리자(manager, admin) 및 식구(family, svip)는 무제한 전송 허용
-    if (['manager', 'admin', 'family', 'svip'].includes(grade)) {
+    // 관리자(manager, admin) 및 식구(family, svip, vip+family 포함)는 무제한 전송 허용
+    if (gradeTokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g))) {
       return { allowed: true, unlimited: true, currentCount: u.fax_count ?? 0 };
     }
 

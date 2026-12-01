@@ -950,6 +950,7 @@
           <button class="btn-filter active" onclick="setUserGradeFilter('all', this)">전체 (<span id="cntAll">0</span>)</button>
           <button class="btn-filter" onclick="setUserGradeFilter('vip', this)">👑 VIP (<span id="cntVip">0</span>)</button>
           <button class="btn-filter" onclick="setUserGradeFilter('family', this)">🤝 식구 (<span id="cntFamily">0</span>)</button>
+          <button class="btn-filter" onclick="setUserGradeFilter('vip, family', this)">💎 위라클 (<span id="cntWeracle">0</span>)</button>
           <button class="btn-filter" onclick="setUserGradeFilter('manager', this)">⚡ 관리자 (<span id="cntManager">0</span>)</button>
           <button class="btn-filter" onclick="setUserGradeFilter('basic', this)">👤 일반 (<span id="cntBasic">0</span>)</button>
         </div>
@@ -1309,6 +1310,7 @@
       <button class="btn-grade-toggle basic" style="background:#334155; color:#fff;" onclick="batchChangeUserGrade('basic')">일반</button>
       <button class="btn-grade-toggle vip" style="background:#0284c7; color:#fff;" onclick="batchChangeUserGrade('VIP')">👑 VIP</button>
       <button class="btn-grade-toggle family" style="background:#10b981; color:#fff;" onclick="batchChangeUserGrade('family')">🤝 식구</button>
+      <button class="btn-grade-toggle family" style="background:#2563eb; color:#fff;" onclick="batchChangeUserGrade('vip, family')">💎 위라클</button>
       <button class="btn-grade-toggle manager" style="background:#8b5cf6; color:#fff;" onclick="batchChangeUserGrade('manager')">⚡ 관리자</button>
       <div style="width:1px; height:18px; background:rgba(255,255,255,0.2); margin:0 4px;"></div>
       <button class="btn-action-sm primary" onclick="batchAddFax(10)">팩스 +10회</button>
@@ -1354,6 +1356,7 @@
               <option value="basic">일반 (basic)</option>
               <option value="VIP">👑 VIP 멤버십</option>
               <option value="family">🤝 위라클 식구</option>
+              <option value="vip, family">💎 위라클 (vip, family)</option>
               <option value="manager">⚡ 본사 관리자</option>
             </select>
           </div>
@@ -1985,9 +1988,10 @@
       }
 
       tbody.innerHTML = list.map(u => {
-        const grade = (u.user_grade || 'basic').toLowerCase();
-        const gradeText = grade === 'vip' ? 'VIP' : (grade === 'family' ? '식구' : (grade === 'manager' || grade === 'admin' ? '관리자' : '일반'));
-        const badgeClass = grade === 'vip' ? 'vip' : (grade === 'family' ? 'family' : (grade === 'manager' || grade === 'admin' ? 'manager' : 'basic'));
+        const gInfo = getTowerGradeInfo(u.user_grade);
+        const gradeText = gInfo.label;
+        const badgeClass = gInfo.badgeClass;
+        const badgeIcon = gInfo.icon;
         const phone = u.phone || '-';
         const company = u.company || u.team || '위라클 파트너스';
         const createdDate = u.created_at ? new Date(u.created_at).toLocaleDateString() : '-';
@@ -2013,16 +2017,17 @@
               <div style="font-size:11.5px; color:#94a3b8;">${company}</div>
             </td>
             <td>
-              <span class="grade-badge ${badgeClass}">
-                ${grade === 'vip' ? '👑' : (grade === 'family' ? '🤝' : (grade === 'manager' || grade === 'admin' ? '⚡' : '👤'))} ${gradeText}
+              <span class="grade-badge ${badgeClass}" ${gInfo.isVipFamily ? 'style="background:#e0f2fe; color:#0369a1;"' : ''}>
+                ${badgeIcon} ${gradeText}
               </span>
             </td>
             <td>
               <div class="grade-quick-group">
-                <button class="btn-grade-toggle basic ${grade === 'basic' ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'basic', '${u.nickname || u.email}')">일반</button>
-                <button class="btn-grade-toggle vip ${grade === 'vip' ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'VIP', '${u.nickname || u.email}')">👑 VIP</button>
-                <button class="btn-grade-toggle family ${grade === 'family' ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'family', '${u.nickname || u.email}')">🤝 식구</button>
-                <button class="btn-grade-toggle manager ${grade === 'manager' || grade === 'admin' ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'manager', '${u.nickname || u.email}')">⚡ 관리자</button>
+                <button class="btn-grade-toggle basic ${gInfo.isBasic ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'basic', '${u.nickname || u.email}')">일반</button>
+                <button class="btn-grade-toggle vip ${gInfo.isPureVip ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'VIP', '${u.nickname || u.email}')">👑 VIP</button>
+                <button class="btn-grade-toggle family ${gInfo.isPureFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'family', '${u.nickname || u.email}')">🤝 식구</button>
+                <button class="btn-grade-toggle family ${gInfo.isVipFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'vip, family', '${u.nickname || u.email}')">💎 위라클</button>
+                <button class="btn-grade-toggle manager ${gInfo.isManager ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'manager', '${u.nickname || u.email}')">⚡ 관리자</button>
               </div>
             </td>
             <td>
@@ -2048,10 +2053,39 @@
       }).join('');
     }
 
+    function parseTowerGrades(raw) {
+      return String(raw || 'basic').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+    }
+    function getTowerGradeInfo(raw) {
+      const toks = parseTowerGrades(raw);
+      const isManager = toks.includes('manager') || toks.includes('admin');
+      const hasFamily = toks.includes('family') || toks.includes('식구');
+      const hasVip = toks.includes('vip') || toks.includes('premium') || toks.includes('svip');
+      const isVipFamily = !isManager && hasVip && hasFamily;
+      const isPureFamily = !isManager && hasFamily && !hasVip;
+      const isPureVip = !isManager && hasVip && !hasFamily;
+      const isBasic = !isManager && !hasVip && !hasFamily;
+      if (isManager) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '관리자', badgeClass: 'manager', icon: '⚡', normalized: 'manager' };
+      if (isVipFamily) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '위라클', badgeClass: 'family', icon: '💎', normalized: 'vip, family' };
+      if (isPureFamily) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '식구', badgeClass: 'family', icon: '🤝', normalized: 'family' };
+      if (isPureVip) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: 'VIP', badgeClass: 'vip', icon: '👑', normalized: 'VIP' };
+      return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '일반', badgeClass: 'basic', icon: '👤', normalized: 'basic' };
+    }
+    function matchesTowerGradeFilter(u, filter) {
+      if (filter === 'all') return true;
+      const info = getTowerGradeInfo(u.user_grade);
+      if (filter === 'vip, family') return info.isVipFamily;
+      if (filter === 'vip') return info.hasVip && !info.isManager;
+      if (filter === 'family') return info.hasFamily && !info.isManager;
+      if (filter === 'manager') return info.isManager;
+      if (filter === 'basic') return info.isBasic;
+      return (u.user_grade || 'basic').toLowerCase() === filter;
+    }
+
     // 원클릭 등급 즉시 변경
     async function quickChangeGrade(userId, newGrade, userName) {
       const u = allProfiles.find(p => p.id === userId);
-      if (u && (u.user_grade || 'basic').toLowerCase() === newGrade.toLowerCase()) {
+      if (u && getTowerGradeInfo(u.user_grade).normalized.toLowerCase() === getTowerGradeInfo(newGrade).normalized.toLowerCase()) {
         return;
       }
 
@@ -2128,7 +2162,7 @@
       const query = document.getElementById('userSearchInput').value.toLowerCase().trim();
       let list = allProfiles;
       if (currentGradeFilter !== 'all') {
-        list = list.filter(u => (u.user_grade || 'basic').toLowerCase() === currentGradeFilter);
+        list = list.filter(u => matchesTowerGradeFilter(u, currentGradeFilter));
       }
       if (query) {
         list = list.filter(u => 
@@ -2343,7 +2377,7 @@
       let filtered = allProfiles;
 
       if (currentGradeFilter !== 'all') {
-        filtered = filtered.filter(u => (u.user_grade || 'basic').toLowerCase() === currentGradeFilter);
+        filtered = filtered.filter(u => matchesTowerGradeFilter(u, currentGradeFilter));
       }
 
       if (query) {
@@ -2366,14 +2400,17 @@
     }
 
     function updateUserCounts(list) {
-      const vips = list.filter(u => (u.user_grade || '').toLowerCase() === 'vip').length;
-      const families = list.filter(u => (u.user_grade || '').toLowerCase() === 'family').length;
-      const managers = list.filter(u => ['manager', 'admin'].includes((u.user_grade || '').toLowerCase())).length;
-      const basics = list.length - (vips + families + managers);
+      const vips = list.filter(u => matchesTowerGradeFilter(u, 'vip')).length;
+      const families = list.filter(u => matchesTowerGradeFilter(u, 'family')).length;
+      const weracles = list.filter(u => matchesTowerGradeFilter(u, 'vip, family')).length;
+      const managers = list.filter(u => matchesTowerGradeFilter(u, 'manager')).length;
+      const basics = list.filter(u => matchesTowerGradeFilter(u, 'basic')).length;
 
       document.getElementById('cntAll').innerText = list.length;
       document.getElementById('cntVip').innerText = vips;
       document.getElementById('cntFamily').innerText = families;
+      const cntWeracleEl = document.getElementById('cntWeracle');
+      if (cntWeracleEl) cntWeracleEl.innerText = weracles;
       document.getElementById('cntManager').innerText = managers;
       document.getElementById('cntBasic').innerText = Math.max(0, basics);
 
@@ -2388,18 +2425,19 @@
       const now = new Date();
 
       allProfiles.forEach(u => {
-        const grade = (u.user_grade || 'basic').toLowerCase();
+        const gInfo = getTowerGradeInfo(u.user_grade);
+        const grade = gInfo.normalized.toLowerCase();
         const settings = u.settings || {};
         
-        // 실제 VIP이거나 패밀리이거나 구독 데이터가 있는 회원만 대상
-        if (grade === 'vip' || grade === 'family' || settings.sub_end) {
+        // 실제 VIP이거나 패밀리(위라클 포함)이거나 구독 데이터가 있는 회원만 대상
+        if (gInfo.hasVip || gInfo.hasFamily || settings.sub_end) {
           const startDate = settings.sub_start || (u.created_at ? u.created_at.split('T')[0] : '미등록');
           const endDate = settings.sub_end || null;
 
           let diffDays = null;
           let status = 'unset';
 
-          if (grade === 'family' || grade === 'manager') {
+          if (gInfo.hasFamily || gInfo.isManager) {
             status = 'infinity';
           } else if (endDate) {
             const endObj = new Date(endDate + 'T23:59:59');
@@ -2413,7 +2451,7 @@
             userId: u.id,
             name: u.nickname || '이름 없음',
             email: u.email || '-',
-            plan: settings.sub_plan || (grade === 'family' ? '위라클 식구 (영구 혜택)' : '위라클 ALL-IN-ONE VIP 멤버십'),
+            plan: settings.sub_plan || (gInfo.isVipFamily ? '위라클 (VIP + 식구 영구 혜택)' : (gInfo.hasFamily ? '위라클 식구 (영구 혜택)' : '위라클 ALL-IN-ONE VIP 멤버십')),
             startDate: startDate,
             endDate: endDate,
             diffDays: diffDays,
@@ -2916,7 +2954,7 @@
       document.getElementById('modalEmailInput').value = u.email || '';
       document.getElementById('modalPhoneInput').value = u.phone || '';
       document.getElementById('modalCompanyInput').value = u.company || u.team || '';
-      document.getElementById('modalGradeSelect').value = u.user_grade || 'basic';
+      document.getElementById('modalGradeSelect').value = getTowerGradeInfo(u.user_grade).normalized;
       document.getElementById('modalFaxInput').value = u.fax_count ?? 0;
 
       const settings = u.settings || {};
@@ -3039,10 +3077,10 @@
     function updateKPICards() {
       // 1. 실제 회원 수
       const totalU = allProfiles.length;
-      const vipCount = allProfiles.filter(u => (u.user_grade || '').toLowerCase() === 'vip').length;
-      const familyCount = allProfiles.filter(u => (u.user_grade || '').toLowerCase() === 'family').length;
-      const managerCount = allProfiles.filter(u => ['manager', 'admin'].includes((u.user_grade || '').toLowerCase())).length;
-      const basicCount = totalU - (vipCount + familyCount + managerCount);
+      const vipCount = allProfiles.filter(u => matchesTowerGradeFilter(u, 'vip')).length;
+      const familyCount = allProfiles.filter(u => matchesTowerGradeFilter(u, 'family')).length;
+      const managerCount = allProfiles.filter(u => matchesTowerGradeFilter(u, 'manager')).length;
+      const basicCount = allProfiles.filter(u => matchesTowerGradeFilter(u, 'basic')).length;
 
       document.getElementById('kpiTotalUsers').innerText = totalU + '명';
       document.getElementById('kpiGradeDistribution').innerHTML = `VIP <strong>${vipCount}</strong>명 &bull; 식구 <strong>${familyCount}</strong>명 &bull; 일반 <strong>${basicCount}</strong>명`;

@@ -13,11 +13,42 @@ const GRADE_LEVELS = {
     'VIP': 1,
     'premium': 1,
     'family': 2,
+    '식구': 2,
     'svip': 3,
     'SVIP': 3,
     'manager': 4,
     'admin': 4
 };
+
+function parseUserGrades(rawGrade) {
+    return String(rawGrade || 'basic')
+        .toLowerCase()
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+}
+window.parseUserGrades = parseUserGrades;
+
+function hasUserGrade(rawGrade, target) {
+    const tokens = parseUserGrades(rawGrade);
+    const t = String(target || '').toLowerCase().trim();
+    if (t === 'vip') return tokens.includes('vip') || tokens.includes('premium');
+    if (t === 'family') return tokens.includes('family') || tokens.includes('식구');
+    if (t === 'manager') return tokens.includes('manager') || tokens.includes('admin');
+    return tokens.includes(t);
+}
+window.hasUserGrade = hasUserGrade;
+
+function getHighestGradeLevel(rawGrade) {
+    const tokens = parseUserGrades(rawGrade);
+    let maxLvl = 0;
+    for (const t of tokens) {
+        const lvl = GRADE_LEVELS[t] ?? 0;
+        if (lvl > maxLvl) maxLvl = lvl;
+    }
+    return maxLvl;
+}
+window.getHighestGradeLevel = getHighestGradeLevel;
 
 // config.js가 먼저 로드되어 window.sb가 존재해야 합니다.
 async function initAuthModule() {
@@ -72,8 +103,9 @@ async function verifySubscriptionStatus(profile) {
     }
 
     const rawGrade = profile.user_grade || 'basic';
-    const grade = rawGrade.toLowerCase();
-    const isVipOrAbove = ['vip', 'svip'].includes(grade);
+    const gradeTokens = parseUserGrades(rawGrade);
+    const hasFamilyOrMgr = gradeTokens.some(g => ['family', '식구', 'manager', 'admin'].includes(g));
+    const isVipOrAbove = !hasFamilyOrMgr && gradeTokens.some(g => ['vip', 'svip', 'premium'].includes(g));
 
     // 1. 결제 상태가 실패(failed) 또는 취소(canceled)된 경우 즉시 basic 차단
     if (profile.subscription_status === 'failed' || profile.subscription_status === 'canceled') {
@@ -155,17 +187,19 @@ function canSendFax(profile = window.currentProfile) {
         return false;
     }
 
-    const grade = (profile.user_grade || 'basic').toLowerCase();
-    
-    // basic 일반 회원: 팩스 발송 불가
-    if (grade === 'basic' || grade === 'normal') {
-        alert("[안내] 모바일 팩스 발송은 위라클 VIP 멤버십 전용 서비스입니다.\n월 29,900원 구독 시 매월 30회 무료 팩스가 제공됩니다.");
-        return false;
+    const gradeTokens = parseUserGrades(profile.user_grade);
+    const isUnlimited = gradeTokens.some(g => ['family', '식구', 'manager', 'admin', 'svip'].includes(g));
+    const isVip = gradeTokens.some(g => ['vip', 'premium'].includes(g));
+
+    // family, svip, manager 등급 (vip, family 포함): 무제한 발송
+    if (isUnlimited) {
+        return true;
     }
 
-    // family, svip, manager 등급: 무제한 발송
-    if (['family', 'manager', 'admin', 'svip'].includes(grade)) {
-        return true;
+    // basic 일반 회원: 팩스 발송 불가
+    if (!isVip) {
+        alert("[안내] 모바일 팩스 발송은 위라클 VIP 멤버십 전용 서비스입니다.\n월 29,900원 구독 시 매월 30회 무료 팩스가 제공됩니다.");
+        return false;
     }
 
     // vip 등급: 월 30회 쿼터 검사
@@ -263,9 +297,8 @@ async function checkAndResetQuotas(profile) {
 
 function checkUserGrade(requiredGrade) {
     if (!window.currentProfile) return false;
-    const userGrade = window.currentProfile.user_grade || 'basic';
-    const userLevel = GRADE_LEVELS[userGrade] ?? 0;
-    const requiredLevel = GRADE_LEVELS[requiredGrade] ?? 0;
+    const userLevel = getHighestGradeLevel(window.currentProfile.user_grade);
+    const requiredLevel = getHighestGradeLevel(requiredGrade);
     return userLevel >= requiredLevel;
 }
 window.checkUserGrade = checkUserGrade;

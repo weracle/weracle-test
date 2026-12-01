@@ -1175,8 +1175,8 @@
                     .select('user_grade')
                     .eq('id', session.user.id)
                     .single();
-                const grade = profile ? profile.user_grade : 'normal';
-                if (grade === 'manager') {
+                const gradeTokens = String(profile ? profile.user_grade : 'normal').toLowerCase().split(',').map(s => s.trim());
+                if (gradeTokens.includes('manager') || gradeTokens.includes('admin')) {
                     if(addBtn) addBtn.style.display = 'flex';
                     if(editBtn) editBtn.style.display = 'flex';
                 }
@@ -1394,16 +1394,24 @@
             listContainer.innerHTML = comments.map(c => {
                 const author = c.profiles || { nickname: '설계사', avatar_url: 'https://api.dicebear.com/7.x/bottts/svg', user_grade: 'normal' };
                 const isMyComment = currentUserId && currentUserId === c.user_id;
-                const isManager = currentUserGrade === 'manager';
+                const _curToks = String(currentUserGrade || '').toLowerCase().split(',').map(s => s.trim());
+                const isManager = _curToks.includes('manager') || _curToks.includes('admin');
                 const canDelete = isMyComment || isManager;
+                const _authToks = String(author.user_grade || 'normal').toLowerCase().split(',').map(s => s.trim());
                 let gradeLabel = "일반설계사";
                 let gradeClass = "normal";
-                if (author.user_grade === 'VIP') {
-                    gradeLabel = "우수설계사(VIP)";
-                    gradeClass = "vip";
-                } else if (author.user_grade === 'manager') {
+                if (_authToks.includes('manager') || _authToks.includes('admin')) {
                     gradeLabel = "관리자";
                     gradeClass = "manager";
+                } else if (_authToks.includes('vip') && (_authToks.includes('family') || _authToks.includes('식구'))) {
+                    gradeLabel = "위라클";
+                    gradeClass = "vip";
+                } else if (_authToks.includes('family') || _authToks.includes('식구')) {
+                    gradeLabel = "위라클 식구";
+                    gradeClass = "vip";
+                } else if (_authToks.includes('vip') || _authToks.includes('premium')) {
+                    gradeLabel = "우수설계사(VIP)";
+                    gradeClass = "vip";
                 }
                 return `
                     <div class="comment-item">

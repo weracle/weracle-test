@@ -27,7 +27,7 @@
 })();
 </script>
 <script src="login/config.js?v=1.0.1"></script>
-<script src="login/auth.js?v=1.0.1"></script>
+<script src="login/auth.js?v=20261201_1"></script>
 <script src="security.js?v=1.0.0"></script>
 <script src="weracle_device.js"></script>
 <script src="weracle_modal.js"></script>
@@ -5371,7 +5371,8 @@ async function checkSession() {
             }
             
             const isDone = (profile && profile.phone) || (meta && meta.phone) || (meta && meta.onboarding_done) || (window.currentUser && localStorage.getItem('onboarding_done_' + window.currentUser.id));
-            if(!isDone && profile && profile.user_grade !== 'manager' && profile.user_grade !== 'admin') {
+            const _onbGrades = String(profile?.user_grade || '').toLowerCase().split(',').map(s => s.trim());
+            if(!isDone && profile && !_onbGrades.includes('manager') && !_onbGrades.includes('admin')) {
                 document.getElementById('w-onboarding-modal').style.display = 'flex';
             }
             
@@ -5622,16 +5623,19 @@ function updateProfileUI(user, profile) {
 
     const displayName = (profile && profile.full_name) ? profile.full_name : (profile && profile.nickname ? profile.nickname : user.email.split('@')[0]);
     const isOfficialAdminUser = user?.email && (user.email === 'boheomdapda@gmail.com' || user.email === 'bohwan5189@gmail.com');
-    const isDbAdmin = profile && (profile.user_grade === 'manager' || profile.user_grade === 'admin' || profile.team === '관리자' || profile.team === '본사');
-    let grade = (profile && profile.user_grade) ? profile.user_grade : 'basic';
-    if (isOfficialAdminUser || isDbAdmin) {
-        grade = 'manager';
-    }
+    const gradeTokens = String((profile && profile.user_grade) || 'basic').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+    const hasMgr = gradeTokens.includes('manager') || gradeTokens.includes('admin');
+    const hasSvip = gradeTokens.includes('svip');
+    const hasFamily = gradeTokens.includes('family') || gradeTokens.includes('식구');
+    const hasVip = gradeTokens.includes('vip') || gradeTokens.includes('premium');
+    const isDbAdmin = profile && (hasMgr || profile.team === '관리자' || profile.team === '본사');
     let badgeStyle = 'badge-user';
     let label = '일반(basic)';
-    if(grade === 'manager') { badgeStyle = 'badge-admin'; label = '관리자'; }
-    else if(grade === 'premium') { badgeStyle = 'badge-pro'; label = '유료(premium)'; }
-    else if(grade === 'family') { badgeStyle = 'badge-pro'; label = '위라클 식구'; }
+    if (isOfficialAdminUser || isDbAdmin) { badgeStyle = 'badge-admin'; label = '관리자'; }
+    else if (hasSvip) { badgeStyle = 'badge-pro'; label = 'SVIP'; }
+    else if (hasVip && hasFamily) { badgeStyle = 'badge-pro'; label = '위라클'; }
+    else if (hasFamily) { badgeStyle = 'badge-pro'; label = '위라클 식구'; }
+    else if (hasVip) { badgeStyle = 'badge-pro'; label = 'VIP'; }
     else { badgeStyle = 'badge-user'; label = '일반(basic)'; }
 
     let avatarHtml = profile?.avatar_url 
@@ -6420,7 +6424,8 @@ window.openDynamicList = function(type, val) {
                 openAuthModal('login');
                 return false;
             }
-            const currentGrade = (p.user_grade === 'vip' ? 'VIP' : (p.user_grade || '일반회원'));
+            const _gToks1 = String(p.user_grade || '').toLowerCase().split(',').map(s => s.trim());
+            const currentGrade = (_gToks1.includes('vip') && (_gToks1.includes('family') || _gToks1.includes('식구'))) ? '위라클' : (_gToks1.includes('vip') ? 'VIP' : (p.user_grade || '일반회원'));
             alert('[🔒 서비스 이용 권한 안내]\n\n죄송합니다. [위라클 파트너스]는 승인된 식구(family) 및 관리자 전용 서비스입니다.\n(회원님의 현재 등급: ' + currentGrade + ')\n\n서비스 이용 권한 부여는 담당 관리자에게 문의해 주세요.');
             return false;
         }
@@ -6452,7 +6457,8 @@ window.openDynamicList = function(type, val) {
                 openAuthModal('login');
                 return false;
             }
-            const currentGrade = (p.user_grade === 'basic' || !p.user_grade ? '일반회원' : p.user_grade);
+            const _gToks2 = String(p.user_grade || '').toLowerCase().split(',').map(s => s.trim());
+            const currentGrade = (_gToks2.includes('vip') && (_gToks2.includes('family') || _gToks2.includes('식구'))) ? '위라클' : (p.user_grade === 'basic' || !p.user_grade ? '일반회원' : p.user_grade);
             alert('[🔒 서비스 이용 권한 안내]\n\n죄송합니다. [' + serviceTitle + ']은 VIP 회원 이상 이용 가능한 서비스입니다.\n(회원님의 현재 등급: ' + currentGrade + ')\n\n서비스 이용 권한 부여 및 등급 승급은 담당 관리자에게 문의해 주세요.');
             return false;
         }

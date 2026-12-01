@@ -1594,12 +1594,24 @@ function subscribeToSchedulesRealtime() {
   });
 }
 
+function parseMgmtGrades(raw) {
+  return String(raw || 'basic').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+}
+function hasMgmtGrade(u, key) {
+  const tokens = parseMgmtGrades(u?.user_grade);
+  if (key === 'manager') return tokens.includes('manager') || tokens.includes('admin');
+  if (key === 'family') return tokens.includes('family') || tokens.includes('식구');
+  if (key === 'vip') return tokens.includes('vip') || tokens.includes('premium');
+  if (key === 'vip_family') return (tokens.includes('vip') || tokens.includes('premium')) && (tokens.includes('family') || tokens.includes('식구'));
+  return tokens.includes(key);
+}
+
 // 출결 & 교육 대상자: 관리자/본사 계정은 제외하고, 파트너스('C' 권한 보유자 또는 family) 회원만 출결 및 교육 참여 대상자임
 function getPartnerAttendanceTargets() {
   return adminUsersData.filter(u => {
     // 관리자 직급, 관리자팀, 본사팀 등 관리자 계정은 출결/교육 대상에서 완벽히 제외
-    if (u.user_grade === 'manager' || u.team === '관리자' || u.team === '본사') return false;
-    return (u.access_grades || '').includes('C') || u.user_grade === 'family';
+    if (hasMgmtGrade(u, 'manager') || u.team === '관리자' || u.team === '본사') return false;
+    return (u.access_grades || '').includes('C') || hasMgmtGrade(u, 'family');
   });
 }
 
@@ -3072,7 +3084,7 @@ window.filterMonthlyRateTab = function() {
   const teamFilter = document.getElementById('rateTeamSelect')?.value || 'all';
   const search = (document.getElementById('rateSearch')?.value || '').trim().toLowerCase();
 
-  const familyUsers = adminUsersData.filter(u => u.user_grade === 'family');
+  const familyUsers = adminUsersData.filter(u => hasMgmtGrade(u, 'family'));
   let personalStats = familyUsers.map(u => getUserMonthlyAttendanceStats(u, month));
 
   if (teamFilter !== 'all') {
@@ -3167,7 +3179,7 @@ window.exportMonthlyRateToCSV = function() {
   const teamFilter = document.getElementById('rateTeamSelect')?.value || 'all';
   const search = (document.getElementById('rateSearch')?.value || '').trim().toLowerCase();
 
-  const familyUsers = adminUsersData.filter(u => u.user_grade === 'family');
+  const familyUsers = adminUsersData.filter(u => hasMgmtGrade(u, 'family'));
   let personalStats = familyUsers.map(u => getUserMonthlyAttendanceStats(u, month));
   if (teamFilter !== 'all') personalStats = personalStats.filter(s => s.team === teamFilter);
   if (search) personalStats = personalStats.filter(s => s.name.toLowerCase().includes(search) || s.nickname.toLowerCase().includes(search));
@@ -4938,7 +4950,7 @@ window.filterAdminUserList = function() {
 
   const filtered = adminUsersData.filter(user => {
     // 1) 파트너스로 등록된 사람만 표시: 'C'(파트너스) 권한 보유자 또는 family / manager 등급
-    const isPartner = (user.access_grades || '').includes('C') || user.user_grade === 'family' || user.user_grade === 'manager';
+    const isPartner = (user.access_grades || '').includes('C') || hasMgmtGrade(user, 'family') || hasMgmtGrade(user, 'manager');
     if (!isPartner) return false;
 
     // 2) 검색어 (이름, 닉네임, 이메일)
@@ -4976,19 +4988,21 @@ function renderAdminUserTable(users) {
 
   users.forEach(u => {
     let gradeBadge = '<span class="status-badge" style="background:#f1f5f9; color:#475569; font-weight:700;"> 일반</span>';
-    if (u.user_grade === 'VIP') {
-      gradeBadge = '<span class="status-badge" style="background:#fef3c7; color:#b45309; font-weight:700;"> VIP</span>';
-    } else if (u.user_grade === 'family') {
-      gradeBadge = '<span class="status-badge" style="background:#ecfdf5; color:#047857; font-weight:700;"> 식구</span>';
-    } else if (u.user_grade === 'manager') {
+    if (hasMgmtGrade(u, 'manager')) {
       gradeBadge = '<span class="status-badge" style="background:#f3e8ff; color:#7c3aed; font-weight:700;"> 관리자</span>';
+    } else if (hasMgmtGrade(u, 'vip_family')) {
+      gradeBadge = '<span class="status-badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;"> 위라클</span>';
+    } else if (hasMgmtGrade(u, 'family')) {
+      gradeBadge = '<span class="status-badge" style="background:#ecfdf5; color:#047857; font-weight:700;"> 식구</span>';
+    } else if (hasMgmtGrade(u, 'vip')) {
+      gradeBadge = '<span class="status-badge" style="background:#fef3c7; color:#b45309; font-weight:700;"> VIP</span>';
     }
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>
         <strong>${u.name || u.nickname || '이름 없음'}</strong>
-        ${u.user_grade === 'manager' ? '<span class="status-badge" style="background:#f3e8ff; color:#7c3aed; font-size:10px; margin-left:4px;">관리자</span>' : ''}
+        ${hasMgmtGrade(u, 'manager') ? '<span class="status-badge" style="background:#f3e8ff; color:#7c3aed; font-size:10px; margin-left:4px;">관리자</span>' : ''}
       </td>
       <td><span style="color:var(--text-sub); font-size:12px;">${u.email || u.id}</span></td>
       
@@ -5034,14 +5048,14 @@ window.filterAdminRoleList = function() {
 
     if (filterGrade === 'partner_only') {
       const hasC = (user.access_grades || '').includes('C');
-      const isFamily = user.user_grade === 'family' || user.user_grade === 'manager';
+      const isFamily = hasMgmtGrade(user, 'family') || hasMgmtGrade(user, 'manager');
       if (!hasC && !isFamily) return false;
     } else if (filterGrade === 'VIP') {
-      if (user.user_grade !== 'VIP') return false;
+      if (!hasMgmtGrade(user, 'vip')) return false;
     } else if (filterGrade === 'basic') {
-      if (user.user_grade !== 'basic') return false;
+      if (hasMgmtGrade(user, 'vip') || hasMgmtGrade(user, 'family') || hasMgmtGrade(user, 'manager') || hasMgmtGrade(user, 'm')) return false;
     } else if (filterGrade === 'manager') {
-      if (user.user_grade !== 'manager') return false;
+      if (!hasMgmtGrade(user, 'manager')) return false;
     }
 
     return true;
@@ -5064,27 +5078,36 @@ function renderAdminRoleTable(users) {
   users.forEach(u => {
     const currentGrades = u.access_grades || '';
     const hasC = currentGrades.includes('C');
-    const hasV = currentGrades.includes('V') || u.user_grade === 'VIP';
+    const hasV = currentGrades.includes('V') || hasMgmtGrade(u, 'vip');
     const hasA = currentGrades.includes('A');
     const hasB = currentGrades.includes('B');
+    const _toks = parseMgmtGrades(u.user_grade);
+    const _isVipFamily = hasMgmtGrade(u, 'vip_family');
+    const _isVipM = hasMgmtGrade(u, 'vip') && _toks.includes('m');
+    const _isMgr = hasMgmtGrade(u, 'manager');
+    const _isPureFamily = hasMgmtGrade(u, 'family') && !_isVipFamily && !_isMgr;
+    const _isPureVip = hasMgmtGrade(u, 'vip') && !_isVipFamily && !_isVipM && !_isMgr;
+    const _isPureM = _toks.includes('m') && !_isVipM && !_isMgr;
+    const _isBasic = !_isMgr && !_isVipFamily && !_isPureFamily && !_isPureVip && !_isVipM && !_isPureM;
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>
         <strong>${u.name || u.nickname || '이름 없음'}</strong>
-        ${u.user_grade === 'manager' ? '<span class="status-badge" style="background:#f3e8ff; color:#7c3aed; font-size:10px; margin-left:4px;">관리자</span>' : ''}
+        ${_isMgr ? '<span class="status-badge" style="background:#f3e8ff; color:#7c3aed; font-size:10px; margin-left:4px;">관리자</span>' : ''}
       </td>
       <td><span style="color:var(--text-sub); font-size:12px;">${u.email || u.id}</span></td>
       
       <!-- 기본 등급 선택 -->
       <td>
-        <select class="form-input" style="padding:4px 8px; font-size:12px; font-weight:700; width:135px; color:${u.user_grade==='VIP'?'#d97706':u.user_grade==='manager'?'#7c3aed':'var(--text-main)'};" onchange="adminChangeUserGrade('${u.id}', this.value)">
-          <option value="basic" ${u.user_grade === 'basic' ? 'selected' : ''}> 일반 (basic)</option>
-          <option value="VIP" ${u.user_grade === 'VIP' ? 'selected' : ''}> VIP 결제회원</option>
-          <option value="family" ${u.user_grade === 'family' ? 'selected' : ''}> 위라클식구</option>
-          <option value="manager" ${u.user_grade === 'manager' ? 'selected' : ''}> 관리자(manager)</option>
-          <option value="vip, m" ${u.user_grade === 'vip, m' ? 'selected' : ''}> VIP + 파트너스관리자 (vip, m)</option>
-          <option value="m" ${u.user_grade === 'm' ? 'selected' : ''}> 파트너스관리자 (m)</option>
+        <select class="form-input" style="padding:4px 8px; font-size:12px; font-weight:700; width:148px; color:${_isVipFamily?'#0369a1':_isPureVip?'#d97706':_isMgr?'#7c3aed':'var(--text-main)'};" onchange="adminChangeUserGrade('${u.id}', this.value)">
+          <option value="basic" ${_isBasic ? 'selected' : ''}> 일반 (basic)</option>
+          <option value="VIP" ${_isPureVip ? 'selected' : ''}> VIP 결제회원</option>
+          <option value="family" ${_isPureFamily ? 'selected' : ''}> 위라클식구</option>
+          <option value="vip, family" ${_isVipFamily ? 'selected' : ''}> 위라클 (vip, family)</option>
+          <option value="manager" ${_isMgr ? 'selected' : ''}> 관리자(manager)</option>
+          <option value="vip, m" ${_isVipM ? 'selected' : ''}> VIP + 파트너스관리자 (vip, m)</option>
+          <option value="m" ${_isPureM ? 'selected' : ''}> 파트너스관리자 (m)</option>
         </select>
       </td>
 

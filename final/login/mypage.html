@@ -1246,7 +1246,8 @@
                     }
                 } catch(e) {}
 
-                const isManager = window.currentProfile && window.currentProfile.user_grade === 'manager';
+                const _mpMgrTokens = String(window.currentProfile?.user_grade || '').toLowerCase().split(',').map(s => s.trim());
+                const isManager = _mpMgrTokens.includes('manager') || _mpMgrTokens.includes('admin');
                 const promises = [ this.loadMyOrders() ];
                 if (isManager) promises.push(this.loadAllOrders());
                 await Promise.all(promises);
@@ -1308,16 +1309,22 @@
         renderDashboard() {
             const profile = window.currentProfile || {};
             const userMeta = (window.currentUser && window.currentUser.user_metadata) ? window.currentUser.user_metadata : {};
-            const userGradeLower = (profile.user_grade || 'basic').toLowerCase();
+            const gradeTokens = String(profile.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+            const hasMgr = gradeTokens.includes('manager') || gradeTokens.includes('admin');
+            const hasSvip = gradeTokens.includes('svip');
+            const hasFamily = gradeTokens.includes('family') || gradeTokens.includes('식구');
+            const hasVip = gradeTokens.includes('vip') || gradeTokens.includes('premium');
             let gradeBadge = `<span class="weracle-badge weracle-badge-basic weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700;">일반회원(Basic)</span>`;
-            if (userGradeLower === 'vip' || userGradeLower === 'premium') {
-                gradeBadge = `<span class="weracle-badge weracle-badge-pro weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700;">VIP 멤버십</span>`;
-            } else if (userGradeLower === 'svip') {
-                gradeBadge = `<span class="weracle-badge weracle-badge-pro weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700; background:#f59e0b; color:#fff;">SVIP 멤버십</span>`;
-            } else if (userGradeLower === 'family') {
-                gradeBadge = `<span class="weracle-badge weracle-badge-family weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700; background:#10b981; color:#fff;">패밀리(Family)</span>`;
-            } else if (userGradeLower === 'manager' || userGradeLower === 'admin') {
+            if (hasMgr) {
                 gradeBadge = `<span class="weracle-badge weracle-badge-manager weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700;">관리자(Manager)</span>`;
+            } else if (hasSvip) {
+                gradeBadge = `<span class="weracle-badge weracle-badge-pro weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700; background:#f59e0b; color:#fff;">SVIP 멤버십</span>`;
+            } else if (hasVip && hasFamily) {
+                gradeBadge = `<span class="weracle-badge weracle-badge-pro weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700; background:linear-gradient(135deg,#0284c7,#2563eb); color:#fff;">위라클</span>`;
+            } else if (hasFamily) {
+                gradeBadge = `<span class="weracle-badge weracle-badge-family weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700; background:#10b981; color:#fff;">패밀리(Family)</span>`;
+            } else if (hasVip) {
+                gradeBadge = `<span class="weracle-badge weracle-badge-pro weracle-badge" style="font-size:12px; padding:4px 10px; border-radius:12px; font-weight:700;">VIP 멤버십</span>`;
             }
 
             // 구독 및 결제 관리 (정식 결제 오픈 전 베타 TEST 기간 표시)

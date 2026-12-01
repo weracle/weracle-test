@@ -6569,7 +6569,8 @@ filteredKeys.forEach(key => {
       if (p && userDisplayName) {
         const name = p.name || p.nickname || p.full_name || '설계사';
         const company = p.company || p.team || '파트너스';
-        const gradeText = (p.user_grade === 'manager' || p.user_grade === 'admin') ? '관리자' : (p.user_grade === 'VIP' ? 'VIP' : (p.user_grade === 'family' ? '식구' : '일반'));
+        const _mToks = String(p.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
+        const gradeText = (_mToks.includes('manager') || _mToks.includes('admin')) ? '관리자' : ((_mToks.includes('vip') && (_mToks.includes('family') || _mToks.includes('식구'))) ? '위라클' : ((_mToks.includes('family') || _mToks.includes('식구')) ? '식구' : (_mToks.includes('vip') ? 'VIP' : '일반')));
         userDisplayName.innerText = `${name} (${company}/${gradeText})`;
         if (userPill) userPill.style.display = 'inline-flex';
       } else {

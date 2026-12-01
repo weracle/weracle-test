@@ -11,8 +11,8 @@ function checkIsPartnerUser() {
     } catch(e) {}
   }
   if (!profile) return false;
-  const g = String(profile.user_grade || profile.grade || '').toLowerCase();
-  return g === 'family' || g === 'manager' || g === 'admin' || g === 'svip';
+  const tokens = String((profile.user_grade || profile.grade || '') + ',' + (profile.access_grades || '')).toLowerCase().split(',').map(s => s.trim());
+  return tokens.includes('family') || tokens.includes('식구') || tokens.includes('manager') || tokens.includes('admin') || tokens.includes('svip') || tokens.includes('m');
 }
 
 function updatePartnersTabVisibility() {
@@ -1838,17 +1838,10 @@ async function initDashboard() {
     const welcomeMsgEl = document.getElementById('welcome-msg');
     if (welcomeMsgEl) welcomeMsgEl.innerText = `${profile.nickname || '설계사'} 님, 환영합니다!`;
 
-    const userGradeLower = (profile.user_grade || 'basic').toLowerCase();
-    const limits = {
-      basic: { fax: 0 },
-      normal: { fax: 0 },
-      vip: { fax: 30 },
-      premium: { fax: 30 },
-      svip: { fax: 9999 },
-      family: { fax: 9999 },
-      manager: { fax: 9999 }
-    };
-    const myLimits = limits[userGradeLower] || limits['basic'];
+    const gradeTokens = String(profile.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
+    const myLimits = gradeTokens.some(t => ['manager', 'admin', 'family', '식구', 'svip'].includes(t))
+      ? { fax: 9999 }
+      : (gradeTokens.some(t => ['vip', 'premium'].includes(t)) ? { fax: 30 } : { fax: 0 });
     const quotaSummaryEl = document.getElementById('quota-summary');
     if (quotaSummaryEl) {
       quotaSummaryEl.innerHTML = `

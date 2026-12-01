@@ -650,11 +650,12 @@ function ensureCardPhotoSlack(axis) {
     (axis === 'both' && (!hasSlackX || !hasSlackY));
 
   if (needsZoom) {
-    cardState.photoZoom = 120;
+    const targetZoom = isAutoHeight ? 145 : 130;
+    cardState.photoZoom = targetZoom;
     const lblZ = document.getElementById('lblCardPhotoZoom');
     const rZ = document.getElementById('rangeCardPhotoZoom');
-    if (lblZ) lblZ.innerText = '120%';
-    if (rZ) rZ.value = 120;
+    if (lblZ) lblZ.innerText = targetZoom + '%';
+    if (rZ) rZ.value = targetZoom;
   }
 }
 
@@ -3653,13 +3654,13 @@ function renderCardToolDrawer() {
             <div style="font-size:11px; font-weight:800; color:#475569; margin-bottom:6px;">원클릭 방향 미세 이동</div>
             <div style="display:grid; grid-template-columns:repeat(3, 38px); gap:4px; justify-content:center;">
               <div></div>
-              <button type="button" onclick="panCardPhoto(0, 8)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 위로 이동">▲</button>
+              <button type="button" onclick="panCardPhoto(0, 12)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 위로 이동">▲</button>
               <div></div>
-              <button type="button" onclick="panCardPhoto(8, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 왼쪽 이동">◀</button>
+              <button type="button" onclick="panCardPhoto(12, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 왼쪽 이동">◀</button>
               <button type="button" onclick="resetCardPhotoPosition()" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
-              <button type="button" onclick="panCardPhoto(-8, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 오른쪽 이동">▶</button>
+              <button type="button" onclick="panCardPhoto(-12, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 오른쪽 이동">▶</button>
               <div></div>
-              <button type="button" onclick="panCardPhoto(0, -8)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 아래로 이동">▼</button>
+              <button type="button" onclick="panCardPhoto(0, -12)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 아래로 이동">▼</button>
               <div></div>
             </div>
           </div>
@@ -4338,13 +4339,17 @@ function initCardCanvasInteraction() {
       const dx = clientX - startX;
       const dy = clientY - startY;
 
-      // 액자틀 안에서 자연스러운 직접 드래그 (위로 드래그하면 사진이 올라가고 하단이 더 잘 보임)
-      let newX = startPosX - (dx / rect.width) * 100;
-      let newY = startPosY - (dy / rect.height) * 100;
+      // 액자틀 안에서 자연스러운 1:1 직접 드래그 (모든 템플릿에서 4번처럼 부드럽고 넓게 이동)
+      const dragAxis = (Math.abs(dx) > 4 && Math.abs(dy) > 4) ? 'both' : (Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y');
+      ensureCardPhotoSlack(dragAxis);
+      const curScale = Math.max(1.0, (Number(cardState.photoZoom) || 100) / 100);
+      const isAutoH = (cardState.cardDesignId === 'card_02' || cardState.cardDesignId === 'card_05');
+      const sensitivity = isAutoH ? Math.min(280, Math.round(100 / Math.max(0.35, curScale - 1))) : 120;
+      let newX = startPosX - (dx / rect.width) * sensitivity;
+      let newY = startPosY - (dy / rect.height) * sensitivity;
       newX = Math.max(0, Math.min(100, Math.round(newX)));
       newY = Math.max(0, Math.min(100, Math.round(newY)));
-      const dragAxis = (Math.abs(dx) > 4 && Math.abs(dy) > 4) ? 'both' : (Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y');
-      updateCardPhotoPos(newX, newY, dragAxis);
+      updateCardPhotoPos(newX, newY);
     }
 
     function onPhotoEnd() {

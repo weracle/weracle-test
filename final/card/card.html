@@ -1247,6 +1247,7 @@
         } catch(e) {}
         window.addEventListener('message', (event) => {
                 if (event.data && event.data.type === 'UPDATE_CARD_PREVIEW') {
+                    window.__receivedDirectPreview = true;
                     applyCardData(event.data.card);
                 } else if (event.data && event.data.type === 'CLEAR_CARD_PREVIEW') {
                     showEmptyCardState();
@@ -2592,12 +2593,6 @@ function generatePersonalBrandLogoSvg(card) {
             }
             currentCardSlug = slug || '';
 
-            window.addEventListener('message', (event) => {
-                if (event.data && event.data.type === 'UPDATE_CARD_PREVIEW') {
-                    applyCardData(event.data.card);
-                }
-            });
-
             // 로컬스토리지에 저장된 미리보기 / 임시 데이터 확인
             let localCardData = null;
             try {
@@ -2615,7 +2610,8 @@ function generatePersonalBrandLogoSvg(card) {
 
             // 1. 에디터 미리보기 모드인 경우
             if (isPreviewMode) {
-                if (localCardData && (localCardData.name || localCardData.id || localCardData.avatar_url)) {
+                if (window.__receivedDirectPreview) return;
+                if (localCardData && (localCardData.name || localCardData.id || localCardData.avatar_url || localCardData.avatarUrl)) {
                     applyCardData(localCardData);
                 } else {
                     // 보관함에 아무것도 없거나 선택되지 않았을 때는 견본이나 과거 임시값을 띄우지 않고 빈 화면 유지

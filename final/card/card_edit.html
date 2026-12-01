@@ -171,14 +171,14 @@
 
         /* Vault Item Card */
         .vault-card-item {
-            padding: 15px 18px;
+            padding: 0;
             border-radius: 14px;
             cursor: pointer;
             transition: all 0.18s ease;
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
+            flex-direction: column;
+            align-items: stretch;
+            overflow: hidden;
         }
 
         .vault-card-item:hover {
@@ -579,10 +579,18 @@
                 openBtn.removeAttribute('target');
             }
 
-            // 3. 우측 스마트폰 iframe에 비우기 메시지 전송
+            // 3. 우측 스마트폰 iframe 비우기 (직접 호출 + postMessage 이중 보장)
+            window.__currentCardPayload = null;
             const iframe = document.getElementById('phone-preview-iframe');
             if (iframe && iframe.contentWindow) {
-                iframe.contentWindow.postMessage({ type: 'CLEAR_CARD_PREVIEW' }, '*');
+                try {
+                    if (typeof iframe.contentWindow.showEmptyCardState === 'function') {
+                        iframe.contentWindow.showEmptyCardState();
+                    }
+                } catch(e) {}
+                try {
+                    iframe.contentWindow.postMessage({ type: 'CLEAR_CARD_PREVIEW' }, '*');
+                } catch(e) {}
             }
             if (showNotice) {
                 showToast('미리보기 화면을 비웠습니다.');
@@ -696,7 +704,7 @@
             }).join('');
 
             // 선택된 카드를 우측 뷰어에 즉시 반영 (초기 로드는 토글 해제 방지)
-            selectVaultCard(activeItem.id, true);
+            selectVaultCard(activeItem.id);
         }
 
         async function syncActiveCardToCloudProfile(cardPayload, slug) {
@@ -799,13 +807,27 @@
             showToast(`명함 주소가 '/c/${clean}'(으)로 안전하게 설정되었습니다!`);
         }
     
-        function selectVaultCard(cardId, forceSelect = false) {
-            if (!forceSelect && currentSelectedCardId === cardId) {
-                clearSelectedCard();
-                return;
-            }
+        window.__currentCardPayload = null;
+
+        function pushPayloadToPreviewIframe(payload) {
+            const iframe = document.getElementById('phone-preview-iframe');
+            if (!iframe || !iframe.contentWindow) return;
+            try {
+                if (typeof iframe.contentWindow.applyCardData === 'function') {
+                    iframe.contentWindow.applyCardData(payload);
+                }
+            } catch(e) {}
+            try {
+                iframe.contentWindow.postMessage({
+                    type: 'UPDATE_CARD_PREVIEW',
+                    card: payload
+                }, '*');
+            } catch(e) {}
+        }
+
+        function selectVaultCard(cardId) {
             const list = (typeof getCardVault === 'function') ? getCardVault() : [];
-            const card = list.find(c => c && c.id === cardId) || list[0];
+            const card = list.find(c => c && String(c.id) === String(cardId)) || list[0];
             if (!card) return;
 
             currentSelectedCardId = card.id;
@@ -876,14 +898,9 @@
             // 5. 클라우드 수파베이스 profiles.card_data 자동 동기화 (외부 방문자도 100% 동일하게 열람)
             syncActiveCardToCloudProfile(payload, slug);
 
-            // 6. 우측 스마트폰 iframe으로 메시지 전송 (편집실 디자인 100% 실시간 렌더링)
-            const iframe = document.getElementById('phone-preview-iframe');
-            if (iframe && iframe.contentWindow) {
-                iframe.contentWindow.postMessage({
-                    type: 'UPDATE_CARD_PREVIEW',
-                    card: payload
-                }, '*');
-            }
+            // 6. 우측 스마트폰 iframe에 즉시 반영 (직접 호출 + postMessage 이중 보장)
+            window.__currentCardPayload = payload;
+            pushPayloadToPreviewIframe(payload);
         }
 
         function copyCardLink() {
@@ -944,14 +961,26 @@
             } catch(e) {}
             initCardVaultUI();
 
+            window.addEventListener('message', (event) => {
+                if (event.data && event.data.type === 'CARD_PREVIEW_READY') {
+                    if (window.__currentCardPayload) {
+                        pushPayloadToPreviewIframe(window.__currentCardPayload);
+                    } else if (currentSelectedCardId) {
+                        selectVaultCard(currentSelectedCardId);
+                    }
+                }
+            });
+
             const iframe = document.getElementById('phone-preview-iframe');
             if (iframe) {
                 iframe.onload = () => {
                     setTimeout(() => {
-                        if (currentSelectedCardId) {
+                        if (window.__currentCardPayload) {
+                            pushPayloadToPreviewIframe(window.__currentCardPayload);
+                        } else if (currentSelectedCardId) {
                             selectVaultCard(currentSelectedCardId);
                         }
-                    }, 200);
+                    }, 120);
                 };
             }
         });

@@ -515,8 +515,8 @@ const DEFAULT_CARD_TEMPLATE = {
   kakaoLabel: '오픈카톡',
   kakao: 'https://open.kakao.com',
   imageCardLabel: '이미지명함',
-  website: 'https://weracle.kr',
-  websiteLabel: '위라클 매니지먼트',
+  website: '',
+  websiteLabel: '홈페이지',
   consultUrl: '',
 
   // 5. 상담 시간 & 예약 안내
@@ -3481,7 +3481,7 @@ function renderCardToolDrawer() {
               <i class="fa-solid fa-globe" style="color:#6366f1;"></i> 버튼 6 (홈페이지 / 자유 링크)
             </label>
             <div style="display:flex; gap:6px;">
-              <input type="text" class="form-input" value="${escAttr(c.websiteLabel)}" oninput="updateCardField('websiteLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.websiteLabel !== undefined ? c.websiteLabel : '홈페이지')}" oninput="updateCardField('websiteLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
               <input type="text" class="form-input" value="${escAttr(c.website)}" oninput="updateCardField('website', this.value)" placeholder="https://..." style="width:62%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
             </div>
           </div>
@@ -4031,11 +4031,11 @@ function renderCardCanvas() {
         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.imageCardLabel || '이미지명함'}</span>
       </div>
       <!-- 6. 위라클매니지먼트 / 홈페이지 -->
-      <a href="${c.website}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+      <a href="${c.website || 'javascript:void(0)'}" ${c.website ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
         <div style="width:26px; height:26px; border-radius:50%; background:${c.accentColor}; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
           <i class="fa-solid fa-globe"></i>
         </div>
-        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.websiteLabel || '위라클'}</span>
+        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.websiteLabel || '홈페이지'}</span>
       </a>
     </div>
   `;

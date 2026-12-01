@@ -505,13 +505,19 @@ const DEFAULT_CARD_TEMPLATE = {
   tags: ['보험분석 전문가', '보장 리모델링 컨설턴트', '3대질병케어', 'VIP자산관리'],
   slogan: '고객님의 든든한 내일을 위해, 오늘부터 빈틈없는 보장을 설계합니다.',
 
-  // 4. 연락처 및 6종 액션 버튼
+  // 4. 바로가기 6종 버튼 (버튼 이름 & 연결값)
+  phoneLabel: '전화',
   phone: '010-1234-5678',
+  smsLabel: '문자',
   sms: '010-1234-5678',
+  instagramLabel: '인스타',
   instagram: 'https://instagram.com',
+  kakaoLabel: '오픈카톡',
   kakao: 'https://open.kakao.com',
+  imageCardLabel: '이미지명함',
   website: 'https://weracle.kr',
   websiteLabel: '위라클 매니지먼트',
+  consultUrl: '',
 
   // 5. 상담 시간 & 예약 안내
   hoursText: '상담 가능 시간: 09:00 ~ 24:00 (연중무휴)',
@@ -1195,8 +1201,8 @@ function renderToolNav() {
       <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="인물 사진">
         <i class="fa-solid fa-camera"></i><span>사진</span>
       </button>
-      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1.5px solid #0284c7; background: #f0f9ff;">
-        <i class="fa-solid fa-scissors" style="color: #0284c7; font-size: 16px;"></i><span style="font-weight: 800; color: #0284c7; font-size: 9.5px; letter-spacing: -0.5px; margin-top: 2px;">누끼편집실</span>
+      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)">
+        <i class="fa-solid fa-scissors"></i><span style="font-size: 9.5px; letter-spacing: -0.5px;">누끼편집실</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='logo'?'active':''}" onclick="setStudioTool('logo')" title="상단 로고">
         <i class="fa-solid fa-stamp"></i><span>로고</span>
@@ -1219,14 +1225,14 @@ function renderToolNav() {
       <button type="button" class="rail-btn ${currentTool==='text'?'active':''}" onclick="setStudioTool('text')" title="슬로건 & 전문 태그">
         <i class="fa-solid fa-quote-left"></i><span>문구</span>
       </button>
-      <button type="button" class="rail-btn ${currentTool==='contact'?'active':''}" onclick="setStudioTool('contact')" title="연락처 & 바로가기 버튼">
-        <i class="fa-solid fa-phone"></i><span>연락처</span>
+      <button type="button" class="rail-btn ${currentTool==='contact'?'active':''}" onclick="setStudioTool('contact')" title="바로가기 버튼 설정">
+        <i class="fa-solid fa-table-cells-large"></i><span>버튼</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="프로필 사진 (액자틀 & 이동)">
         <i class="fa-solid fa-camera"></i><span>사진</span>
       </button>
-      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)" style="border: 1.5px solid #0284c7; background: #f0f9ff;">
-        <i class="fa-solid fa-scissors" style="color: #0284c7; font-size: 16px;"></i><span style="font-weight: 800; color: #0284c7; font-size: 9.5px; letter-spacing: -0.5px; margin-top: 2px;">누끼편집실</span>
+      <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)">
+        <i class="fa-solid fa-scissors"></i><span style="font-size: 9.5px; letter-spacing: -0.5px;">누끼편집실</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='emoticon'?'active':''}" onclick="setStudioTool('emoticon')" title="이모티콘 & 스티커 요소">
         <i class="fa-solid fa-icons"></i><span>이모티콘</span>
@@ -3396,53 +3402,99 @@ function renderCardToolDrawer() {
     return;
   }
 
-  // 4. 연락처 & 바로가기 버튼 (contact tool)
+  // 4. 바로가기 버튼 설정 (contact tool -> 버튼)
   if (currentTool === 'contact') {
+    const escAttr = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     drawer.innerHTML = `
       <div class="drawer-header">
-        <div class="drawer-title"><i class="fa-solid fa-phone" style="color:#0284c7;"></i> 연락처 & 바로가기 6종 버튼</div>
-        <span class="drawer-badge">액션 링크</span>
+        <div class="drawer-title"><i class="fa-solid fa-table-cells-large" style="color:#0284c7;"></i> 바로가기 버튼 설정</div>
+        <span class="drawer-badge">버튼 편집</span>
       </div>
       <div class="drawer-body">
-        <div class="slot-card" style="padding:14px;">
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" style="font-size:12px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-              <i class="fa-solid fa-phone" style="color:#0284c7;"></i> 전화번호 (전화걸기)
-            </label>
-            <input type="text" class="form-input" value="${c.phone}" oninput="updateCardField('phone', this.value)" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; font-weight:700;">
+        <div style="font-size:11.5px; color:#64748b; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:8px 10px; margin-bottom:12px; line-height:1.45;">
+          <strong style="color:#0284c7;">왼쪽</strong>에 원하는 버튼 이름을, <strong style="color:#0284c7;">오른쪽</strong>에 전화번호나 링크를 입력하면 실시간으로 반영됩니다.
+        </div>
+        <div class="slot-card" style="padding:12px 14px;">
+          <div style="display:flex; gap:6px; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid #e2e8f0; font-size:11px; font-weight:800; color:#64748b;">
+            <span style="width:38%;">버튼 이름</span>
+            <span style="width:62%;">연결 번호 / 링크</span>
           </div>
+
+          <!-- 1. 전화 버튼 -->
           <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" style="font-size:12px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-              <i class="fa-solid fa-message" style="color:#10b981;"></i> 문자 발송 번호
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-phone" style="color:#0284c7;"></i> 버튼 1 (전화 연결)
             </label>
-            <input type="text" class="form-input" value="${c.sms}" oninput="updateCardField('sms', this.value)" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" style="font-size:12px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-              <i class="fa-brands fa-instagram" style="color:#e1306c;"></i> 인스타그램 프로필 링크
-            </label>
-            <input type="text" class="form-input" value="${c.instagram}" oninput="updateCardField('instagram', this.value)" placeholder="https://instagram.com/..." style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" style="font-size:12px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-              <i class="fa-solid fa-comment" style="color:#eab308;"></i> 오픈카카오톡 링크
-            </label>
-            <input type="text" class="form-input" value="${c.kakao}" oninput="updateCardField('kakao', this.value)" placeholder="https://open.kakao.com/..." style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" style="font-size:12px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-              <i class="fa-solid fa-globe" style="color:#6366f1;"></i> 공식 홈페이지 링크 & 명칭
-            </label>
-            <div style="display:flex; gap:6px; margin-bottom:6px;">
-              <input type="text" class="form-input" value="${c.websiteLabel}" oninput="updateCardField('websiteLabel', this.value)" placeholder="버튼명" style="width:40%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
-              <input type="text" class="form-input" value="${c.website}" oninput="updateCardField('website', this.value)" placeholder="URL" style="width:60%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="form-input" value="${escAttr(c.phoneLabel !== undefined ? c.phoneLabel : '전화')}" oninput="updateCardField('phoneLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.phone)}" oninput="updateCardField('phone', this.value)" placeholder="010-1234-5678" style="width:62%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
             </div>
           </div>
-          <div class="form-group" style="margin-bottom:10px;">
-            <label class="form-label" style="font-size:12px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-              <i class="fa-solid fa-calendar-check" style="color:#0284c7;"></i> 하단 상담 예약 버튼 문구
+
+          <!-- 2. 문자 버튼 -->
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-message" style="color:#10b981;"></i> 버튼 2 (문자 발송)
             </label>
-            <input type="text" class="form-input" value="${c.consultBtnText}" oninput="updateCardField('consultBtnText', this.value)" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="form-input" value="${escAttr(c.smsLabel !== undefined ? c.smsLabel : '문자')}" oninput="updateCardField('smsLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.sms)}" oninput="updateCardField('sms', this.value)" placeholder="010-1234-5678" style="width:62%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            </div>
+          </div>
+
+          <!-- 3. 인스타그램 / SNS 버튼 -->
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-brands fa-instagram" style="color:#e1306c;"></i> 버튼 3 (인스타 / SNS)
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="form-input" value="${escAttr(c.instagramLabel !== undefined ? c.instagramLabel : '인스타')}" oninput="updateCardField('instagramLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.instagram)}" oninput="updateCardField('instagram', this.value)" placeholder="https://instagram.com/..." style="width:62%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            </div>
+          </div>
+
+          <!-- 4. 오픈카톡 / 채팅 버튼 -->
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-comment" style="color:#eab308;"></i> 버튼 4 (오픈카톡 / 상담)
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="form-input" value="${escAttr(c.kakaoLabel !== undefined ? c.kakaoLabel : '오픈카톡')}" oninput="updateCardField('kakaoLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.kakao)}" oninput="updateCardField('kakao', this.value)" placeholder="https://open.kakao.com/..." style="width:62%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            </div>
+          </div>
+
+          <!-- 5. 이미지명함 저장 버튼 -->
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-download" style="color:#64748b;"></i> 버튼 5 (이미지 저장)
+            </label>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="text" class="form-input" value="${escAttr(c.imageCardLabel !== undefined ? c.imageCardLabel : '이미지명함')}" oninput="updateCardField('imageCardLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="명함 이미지 저장 (자동)" readonly style="width:62%; padding:8px; border:1px solid #e2e8f0; border-radius:6px; font-size:11.5px; background:#f8fafc; color:#94a3b8; cursor:default;">
+            </div>
+          </div>
+
+          <!-- 6. 홈페이지 / 자유 링크 버튼 -->
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-globe" style="color:#6366f1;"></i> 버튼 6 (홈페이지 / 자유 링크)
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="form-input" value="${escAttr(c.websiteLabel)}" oninput="updateCardField('websiteLabel', this.value)" placeholder="버튼명" style="width:38%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.website)}" oninput="updateCardField('website', this.value)" placeholder="https://..." style="width:62%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            </div>
+          </div>
+
+          <!-- 7. 하단 메인 예약 버튼 -->
+          <div class="form-group" style="margin-bottom:6px; padding-top:8px; border-top:1px dashed #e2e8f0;">
+            <label class="form-label" style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-calendar-check" style="color:#0284c7;"></i> 하단 메인 버튼
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="form-input" value="${escAttr(c.consultBtnText)}" oninput="updateCardField('consultBtnText', this.value)" placeholder="버튼 문구" style="width:46%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700;">
+              <input type="text" class="form-input" value="${escAttr(c.consultUrl || '')}" oninput="updateCardField('consultUrl', this.value)" placeholder="연결 링크 (비우면 카톡)" style="width:54%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px;">
+            </div>
           </div>
         </div>
       </div>
@@ -3948,35 +4000,35 @@ function renderCardCanvas() {
         <div style="width:26px; height:26px; border-radius:50%; background:${c.accentColor}; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
           <i class="fa-solid fa-phone"></i>
         </div>
-        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">전화</span>
+        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.phoneLabel || '전화'}</span>
       </a>
       <!-- 2. 문자전송 -->
       <a href="sms:${c.sms}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
         <div style="width:26px; height:26px; border-radius:50%; background:#10b981; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
           <i class="fa-solid fa-message"></i>
         </div>
-        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">문자</span>
+        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.smsLabel || '문자'}</span>
       </a>
       <!-- 3. 인스타그램 -->
       <a href="${c.instagram}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
         <div style="width:26px; height:26px; border-radius:50%; background:linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
           <i class="fa-brands fa-instagram"></i>
         </div>
-        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">인스타</span>
+        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.instagramLabel || '인스타'}</span>
       </a>
       <!-- 4. 오픈카톡 -->
       <a href="${c.kakao}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
         <div style="width:26px; height:26px; border-radius:50%; background:#facc15; color:#3b2000; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
           <i class="fa-solid fa-comment"></i>
         </div>
-        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">오픈카톡</span>
+        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.kakaoLabel || '오픈카톡'}</span>
       </a>
       <!-- 5. 이미지명함 -->
       <div onclick="showToast('이미지명함 다운로드 기능은 실제 배포 환경에서 작동합니다.')" style="cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
         <div style="width:26px; height:26px; border-radius:50%; background:#64748b; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
           <i class="fa-solid fa-download"></i>
         </div>
-        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; white-space:nowrap;">이미지명함</span>
+        <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.imageCardLabel || '이미지명함'}</span>
       </div>
       <!-- 6. 위라클매니지먼트 / 홈페이지 -->
       <a href="${c.website}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
@@ -4002,7 +4054,7 @@ function renderCardCanvas() {
 
     <!-- 맨밑 전용 보험 상담 예약 신청 버튼 -->
     <div style="margin:0 14px 20px;">
-      <a href="${c.kakao}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:10px; border-radius:12px; background:${c.accentColor}; color:#ffffff; font-size:13px; font-weight:850; text-decoration:none; box-shadow:0 4px 14px ${c.accentColor}33; transition:transform 0.15s ease;">
+      <a href="${c.consultUrl || c.kakao}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:10px; border-radius:12px; background:${c.accentColor}; color:#ffffff; font-size:13px; font-weight:850; text-decoration:none; box-shadow:0 4px 14px ${c.accentColor}33; transition:transform 0.15s ease;">
         <i class="fa-solid fa-calendar-check" style="font-size:13px;"></i> ${c.consultBtnText}
       </a>
     </div>

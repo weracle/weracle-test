@@ -606,6 +606,25 @@ function getCardStickersHtml(c) {
 // -------------------------------------------------------------------------
 // Interactive Controls for Photo Pan, Moveable Logo, Stickers
 // -------------------------------------------------------------------------
+function getCardAvatarTransform(c) {
+  const px = (c.photoPosX !== undefined && c.photoPosX !== null) ? Number(c.photoPosX) : 50;
+  const py = (c.photoPosY !== undefined && c.photoPosY !== null) ? Number(c.photoPosY) : 15;
+  const zoom = (c.photoZoom !== undefined && c.photoZoom !== null) ? Number(c.photoZoom) : 100;
+  const tx = ((px - 50) * 0.5).toFixed(2);
+  const ty = ((py - 15) * 0.5).toFixed(2);
+  return `translate(${tx}%, ${ty}%) scale(${zoom / 100})`;
+}
+
+function applyCardAvatarTransformToDOM() {
+  const img = document.getElementById('cardAvatarImg');
+  if (!img) return;
+  const px = cardState.photoPosX !== undefined ? cardState.photoPosX : 50;
+  const py = cardState.photoPosY !== undefined ? cardState.photoPosY : 15;
+  img.style.objectPosition = `${px}% ${py}%`;
+  img.style.transformOrigin = 'center center';
+  img.style.transform = getCardAvatarTransform(cardState);
+}
+
 function updateCardPhotoPos(x, y) {
   cardState.photoPosX = Math.max(0, Math.min(100, Math.round(Number(x))));
   cardState.photoPosY = Math.max(0, Math.min(100, Math.round(Number(y))));
@@ -613,31 +632,24 @@ function updateCardPhotoPos(x, y) {
   const lblY = document.getElementById('lblCardPhotoY');
   if (lblX) lblX.innerText = cardState.photoPosX + '%';
   if (lblY) lblY.innerText = cardState.photoPosY + '%';
-  const img = document.getElementById('cardAvatarImg');
-  if (img) {
-    img.style.objectPosition = `${cardState.photoPosX}% ${cardState.photoPosY}%`;
-    img.style.transformOrigin = `${cardState.photoPosX}% ${cardState.photoPosY}%`;
-  }
+  const rangeX = document.getElementById('rangeCardPhotoX');
+  const rangeY = document.getElementById('rangeCardPhotoY');
+  if (rangeX) rangeX.value = cardState.photoPosX;
+  if (rangeY) rangeY.value = cardState.photoPosY;
+  applyCardAvatarTransformToDOM();
 }
 
 function panCardPhoto(dx, dy) {
   const curX = cardState.photoPosX !== undefined ? cardState.photoPosX : 50;
   const curY = cardState.photoPosY !== undefined ? cardState.photoPosY : 15;
   updateCardPhotoPos(curX + dx, curY + dy);
-  const rangeX = document.getElementById('rangeCardPhotoX');
-  const rangeY = document.getElementById('rangeCardPhotoY');
-  if (rangeX) rangeX.value = cardState.photoPosX;
-  if (rangeY) rangeY.value = cardState.photoPosY;
 }
 
 function updateCardPhotoZoom(zoom) {
   cardState.photoZoom = parseInt(zoom, 10) || 100;
   const lbl = document.getElementById('lblCardPhotoZoom');
   if (lbl) lbl.innerText = cardState.photoZoom + '%';
-  const img = document.getElementById('cardAvatarImg');
-  if (img) {
-    img.style.transform = `scale(${cardState.photoZoom / 100})`;
-  }
+  applyCardAvatarTransformToDOM();
 }
 
 function updateCardLogoPos(x, y) {
@@ -3143,9 +3155,14 @@ function renderCardToolDrawer() {
                         <div style="width:80%; height:14px; background:rgba(255,255,255,0.15); border-radius:4px; border:1px solid rgba(255,255,255,0.2);"></div>
                       </div>
                     ` : p.id === 'card_04' ? `
-                      <div style="width:100%; height:18px; background:${p.elementColor}; border-radius:4px; border-left:3px solid ${p.accentColor}; margin-bottom:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);"></div>
-                      <div style="width:100%; height:18px; background:${p.elementColor}; border-radius:4px; border-left:3px solid #38bdf8; margin-bottom:4px;"></div>
-                      <div style="width:100%; height:18px; background:${p.elementColor}; border-radius:4px; border-left:3px solid #f59e0b;"></div>
+                      <div style="width:88%; height:34px; background:#cbd5e1; border-radius:8px; margin-top:4px; margin-bottom:4px; box-shadow:0 1px 3px rgba(0,0,0,0.08);"></div>
+                      <div style="width:88%; padding:4px 5px; background:${p.elementColor}; border-radius:6px; border:1px solid #e2e8f0; display:flex; flex-direction:column; gap:2px;">
+                        <div style="display:flex; gap:3px; align-items:center;">
+                          <span style="width:45%; height:4px; background:#0f172a; border-radius:2px;"></span>
+                          <span style="width:28%; height:3px; background:${p.accentColor}; border-radius:2px;"></span>
+                        </div>
+                        <div style="width:92%; height:7px; background:#f1f5f9; border-radius:3px;"></div>
+                      </div>
                     ` : p.id === 'card_05' ? `
                       <div style="width:100%; height:100%; background:#fdfbf7; padding:4px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
                         <div style="width:22px; height:22px; border-radius:50%; background:#fb923c; margin-bottom:3px;"></div>
@@ -3521,7 +3538,7 @@ function renderCardToolDrawer() {
     drawer.innerHTML = `
       <div class="drawer-header">
         <div class="drawer-title"><i class="fa-solid fa-camera" style="color:#0284c7;"></i> 프로필 사진 & 로고 위치</div>
-        <span class="drawer-badge">액자틀 & 이동</span>
+        <span class="drawer-badge">이미지 위치 · 로고</span>
       </div>
       <div class="drawer-body">
         
@@ -3534,7 +3551,7 @@ function renderCardToolDrawer() {
 
           <div style="display:flex; gap:14px; align-items:center; margin-bottom:12px; padding:12px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0;">
             <div style="width:84px; height:110px; border-radius:10px; overflow:hidden; border:2px solid #0284c7; box-shadow:0 4px 12px rgba(2,132,199,0.2); flex-shrink:0; background:#cbd5e1; position:relative;">
-              <img src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${px}% ${py}%; transform:scale(${pz/100}); transform-origin:${px}% ${py}%; display:block;" onerror="this.src=getCleanSuitSvgUrl()">
+              <img src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${px}% ${py}%; transform:${getCardAvatarTransform(c)}; transform-origin:center center; display:block;" onerror="this.src=getCleanSuitSvgUrl()">
               <span style="position:absolute; bottom:3px; right:3px; background:rgba(15,23,42,0.75); color:#ffffff; font-size:8.5px; padding:1px 3px; border-radius:3px; font-weight:700;">미리보기</span>
             </div>
             <div style="flex:1;">
@@ -3565,35 +3582,10 @@ function renderCardToolDrawer() {
           </div>
         </div>
 
-        <!-- 2. 액자틀 크기 조절 (세로 높이) -->
-        <div class="slot-card" style="padding:15px; margin-bottom:12px;">
-          <div class="form-section-title" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-            <span><i class="fa-solid fa-crop-simple" style="color:#0284c7;"></i> 2. 사진 액자틀 크기 (세로 높이)</span>
-            <span style="font-size:11px; font-weight:800; color:#0284c7; background:#ffffff; padding:2px 8px; border-radius:10px; border:1px solid #cbd5e1;">${h}px</span>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; margin-bottom:8px;">
-            ${[
-              { label: '보통 (480px)', val: 480 },
-              { label: '대형 (580px)', val: 580 },
-              { label: '특대형 (660px)', val: 660 },
-              { label: '풀히어로 (740px)', val: 740 }
-            ].map(opt => `
-              <button type="button" onclick="updateCardAvatarHeight(${opt.val})" style="cursor:pointer; padding:6px 2px; border-radius:6px; border:${h === opt.val ? '2px solid #0284c7' : '1px solid #cbd5e1'}; background:${h === opt.val ? '#e0f2fe' : '#ffffff'}; color:${h === opt.val ? '#0284c7' : '#475569'}; font-size:10px; font-weight:800; text-align:center;">
-                ${opt.label}
-              </button>
-            `).join('')}
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:10px; color:#64748b;">400px</span>
-            <input type="range" min="400" max="800" step="20" value="${h}" oninput="updateCardAvatarHeight(this.value)" style="flex:1; accent-color:#0284c7; cursor:pointer;">
-            <span style="font-size:10px; color:#64748b;">800px</span>
-          </div>
-        </div>
-
-        <!-- 3. 사진 액자틀 안에서 위치 이동 (Pan & Zoom) -->
+        <!-- 2. 액자 안 이미지 위치 이동 (Pan & Zoom) -->
         <div class="slot-card" style="padding:15px; margin-bottom:12px; background:#f0f9ff; border:1.5px solid #bae6fd;">
           <div class="form-section-title" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-            <span style="color:#0369a1;"><i class="fa-solid fa-arrows-up-down-left-right"></i> 3. 액자 안 사진 위치 이동 (Pan)</span>
+            <span style="color:#0369a1;"><i class="fa-solid fa-arrows-up-down-left-right"></i> 2. 액자 안 이미지 위치 & 크기 조절</span>
             <span class="value-badge" style="background:#0284c7; color:#ffffff; font-size:10px; font-weight:800;">마우스 드래그 가능</span>
           </div>
 
@@ -3640,11 +3632,11 @@ function renderCardToolDrawer() {
               <span>사진 확대 / 줌 (Zoom)</span>
               <span id="lblCardPhotoZoom" style="color:#0284c7; font-weight:800;">${pz}%</span>
             </div>
-            <input type="range" id="rangeCardPhotoZoom" min="100" max="200" step="5" value="${pz}" oninput="updateCardPhotoZoom(this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+            <input type="range" id="rangeCardPhotoZoom" min="80" max="200" step="5" value="${pz}" oninput="updateCardPhotoZoom(this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
           </div>
         </div>
 
-        <!-- 4. 회사 로고 위치 & 크기 조절 (NEW) -->
+        <!-- 3. 회사 로고 위치 & 크기 조절 (NEW) -->
         <div class="slot-card" style="padding:15px; margin-bottom:12px; background:#fffbeb; border:1.5px solid #fde68a;">
           <div class="form-section-title" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
             <span style="color:#b45309;"><i class="fa-solid fa-stamp"></i> 4. 회사 로고 위치 & 크기</span>
@@ -4061,14 +4053,15 @@ function renderCardCanvas() {
   `;
 
   // [디자인 01: 클래식 리틀리 - 시그니처 대형 프로필 히어로]
+  const imgTransform = getCardAvatarTransform(c);
   if (c.cardDesignId === 'card_01') {
-    const heroH = c.avatarHeight || 580;
+    const heroH = 540;
     designContent = `
-      <!-- LARGE PROFILE HERO IMAGE (액자틀) -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <!-- LARGE PROFILE HERO IMAGE -->
+      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab; isolation:isolate;">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         
-        <!-- 상단 플로팅 브랜드 바 (노치 아래 24px 맞춤형 안전 패딩으로 일체감 극대화) -->
+        <!-- 상단 플로팅 브랜드 바 -->
         <div style="position:absolute; top:0; inset-inline:0; padding:24px 18px 8px; z-index:10; display:flex; justify-content:center; align-items:center; pointer-events:none;">
           <div style="display:inline-flex; align-items:center; gap:6px; padding:5px 14px; border-radius:20px; background:rgba(15,23,42,0.45); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.2); box-shadow:0 4px 14px rgba(0,0,0,0.25);">
             <span style="color:#ffd166; font-size:13.5px;">${c.brandSparkle || '✨'}</span>
@@ -4085,21 +4078,19 @@ function renderCardCanvas() {
         ${getCardStickersHtml(c)}
       </div>
 
-      <!-- PROFILE INFO DETAILS CARD (슬림 콤팩트 카드) -->
+      <!-- PROFILE INFO DETAILS CARD (왼쪽 곡선 색상선 제거된 깔끔한 네임표) -->
       <div style="margin:-26px 14px 0; position:relative; z-index:2; padding:14px 16px; border-radius:20px; background:${cardBg}; box-shadow:0 8px 24px rgba(0,0,0,0.06); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.04)'};">
-        <!-- Tags -->
         <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;">
           ${(c.tags || []).map(t => `<span style="font-size:10px; font-weight:750; padding:2px 7px; border-radius:10px; background:${c.accentColor}15; color:${c.accentColor};">#${t}</span>`).join('')}
         </div>
-        <!-- Name & Title -->
         <h2 style="font-size:21px; font-weight:900; color:${cardTextColor}; letter-spacing:-0.5px; margin-bottom:2px; display:flex; align-items:baseline; gap:6px;">
           <span>${c.name}</span>
           <span style="font-size:12.5px; font-weight:600; color:${cardSubTextColor};">${c.officialTitle}</span>
         </h2>
         <p style="font-size:11px; color:${cardSubTextColor}; margin-bottom:8px;">${c.company} | ${c.team}</p>
 
-        <!-- Quote Slogan -->
-        <div style="padding:8px 12px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.05)' : '#f8fafc'}; border-left:3px solid ${c.accentColor};">
+        <!-- Quote Slogan (왼쪽 색상 바 제거) -->
+        <div style="padding:8px 12px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.05)' : '#f8fafc'};">
           <p style="font-size:11px; line-height:1.45; color:${cardTextColor}; font-weight:500;">"${c.slogan}"</p>
         </div>
       </div>
@@ -4108,31 +4099,28 @@ function renderCardCanvas() {
       ${noticeAndFooterHtml}
     `;
   }
-  // [디자인 02: 모던 포트레이트 - 가로 화면 100% 꽉 채움]
+  // [디자인 02: 모던 포트레이트 - 첨부 이미지 전체가 하단 잘림 없이 모두 표시]
   else if (c.cardDesignId === 'card_02') {
-    const heroH = c.avatarHeight || 540;
     designContent = `
       ${topNavBarHtml}
 
-      <!-- FULL WIDTH PORTRAIT CARD (가로화면 100% 꽉 채운 대형 포트레이트 액자틀) -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; margin:0 0 12px; position:relative; height:${heroH}px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:#e2e8f0; cursor:grab;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <!-- FULL IMAGE PORTRAIT CARD (하단 잘림 없이 이미지 전체 비율 그대로 표시) -->
+      <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; margin:0 0 12px; position:relative; height:auto; min-height:240px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:${c.bgColor}; cursor:grab; isolation:isolate; clip-path:inset(0 round 0 0 28px 28px);">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:center center; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 14)}
         ${getCardStickersHtml(c)}
       </div>
 
-      <!-- CENTER INFO CARD (슬림 콤팩트) -->
+      <!-- CENTER INFO CARD -->
       <div style="margin:0 14px; padding:14px 16px; border-radius:20px; background:${cardBg}; box-shadow:0 6px 20px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)'}; text-align:center;">
         <h2 style="font-size:22px; font-weight:900; color:${cardTextColor}; letter-spacing:-0.5px; margin-bottom:2px;">${c.name}</h2>
         <div style="font-size:12.5px; font-weight:750; color:${c.accentColor}; margin-bottom:2px;">${c.officialTitle}</div>
         <div style="font-size:11px; color:${cardSubTextColor};">${c.company} | ${c.team}</div>
 
-        <!-- Tags centered -->
         <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin:8px 0 6px;">
           ${(c.tags || []).map(t => `<span style="font-size:10px; font-weight:750; padding:2px 7px; border-radius:10px; background:${c.accentColor}18; color:${c.accentColor};">#${t}</span>`).join('')}
         </div>
 
-        <!-- Slogan box centered -->
         <div style="margin:6px 0 2px; padding:8px 12px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.05)' : '#f8fafc'}; font-size:11px; line-height:1.45; color:${cardTextColor};">
           "${c.slogan}"
         </div>
@@ -4142,26 +4130,28 @@ function renderCardCanvas() {
       ${noticeAndFooterHtml}
     `;
   }
-  // [디자인 03: 다크 럭셔리 VIP - 대형 VIP 인물 쇼케이스]
+  // [디자인 03: 다크 럭셔리 VIP - 상하단 모든 모서리 깔끔한 곡선 클리핑]
   else if (c.cardDesignId === 'card_03') {
-    const heroH = c.avatarHeight || 560;
+    const heroH = 520;
     designContent = `
       ${topNavBarHtml}
 
-      <!-- LARGE VIP EXECUTIVE PORTRAIT 액자틀 -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:26px; overflow:hidden; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); background:#1e293b; cursor:grab;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
-        ${getCardLogoHtml(c, 12, 12)}
-        ${getCardStickersHtml(c)}
-        <!-- 하단 글래스 네임 플레이트 오버레이 -->
-        <div style="position:absolute; bottom:0; inset-inline:0; padding:16px 14px; background:linear-gradient(to top, rgba(15,23,42,0.96) 0%, rgba(15,23,42,0.65) 75%, transparent 100%); backdrop-filter:blur(5px); pointer-events:none;">
-          <div style="display:inline-block; font-size:9px; font-weight:800; color:${c.accentColor}; padding:2px 5px; border-radius:4px; background:${c.accentColor}22; border:1px solid ${c.accentColor}55; margin-bottom:3px;">VIP PRIVATE CONSULTANT</div>
-          <div style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:-0.5px;">${c.name} <span style="font-size:12.5px; font-weight:600; color:${c.accentColor};">${c.officialTitle}</span></div>
-          <div style="font-size:11px; color:rgba(255,255,255,0.75);">${c.company} | ${c.team}</div>
+      <!-- LARGE VIP EXECUTIVE PORTRAIT (상하단 곡선 모서리 완벽 클리핑 - 이미지 튀어나감 차단) -->
+      <div style="margin:0 14px 10px; border-radius:26px; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); overflow:hidden; background:#1e293b;">
+        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b; cursor:grab;">
+          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+          ${getCardLogoHtml(c, 12, 12)}
+          ${getCardStickersHtml(c)}
+          <!-- 하단 글래스 네임 플레이트 오버레이 (하단 둥근 모서리 완벽 일치) -->
+          <div style="position:absolute; bottom:0; inset-inline:0; padding:16px 14px; border-radius:0 0 24px 24px; background:linear-gradient(to top, rgba(15,23,42,0.96) 0%, rgba(15,23,42,0.68) 75%, transparent 100%); pointer-events:none;">
+            <div style="display:inline-block; font-size:9px; font-weight:800; color:${c.accentColor}; padding:2px 5px; border-radius:4px; background:${c.accentColor}22; border:1px solid ${c.accentColor}55; margin-bottom:3px;">VIP PRIVATE CONSULTANT</div>
+            <div style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:-0.5px;">${c.name} <span style="font-size:12.5px; font-weight:600; color:${c.accentColor};">${c.officialTitle}</span></div>
+            <div style="font-size:11px; color:rgba(255,255,255,0.75);">${c.company} | ${c.team}</div>
+          </div>
         </div>
       </div>
 
-      <!-- GLASS SLOGAN & TAGS CARD (슬림 콤팩트) -->
+      <!-- GLASS SLOGAN & TAGS CARD -->
       <div style="margin:0 14px; padding:12px 14px; border-radius:18px; background:rgba(30,41,59,0.75); border:1px solid rgba(255,255,255,0.12); box-shadow:0 10px 30px rgba(0,0,0,0.4); backdrop-filter:blur(10px);">
         <div style="font-size:11px; line-height:1.45; color:#f1f5f9; margin-bottom:8px;">
           "${c.slogan}"
@@ -4175,15 +4165,15 @@ function renderCardCanvas() {
       ${noticeAndFooterHtml}
     `;
   }
-  // [디자인 04: 핀테크 와이드 히어로 - 왼쪽 색상바 제거]
+  // [디자인 04: 핀테크 와이드 히어로 - 썸네일 미리보기와 100% 일치]
   else if (c.cardDesignId === 'card_04') {
-    const heroH = c.avatarHeight || 540;
+    const heroH = 500;
     designContent = `
       ${topNavBarHtml}
 
-      <!-- FINTECH WIDE PORTRAIT HERO (왼쪽 색상선 제거 깔끔 핏 액자틀) -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <!-- FINTECH WIDE PORTRAIT HERO -->
+      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab; isolation:isolate; clip-path:inset(0 round 22px);">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
       </div>
@@ -4195,25 +4185,27 @@ function renderCardCanvas() {
           <i class="fa-solid fa-quote-left" style="color:${c.accentColor}; font-size:10px; margin-right:4px;"></i>
           ${c.slogan}
         </div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:8px;">
+          ${(c.tags || []).map(t => `<span style="font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:6px; background:${c.accentColor}15; color:${c.accentColor};">#${t}</span>`).join('')}
+        </div>
       </div>
 
       ${quickActionsHtml}
       ${noticeAndFooterHtml}
     `;
   }
-  // [디자인 05: 소프트 웜크림 감성 포트레이트 - 하단 잘림 방지 및 매끄러운 그라데이션]
+  // [디자인 05: 소프트 웜크림 감성 포트레이트 - 첨부 이미지 하단 잘림 없이 전체 표시]
   else if (c.cardDesignId === 'card_05') {
-    const heroH = c.avatarHeight || 500;
     designContent = `
       ${topNavBarHtml}
 
-      <!-- SOFT PORTRAIT FRAME (하단 잘림 방지 부드러운 하단 페이드 적용 액자틀) -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:26px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.06); border:2.5px solid #ffffff; background:#e2e8f0; cursor:grab;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
-        <!-- 하단 부드러운 그라데이션으로 잘림 느낌 완화 -->
-        <div style="position:absolute; bottom:0; inset-inline:0; height:70px; background:linear-gradient(to top, rgba(0,0,0,0.25) 0%, transparent 100%); pointer-events:none;"></div>
-        ${getCardLogoHtml(c, 12, 12)}
-        ${getCardStickersHtml(c)}
+      <!-- SOFT PORTRAIT FRAME (하단 잘림 없이 이미지 전체 비율 그대로 표시) -->
+      <div style="margin:0 14px 10px; border-radius:26px; border:2.5px solid #ffffff; box-shadow:0 10px 30px rgba(0,0,0,0.06); overflow:hidden; background:${c.bgColor};">
+        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:auto; min-height:240px; border-radius:23px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 23px); background:${c.bgColor}; cursor:grab;">
+          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:center center; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+          ${getCardLogoHtml(c, 12, 12)}
+          ${getCardStickersHtml(c)}
+        </div>
       </div>
 
       <div style="margin:0 14px; padding:16px 14px; border-radius:22px; background:${cardBg}; box-shadow:0 8px 24px rgba(0,0,0,0.04); border:1.5px solid ${c.accentColor}25; text-align:center;">
@@ -4235,9 +4227,8 @@ function renderCardCanvas() {
   }
   // [디자인 06: 네오 테크니컬 풀배너]
   else {
-    const heroH = c.avatarHeight || 560;
+    const heroH = 520;
     designContent = `
-      <!-- 노치 아래 24px 맞춤형 안전 패딩 적용 -->
       <div style="background:${c.bgColor}; padding:24px 14px 8px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
         <div style="font-size:13px; font-weight:900; color:${c.accentColor}; letter-spacing:0.5px;">WERACLE SMART CARD</div>
         <div style="display:flex; align-items:center; gap:4px; font-size:9.5px; font-weight:800; color:#10b981; background:rgba(16,185,129,0.15); padding:2px 6px; border-radius:8px;">
@@ -4245,9 +4236,9 @@ function renderCardCanvas() {
         </div>
       </div>
 
-      <!-- FULL BLEED PHOTO HERO (액자틀) -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; background:#111827; cursor:grab;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:scale(${(c.photoZoom||100)/100}); transform-origin:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <!-- FULL BLEED PHOTO HERO -->
+      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; background:#111827; cursor:grab; isolation:isolate;">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
         <div style="position:absolute; bottom:0; inset-inline:0; padding:18px 14px; background:linear-gradient(to top, #0f172a 0%, rgba(15,23,42,0.85) 60%, transparent 100%); pointer-events:none;">
@@ -4310,28 +4301,12 @@ function initCardCanvasInteraction() {
       const dx = clientX - startX;
       const dy = clientY - startY;
 
-      // Panning viewpoint offset
-      let newX = startPosX - (dx / rect.width) * 60;
-      let newY = startPosY - (dy / rect.height) * 60;
+      // 액자틀 안에서 이미지 직접 이동 (마우스 드래그 방향과 동일)
+      let newX = startPosX + (dx / rect.width) * 120;
+      let newY = startPosY + (dy / rect.height) * 120;
       newX = Math.max(0, Math.min(100, Math.round(newX)));
       newY = Math.max(0, Math.min(100, Math.round(newY)));
-
-      cardState.photoPosX = newX;
-      cardState.photoPosY = newY;
-
-      const img = document.getElementById('cardAvatarImg');
-      if (img) {
-        img.style.objectPosition = `${newX}% ${newY}%`;
-        img.style.transformOrigin = `${newX}% ${newY}%`;
-      }
-      const lblX = document.getElementById('lblCardPhotoX');
-      const lblY = document.getElementById('lblCardPhotoY');
-      const rangeX = document.getElementById('rangeCardPhotoX');
-      const rangeY = document.getElementById('rangeCardPhotoY');
-      if (lblX) lblX.innerText = newX + '%';
-      if (lblY) lblY.innerText = newY + '%';
-      if (rangeX) rangeX.value = newX;
-      if (rangeY) rangeY.value = newY;
+      updateCardPhotoPos(newX, newY);
     }
 
     function onPhotoEnd() {

@@ -390,22 +390,15 @@ window.mappingData = {
     "sigBeneficiary_Top": "712",
     "sigBeneficiary_Left": "654",
     "formUrl_P2": "4_liability/db_nonlife_p2.jpg",
-    "writeDate_P2_Top": "893",
-    "writeDate_P2_Left": "284",
-    "sigClaimant_name_P2_Top": "1001",
-    "sigClaimant_name_P2_Left": "510",
-    "sigClaimant_P2_Top": "1006",
-    "sigClaimant_P2_Left": "691",
-    "formUrl_P3": "4_liability/db_nonlife_p3.jpg",
-    "writeDate_P3_Top": "924",
-    "writeDate_P3_Left": "131",
-    "sigClaimant_name_P3_Top": "924",
-    "sigClaimant_name_P3_Left": "540",
-    "sigClaimant_P3_Top": "925",
-    "sigClaimant_P3_Left": "747",
-    "formUrl_P5": "4_liability/db_nonlife_p5.jpg",
-    "formUrl_P6": "4_liability/db_nonlife_p6.jpg",
-    "formUrl_P7": "4_liability/db_nonlife_p7.jpg"
+    "writeDate_P2_Top": "924",
+    "writeDate_P2_Left": "131",
+    "sigClaimant_name_P2_Top": "924",
+    "sigClaimant_name_P2_Left": "540",
+    "sigClaimant_P2_Top": "925",
+    "sigClaimant_P2_Left": "747",
+    "formUrl_P7": "4_liability/db_nonlife_p7.jpg",
+    "formUrl_P8": "4_liability/db_nonlife_p8.jpg",
+    "formUrl_P9": "4_liability/db_nonlife_p9.jpg"
   },
   "DB손해보험_펫보험": {
     "company": "DB손해보험",
@@ -467,7 +460,9 @@ window.mappingData = {
     "sigClaimant_name_P2_Top": "885",
     "sigClaimant_name_P2_Left": "558",
     "writeDate_P2_Top": "885",
-    "writeDate_P2_Left": "79"
+    "writeDate_P2_Left": "79",
+    "formUrl_P7": "2_pet/db_nonlife_p7.jpg",
+    "formUrl_P8": "2_pet/db_nonlife_p8.jpg"
   },
   "KB손해보험_질병상해": {
     "company": "KB손해보험",
@@ -961,8 +956,7 @@ window.mappingData = {
     "writeDate_P2_Left": "531",
     "formUrl_P7": "4_liability/lotte_p7.jpg",
     "formUrl_P8": "4_liability/lotte_p8.jpg",
-    "formUrl_P9": "4_liability/lotte_p9.jpg",
-    "formUrl_P10": "4_liability/lotte_p10.jpg"
+    "formUrl_P9": "4_liability/lotte_p9.jpg"
   },
   "메리츠화재_질병상해": {
     "company": "메리츠화재",
@@ -1632,7 +1626,8 @@ window.mappingData = {
     "writeDate_P2_Top": "785",
     "writeDate_P2_Left": "164",
     "formUrl_P7": "1_disease/hyundai_p7.jpg",
-    "formUrl_P8": "1_disease/hyundai_p8.jpg"
+    "formUrl_P8": "1_disease/hyundai_p8.jpg",
+    "formUrl_P9": "1_disease/hyundai_p9.jpg"
   },
   "현대해상_배상": {
     "company": "현대해상",
@@ -1670,7 +1665,8 @@ window.mappingData = {
     "writeDate_P2_Top": "781",
     "writeDate_P2_Left": "152",
     "formUrl_P7": "4_liability/hyundai_p7.jpg",
-    "formUrl_P8": "4_liability/hyundai_p8.jpg"
+    "formUrl_P8": "4_liability/hyundai_p8.jpg",
+    "formUrl_P9": "4_liability/hyundai_p9.jpg"
   },
   "현대해상_펫보험": {
     "company": "현대해상",
@@ -1724,7 +1720,8 @@ window.mappingData = {
     "writeDate_P2_Top": "784",
     "writeDate_P2_Left": "157",
     "formUrl_P7": "2_pet/hyundai_p7.jpg",
-    "formUrl_P8": "2_pet/hyundai_p8.jpg"
+    "formUrl_P8": "2_pet/hyundai_p8.jpg",
+    "formUrl_P9": "2_pet/hyundai_p9.jpg"
   },
   "흥국화재_질병상해": {
     "company": "흥국화재",
@@ -1893,22 +1890,15 @@ window.mappingData = {
     "sigBeneficiary_Top": "712",
     "sigBeneficiary_Left": "654",
     "formUrl_P2": "5_property/db_nonlife_p2.jpg",
-    "writeDate_P2_Top": "893",
-    "writeDate_P2_Left": "284",
-    "sigClaimant_name_P2_Top": "1001",
-    "sigClaimant_name_P2_Left": "510",
-    "sigClaimant_P2_Top": "1006",
-    "sigClaimant_P2_Left": "691",
-    "formUrl_P3": "5_property/db_nonlife_p3.jpg",
-    "writeDate_P3_Top": "924",
-    "writeDate_P3_Left": "131",
-    "sigClaimant_name_P3_Top": "924",
-    "sigClaimant_name_P3_Left": "540",
-    "sigClaimant_P3_Top": "925",
-    "sigClaimant_P3_Left": "747",
-    "formUrl_P5": "5_property/db_nonlife_p5.jpg",
-    "formUrl_P6": "5_property/db_nonlife_p6.jpg",
-    "formUrl_P7": "5_property/db_nonlife_p7.jpg"
+    "writeDate_P2_Top": "924",
+    "writeDate_P2_Left": "131",
+    "sigClaimant_name_P2_Top": "924",
+    "sigClaimant_name_P2_Left": "540",
+    "sigClaimant_P2_Top": "925",
+    "sigClaimant_P2_Left": "747",
+    "formUrl_P7": "5_property/db_nonlife_p7.jpg",
+    "formUrl_P8": "5_property/db_nonlife_p8.jpg",
+    "formUrl_P9": "5_property/db_nonlife_p9.jpg"
   },
   "KB손해보험_재물": {
     "company": "KB손해보험",
@@ -1956,7 +1946,9 @@ window.mappingData = {
     "sigClaimant_P2_Top": "783",
     "sigClaimant_P2_Left": "456",
     "writeDate_P2_Top": "749",
-    "writeDate_P2_Left": "68"
+    "writeDate_P2_Left": "68",
+    "formUrl_P7": "5_property/kb_nonlife_p7.jpg",
+    "formUrl_P8": "5_property/kb_nonlife_p8.jpg"
   },
   "농협손해보험_재물": {
     "company": "농협손해보험",
@@ -2014,7 +2006,10 @@ window.mappingData = {
     "sigClaimant_P2_Top": "937",
     "sigClaimant_P2_Left": "225",
     "writeDate_P2_Top": "1014",
-    "writeDate_P2_Left": "251"
+    "writeDate_P2_Left": "251",
+    "formUrl_P7": "5_property/nh_nonlife_p7.jpg",
+    "formUrl_P8": "5_property/nh_nonlife_p8.jpg",
+    "formUrl_P9": "5_property/nh_nonlife_p9.jpg"
   },
   "라이나손해_재물": {
     "company": "라이나손해",
@@ -2061,7 +2056,9 @@ window.mappingData = {
     "writeDate_P3_Top": "472",
     "writeDate_P3_Left": "600",
     "sigClaimant_P3_Top": "504",
-    "sigClaimant_P3_Left": "701"
+    "sigClaimant_P3_Left": "701",
+    "formUrl_P7": "5_property/lina_nonlife_p7.jpg",
+    "formUrl_P8": "5_property/lina_nonlife_p8.jpg"
   },
   "롯데손해_재물": {
     "company": "롯데손해",
@@ -2105,7 +2102,10 @@ window.mappingData = {
     "sigClaimant_P2_Top": "924",
     "sigClaimant_P2_Left": "244",
     "writeDate_P2_Top": "925",
-    "writeDate_P2_Left": "531"
+    "writeDate_P2_Left": "531",
+    "formUrl_P7": "5_property/lotte_p7.jpg",
+    "formUrl_P8": "5_property/lotte_p8.jpg",
+    "formUrl_P9": "5_property/lotte_p9.jpg"
   },
   "메리츠화재_재물": {
     "company": "메리츠화재",
@@ -2149,7 +2149,9 @@ window.mappingData = {
     "sigClaimant_P2_Top": "517",
     "sigClaimant_P2_Left": "653",
     "writeDate_P2_Top": "515",
-    "writeDate_P2_Left": "71"
+    "writeDate_P2_Left": "71",
+    "formUrl_P7": "5_property/meritz_p7.jpg",
+    "formUrl_P8": "5_property/meritz_p8.jpg"
   },
   "삼성화재_재물": {
     "company": "삼성화재",
@@ -2191,7 +2193,10 @@ window.mappingData = {
     "sigClaimant_P2_Top": "554",
     "sigClaimant_P2_Left": "691",
     "writeDate_P2_Top": "520",
-    "writeDate_P2_Left": "154"
+    "writeDate_P2_Left": "154",
+    "formUrl_P7": "5_property/samsung_fire_p7.jpg",
+    "formUrl_P8": "5_property/samsung_fire_p8.jpg",
+    "formUrl_P9": "5_property/samsung_fire_p9.jpg"
   },
   "예별손보_재물": {
     "company": "예별손보",
@@ -2231,7 +2236,10 @@ window.mappingData = {
     "sigClaimant_P2_Top": "919",
     "sigClaimant_P2_Left": "656",
     "writeDate_P2_Top": "938",
-    "writeDate_P2_Left": "226"
+    "writeDate_P2_Left": "226",
+    "formUrl_P7": "5_property/yebyeol_p7.jpg",
+    "formUrl_P8": "5_property/yebyeol_p8.jpg",
+    "formUrl_P9": "5_property/yebyeol_p9.jpg"
   },
   "한화손해_재물": {
     "company": "한화손해",
@@ -2277,7 +2285,8 @@ window.mappingData = {
     "sigClaimant_P2_Top": "914",
     "sigClaimant_P2_Left": "714",
     "writeDate_P2_Top": "943",
-    "writeDate_P2_Left": "376"
+    "writeDate_P2_Left": "376",
+    "formUrl_P7": "5_property/hanwha_nonlife_p7.jpg"
   },
   "현대해상_재물": {
     "company": "현대해상",
@@ -2369,7 +2378,9 @@ window.mappingData = {
     "writeDate_P3_Top": "585",
     "writeDate_P3_Left": "217",
     "sigClaimant_P3_Top": "567",
-    "sigClaimant_P3_Left": "668"
+    "sigClaimant_P3_Left": "668",
+    "formUrl_P7": "5_property/heungkuk_fire_p7.jpg",
+    "formUrl_P8": "5_property/heungkuk_fire_p8.jpg"
   },
   "삼성생명_질병상해": {
     "company": "삼성생명",
@@ -2685,7 +2696,8 @@ window.mappingData = {
     "sigBeneficiary_P2_Left": "168",
     "writeDate_P2_Top": "1014",
     "writeDate_P2_Left": "339",
-    "formUrl_P7": "3_life/shinhan_life_p7.jpg"
+    "formUrl_P7": "3_life/shinhan_life_p7.jpg",
+    "formUrl_P8": "3_life/shinhan_life_p8.jpg"
   },
   "미래에셋_질병상해": {
     "company": "미래에셋생명",
@@ -2813,7 +2825,8 @@ window.mappingData = {
     "writeDate_P2_Top": "963",
     "writeDate_P2_Left": "303",
     "formUrl_P7": "3_life/dongyang_p7.jpg",
-    "formUrl_P8": "3_life/dongyang_p8.jpg"
+    "formUrl_P8": "3_life/dongyang_p8.jpg",
+    "formUrl_P9": "3_life/dongyang_p9.jpg"
   },
   "흥국생명_질병상해": {
     "company": "흥국생명",
@@ -3011,7 +3024,8 @@ window.mappingData = {
     "writeDate_P2_Top": "989",
     "writeDate_P2_Left": "307",
     "formUrl_P7": "3_life/kdb_life_p7.jpg",
-    "formUrl_P8": "3_life/kdb_life_p8.jpg"
+    "formUrl_P8": "3_life/kdb_life_p8.jpg",
+    "formUrl_P9": "3_life/kdb_life_p9.jpg"
   },
   "메트라이프_질병상해": {
     "company": "메트라이프",
@@ -3203,7 +3217,8 @@ window.mappingData = {
     "writeDate_P2_Top": "964",
     "writeDate_P2_Left": "344",
     "formUrl_P7": "3_life/kyobo_p7.jpg",
-    "formUrl_P8": "3_life/kyobo_p8.jpg"
+    "formUrl_P8": "3_life/kyobo_p8.jpg",
+    "formUrl_P9": "3_life/kyobo_p9.jpg"
   },
   "한화생명_질병상해": {
     "company": "한화생명",

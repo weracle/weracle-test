@@ -3531,7 +3531,22 @@ window.mappingData = {
     "insName_P3_Left3": "161",
     "sigInsured_P3_Top2": "961",
     "sigInsured_P3_Left2": "313",
-    "formUrl_P4": "3_life/lina_life_p4.jpg"
+    "formUrl_P4": "3_life/lina_life_p4.jpg",
+    "formUrl_P5": "3_life/lina_life_p5.jpg",
+    "beneName_P5_Top": "380",
+    "beneName_P5_Left": "135",
+    "benePhone_P5_Top": "380",
+    "benePhone_P5_Left": "584",
+    "beneAddress_P5_Top": "407",
+    "beneAddress_P5_Left": "135",
+    "beneRrn_P5_Top": "407",
+    "beneRrn_P5_Left": "584",
+    "writeDate_P5_Top": "991",
+    "writeDate_P5_Left": "85",
+    "beneName_P5_Top2": "1019",
+    "beneName_P5_Left2": "452",
+    "sigBeneficiary_P5_Top": "1025",
+    "sigBeneficiary_P5_Left": "538"
   },
   "푸본현대생명_질병상해": {
     "company": "푸본현대생명",

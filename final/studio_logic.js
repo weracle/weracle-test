@@ -384,6 +384,12 @@ const DEFAULT_COVER_TEMPLATE = {
   sloganSize: 12.5,
   sloganColor: '#ffffff',
 
+  // 3-2. 분석내용 정리 (체크리스트 박스)
+  showSummaryBox: true,
+  summaryItems: '보험사 출신 손해사정 경력\n후유장해 판정 수십 건 경험\n실손 및 진단비 수령 노하우 보유',
+  summarySize: 15,
+  summaryCheckColor: '#3b82f6',
+
   // 4. 설계사 정보
   plannerName: '설계사',
   plannerRole: '수석 컨설턴트',
@@ -405,6 +411,7 @@ const DEFAULT_COVER_TEMPLATE = {
     headline: { x: 0, y: 0 },
     client: { x: 0, y: 0 },
     slogan: { x: 0, y: 0 },
+    summary: { x: 0, y: 0 },
     photo: { x: 0, y: 0 },
     logo: { x: 0, y: 0 },
     planner: { x: 0, y: 0 }
@@ -1728,6 +1735,40 @@ function renderToolDrawer() {
             </div>
           ` : ''}
         </div>
+
+        <!-- 분석내용 정리 (체크리스트 박스) -->
+        <div class="slot-card" id="cardSecSummary">
+          <div class="form-section-title"><i class="fa-solid fa-square-check" style="color:#3b82f6;"></i> 분석내용 정리 박스</div>
+          <div class="tool-group" style="display:flex; justify-content:space-between; align-items:center;">
+            <label class="tool-label" style="margin:0;">분석내용 정리 표시</label>
+            <input type="checkbox" ${s.showSummaryBox ? 'checked' : ''} onchange="updateToggle('showSummaryBox', this.checked)">
+          </div>
+          ${s.showSummaryBox ? `
+            <div class="tool-group" style="margin-top:10px;">
+              <label class="tool-label" style="display:flex; justify-content:space-between; align-items:center;">
+                <span>정리 항목 (줄바꿈으로 추가)</span>
+                <span style="font-size:10.5px; color:#3b82f6; font-weight:750;">체크 아이콘 자동 생성</span>
+              </label>
+              <textarea class="tool-textarea" id="inpSummaryItems" rows="4" placeholder="한 줄에 하나씩 입력하면 체크 아이콘이 자동으로 붙습니다." oninput="updateCoverField('summaryItems', this.value)">${s.summaryItems || ''}</textarea>
+            </div>
+            <div class="tool-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <label class="tool-label" style="margin:0;">글자 크기</label>
+                <span id="lblSummarySize" style="font-size:11px; font-weight:800; color:#0284c7;">${s.summarySize || 15}px</span>
+              </div>
+              <input type="range" min="11" max="24" step="0.5" value="${s.summarySize || 15}" oninput="updateCoverField('summarySize', parseFloat(this.value)); var l=document.getElementById('lblSummarySize'); if(l)l.innerText=this.value+'px';" style="width:100%; accent-color:#3b82f6; cursor:pointer;">
+            </div>
+            <div class="tool-group" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:0;">
+              <label class="tool-label" style="margin:0;">체크 색상</label>
+              <div style="display:flex; align-items:center; gap:5px;">
+                ${['#3b82f6', '#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#0f172a'].map(col => `
+                  <button type="button" onclick="updateCoverField('summaryCheckColor', '${col}'); renderToolDrawer();" style="width:20px; height:20px; border-radius:5px; background:${col}; border:${(s.summaryCheckColor || '#3b82f6') === col ? '2px solid #0f172a' : '1px solid #cbd5e1'}; cursor:pointer; padding:0;"></button>
+                `).join('')}
+                <input type="color" value="${s.summaryCheckColor || '#3b82f6'}" onchange="updateCoverField('summaryCheckColor', this.value); renderToolDrawer();" style="width:24px; height:22px; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; padding:0;">
+              </div>
+            </div>
+          ` : ''}
+        </div>
       </div>
       <div class="drawer-footer">
         <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
@@ -2417,6 +2458,7 @@ function renderFloatingToolbar(elementId, topPos) {
   else if (elementId === 'photo') sizeLabel = coverState.photoSize + '%';
   else if (elementId === 'logo') sizeLabel = coverState.logoSize + 'px';
   else if (elementId === 'slogan') sizeLabel = coverState.sloganSize + 'px';
+  else if (elementId === 'summary') sizeLabel = (coverState.summarySize || 15) + 'px';
 
   const isText = (elementId === 'headline' || elementId === 'slogan');
 
@@ -2478,6 +2520,10 @@ function stepCanvasElementSize(delta) {
     coverState.sloganSize = Math.max(9, Math.min(24, Math.round((coverState.sloganSize + delta * 0.5) * 10) / 10));
     const lbl = document.getElementById('lblSloganSize');
     if (lbl) lbl.innerText = coverState.sloganSize + 'px';
+  } else if (selectedElementId === 'summary') {
+    coverState.summarySize = Math.max(11, Math.min(24, Math.round(((coverState.summarySize || 15) + delta * 0.5) * 10) / 10));
+    const lbl = document.getElementById('lblSummarySize');
+    if (lbl) lbl.innerText = coverState.summarySize + 'px';
   }
 
   renderCoverCanvas();
@@ -2704,6 +2750,7 @@ function renderCoverCanvas() {
   const posHeadline = getElementPos('headline');
   const posClient = getElementPos('client');
   const posSlogan = getElementPos('slogan');
+  const posSummary = getElementPos('summary');
   const posPlanner = getElementPos('planner');
 
   // 1. Logo HTML
@@ -2798,6 +2845,31 @@ function renderCoverCanvas() {
     `;
   };
 
+
+  // Standard Analysis Summary Checklist HTML (첨부 디자인: 둥근 사각 블루 체크 + 깔끔한 정리 리스트)
+  const getSummaryHtml = (textColor = isDarkBg ? '#f1f5f9' : '#1e293b', top = 335) => {
+    if (!s.showSummaryBox) return '';
+    const rawLines = String(s.summaryItems || '').split('\n').map(l => l.trim()).filter(Boolean);
+    if (rawLines.length === 0) return '';
+    const fSize = Number(s.summarySize) || 15;
+    const iconBoxSize = Math.max(18, Math.round(fSize * 1.38));
+    const checkCol = s.summaryCheckColor || '#3b82f6';
+    const itemsHtml = rawLines.map(line => `
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="width:${iconBoxSize}px; height:${iconBoxSize}px; border-radius:${Math.max(4, Math.round(iconBoxSize * 0.24))}px; background:${checkCol}; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px ${checkCol}40;">
+          <svg width="${Math.round(iconBoxSize * 0.62)}" height="${Math.round(iconBoxSize * 0.62)}" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </span>
+        <span style="font-size:${fSize}px; font-weight:750; color:${textColor}; line-height:1.35; letter-spacing:-0.4px; word-break:keep-all;">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+      </div>
+    `).join('');
+
+    return `
+      <div id="canvasEl_summary" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'summary')" ondblclick="focusCanvasElement('cardSecSummary', 'inpSummaryItems')" title="클릭하여 위치/크기 조절 (더블클릭시 항목 수정)" style="transform:translate(${posSummary.x}px, ${posSummary.y}px); position:absolute; left:38px; top:${top}px; max-width:340px; width:fit-content; z-index:21; padding:8px 10px; border-radius:10px; display:flex; flex-direction:column; gap:${Math.max(9, Math.round(fSize * 0.72))}px; box-sizing:border-box;">
+        ${itemsHtml}
+      </div>
+    `;
+  };
+
   const style = s.themeStyle;
 
   // -------------------------------------------------------------
@@ -2814,6 +2886,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2835,6 +2908,7 @@ function renderCoverCanvas() {
             ${logoHtml}
           </div>
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2856,6 +2930,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2877,6 +2952,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2896,6 +2972,7 @@ function renderCoverCanvas() {
           </div>
           ${getHeadlineHtml()}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2917,6 +2994,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml('rgba(255,255,255,0.08)', `1px solid ${element}50`, accent, isDarkBg ? '#cbd5e1' : '#475569', '0 20px 40px rgba(0,0,0,0.5)', 64)}
         ${photoHtml}
         ${footerHtml}
@@ -2938,6 +3016,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2957,6 +3036,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2978,6 +3058,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -2999,6 +3080,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml(cardBg, `1px solid ${element}40`, accent, textSubColor, '0 16px 36px rgba(0,0,0,0.6)', 64)}
         ${photoHtml}
         ${footerHtml}
@@ -3021,6 +3103,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}
@@ -3042,6 +3125,7 @@ function renderCoverCanvas() {
           </div>
           ${logoHtml}
         </div>
+        ${getSummaryHtml()}
         ${getSloganHtml()}
         ${photoHtml}
         ${footerHtml}

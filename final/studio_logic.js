@@ -4605,9 +4605,11 @@ function startNewDesign() {
     closeLauncher();
     showToast('새 보장분석 표지 템플릿으로 편집을 시작합니다.');
   } else {
+    cardState = JSON.parse(JSON.stringify(DEFAULT_CARD_TEMPLATE));
     syncFromMyPage(false);
     switchStudioMode('card');
     renderCardCanvas();
+    renderToolDrawer();
     closeLauncher();
     showToast('새 디지털명함 템플릿으로 편집을 시작합니다.');
   }

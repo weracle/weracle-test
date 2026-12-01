@@ -607,21 +607,22 @@ function getCardStickersHtml(c) {
 // Interactive Controls for Photo Pan, Moveable Logo, Stickers
 // -------------------------------------------------------------------------
 function getCardAvatarTransform(c) {
+  const zoom = Math.max(100, Number(c.photoZoom) || 100);
+  return `scale(${zoom / 100})`;
+}
+
+function getCardAvatarOrigin(c) {
   const px = (c.photoPosX !== undefined && c.photoPosX !== null) ? Number(c.photoPosX) : 50;
   const py = (c.photoPosY !== undefined && c.photoPosY !== null) ? Number(c.photoPosY) : 15;
-  const zoom = (c.photoZoom !== undefined && c.photoZoom !== null) ? Number(c.photoZoom) : 100;
-  const tx = ((px - 50) * 0.5).toFixed(2);
-  const ty = ((py - 15) * 0.5).toFixed(2);
-  return `translate(${tx}%, ${ty}%) scale(${zoom / 100})`;
+  return `${px}% ${py}%`;
 }
 
 function applyCardAvatarTransformToDOM() {
   const img = document.getElementById('cardAvatarImg');
   if (!img) return;
-  const px = cardState.photoPosX !== undefined ? cardState.photoPosX : 50;
-  const py = cardState.photoPosY !== undefined ? cardState.photoPosY : 15;
-  img.style.objectPosition = `${px}% ${py}%`;
-  img.style.transformOrigin = 'center center';
+  const origin = getCardAvatarOrigin(cardState);
+  img.style.objectPosition = origin;
+  img.style.transformOrigin = origin;
   img.style.transform = getCardAvatarTransform(cardState);
 }
 
@@ -3551,7 +3552,7 @@ function renderCardToolDrawer() {
 
           <div style="display:flex; gap:14px; align-items:center; margin-bottom:12px; padding:12px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0;">
             <div style="width:84px; height:110px; border-radius:10px; overflow:hidden; border:2px solid #0284c7; box-shadow:0 4px 12px rgba(2,132,199,0.2); flex-shrink:0; background:#cbd5e1; position:relative;">
-              <img src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${px}% ${py}%; transform:${getCardAvatarTransform(c)}; transform-origin:center center; display:block;" onerror="this.src=getCleanSuitSvgUrl()">
+              <img src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${px}% ${py}%; transform:${getCardAvatarTransform(c)}; transform-origin:${getCardAvatarOrigin(c)}; display:block;" onerror="this.src=getCleanSuitSvgUrl()">
               <span style="position:absolute; bottom:3px; right:3px; background:rgba(15,23,42,0.75); color:#ffffff; font-size:8.5px; padding:1px 3px; border-radius:3px; font-weight:700;">미리보기</span>
             </div>
             <div style="flex:1;">
@@ -3599,13 +3600,13 @@ function renderCardToolDrawer() {
             <div style="font-size:11px; font-weight:800; color:#475569; margin-bottom:6px;">원클릭 방향 미세 이동</div>
             <div style="display:grid; grid-template-columns:repeat(3, 38px); gap:4px; justify-content:center;">
               <div></div>
-              <button type="button" onclick="panCardPhoto(0, -6)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 위로 이동">▲</button>
+              <button type="button" onclick="panCardPhoto(0, 8)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 위로 이동">▲</button>
               <div></div>
-              <button type="button" onclick="panCardPhoto(-6, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 왼쪽 이동">◀</button>
+              <button type="button" onclick="panCardPhoto(8, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 왼쪽 이동">◀</button>
               <button type="button" onclick="updateCardPhotoPos(50, 15)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
-              <button type="button" onclick="panCardPhoto(6, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 오른쪽 이동">▶</button>
+              <button type="button" onclick="panCardPhoto(-8, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 오른쪽 이동">▶</button>
               <div></div>
-              <button type="button" onclick="panCardPhoto(0, 6)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 아래로 이동">▼</button>
+              <button type="button" onclick="panCardPhoto(0, -8)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 아래로 이동">▼</button>
               <div></div>
             </div>
           </div>
@@ -3613,7 +3614,7 @@ function renderCardToolDrawer() {
           <!-- Coordinate Sliders -->
           <div style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:3px;">
-              <span>가로 위치 (X축)</span>
+              <span>가로 위치 (0% 왼쪽 ↔ 100% 오른쪽)</span>
               <span id="lblCardPhotoX" style="color:#0284c7; font-weight:800;">${px}%</span>
             </div>
             <input type="range" id="rangeCardPhotoX" min="0" max="100" value="${px}" oninput="updateCardPhotoPos(this.value, cardState.photoPosY || 15)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
@@ -3621,7 +3622,7 @@ function renderCardToolDrawer() {
 
           <div style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:3px;">
-              <span>세로 위치 (Y축 - 얼굴 구도)</span>
+              <span>세로 위치 (0% 위 ↔ 100% 아래)</span>
               <span id="lblCardPhotoY" style="color:#0284c7; font-weight:800;">${py}%</span>
             </div>
             <input type="range" id="rangeCardPhotoY" min="0" max="100" value="${py}" oninput="updateCardPhotoPos(cardState.photoPosX || 50, this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
@@ -3632,7 +3633,7 @@ function renderCardToolDrawer() {
               <span>사진 확대 / 줌 (Zoom)</span>
               <span id="lblCardPhotoZoom" style="color:#0284c7; font-weight:800;">${pz}%</span>
             </div>
-            <input type="range" id="rangeCardPhotoZoom" min="80" max="200" step="5" value="${pz}" oninput="updateCardPhotoZoom(this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+            <input type="range" id="rangeCardPhotoZoom" min="100" max="220" step="5" value="${Math.max(100, pz)}" oninput="updateCardPhotoZoom(this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
           </div>
         </div>
 
@@ -4036,12 +4037,13 @@ function renderCardCanvas() {
 
   // [디자인 01: 클래식 리틀리 - 시그니처 대형 프로필 히어로]
   const imgTransform = getCardAvatarTransform(c);
+  const imgOrigin = getCardAvatarOrigin(c);
   if (c.cardDesignId === 'card_01') {
     const heroH = 540;
     designContent = `
       <!-- LARGE PROFILE HERO IMAGE -->
       <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab; isolation:isolate;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         
         <!-- 상단 플로팅 브랜드 바 -->
         <div style="position:absolute; top:0; inset-inline:0; padding:24px 18px 8px; z-index:10; display:flex; justify-content:center; align-items:center; pointer-events:none;">
@@ -4088,7 +4090,7 @@ function renderCardCanvas() {
 
       <!-- FULL IMAGE PORTRAIT CARD (하단 잘림 없이 이미지 전체 비율 그대로 표시) -->
       <div id="cardPhotoHero" class="card-photo-hero" style="width:100%; margin:0 0 12px; position:relative; height:auto; min-height:240px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.08); background:${c.bgColor}; cursor:grab; isolation:isolate; clip-path:inset(0 round 0 0 28px 28px);">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:center center; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 14)}
         ${getCardStickersHtml(c)}
       </div>
@@ -4121,7 +4123,7 @@ function renderCardCanvas() {
       <!-- LARGE VIP EXECUTIVE PORTRAIT (상하단 곡선 모서리 완벽 클리핑 - 이미지 튀어나감 차단) -->
       <div style="margin:0 14px 10px; border-radius:26px; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); overflow:hidden; background:#1e293b;">
         <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b; cursor:grab;">
-          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
           ${getCardLogoHtml(c, 12, 12)}
           ${getCardStickersHtml(c)}
           <!-- 하단 글래스 네임 플레이트 오버레이 (하단 둥근 모서리 완벽 일치) -->
@@ -4155,7 +4157,7 @@ function renderCardCanvas() {
 
       <!-- FINTECH WIDE PORTRAIT HERO -->
       <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab; isolation:isolate; clip-path:inset(0 round 22px);">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
       </div>
@@ -4184,7 +4186,7 @@ function renderCardCanvas() {
       <!-- SOFT PORTRAIT FRAME (하단 잘림 없이 이미지 전체 비율 그대로 표시) -->
       <div style="margin:0 14px 10px; border-radius:26px; border:2.5px solid #ffffff; box-shadow:0 10px 30px rgba(0,0,0,0.06); overflow:hidden; background:${c.bgColor};">
         <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:auto; min-height:240px; border-radius:23px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 23px); background:${c.bgColor}; cursor:grab;">
-          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:center center; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:auto; display:block; transform:${imgTransform}; transform-origin:${imgOrigin}; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
           ${getCardLogoHtml(c, 12, 12)}
           ${getCardStickersHtml(c)}
         </div>
@@ -4220,7 +4222,7 @@ function renderCardCanvas() {
 
       <!-- FULL BLEED PHOTO HERO -->
       <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; background:#111827; cursor:grab; isolation:isolate;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:center center; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
         <div style="position:absolute; bottom:0; inset-inline:0; padding:18px 14px; background:linear-gradient(to top, #0f172a 0%, rgba(15,23,42,0.85) 60%, transparent 100%); pointer-events:none;">
@@ -4283,9 +4285,9 @@ function initCardCanvasInteraction() {
       const dx = clientX - startX;
       const dy = clientY - startY;
 
-      // 액자틀 안에서 이미지 직접 이동 (마우스 드래그 방향과 동일)
-      let newX = startPosX + (dx / rect.width) * 120;
-      let newY = startPosY + (dy / rect.height) * 120;
+      // 액자틀 안에서 자연스러운 직접 드래그 (위로 드래그하면 사진이 올라가고 하단이 더 잘 보임)
+      let newX = startPosX - (dx / rect.width) * 100;
+      let newY = startPosY - (dy / rect.height) * 100;
       newX = Math.max(0, Math.min(100, Math.round(newX)));
       newY = Math.max(0, Math.min(100, Math.round(newY)));
       updateCardPhotoPos(newX, newY);

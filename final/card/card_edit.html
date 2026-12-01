@@ -708,10 +708,22 @@
                 const client = (typeof getSupabaseClient === 'function') ? await getSupabaseClient() : (window.sb || null);
                 const uid = (typeof getCloudUserId === 'function') ? await getCloudUserId() : null;
                 if (client && uid) {
-                    await client.from('profiles').update({
+                    const slugUpObj = {
                         card_slug: clean,
                         updated_at: new Date().toISOString()
-                    }).eq('id', uid);
+                    };
+                    try {
+                        const prevStr = localStorage.getItem('weracle_preview_card_data');
+                        if (prevStr) {
+                            const prevObj = JSON.parse(prevStr);
+                            if (prevObj && typeof prevObj === 'object') {
+                                prevObj.card_slug = clean;
+                                localStorage.setItem('weracle_preview_card_data', JSON.stringify(prevObj));
+                                slugUpObj.card_data = prevObj;
+                            }
+                        }
+                    } catch(pe) {}
+                    await client.from('profiles').update(slugUpObj).eq('id', uid);
                     console.log("[Slug] Successfully saved card_slug to Supabase:", clean);
                 }
             } catch(e) {

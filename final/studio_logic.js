@@ -626,7 +626,40 @@ function applyCardAvatarTransformToDOM() {
   img.style.transform = getCardAvatarTransform(cardState);
 }
 
-function updateCardPhotoPos(x, y) {
+function ensureCardPhotoSlack(axis) {
+  const img = document.getElementById('cardAvatarImg');
+  const hero = document.getElementById('cardPhotoHero');
+  if (!img || !hero) return;
+  const curZoom = Math.max(100, Number(cardState.photoZoom) || 100);
+  if (curZoom > 105) return;
+
+  const rect = hero.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const nw = img.naturalWidth || rect.width;
+  const nh = img.naturalHeight || rect.height;
+  const imgRatio = nw / nh;
+  const boxRatio = rect.width / rect.height;
+
+  const isAutoHeight = (cardState.cardDesignId === 'card_02' || cardState.cardDesignId === 'card_05');
+  const hasSlackX = !isAutoHeight && (imgRatio > boxRatio + 0.03);
+  const hasSlackY = !isAutoHeight && (imgRatio < boxRatio - 0.03);
+
+  const needsZoom =
+    (axis === 'x' && !hasSlackX) ||
+    (axis === 'y' && !hasSlackY) ||
+    (axis === 'both' && (!hasSlackX || !hasSlackY));
+
+  if (needsZoom) {
+    cardState.photoZoom = 120;
+    const lblZ = document.getElementById('lblCardPhotoZoom');
+    const rZ = document.getElementById('rangeCardPhotoZoom');
+    if (lblZ) lblZ.innerText = '120%';
+    if (rZ) rZ.value = 120;
+  }
+}
+
+function updateCardPhotoPos(x, y, axis = null) {
+  if (axis) ensureCardPhotoSlack(axis);
   cardState.photoPosX = Math.max(0, Math.min(100, Math.round(Number(x))));
   cardState.photoPosY = Math.max(0, Math.min(100, Math.round(Number(y))));
   const lblX = document.getElementById('lblCardPhotoX');
@@ -643,11 +676,31 @@ function updateCardPhotoPos(x, y) {
 function panCardPhoto(dx, dy) {
   const curX = cardState.photoPosX !== undefined ? cardState.photoPosX : 50;
   const curY = cardState.photoPosY !== undefined ? cardState.photoPosY : 15;
-  updateCardPhotoPos(curX + dx, curY + dy);
+  const axis = (dx !== 0 && dy !== 0) ? 'both' : (dx !== 0 ? 'x' : 'y');
+  updateCardPhotoPos(curX + dx, curY + dy, axis);
+}
+
+function resetCardPhotoPosition() {
+  cardState.photoPosX = 50;
+  cardState.photoPosY = 15;
+  cardState.photoZoom = 100;
+  const lblX = document.getElementById('lblCardPhotoX');
+  const lblY = document.getElementById('lblCardPhotoY');
+  const lblZ = document.getElementById('lblCardPhotoZoom');
+  const rX = document.getElementById('rangeCardPhotoX');
+  const rY = document.getElementById('rangeCardPhotoY');
+  const rZ = document.getElementById('rangeCardPhotoZoom');
+  if (lblX) lblX.innerText = '50%';
+  if (lblY) lblY.innerText = '15%';
+  if (lblZ) lblZ.innerText = '100%';
+  if (rX) rX.value = 50;
+  if (rY) rY.value = 15;
+  if (rZ) rZ.value = 100;
+  applyCardAvatarTransformToDOM();
 }
 
 function updateCardPhotoZoom(zoom) {
-  cardState.photoZoom = parseInt(zoom, 10) || 100;
+  cardState.photoZoom = Math.max(100, parseInt(zoom, 10) || 100);
   const lbl = document.getElementById('lblCardPhotoZoom');
   if (lbl) lbl.innerText = cardState.photoZoom + '%';
   applyCardAvatarTransformToDOM();
@@ -3603,7 +3656,7 @@ function renderCardToolDrawer() {
               <button type="button" onclick="panCardPhoto(0, 8)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 위로 이동">▲</button>
               <div></div>
               <button type="button" onclick="panCardPhoto(8, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 왼쪽 이동">◀</button>
-              <button type="button" onclick="updateCardPhotoPos(50, 15)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
+              <button type="button" onclick="resetCardPhotoPosition()" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
               <button type="button" onclick="panCardPhoto(-8, 0)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 오른쪽 이동">▶</button>
               <div></div>
               <button type="button" onclick="panCardPhoto(0, -8)" style="cursor:pointer; width:38px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 아래로 이동">▼</button>
@@ -3617,7 +3670,7 @@ function renderCardToolDrawer() {
               <span>가로 위치 (0% 왼쪽 ↔ 100% 오른쪽)</span>
               <span id="lblCardPhotoX" style="color:#0284c7; font-weight:800;">${px}%</span>
             </div>
-            <input type="range" id="rangeCardPhotoX" min="0" max="100" value="${px}" oninput="updateCardPhotoPos(this.value, cardState.photoPosY || 15)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+            <input type="range" id="rangeCardPhotoX" min="0" max="100" value="${px}" oninput="updateCardPhotoPos(this.value, cardState.photoPosY ?? 15, 'x')" style="width:100%; accent-color:#0284c7; cursor:pointer;">
           </div>
 
           <div style="margin-bottom:8px;">
@@ -3625,7 +3678,7 @@ function renderCardToolDrawer() {
               <span>세로 위치 (0% 위 ↔ 100% 아래)</span>
               <span id="lblCardPhotoY" style="color:#0284c7; font-weight:800;">${py}%</span>
             </div>
-            <input type="range" id="rangeCardPhotoY" min="0" max="100" value="${py}" oninput="updateCardPhotoPos(cardState.photoPosX || 50, this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+            <input type="range" id="rangeCardPhotoY" min="0" max="100" value="${py}" oninput="updateCardPhotoPos(cardState.photoPosX ?? 50, this.value, 'y')" style="width:100%; accent-color:#0284c7; cursor:pointer;">
           </div>
 
           <div>
@@ -4290,7 +4343,8 @@ function initCardCanvasInteraction() {
       let newY = startPosY - (dy / rect.height) * 100;
       newX = Math.max(0, Math.min(100, Math.round(newX)));
       newY = Math.max(0, Math.min(100, Math.round(newY)));
-      updateCardPhotoPos(newX, newY);
+      const dragAxis = (Math.abs(dx) > 4 && Math.abs(dy) > 4) ? 'both' : (Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y');
+      updateCardPhotoPos(newX, newY, dragAxis);
     }
 
     function onPhotoEnd() {

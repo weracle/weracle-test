@@ -3703,24 +3703,6 @@ function renderCardToolDrawer() {
               </button>
             </div>
           </div>
-
-          <!-- 추천 보험사 로고 선택 -->
-          <div style="font-size:11px; font-weight:750; color:#78350f; margin-bottom:6px;">추천 브랜드 로고 선택 (화이트 윤곽선 자동 적용)</div>
-          <div style="display:flex; flex-wrap:wrap; gap:5px;">
-            ${[
-              { label: '위라클', url: 'https://cdn-icons-png.flaticon.com/512/992/992001.png' },
-              { label: '메리츠화재', url: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Meritz_Fire_%26_Marine_Insurance_logo.png' },
-              { label: '한화생명', url: 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Hanwha_Life_Insurance_logo.png' },
-              { label: '삼성생명', url: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Samsung_Logo.svg' },
-              { label: '현대해상', url: 'https://upload.wikimedia.org/wikipedia/commons/5/53/Hyundai_Marine_%26_Fire_Insurance_logo.png' },
-              { label: 'DB손해보험', url: 'https://upload.wikimedia.org/wikipedia/commons/f/f6/DB_Insurance_logo.png' },
-              { label: 'KB손해보험', url: 'https://upload.wikimedia.org/wikipedia/commons/a/af/KB_Financial_Group_logo.svg' }
-            ].map(lg => `
-              <button type="button" onclick="updateCardField('logoUrl', '${lg.url}'); updateCardField('showLogo', true);" style="cursor:pointer; padding:5px 8px; border-radius:6px; border:1px solid #fde68a; background:#ffffff; font-size:11px; font-weight:750; color:#334155;">
-                ${lg.label}
-              </button>
-            `).join('')}
-          </div>
         </div>
 
       </div>

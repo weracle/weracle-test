@@ -80,7 +80,7 @@
           }
         }
       }
-      return (p.nickname || p.name || '박보환').trim();
+      return (p.nickname || p.name || '담당 설계사').trim();
     },
 
     resolvePlannerRole(profile) {
@@ -107,7 +107,7 @@
           }
         }
       }
-      return '본부장';
+      return '전문 컨설턴트';
     },
 
     getCustomUploadedLogo(explicitProf) {

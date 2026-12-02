@@ -649,7 +649,7 @@
               <i class="fa-solid fa-folder-open" style="font-size: 42px; color: #94a3b8; margin-bottom: 14px;"></i>
               <h3 style="font-size: 16px; font-weight: 850; color: #1e293b; margin-bottom: 6px;">보관된 맞춤 표지가 없습니다</h3>
               <p style="font-size: 13px; color: #64748b; margin-bottom: 20px;">디자인 스튜디오에서 보장분석 VIP 표지를 디자인하고 [보관함에 저장하기]를 누르면 여기에 클라우드로 자동 보관됩니다.</p>
-              <a href="studio.html" style="display: inline-flex; align-items: center; gap: 7px; background: #0284c7; color: white; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 800; text-decoration: none;">
+              <a href="studio/studio.html" style="display: inline-flex; align-items: center; gap: 7px; background: #0284c7; color: white; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 800; text-decoration: none;">
                 <i class="fa-solid fa-wand-magic-sparkles"></i> 디자인 스튜디오에서 표지 만들기
               </a>
             </div>
@@ -661,8 +661,14 @@
 
       // Hero Active
       const heroBox = document.getElementById('heroPreviewBox');
-      heroBox.style.background = activeCover.bgGradient;
-      heroBox.style.color = activeCover.isLight ? '#0f172a' : '#ffffff';
+      if (activeCover.bgImageUrl) {
+        const heroImgUrl = activeCover.bgImageUrl.startsWith('assets/tpl_bg/') ? ('studio/' + activeCover.bgImageUrl) : activeCover.bgImageUrl;
+        heroBox.style.background = `linear-gradient(180deg, rgba(15,23,42,0.28) 0%, rgba(15,23,42,0.75) 100%), url('${heroImgUrl}') center/cover no-repeat`;
+        heroBox.style.color = '#ffffff';
+      } else {
+        heroBox.style.background = activeCover.bgGradient;
+        heroBox.style.color = activeCover.isLight ? '#0f172a' : '#ffffff';
+      }
 
       document.getElementById('heroBadge').innerText = activeCover.badgeText || 'CONFIDENTIAL';
       document.getElementById('heroClient').innerText = activeCover.clientName || '고객님';
@@ -706,10 +712,15 @@
         const isActive = (item.id === activeCover.id);
         const card = document.createElement('div');
         card.className = `cover-card ${isActive ? 'is-active' : ''}`;
-        const fontColor = item.isLight ? '#0f172a' : '#ffffff';
+        const hasImg = !!item.bgImageUrl;
+        const fontColor = hasImg ? '#ffffff' : (item.isLight ? '#0f172a' : '#ffffff');
+        const cardImgUrl = hasImg ? (item.bgImageUrl.startsWith('assets/tpl_bg/') ? ('studio/' + item.bgImageUrl) : item.bgImageUrl) : '';
+        const thumbBg = hasImg
+          ? `linear-gradient(180deg, rgba(15,23,42,0.28) 0%, rgba(15,23,42,0.78) 100%), url('${cardImgUrl}') center/cover no-repeat`
+          : item.bgGradient;
 
         card.innerHTML = `
-          <div class="card-preview-thumb" style="background:${item.bgGradient}; color:${fontColor};">
+          <div class="card-preview-thumb" style="background:${thumbBg}; color:${fontColor};">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <span style="font-size:9px; font-weight:700; padding:2px 8px; background:rgba(255,255,255,0.18); border-radius:10px;">${item.badgeText || 'REPORT'}</span>
               ${isActive ? '<span style="background:#10b981; color:white; font-size:10px; font-weight:700; padding:2px 8px; border-radius:12px;">적용중</span>' : ''}
@@ -832,9 +843,16 @@
     }
 
     function printCover() {
-      const activeCover = getActiveCover();
+      const activeId = getActiveCover();
+      const covers = getCoverVault();
+      const activeCover = (typeof activeId === 'object' && activeId) ? activeId : (covers.find(c => c.id === activeId) || covers[0] || null);
       if (!activeCover) {
         showToast('인쇄할 대표 표지가 보관함에 없습니다.', 'error');
+        return;
+      }
+      // 스튜디오(완성형 50종 + 커스텀 A~D) 표지인 경우 실제 풀-렌더링 출력 창으로 연결
+      if (activeCover.themeStyle) {
+        window.open(`studio/studio.html?mode=preview&print=1&coverId=${encodeURIComponent(activeCover.id)}`, '_blank');
         return;
       }
       const printWindow = window.open('', '_blank');

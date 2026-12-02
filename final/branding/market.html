@@ -3953,9 +3953,9 @@
               </button>
             </div>
 
-            <button type="button" onclick="alert('카카오톡 채널 [위크레잇]으로 연결됩니다.\n\n로고 AI/PNG 파일이나 지사 단체 각인 명단을 보내주시면 전담 디자이너가 실시간 시안을 무료로 제작해 드립니다.')" style="width: 100%; margin-top: 10px; background: #fee500; border: none; border-radius: 10px; padding: 12px; font-size: 13.5px; font-weight: 800; color: #191600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <a href="https://pf.kakao.com/_pimcx/chat" target="_blank" rel="noopener noreferrer" onclick="copyCurrentQuoteForKakao()" style="width: 100%; margin-top: 10px; background: #fee500; border: none; border-radius: 10px; padding: 12px; font-size: 13.5px; font-weight: 800; color: #191600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; box-sizing: border-box;">
               <span>💬 카카오톡으로 각인 시안·단체 견적 1:1 상담하기</span>
-            </button>
+            </a>
           </div>
         </div>
       </div>
@@ -7268,6 +7268,17 @@ filteredKeys.forEach(key => {
       openModalInView('checkoutModal');
     }
 
+    function copyCurrentQuoteForKakao() {
+      try {
+        if (!currentItem || !navigator.clipboard) return;
+        const qty = (document.getElementById('quoteQtyInput') && document.getElementById('quoteQtyInput').value) || '';
+        const total = (document.getElementById('quoteTotalPrice') && document.getElementById('quoteTotalPrice').innerText) || '';
+        const color = currentSelectedColor || '';
+        const summary = '[위라클 마켓 시안/견적 문의] ' + (currentItem.title || '') + (color ? ' / 색상: ' + color : '') + (qty ? ' / 수량: ' + qty + '개' : '') + (total ? ' / 예상금액: ' + total : '');
+        navigator.clipboard.writeText(summary).catch(() => {});
+      } catch (e) {}
+    }
+
     function closeCheckoutModal() {
       closeModalInView('checkoutModal');
     }
@@ -7431,7 +7442,7 @@ filteredKeys.forEach(key => {
             <span>주말 및 공휴일 휴무</span>
           </div>
           <div class="cs-actions">
-            <button class="cs-btn-kakao" onclick="alert('카카오 알림톡 1:1 상담으로 연결됩니다.')">💬 카카오톡 1:1 시안상담</button>
+            <a href="https://pf.kakao.com/_pimcx/chat" target="_blank" rel="noopener noreferrer" class="cs-btn-kakao" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">💬 카카오톡 1:1 시안상담</a>
             <button class="cs-btn-faq" onclick="alert('위크레잇 고객지원 센터로 연결됩니다.')">고객센터 문의</button>
           </div>
         </div>

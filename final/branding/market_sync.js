@@ -203,10 +203,10 @@
     const targetScope = scope || 'mine';
     const ctx = await getAuthContext();
 
-    // 1) Primary: Vercel Serverless API (/api/market-orders)
+    // 1) Primary: Vercel Serverless API (/api/market?resource=orders)
     if (isHttpOrigin() && ctx.token) {
       try {
-        const res = await fetch('/api/market-orders?scope=' + encodeURIComponent(targetScope), {
+        const res = await fetch('/api/market?resource=orders&scope=' + encodeURIComponent(targetScope), {
           method: 'GET',
           headers: { 'Authorization': 'Bearer ' + ctx.token }
         });
@@ -269,7 +269,7 @@
     // 1) Primary: Vercel Serverless API
     if (isHttpOrigin() && ctx.token) {
       try {
-        const res = await fetch('/api/market-orders', {
+        const res = await fetch('/api/market?resource=orders', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -344,7 +344,7 @@
     // 1) Primary: Vercel Serverless API
     if (isHttpOrigin() && ctx.token) {
       try {
-        const res = await fetch('/api/market-orders', {
+        const res = await fetch('/api/market?resource=orders', {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -429,7 +429,7 @@
 
     if (isHttpOrigin() && ctx.token) {
       try {
-        const res = await fetch('/api/market-orders?orderId=' + encodeURIComponent(orderId), {
+        const res = await fetch('/api/market?resource=orders&orderId=' + encodeURIComponent(orderId), {
           method: 'DELETE',
           headers: { 'Authorization': 'Bearer ' + ctx.token }
         });
@@ -467,7 +467,7 @@
 
     if (isHttpOrigin()) {
       try {
-        const res = await fetch('/api/market-products', { method: 'GET' });
+        const res = await fetch('/api/market?resource=products', { method: 'GET' });
         if (res.ok) {
           const json = await res.json();
           if (json && json.success && Array.isArray(json.rows)) {
@@ -499,7 +499,7 @@
 
     if (isHttpOrigin() && ctx.token) {
       try {
-        const res = await fetch('/api/market-products', {
+        const res = await fetch('/api/market?resource=products', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

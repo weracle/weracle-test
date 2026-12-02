@@ -313,11 +313,92 @@ async function handleOrders(req, res, supabaseAdmin) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
+async function handleGemini(req, res) {
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY || '').trim();
+
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      success: true,
+      configured: !!apiKey
+    });
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  if (!apiKey) {
+    return res.status(503).json({
+      error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+      message: '서버에 GEMINI_API_KEY 환경변수가 아직 등록되지 않았습니다.'
+    });
+  }
+
+  const body = (typeof req.body === 'string') ? JSON.parse(req.body || '{}') : (req.body || {});
+  const parts = Array.isArray(body.parts) ? body.parts : [];
+  if (!parts.length) {
+    return res.status(400).json({ error: '분석할 콘텐츠(parts)가 비어 있습니다.' });
+  }
+
+  const defaultModels = [
+    'gemini-flash-latest',
+    'gemini-3-flash-preview',
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash'
+  ];
+  const models = Array.isArray(body.preferredModels) && body.preferredModels.length
+    ? [...new Set([...body.preferredModels, ...defaultModels])]
+    : defaultModels;
+
+  const genConfig = Object.assign(
+    { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 32768 },
+    body.generationConfig || {}
+  );
+
+  const errs = [];
+  for (const m of models) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const upstream = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: genConfig
+        })
+      });
+      const json = await upstream.json().catch(() => ({}));
+      if (!upstream.ok || json.error) {
+        errs.push(`[${m}] ${json.error?.message || upstream.status}`);
+        continue;
+      }
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!text) {
+        errs.push(`[${m}] empty response`);
+        continue;
+      }
+      return res.status(200).json({ success: true, model: m, text });
+    } catch (e) {
+      errs.push(`[${m}] ${e.message || String(e)}`);
+    }
+  }
+
+  return res.status(502).json({
+    error: 'Gemini API 호출 실패',
+    details: errs.slice(0, 3)
+  });
+}
+
 module.exports = async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   try {
+    const resource = String((req.query && req.query.resource) || 'orders').toLowerCase();
+    if (resource === 'gemini') {
+      return await handleGemini(req, res);
+    }
+
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !supabaseServiceKey) {
@@ -328,7 +409,6 @@ module.exports = async function handler(req, res) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
 
-    const resource = String((req.query && req.query.resource) || 'orders').toLowerCase();
     if (resource === 'products') {
       return await handleProducts(req, res, supabaseAdmin);
     }

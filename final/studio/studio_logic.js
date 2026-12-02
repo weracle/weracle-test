@@ -4017,6 +4017,11 @@ function getMyPageRegisteredData() {
       }
     }
   } catch(e) {}
+  let logoIsAvatarFallback = false;
+  if (!logo && avatar) {
+    logo = avatar;
+    logoIsAvatarFallback = true;
+  }
 
   // 6. Resolve Planner Name
   let name = '';
@@ -4053,6 +4058,7 @@ function getMyPageRegisteredData() {
   return {
     avatar,
     logo,
+    logoIsAvatarFallback,
     name,
     role,
     company,
@@ -7461,6 +7467,7 @@ function saveDesignToVault() {
     plannerTitle: coverState.plannerRole || '',
     phone: coverState.plannerPhone || '',
     source: 'studio_v3',
+    coverPurpose: (() => { try { const u = new URLSearchParams(window.location.search).get('purpose'); if (u === 'proposal' || u === 'analysis') return u; } catch(e) {} const t = String(coverState.title || '').toLowerCase(); if (/제안서|가입제안|설계안|비교/.test(t) && !/보장분석/.test(t)) return 'proposal'; if (/보장분석|보장\s*진단|증권분석/.test(t)) return 'analysis'; return 'common'; })(),
     ...JSON.parse(JSON.stringify(coverState))
   };
   list.unshift(entry);
@@ -9529,7 +9536,7 @@ window.addEventListener('message', function(e) {
     fitPreviewIframeCanvas();
   } else if (d.type === 'setLogo' && d.data) {
     if (!isLegacySampleLogoUrl(d.data)) {
-      try { localStorage.setItem('weracle_user_logo', d.data); } catch(err) {}
+      if (!__isStudioPreviewIframeMode && !d.isAvatarFallback) { try { localStorage.setItem('weracle_user_logo', d.data); } catch(err) {} }
       if (!coverState.logoUrl || isLegacySampleLogoUrl(coverState.logoUrl) || coverState.logoSource === 'mypage') {
         coverState.logoUrl = d.data;
         coverState.logoSource = 'mypage';
@@ -9550,7 +9557,7 @@ window.addEventListener('message', function(e) {
       if (p.phone) { coverState.plannerPhone = p.phone; cardState.phone = p.phone; }
       if (p.company || p.org) { coverState.plannerOrg = p.company || p.org; cardState.company = p.company || p.org; }
       if (p.logo_url && !isLegacySampleLogoUrl(p.logo_url)) {
-        try { localStorage.setItem('weracle_user_logo', p.logo_url); } catch(err) {}
+        if (!__isStudioPreviewIframeMode && !p._logoIsAvatarFallback) { try { localStorage.setItem('weracle_user_logo', p.logo_url); } catch(err) {} }
         if (!coverState.logoUrl || isLegacySampleLogoUrl(coverState.logoUrl) || coverState.logoSource === 'mypage') {
           coverState.logoUrl = p.logo_url;
           coverState.logoSource = 'mypage';

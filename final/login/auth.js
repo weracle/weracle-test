@@ -377,8 +377,20 @@ async function loginWithGoogle() {
 window.loginWithGoogle = loginWithGoogle;
 
 async function logout() {
-    if(!window.sb) return;
-    await window.sb.auth.signOut();
+    try {
+      ['weracle_preview_login', 'weracle_shop_admin', 'weracle_is_admin',
+       'cached_profile', 'weracle_current_profile', 'weracle_user_profile', 'user_profile', 'weracle_profile'
+      ].forEach(k => localStorage.removeItem(k));
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+      }
+    } catch(e) {}
+    window.currentUser = null;
+    window.currentProfile = null;
+    if (window.sb) {
+      try { await window.sb.auth.signOut(); } catch(e) {}
+    }
     window.location.reload();
 }
 window.logout = logout;

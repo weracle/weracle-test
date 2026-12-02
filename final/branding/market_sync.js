@@ -92,7 +92,15 @@
       } catch (e) {}
     }
 
-    if (!profile) {
+    // 부모 창이 명시적으로 로그아웃 상태면 오래된 cached_profile 무시
+    let parentLoggedOut = false;
+    try {
+      if (window.parent && window.parent !== window && 'currentUser' in window.parent && window.parent.currentUser === null && !token) {
+        parentLoggedOut = true;
+      }
+    } catch (e) {}
+
+    if (!profile && !parentLoggedOut && (user || token)) {
       try {
         const raw = localStorage.getItem('cached_profile');
         if (raw) profile = JSON.parse(raw);

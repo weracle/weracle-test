@@ -4255,8 +4255,8 @@ async function renderQuickCoverVault() {
         const plannerName = raw.plannerName || '';
         const style = raw.themeStyle || 'signature';
         const styleName = raw.themeName
-            ? raw.themeName.replace('완성형 · ', '')
-            : (style.startsWith('tpl_') ? '완성형' : (style.startsWith('design_') ? '커스텀' : (style === 'signature' ? '시그니처' : (style === 'magazine' ? '매거진' : '심플모던'))));
+            ? raw.themeName.replace(/^(완성형|템플릿) · /, '')
+            : (style.startsWith('tpl_') ? '템플릿' : (style.startsWith('design_') ? '커스텀' : (style === 'signature' ? '시그니처' : (style === 'magazine' ? '매거진' : '심플모던'))));
         const imgBgUrl = raw.bgImageUrl ? ('../' + (raw.bgImageUrl.startsWith('assets/tpl_bg/') ? ('studio/' + raw.bgImageUrl) : raw.bgImageUrl)) : '';
         const bgGradient = raw.bgGradient || 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)';
         const cardBgStyle = imgBgUrl

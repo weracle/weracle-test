@@ -479,7 +479,7 @@ const COMPLETE_TEMPLATE_CATEGORIES = [
 const COMPLETE_COVER_TEMPLATES = [
   {
     "id": "tpl_general_a",
-    "code": "완성 01",
+    "code": "템플릿 01",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "인생의 모든 계절 (스카이 가족)",
@@ -521,7 +521,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_b",
-    "code": "완성 02",
+    "code": "템플릿 02",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "인생의 모든 계절 (숲속 원형)",
@@ -563,7 +563,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_c",
-    "code": "완성 03",
+    "code": "템플릿 03",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "골든 우산 아래 가족 (네이비)",
@@ -605,7 +605,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_d",
-    "code": "완성 04",
+    "code": "템플릿 04",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "사계절 생명의 나무 (세이지)",
@@ -647,7 +647,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_e",
-    "code": "완성 05",
+    "code": "템플릿 05",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "노을빛 호숫가 산책 (라벤더)",
@@ -689,7 +689,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_g",
-    "code": "완성 06",
+    "code": "템플릿 06",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "따뜻한 햇살 거실 가족 (오트밀)",
@@ -731,7 +731,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_i",
-    "code": "완성 07",
+    "code": "템플릿 07",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "상쾌한 아침 공원 러닝 (민트)",
@@ -773,7 +773,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_j",
-    "code": "완성 08",
+    "code": "템플릿 08",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "샴페인 골드 보태니컬 VIP",
@@ -815,7 +815,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_k",
-    "code": "완성 09",
+    "code": "템플릿 09",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "스위스 모던 그리드 리포트",
@@ -864,7 +864,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_general_l",
-    "code": "완성 10",
+    "code": "템플릿 10",
     "category": "general",
     "catLabel": "보장성·일반",
     "name": "오로라 파스텔 글래스 VIP",
@@ -914,7 +914,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_a",
-    "code": "완성 11",
+    "code": "템플릿 11",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "기업보험 제안서 (골드 사선)",
@@ -956,7 +956,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_b",
-    "code": "완성 12",
+    "code": "템플릿 12",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "기업보험 제안서 (골드 상승 화살표)",
@@ -998,7 +998,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_e",
-    "code": "완성 13",
+    "code": "템플릿 13",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "아이보리·네이비 모던 빌딩",
@@ -1040,7 +1040,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_i",
-    "code": "완성 14",
+    "code": "템플릿 14",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "이그제큐티브 화이트·골드 보더",
@@ -1088,7 +1088,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_j",
-    "code": "완성 15",
+    "code": "템플릿 15",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "딥네이비 핀스트라이프 CEO",
@@ -1137,7 +1137,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_k",
-    "code": "완성 16",
+    "code": "템플릿 16",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "모던 핀테크 코발트 매트릭스",
@@ -1187,7 +1187,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_l",
-    "code": "완성 17",
+    "code": "템플릿 17",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "브리티시 그린 프라이빗 뱅킹",
@@ -1229,7 +1229,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_corp_m",
-    "code": "완성 18",
+    "code": "템플릿 18",
     "category": "corp",
     "catLabel": "기업·CEO",
     "name": "모노크롬 화이트·블랙 아키텍트",
@@ -1277,7 +1277,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_e",
-    "code": "완성 19",
+    "code": "템플릿 19",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "정원 단독주택 보호 (세이지)",
@@ -1319,7 +1319,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_f",
-    "code": "완성 20",
+    "code": "템플릿 20",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "공장·물류창고 재물 안전 (슬레이트)",
@@ -1361,7 +1361,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_h",
-    "code": "완성 21",
+    "code": "템플릿 21",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "딥틸 안심 지붕 타운 (종합재물)",
@@ -1403,7 +1403,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_i",
-    "code": "완성 22",
+    "code": "템플릿 22",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "블루프린트 모던 주택 설계도",
@@ -1445,7 +1445,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_j",
-    "code": "완성 23",
+    "code": "템플릿 23",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "테라코타 아치 타운하우스·상가",
@@ -1487,7 +1487,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_k",
-    "code": "완성 24",
+    "code": "템플릿 24",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "나이트 골드 랜드마크 빌딩",
@@ -1529,7 +1529,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_fire_l",
-    "code": "완성 25",
+    "code": "템플릿 25",
     "category": "fire",
     "catLabel": "화재·자산",
     "name": "에메랄드 원형 숲속 전원주택",
@@ -1571,7 +1571,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_a",
-    "code": "완성 26",
+    "code": "템플릿 26",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "펫보험 제안서 (옐로우·민트 펫)",
@@ -1613,7 +1613,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_c",
-    "code": "완성 27",
+    "code": "템플릿 27",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "미소 웰시코기 산책 (피치크림)",
@@ -1655,7 +1655,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_d",
-    "code": "완성 28",
+    "code": "템플릿 28",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "창가 햇살 고양이 (라벤더)",
@@ -1697,7 +1697,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_f",
-    "code": "완성 29",
+    "code": "템플릿 29",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "비숑 & 푸들 베스트프렌드 (크림)",
@@ -1739,7 +1739,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_g",
-    "code": "완성 30",
+    "code": "템플릿 30",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "청진기 하트 메디컬 펫 (민트)",
@@ -1781,7 +1781,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_i",
-    "code": "완성 31",
+    "code": "템플릿 31",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "피치·크림 부티크 펫 매거진",
@@ -1830,7 +1830,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_pet_j",
-    "code": "완성 32",
+    "code": "템플릿 32",
     "category": "pet",
     "catLabel": "펫보험",
     "name": "민트·레몬 소프트 펫 플랜북",
@@ -1879,7 +1879,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_a",
-    "code": "완성 33",
+    "code": "템플릿 33",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "태아보험 제안서 (파스텔 아기 둥지)",
@@ -1921,7 +1921,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_c",
-    "code": "완성 34",
+    "code": "템플릿 34",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "구름 위 곰돌이 별밤 (베이비블루)",
@@ -1963,7 +1963,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_d",
-    "code": "완성 35",
+    "code": "템플릿 35",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "아기 첫 신발 리본 리스 (버터크림)",
@@ -2005,7 +2005,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_e",
-    "code": "완성 36",
+    "code": "템플릿 36",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "무지개 열기구 꿈의 여행 (피치)",
@@ -2047,7 +2047,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_f",
-    "code": "완성 37",
+    "code": "템플릿 37",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "별빛 자장가 아기 모빌 (라벤더)",
@@ -2089,7 +2089,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_h",
-    "code": "완성 38",
+    "code": "템플릿 38",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "기린·토끼·코끼리 숲속 친구들",
@@ -2131,7 +2131,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_i",
-    "code": "완성 39",
+    "code": "템플릿 39",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "파우더핑크·로즈골드 베이비 보증서",
@@ -2181,7 +2181,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_baby_j",
-    "code": "완성 40",
+    "code": "템플릿 40",
     "category": "baby",
     "catLabel": "태아·어린이",
     "name": "스카이·버터 파스텔 키즈북",
@@ -2229,7 +2229,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_wave",
-    "code": "완성 41",
+    "code": "템플릿 41",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "블루 웨이브 컨설턴트",
@@ -2275,7 +2275,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_navy",
-    "code": "완성 42",
+    "code": "템플릿 42",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "네이비 금융컨설팅 프레임",
@@ -2322,7 +2322,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_vivid",
-    "code": "완성 43",
+    "code": "템플릿 43",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "비비드 블루 3단 경력형",
@@ -2368,7 +2368,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_dark",
-    "code": "완성 44",
+    "code": "템플릿 44",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "다크 임팩트 NO.1",
@@ -2415,7 +2415,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_premium",
-    "code": "완성 45",
+    "code": "템플릿 45",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "스카이 프리미엄 필기체형",
@@ -2463,7 +2463,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_emerald",
-    "code": "완성 46",
+    "code": "템플릿 46",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "에메랄드 메디컬 진단형",
@@ -2509,7 +2509,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_gold",
-    "code": "완성 47",
+    "code": "템플릿 47",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "블랙·골드 VIP 프라이빗",
@@ -2557,7 +2557,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_coral",
-    "code": "완성 48",
+    "code": "템플릿 48",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "웜코랄 Q&A 친근 상담형",
@@ -2606,7 +2606,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_royal",
-    "code": "완성 49",
+    "code": "템플릿 49",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "로얄 네이비 글로우 대괄호형",
@@ -2654,7 +2654,7 @@ const COMPLETE_COVER_TEMPLATES = [
   },
   {
     "id": "tpl_poster_minimal",
-    "code": "완성 50",
+    "code": "템플릿 50",
     "category": "poster",
     "catLabel": "전문가 포스터",
     "name": "화이트·코발트 매거진 프로",
@@ -4154,8 +4154,8 @@ function renderToolNav() {
   if (!rail) return;
   if (currentMode === 'cover') {
     rail.innerHTML = `
-      <button type="button" class="rail-btn ${currentTool==='templates'?'active':''}" onclick="setStudioTool('templates')" title="완성형 표지 템플릿 (50종)">
-        <i class="fa-solid fa-wand-magic-sparkles"></i><span>완성형</span>
+      <button type="button" class="rail-btn ${currentTool==='templates'?'active':''}" onclick="setStudioTool('templates')" title="표지 템플릿 (50종)">
+        <i class="fa-solid fa-wand-magic-sparkles"></i><span>템플릿</span>
       </button>
       <button type="button" class="rail-btn ${currentTool==='bg'?'active':''}" onclick="setStudioTool('bg')" title="배경 & 테마 스타일 (나만의 표지)">
         <i class="fa-solid fa-palette"></i><span>배경</span>
@@ -4298,10 +4298,16 @@ function renderToolDrawer() {
   }
   const drawer = document.getElementById('toolDrawer');
   const s = coverState;
+  const prevToolName = drawer.dataset.activeTool || '';
+  drawer.dataset.activeTool = currentTool;
 
-  
-  // 0. ✨ 완성형 템플릿 리스트 (15종: 목적별 북커버 10종 + 전문가 포스터 5종)
+  // 0. ✨ 표지 템플릿 리스트 (50종: 목적별 북커버 + 전문가 포스터)
   if (currentTool === 'templates') {
+    const prevBody = drawer.querySelector('.drawer-body');
+    const wasTemplatesTool = (prevToolName === 'templates');
+    const savedScrollTop = (!window.__resetTplDrawerScroll && wasTemplatesTool && prevBody) ? prevBody.scrollTop : -1;
+    window.__resetTplDrawerScroll = false;
+
     const filteredTpls = (activeCompleteCategory === 'all')
       ? COMPLETE_COVER_TEMPLATES
       : COMPLETE_COVER_TEMPLATES.filter(t => t.category === activeCompleteCategory);
@@ -4309,14 +4315,14 @@ function renderToolDrawer() {
 
     drawer.innerHTML = `
       <div class="drawer-header">
-        <div class="drawer-title"><i class="fa-solid fa-wand-magic-sparkles" style="color:#0284c7;"></i> 완성형 템플릿</div>
+        <div class="drawer-title"><i class="fa-solid fa-wand-magic-sparkles" style="color:#0284c7;"></i> 템플릿</div>
         <span class="drawer-badge">50종 바로사용</span>
       </div>
       <div class="drawer-body">
         <!-- 2-Way 작업 방식 전환 -->
         <div class="el-seg-tabs" style="margin-bottom:8px;">
           <button type="button" class="el-seg-btn active" onclick="setStudioTool('templates')">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> 완성형 (50종)
+            <i class="fa-solid fa-wand-magic-sparkles"></i> 템플릿 (50종)
           </button>
           <button type="button" class="el-seg-btn" onclick="enterStudioWorkflow('custom')">
             <i class="fa-solid fa-sliders"></i> 나만의 표지
@@ -4331,7 +4337,7 @@ function renderToolDrawer() {
         <!-- 툴 연동 안내 배너 -->
         <div style="padding:9px 11px; border-radius:10px; background:#f0f9ff; border:1px solid #bae6fd; margin-bottom:12px; font-size:11.5px; color:#0369a1; line-height:1.45;">
           <i class="fa-solid fa-link" style="margin-right:4px;"></i>
-          <b>좌측 툴 100% 연동:</b> 완성형 표지 선택 후 <b>사진 · 제목 · 배경 · 프로필</b>을 클릭하면 좌측 툴에서 바로 수정·교체됩니다!
+          <b>좌측 툴 100% 연동:</b> 템플릿 선택 후 <b>사진 · 제목 · 배경 · 프로필</b>을 클릭하면 좌측 툴에서 바로 수정·교체됩니다!
         </div>
 
         <!-- 카테고리 필터 -->
@@ -4392,9 +4398,29 @@ function renderToolDrawer() {
         </button>
       </div>
     `;
+
+    // 선택한 템플릿이 위로 튀지 않도록 스크롤 위치 유지 / 라이트박스·재진입 시 선택된 템플릿 카드로 바로 이동
+    const newBody = drawer.querySelector('.drawer-body');
+    if (newBody) {
+      if (window.__scrollActiveTemplateIntoView) {
+        window.__scrollActiveTemplateIntoView = false;
+        const activeCard = newBody.querySelector('.tpl-card.active');
+        if (activeCard) {
+          activeCard.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+      } else if (savedScrollTop >= 0) {
+        newBody.scrollTop = savedScrollTop;
+      } else {
+        const activeCard = newBody.querySelector('.tpl-card.active');
+        if (activeCard) {
+          activeCard.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+      }
+    }
   }
   // 1. 🖼️ 배경 (숫자 + 조그만 미리보기 그리드)
   else if (currentTool === 'bg') {
+    drawer.dataset.activeTool = 'bg';
     const prevBody = drawer.querySelector('.drawer-body');
     const savedScrollTop = prevBody ? prevBody.scrollTop : 0;
 
@@ -4407,7 +4433,7 @@ function renderToolDrawer() {
         <!-- 2-Way 작업 방식 전환 -->
         <div class="el-seg-tabs" style="margin-bottom:10px;">
           <button type="button" class="el-seg-btn" onclick="setStudioTool('templates')">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> 완성형 (50종)
+            <i class="fa-solid fa-wand-magic-sparkles"></i> 템플릿 (50종)
           </button>
           <button type="button" class="el-seg-btn active" onclick="setStudioTool('bg')">
             <i class="fa-solid fa-sliders"></i> 나만의 표지
@@ -4416,10 +4442,10 @@ function renderToolDrawer() {
         ${(s.themeStyle && s.themeStyle.startsWith('tpl_')) ? `
           <div style="padding:10px 12px; border-radius:10px; background:#f0f9ff; border:1px solid #7dd3fc; margin-bottom:10px; font-size:11.5px; color:#0369a1; line-height:1.45;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-              <span><i class="fa-solid fa-wand-magic-sparkles" style="margin-right:4px;"></i><b>완성형 배경 연동 중!</b></span>
+              <span><i class="fa-solid fa-wand-magic-sparkles" style="margin-right:4px;"></i><b>템플릿 배경 연동 중!</b></span>
               <button type="button" onclick="resetCompleteTemplateBgColor()" style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:5px; background:#ffffff; color:#0284c7; border:1px solid #7dd3fc; cursor:pointer;">원본 색감 복원</button>
             </div>
-            아래 <b>2. 색상 설정(배경·요소·강조)</b>을 바꾸면 완성형 일러스트/배경 색감이 실시간 반영됩니다.
+            아래 <b>2. 색상 설정(배경·요소·강조)</b>을 바꾸면 템플릿 일러스트/배경 색감이 실시간 반영됩니다.
           </div>
         ` : ''}
         <div class="slot-card" id="cardSecBg" style="padding:14px;">
@@ -5068,7 +5094,7 @@ function renderToolDrawer() {
             </div>
             <!-- 사진 프레임 모양 선택 (누끼 / 원형 / 사각) -->
             <div class="tool-group">
-              <label class="tool-label" style="margin-bottom:5px;">사진 프레임 모양 (완성형·커스텀 공용)</label>
+              <label class="tool-label" style="margin-bottom:5px;">사진 프레임 모양 (템플릿·직접편집 공용)</label>
               <div class="el-seg-tabs-3">
                 <button type="button" class="el-seg-btn ${(!s.photoShape || s.photoShape==='cutout') ? 'active' : ''}" onclick="setPhotoShape('cutout')">
                   <i class="fa-solid fa-user"></i> 누끼
@@ -5552,11 +5578,12 @@ function enterStudioWorkflow(mode) {
       applyCompleteTemplate('tpl_general_a', true);
     }
     setStudioTool('templates');
-    if (typeof showToast === 'function') showToast('✨ 완성형 템플릿 리스트입니다. 원하는 표지를 골라 사진·이름만 바꿔보세요!');
+    if (typeof showToast === 'function') showToast('✨ 템플릿 리스트입니다. 원하는 표지를 골라 사진·이름만 바꿔보세요!');
   } else {
     if (coverState.themeStyle && coverState.themeStyle.startsWith('tpl_')) {
       const keepPhoto = coverState.photoUrl;
       const keepLogo = coverState.logoUrl;
+  const keepLogoSource = coverState.logoSource;
       const keepPlannerName = coverState.plannerName;
       const keepPlannerRole = coverState.plannerRole;
       const keepPlannerPhone = coverState.plannerPhone;
@@ -5583,6 +5610,7 @@ function enterStudioWorkflow(mode) {
 }
 function setCompleteCategory(catId) {
   activeCompleteCategory = catId;
+  window.__resetTplDrawerScroll = true;
   renderToolDrawer();
 }
 function setPhotoShape(shape) {
@@ -5599,6 +5627,7 @@ function applyCompleteTemplate(tplId, silent) {
   if (!tpl) return;
   const keepPhoto = coverState.photoUrl;
   const keepLogo = coverState.logoUrl;
+  const keepLogoSource = coverState.logoSource;
   const keepPlannerName = coverState.plannerName;
   const keepPlannerRole = coverState.plannerRole;
   const keepPlannerPhone = coverState.plannerPhone;
@@ -5617,6 +5646,7 @@ function applyCompleteTemplate(tplId, silent) {
     clientName: hasRealClientName ? curClientName : (tpl.state.clientName || fresh.clientName),
     photoUrl: keepPhoto || fresh.photoUrl,
     logoUrl: keepLogo || '',
+    logoSource: keepLogoSource || '',
     plannerName: keepPlannerName || fresh.plannerName,
     plannerRole: keepPlannerRole || fresh.plannerRole,
     plannerPhone: keepPlannerPhone || fresh.plannerPhone,
@@ -5629,7 +5659,7 @@ function applyCompleteTemplate(tplId, silent) {
   renderToolDrawer();
   renderCoverCanvas();
   if (!silent && typeof showToast === 'function') {
-    showToast('✨ [' + tpl.name + '] 완성형 표지가 적용되었습니다! 사진·제목·배경을 클릭해 수정하세요.');
+    showToast('✨ [' + tpl.name + '] 템플릿이 적용되었습니다! 사진·제목·배경을 클릭해 수정하세요.');
   }
 }
 function openAllTemplatesModal(catId) {
@@ -5650,9 +5680,10 @@ function setAllModalCategory(catId) {
   if (currentTool === 'templates') renderToolDrawer();
 }
 function pickTemplateFromLightbox(tplId) {
-  applyCompleteTemplate(tplId);
   closeAllTemplatesModal();
-  setStudioTool('templates');
+  window.__scrollActiveTemplateIntoView = true;
+  applyCompleteTemplate(tplId);
+  if (currentTool !== 'templates') { window.__scrollActiveTemplateIntoView = true; setStudioTool('templates'); }
 }
 function renderAllTemplatesModalGrid() {
   const catBar = document.getElementById('allTplModalCatBar');
@@ -7387,8 +7418,8 @@ function getCoverThemeDisplayMeta(item) {
     const tpl = COMPLETE_COVER_TEMPLATES.find(t => t.id === st);
     if (tpl) {
       return {
-        themeName: '완성형 · ' + tpl.name,
-        shortBadge: tpl.catLabel || '완성형',
+        themeName: '템플릿 · ' + tpl.name,
+        shortBadge: tpl.catLabel || '템플릿',
         bgImageUrl: tpl.hasArtImg ? ('studio/assets/tpl_bg/' + tpl.id + '.jpg') : '',
         bgGradient: tpl.hasArtImg
           ? 'linear-gradient(135deg, ' + (item.bgColor || tpl.state.bgColor || '#0f172a') + ', ' + (item.elementColor || tpl.state.elementColor || '#0284c7') + ')'
@@ -7396,7 +7427,7 @@ function getCoverThemeDisplayMeta(item) {
         isLight: !isDark(item.bgColor || tpl.state.bgColor || '#ffffff')
       };
     }
-    return { themeName: item.themeName || '완성형 표지', shortBadge: '완성형', bgImageUrl: item.bgImageUrl || '', bgGradient: item.bgGradient || 'linear-gradient(135deg, #0f172a, #1e293b)', isLight: false };
+    return { themeName: item.themeName || '템플릿 표지', shortBadge: '템플릿', bgImageUrl: item.bgImageUrl || '', bgGradient: item.bgGradient || 'linear-gradient(135deg, #0f172a, #1e293b)', isLight: false };
   }
   const preset = (typeof BACKGROUND_PRESETS !== 'undefined') ? BACKGROUND_PRESETS.find(p => p.themeStyle === st || p.id === st) : null;
   if (preset) {
@@ -9067,7 +9098,7 @@ function startCoverWorkflow(mode) {
     renderToolDrawer();
     renderCoverCanvas();
     closeLauncher();
-    showToast('✨ 완성형 템플릿을 고르고 사진·이름만 바꿔보세요!');
+    showToast('✨ 템플릿을 고르고 사진·이름만 바꿔보세요!');
   } else {
     currentTool = 'bg';
     renderToolNav();

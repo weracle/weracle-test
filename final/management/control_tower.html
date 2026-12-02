@@ -11,6 +11,7 @@
   
   <!-- Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../branding/market_sync.js?v=20261202_1"></script>
 
   <style>
     :root {
@@ -1103,7 +1104,7 @@
           <button class="btn-action-sm outline" onclick="exportOrdersToCSV()">
             <i class="fa-solid fa-file-excel" style="color:#10b981;"></i> 주문서 엑셀 다운로드
           </button>
-          <button class="btn-action-sm primary" onclick="renderMarketOrdersTable()">
+          <button class="btn-action-sm primary" onclick="loadMarketOrdersFromDB()">
             <i class="fa-solid fa-rotate"></i> 주문 목록 새로고침
           </button>
         </div>
@@ -1817,7 +1818,7 @@
       await loadSupabaseProfiles();
       renderSubsTable();
       renderBillingTable();
-      renderMarketOrdersTable();
+      await loadMarketOrdersFromDB();
       updateKPICards();
       loadTowerNotices();
     });
@@ -2764,14 +2765,35 @@
     // ========================================================
     const PIPE_STEPS = ['주문접수', '입금확인', '시안제작중', '배송중', '배송완료'];
 
+    let cachedMarketOrders = [];
+    let marketOrdersSyncSource = 'local';
+
     function getMarketOrders() {
+      if (Array.isArray(cachedMarketOrders) && cachedMarketOrders.length > 0) {
+        return cachedMarketOrders;
+      }
       let orders = [];
       try {
         const raw = localStorage.getItem('weracle_shop_orders');
         orders = raw ? JSON.parse(raw) : [];
       } catch(e) {}
-      // 가짜 샘플 목업 데이터 완전히 제거 -> 실제 고객 주문만 리턴
       return orders;
+    }
+
+    async function loadMarketOrdersFromDB() {
+      if (!window.WeracleMarketSync) {
+        renderMarketOrdersTable();
+        return;
+      }
+      try {
+        const res = await window.WeracleMarketSync.fetchOrders('all');
+        cachedMarketOrders = res.orders || [];
+        marketOrdersSyncSource = res.source || 'local';
+      } catch(e) {
+        console.warn('[ControlTower] loadMarketOrdersFromDB warning:', e);
+      }
+      renderMarketOrdersTable();
+      updateKPICards();
     }
 
     function renderMarketOrdersTable() {
@@ -2871,22 +2893,22 @@
             <td>
               <div style="display:flex; align-items:center; gap:5px;">
                 ${nextStep ? `
-                  <button class="btn-next-step" onclick="advanceOrderStep(${idx}, '${nextStep}')">
+                  <button class="btn-next-step" onclick="advanceOrderStep('${ord.id}', '${nextStep}')">
                     <span>${nextStep}로 진행</span> &rarr;
                   </button>
                 ` : `
                   <span style="font-size:12px; font-weight:800; color:#10b981;"><i class="fa-solid fa-circle-check"></i> 배송완료</span>
                 `}
                 ${prevStep ? `
-                  <button class="btn-prev-step" title="이전 단계(${prevStep})로 되돌리기" onclick="advanceOrderStep(${idx}, '${prevStep}')">&larr;</button>
+                  <button class="btn-prev-step" title="이전 단계(${prevStep})로 되돌리기" onclick="advanceOrderStep('${ord.id}', '${prevStep}')">&larr;</button>
                 ` : ''}
               </div>
             </td>
             <td>
               <div style="display:flex; flex-direction:column; gap:4px;">
                 <div style="display:flex; gap:4px;">
-                  <input type="text" id="trackInp_${idx}" value="${ord.trackingNumber || ''}" placeholder="송장번호 입력" style="width:110px; height:30px; border:1px solid #cbd5e1; border-radius:6px; padding:0 6px; font-size:11.5px;">
-                  <button class="btn-action-sm primary" onclick="saveOrderTracking(${idx})">저장</button>
+                  <input type="text" id="trackInp_${ord.id}" value="${ord.trackingNumber || ''}" placeholder="송장번호 입력" style="width:110px; height:30px; border:1px solid #cbd5e1; border-radius:6px; padding:0 6px; font-size:11.5px;">
+                  <button class="btn-action-sm primary" onclick="saveOrderTracking('${ord.id}')">저장</button>
                 </div>
                 ${ord.trackingNumber ? `
                   <a href="https://service.epost.go.kr/trace.RetrieveDomRcvTraceList.comm?sid1=${ord.trackingNumber}" target="_blank" style="font-size:11px; color:#0284c7; text-decoration:none; display:flex; align-items:center; gap:3px;">
@@ -2900,34 +2922,55 @@
       }).join('');
     }
 
-    function advanceOrderStep(idx, targetStep) {
-      let orders = getMarketOrders();
-      if (!orders[idx]) return;
+    async function advanceOrderStep(orderId, targetStep) {
+      const orders = getMarketOrders();
+      const target = orders.find(o => o.id === orderId);
+      if (!target) return;
 
-      if (targetStep === '배송중' && !orders[idx].trackingNumber) {
-        const tracking = prompt('배송 중으로 변경합니다. 우체국 택배 송장번호를 입력해주세요:', orders[idx].trackingNumber || '');
-        if (tracking !== null) orders[idx].trackingNumber = tracking.trim();
+      const patch = { status: targetStep };
+      if (targetStep === '배송중' && !target.trackingNumber) {
+        const tracking = prompt('배송 중으로 변경합니다. 택배 송장번호를 입력해주세요:', target.trackingNumber || '');
+        if (tracking !== null && tracking.trim()) {
+          patch.trackingNumber = tracking.trim();
+        }
       }
 
-      orders[idx].status = targetStep;
-      localStorage.setItem('weracle_shop_orders', JSON.stringify(orders));
-      showToast(`주문이 [${targetStep}](으)로 진행되었습니다.`);
-      renderMarketOrdersTable();
-      updateKPICards();
+      const res = window.WeracleMarketSync
+        ? await window.WeracleMarketSync.updateOrder(orderId, patch)
+        : { success: true };
+
+      if (!res || !res.success) {
+        alert('❌ 단계 변경 실패: ' + ((res && res.error) || '권한을 확인해 주세요.'));
+        return;
+      }
+
+      showToast(`주문 [${orderId}] → [${targetStep}] 실시간 반영 완료!`);
+      await loadMarketOrdersFromDB();
     }
 
-    function saveOrderTracking(idx) {
-      const val = document.getElementById(`trackInp_${idx}`).value.trim();
-      let orders = getMarketOrders();
-      if (orders[idx]) {
-        orders[idx].trackingNumber = val;
-        if (val && orders[idx].status !== '배송완료') {
-          orders[idx].status = '배송중';
-        }
-        localStorage.setItem('weracle_shop_orders', JSON.stringify(orders));
-        showToast(`송장번호 [${val}] 저장 완료! 배송 조회가 활성화되었습니다.`);
-        renderMarketOrdersTable();
+    async function saveOrderTracking(orderId) {
+      const inp = document.getElementById('trackInp_' + orderId);
+      const val = inp ? inp.value.trim() : '';
+      const orders = getMarketOrders();
+      const target = orders.find(o => o.id === orderId);
+      if (!target) return;
+
+      const patch = { trackingNumber: val };
+      if (val && target.status !== '배송완료' && target.status !== '주문취소') {
+        patch.status = '배송중';
       }
+
+      const res = window.WeracleMarketSync
+        ? await window.WeracleMarketSync.updateOrder(orderId, patch)
+        : { success: true };
+
+      if (!res || !res.success) {
+        alert('❌ 송장 저장 실패: ' + ((res && res.error) || '권한을 확인해 주세요.'));
+        return;
+      }
+
+      showToast(`송장번호 [${val}] 실시간 저장 완료! 고객 화면에 즉시 반영됩니다.`);
+      await loadMarketOrdersFromDB();
     }
 
     function setOrderPipeFilter(filter, btn) {
@@ -3120,7 +3163,7 @@
       loadSupabaseProfiles();
       renderSubsTable();
       renderBillingTable();
-      renderMarketOrdersTable();
+      loadMarketOrdersFromDB();
       updateKPICards();
     }
 

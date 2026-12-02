@@ -8,6 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WERACLE SHOP - 보험설계사 맞춤 브랜딩 스토어</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <script src="../login/config.js"></script>
+  <script src="market_sync.js?v=20261202_1"></script>
   <style>
     :root {
       --primary: #0284c7;       /* 위라클 시그니처 블루 */
@@ -3508,6 +3510,12 @@
         <span id="editModeToggleText">편집도구 켜짐</span>
       </button>
 
+      <!-- 고객용: 내 주문 / 배송조회 버튼 -->
+      <button type="button" id="headerMyOrdersBtn" onclick="openMyOrdersModal()" style="height: 38px; padding: 0 14px; font-size: 13px; font-weight: 800; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; background: #f0f9ff; color: #0369a1; border: 1.5px solid #bae6fd; cursor: pointer; position: relative;" title="내 주문 내역 및 실시간 배송 단계를 확인합니다">
+        <span>📦</span> <span>내 주문/배송</span>
+        <span id="myOrdersCountBadge" style="display: none; background: #0284c7; color: #fff; font-size: 10.5px; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
+      </button>
+
       <div class="cart-btn" id="headerCartBtn" onclick="openCartModal()" title="장바구니 열기" style="cursor: pointer;">
         🛒
         <span class="cart-count" id="cartCountBadge" style="display: none;">0</span>
@@ -5000,10 +5008,47 @@ filteredKeys.forEach(key => {
       }
     }
 
-    function saveProductsToStorage() {
+    function saveProductsToStorage(changedId) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
       } catch(e) {}
+      // 관리자 상품 등록/수정 시 실시간 Supabase DB 동기화 (모든 고객에게 즉시 반영)
+      if (window.WeracleMarketSync && isUserAdmin()) {
+        const targetProd = (changedId && products[changedId]) ? products[changedId] : (currentItem && currentItem.id ? products[currentItem.id] : null);
+        if (targetProd) {
+          window.WeracleMarketSync.saveProduct(targetProd).catch(() => {});
+        }
+      }
+    }
+
+    async function hydrateProductsFromCloud() {
+      if (!window.WeracleMarketSync) return;
+      try {
+        const res = await window.WeracleMarketSync.fetchProducts();
+        if (res && Array.isArray(res.rows) && res.rows.length > 0) {
+          let changed = false;
+          res.rows.forEach(row => {
+            if (!row || !row.id || !row.data) return;
+            if (row.id === '__policy_images__') {
+              commonPolicyImages = Object.assign(commonPolicyImages, row.data);
+              try { localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages)); } catch(e) {}
+            } else {
+              products[row.id] = row.data;
+              if (row.id === 'item1') DEFAULT_PRODUCTS.item1 = Object.assign({}, row.data);
+              changed = true;
+            }
+          });
+          if (changed) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(products)); } catch(e) {}
+            renderProductGrid();
+            if (typeof currentDetailItemId !== 'undefined' && currentDetailItemId && products[currentDetailItemId]) {
+              currentItem = products[currentDetailItemId];
+            }
+          }
+        }
+      } catch(e) {
+        console.warn('[Market] Cloud products hydrate warning:', e);
+      }
     }
 
     // 공통 안내 이미지 교체 기능
@@ -5028,7 +5073,10 @@ filteredKeys.forEach(key => {
           try {
             localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages));
           } catch(err) {}
-          alert('공통 안내 이미지가 성공적으로 변경되었습니다!');
+          if (window.WeracleMarketSync) {
+            window.WeracleMarketSync.savePolicyImages(commonPolicyImages).catch(() => {});
+          }
+          alert('공통 안내 이미지가 성공적으로 변경 및 서버에 반영되었습니다!');
         };
         reader.readAsDataURL(file);
       }
@@ -6432,7 +6480,7 @@ filteredKeys.forEach(key => {
       if (targetId === 'item1') {
         DEFAULT_PRODUCTS.item1 = Object.assign({}, targetProduct);
       }
-      saveProductsToStorage();
+      saveProductsToStorage(targetId);
 
       closeProductRegisterModal();
       renderProductGrid();
@@ -6601,6 +6649,8 @@ filteredKeys.forEach(key => {
     // ========================================================
     // 관리자 전용 대시보드 모달 (#orderAdminModal)
     // ========================================================
+    let __adminCachedOrders = [];
+
     function openOrderAdminModal() {
       if (!isUserAdmin()) {
         alert('🔒 관리자(본사) 권한이 있는 계정만 접근할 수 있는 메뉴입니다.');
@@ -6611,77 +6661,132 @@ filteredKeys.forEach(key => {
       renderOrderAdminList();
     }
 
-    function renderOrderAdminList() {
+    async function renderOrderAdminList() {
       const container = document.getElementById('orderAdminTableBody');
       const countEl = document.getElementById('orderAdminCountNotice');
+      const syncStatusEl = document.getElementById('orderAdminSyncStatus');
       if (!container) return;
 
-      const rawOrders = localStorage.getItem(ORDERS_STORAGE_KEY);
-      let orders = [];
-      try {
-        orders = rawOrders ? JSON.parse(rawOrders) : [];
-      } catch(e) {}
+      container.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:32px; color:#64748b; font-size:13px;">⏳ 실시간 주문 데이터를 불러오는 중입니다...</td></tr>';
 
-      // 기본 샘플 데이터가 없으면 초기 1건 주입
-      if (orders.length === 0) {
-        orders = [{
-          id: 'ORD-20261109-01',
-          date: '2026. 11. 09',
-          buyerName: '김성훈',
-          buyerPhone: '010-9876-5432',
-          buyerCompany: '현대해상 강남사업단',
-          address: '서울시 서초구 서초대로 301 5층',
-          engraveText: '현대해상 김성훈 팀장 (로고 120℃ 골드 불박)',
-          items: [{ title: '프리미엄 사피아노 바인더', color: '네이비', qty: 160, totalPrice: 686400 }],
-          totalAmount: 686400,
-          status: '제작중'
-        }];
-        try {
-          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-        } catch(e) {}
+      const res = window.WeracleMarketSync
+        ? await window.WeracleMarketSync.fetchOrders('all')
+        : { orders: [], source: 'local', needsSql: false };
+
+      const orders = res.orders || [];
+      __adminCachedOrders = orders;
+
+      if (syncStatusEl) {
+        if (res.source === 'api' || res.source === 'supabase') {
+          syncStatusEl.innerHTML = '<span style="background:#dcfce7; color:#15803d; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800;">🟢 실시간 서버 DB 연동중</span>';
+        } else if (res.needsSql) {
+          syncStatusEl.innerHTML = '<span style="background:#fef3c7; color:#b45309; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800;">🟡 Supabase SQL(market_schema.sql) 실행 필요</span>';
+        } else {
+          syncStatusEl.innerHTML = '<span style="background:#f1f5f9; color:#475569; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800;">⚪ 로컬 캐시 모드</span>';
+        }
       }
 
       if (countEl) {
         countEl.innerText = `📦 접수된 고객 주문 목록 (총 ${orders.length}건)`;
       }
 
-      container.innerHTML = orders.map((ord, idx) => {
+      // 탭 1 (송장 입력 드롭다운) 동기화
+      const trackSel = document.getElementById('trackingOrderSelect');
+      if (trackSel) {
+        if (orders.length === 0) {
+          trackSel.innerHTML = '<option value="">접수된 주문이 없습니다</option>';
+        } else {
+          trackSel.innerHTML = orders.map(o => `<option value="${o.id}">[${o.status}] ${o.id} - ${o.buyerName} (${(o.totalAmount || 0).toLocaleString()}원)</option>`).join('');
+        }
+      }
+
+      if (orders.length === 0) {
+        container.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:40px 20px; color:#64748b; font-size:13px;">현재 접수된 고객 주문이 없습니다.</td></tr>';
+        return;
+      }
+
+      const esc = window.WeracleMarketSync ? window.WeracleMarketSync.escapeHtml : (x => String(x || ''));
+      const statuses = window.WeracleMarketSync ? window.WeracleMarketSync.ALL_STATUSES : ['주문접수', '입금확인', '시안제작중', '배송중', '배송완료', '주문취소'];
+
+      container.innerHTML = orders.map((ord) => {
+        const safeId = esc(ord.id);
         const itemNames = ord.items && ord.items.length > 0
-          ? ord.items.map(it => `${it.title} (${it.color || '기본'} / ${it.qty || 1}권)`).join('<br>')
-          : (ord.productTitle || '사피아노 가죽 바인더');
-        const badgeColor = ord.status === '배송중' ? '#0284c7' : (ord.status === '완료' ? '#16a34a' : (ord.status === '제작중' ? '#15803d' : '#d97706'));
-        const badgeBg = ord.status === '배송중' ? '#e0f2fe' : (ord.status === '완료' ? '#dcfce7' : (ord.status === '제작중' ? '#dcfce7' : '#fef3c7'));
+          ? ord.items.map(it => `${esc(it.title)} (${esc(it.color || '기본')} / ${it.qty || 1}개)`).join('<br>')
+          : '브랜딩 상품';
+        const trackUrl = (window.WeracleMarketSync && ord.trackingNumber)
+          ? window.WeracleMarketSync.getTrackingUrl(ord.carrier, ord.trackingNumber)
+          : '';
 
         return `
           <tr>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: center; font-weight: 700; font-size: 12px; color:#1e293b;">${ord.id || ('ORD-' + idx)}</td>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; font-size: 12.5px; font-weight: 600;">${itemNames}</td>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: center; font-size: 12px;">
-              <b style="color:#0f172a;">${ord.buyerName || '고객'}</b><br>
-              <span style="color:#64748b; font-size:11px;">${ord.buyerPhone || ''}</span>
+            <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: center; font-weight: 700; font-size: 11.5px; color:#1e293b;">
+              <div>${safeId}</div>
+              <div style="font-size:10.5px; font-weight:500; color:#64748b; margin-top:2px;">${esc(ord.date)}</div>
             </td>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; font-weight: 700; color: #1d4ed8; font-size: 12px;">${ord.engraveText || ord.buyerCompany || '1:1 골드 불박'}</td>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: 800; font-size: 12.5px; color:#0284c7;">${(ord.totalAmount || 0).toLocaleString()}원</td>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: center;">
-              <span style="background: ${badgeBg}; color: ${badgeColor}; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 11px;">${ord.status || '주문접수'}</span>
+            <td style="padding: 10px 8px; border: 1px solid #e2e8f0; font-size: 12px; font-weight: 600;">
+              <div>${itemNames}</div>
+              <div style="font-size:11px; color:#64748b; font-weight:500; margin-top:3px;">📍 ${esc(ord.address || '-')}</div>
             </td>
-            <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: center;">
-              <button type="button" onclick="adminDeleteOrder(${idx})" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; cursor: pointer;" title="주문 내역 삭제">삭제</button>
+            <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: center; font-size: 12px;">
+              <b style="color:#0f172a;">${esc(ord.buyerName || '고객')}</b><br>
+              <span style="color:#64748b; font-size:11px;">${esc(ord.buyerPhone || '')}</span><br>
+              <span style="color:#94a3b8; font-size:10.5px;">${esc(ord.buyerCompany || '')}</span>
+            </td>
+            <td style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: 700; color: #1d4ed8; font-size: 11.5px;">${esc(ord.engraveText || '요청 없음')}</td>
+            <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: 800; font-size: 12px; color:#0284c7; white-space:nowrap;">${(ord.totalAmount || 0).toLocaleString()}원</td>
+            <td style="padding: 8px; border: 1px solid #e2e8f0; min-width: 175px;">
+              <div style="display:flex; flex-direction:column; gap:5px;">
+                <select id="adminStatus_${safeId}" style="width:100%; height:30px; border:1px solid #cbd5e1; border-radius:6px; padding:0 6px; font-size:11.5px; font-weight:800; background:#f8fafc;">
+                  ${statuses.map(st => `<option value="${st}" ${ord.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                <input type="text" id="adminTrack_${safeId}" value="${esc(ord.trackingNumber || '')}" placeholder="송장번호 입력" style="width:100%; height:28px; border:1px solid #cbd5e1; border-radius:6px; padding:0 7px; font-size:11px;">
+                ${trackUrl ? `<a href="${trackUrl}" target="_blank" style="font-size:10.5px; color:#0284c7; font-weight:700; text-decoration:none;">🚚 배송조회 확인 &rarr;</a>` : ''}
+              </div>
+            </td>
+            <td style="padding: 8px; border: 1px solid #e2e8f0; text-align: center; white-space:nowrap;">
+              <div style="display:flex; flex-direction:column; gap:5px;">
+                <button type="button" onclick="adminSaveOrderUpdate('${safeId}', this)" style="background: #0284c7; color: #ffffff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 800; cursor: pointer;">저장</button>
+                <button type="button" onclick="adminDeleteOrderById('${safeId}')" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">삭제</button>
+              </div>
             </td>
           </tr>
         `;
       }).join('');
     }
 
-    function adminDeleteOrder(idx) {
-      if (!confirm('해당 주문 내역을 삭제하시겠습니까?')) return;
+    async function adminSaveOrderUpdate(orderId, btnEl) {
+      const statusEl = document.getElementById('adminStatus_' + orderId);
+      const trackEl = document.getElementById('adminTrack_' + orderId);
+      const nextStatus = statusEl ? statusEl.value : '주문접수';
+      const trackingNumber = trackEl ? trackEl.value.trim() : '';
+
+      if (btnEl) { btnEl.disabled = true; btnEl.innerText = '저장중...'; }
       try {
-        const rawOrders = localStorage.getItem(ORDERS_STORAGE_KEY);
-        const orders = rawOrders ? JSON.parse(rawOrders) : [];
-        orders.splice(idx, 1);
-        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-        renderOrderAdminList();
-      } catch(e) {}
+        const res = await window.WeracleMarketSync.updateOrder(orderId, {
+          status: nextStatus,
+          trackingNumber: trackingNumber
+        });
+        if (!res || !res.success) {
+          alert('❌ 상태 업데이트 실패: ' + ((res && res.error) || '권한을 확인해 주세요.'));
+        } else {
+          alert(`✅ 주문 [${orderId}] 상태가 [${res.order ? res.order.status : nextStatus}](으)로 반영되었습니다!\n고객의 [내 주문/배송조회] 및 [마이페이지]에서도 즉시 확인 가능합니다.`);
+          await renderOrderAdminList();
+          refreshMyOrdersBadge();
+        }
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerText = '저장'; }
+      }
+    }
+
+    async function adminDeleteOrderById(orderId) {
+      if (!confirm(`주문 [${orderId}] 내역을 삭제하시겠습니까?`)) return;
+      const res = await window.WeracleMarketSync.deleteOrder(orderId);
+      if (!res || !res.success) {
+        alert('❌ 삭제 실패: ' + ((res && res.error) || '권한을 확인해 주세요.'));
+        return;
+      }
+      await renderOrderAdminList();
+      refreshMyOrdersBadge();
     }
 
     function closeOrderAdminModal() {
@@ -6702,9 +6807,160 @@ filteredKeys.forEach(key => {
       if (p2) p2.style.display = idx === 2 ? 'block' : 'none';
     }
 
-    function simulateSendTracking() {
-      const num = document.getElementById('trackingNumInput') ? document.getElementById('trackingNumInput').value : '';
-      alert(`🚚 운송장 번호(${num || '자동생성'})가 등록되었습니다.\n\n설계사님 카카오톡으로 [배송 시작 및 송장조회 알림톡]이 발송되었습니다!`);
+    async function simulateSendTracking() {
+      const sel = document.getElementById('trackingOrderSelect');
+      const carrierEl = document.getElementById('trackingCarrierSelect');
+      const inp = document.getElementById('trackingNumInput');
+      const orderId = sel ? sel.value : '';
+      const carrier = carrierEl ? carrierEl.value : '우체국택배';
+      const num = inp ? inp.value.trim() : '';
+
+      if (!orderId) {
+        alert('송장을 등록할 주문을 먼저 선택해 주세요.');
+        return;
+      }
+      if (!num) {
+        alert('운송장 번호를 입력해 주세요.');
+        return;
+      }
+      const res = await window.WeracleMarketSync.updateOrder(orderId, {
+        status: '배송중',
+        carrier: carrier,
+        trackingNumber: num
+      });
+      if (!res || !res.success) {
+        alert('❌ 송장 등록 실패: ' + ((res && res.error) || '권한을 확인해 주세요.'));
+        return;
+      }
+      alert(`🚚 [${orderId}] 운송장 번호(${carrier} ${num})가 저장되고 [배송중] 단계로 전환되었습니다!\n고객이 [내 주문/배송조회]에서 바로 배송 조회를 할 수 있습니다.`);
+      await renderOrderAdminList();
+      refreshMyOrdersBadge();
+    }
+
+    // ========================================================
+    // 📦 고객용: 내 주문 및 배송조회 모달 (#myOrdersModal)
+    // ========================================================
+    async function refreshMyOrdersBadge() {
+      const badge = document.getElementById('myOrdersCountBadge');
+      if (!badge || !window.WeracleMarketSync) return;
+      try {
+        const ctx = await window.WeracleMarketSync.getAuthContext();
+        if (!ctx.user && window.location.protocol !== 'file:') {
+          badge.style.display = 'none';
+          return;
+        }
+        const res = await window.WeracleMarketSync.fetchOrders('mine');
+        const activeCnt = (res.orders || []).filter(o => o.status !== '배송완료' && o.status !== '주문취소').length;
+        badge.innerText = activeCnt;
+        badge.style.display = activeCnt > 0 ? 'inline-flex' : 'none';
+      } catch(e) {}
+    }
+
+    function openMyOrdersModal() {
+      openModalInView('myOrdersModal');
+      renderMyOrdersModalList();
+    }
+
+    function closeMyOrdersModal() {
+      closeModalInView('myOrdersModal');
+    }
+
+    async function renderMyOrdersModalList() {
+      const listEl = document.getElementById('myOrdersListBody');
+      if (!listEl || !window.WeracleMarketSync) return;
+
+      const ctx = await window.WeracleMarketSync.getAuthContext();
+      if (!ctx.user && window.location.protocol !== 'file:') {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:44px 16px;">
+            <div style="font-size:38px; margin-bottom:10px;">🔒</div>
+            <div style="font-size:15px; font-weight:800; color:#0f172a; margin-bottom:6px;">로그인이 필요합니다</div>
+            <div style="font-size:13px; color:#64748b;">상단 홈페이지에서 로그인하시면 주문 내역과 실시간 배송 단계를 확인하실 수 있습니다.</div>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = '<div style="text-align:center; padding:36px; color:#64748b; font-size:13px;">⏳ 내 주문 및 배송 상태를 불러오는 중입니다...</div>';
+
+      const res = await window.WeracleMarketSync.fetchOrders('mine');
+      const orders = res.orders || [];
+      const esc = window.WeracleMarketSync.escapeHtml;
+
+      if (orders.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:48px 16px;">
+            <div style="font-size:40px; margin-bottom:10px;">📦</div>
+            <div style="font-size:15px; font-weight:800; color:#0f172a; margin-bottom:6px;">아직 주문 내역이 없습니다</div>
+            <div style="font-size:13px; color:#64748b;">원하시는 브랜딩 상품을 주문하시면 이곳에서 제작·배송 단계를 실시간으로 확인할 수 있습니다.</div>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = orders.map(ord => {
+        const itemsHtml = (ord.items || []).map(it => `
+          <div style="display:flex; justify-content:space-between; font-size:12.5px; color:#334155; padding:3px 0;">
+            <span>• ${esc(it.title)} (${esc(it.color || '기본')} / ${it.qty || 1}개)</span>
+            <span style="font-weight:700;">${(it.totalPrice || 0).toLocaleString()}원</span>
+          </div>
+        `).join('');
+        const trackUrl = ord.trackingNumber ? window.WeracleMarketSync.getTrackingUrl(ord.carrier, ord.trackingNumber) : '';
+        return `
+          <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:11px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #f1f5f9; padding-bottom:9px;">
+              <div>
+                <span style="font-size:12.5px; font-weight:900; color:#0f172a;">${esc(ord.id)}</span>
+                <span style="font-size:11.5px; color:#64748b; margin-left:8px;">${esc(ord.date)}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                ${window.WeracleMarketSync.renderStatusBadgeHtml(ord.status)}
+                ${ord.status === '주문접수' ? `<button type="button" onclick="cancelMyOrder('${esc(ord.id)}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;">주문 취소</button>` : ''}
+              </div>
+            </div>
+
+            ${window.WeracleMarketSync.renderOrderStepBarHtml(ord.status)}
+
+            <div style="background:#f8fafc; border-radius:10px; padding:10px 12px;">
+              ${itemsHtml}
+              <div style="display:flex; justify-content:space-between; border-top:1px dashed #cbd5e1; margin-top:6px; padding-top:6px; font-size:13.5px; font-weight:900; color:#0284c7;">
+                <span>총 결제 금액 (무통장/세금계산서)</span>
+                <span>${(ord.totalAmount || 0).toLocaleString()}원</span>
+              </div>
+            </div>
+
+            <div style="font-size:12px; color:#475569; line-height:1.55;">
+              <div><b>각인 요청:</b> ${esc(ord.engraveText || '요청 없음')}</div>
+              <div><b>배송지:</b> ${esc(ord.buyerName)} (${esc(ord.buyerPhone)}) · ${esc(ord.address)}</div>
+            </div>
+
+            ${ord.trackingNumber ? `
+              <div style="display:flex; justify-content:space-between; align-items:center; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; flex-wrap:wrap; gap:8px;">
+                <div style="font-size:12.5px; font-weight:800; color:#1e40af;">
+                  🚚 ${esc(ord.carrier || '우체국택배')} 송장번호: <span style="letter-spacing:0.4px;">${esc(ord.trackingNumber)}</span>
+                </div>
+                <a href="${trackUrl}" target="_blank" style="background:#0284c7; color:#ffffff; text-decoration:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:800;">실시간 배송조회 &rarr;</a>
+              </div>
+            ` : `
+              <div style="font-size:11.5px; color:#64748b; background:#f8fafc; border-radius:8px; padding:8px 12px;">
+                ℹ️ 관리자가 입금 확인 및 제작 완료 후 출고 시 송장번호가 이곳에 자동 등록됩니다.
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function cancelMyOrder(orderId) {
+      if (!confirm('아직 입금 확인 전 단계입니다. 정말 주문을 취소하시겠습니까?')) return;
+      const res = await window.WeracleMarketSync.updateOrder(orderId, { status: '주문취소' });
+      if (!res || !res.success) {
+        alert('❌ 취소 불가: ' + ((res && res.error) || '이미 진행 중인 주문입니다.'));
+        return;
+      }
+      alert('주문이 정상적으로 취소되었습니다.');
+      await renderMyOrdersModalList();
+      refreshMyOrdersBadge();
     }
 
     // 초기 실행
@@ -7010,9 +7266,17 @@ filteredKeys.forEach(key => {
       closeModalInView('checkoutModal');
     }
 
-    // 최종 주문 접수 완료 처리
-    function submitFinalOrder(e) {
+    // 최종 주문 접수 완료 처리 (실시간 서버 DB 저장)
+    async function submitFinalOrder(e) {
       if (e) e.preventDefault();
+
+      if (window.WeracleMarketSync) {
+        const authCtx = await window.WeracleMarketSync.getAuthContext();
+        if (!authCtx.user && window.location.protocol !== 'file:') {
+          alert('🔒 로그인 후 주문하시면 배송 단계 및 송장번호를 실시간으로 확인하실 수 있습니다.\n먼저 홈페이지 상단에서 로그인해 주세요.');
+          return;
+        }
+      }
 
       const buyerName = document.getElementById('orderBuyerName').value.trim();
       const buyerPhone = document.getElementById('orderBuyerPhone').value.trim();
@@ -7041,7 +7305,7 @@ filteredKeys.forEach(key => {
 
       const newOrder = {
         id: orderId,
-        date: now.toLocaleString(),
+        date: now.toLocaleString('ko-KR'),
         buyerName: buyerName,
         buyerPhone: buyerPhone,
         buyerCompany: buyerCompany,
@@ -7054,22 +7318,39 @@ filteredKeys.forEach(key => {
         status: '주문접수'
       };
 
-      // 관리자 주문 목록 저장
+      const submitBtn = document.querySelector('#checkoutForm button[type="submit"]');
+      const origBtnText = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '⏳ 주문 접수 중...';
+      }
+
       try {
-        const rawOrders = localStorage.getItem(ORDERS_STORAGE_KEY);
-        const orders = rawOrders ? JSON.parse(rawOrders) : [];
-        orders.unshift(newOrder);
-        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-      } catch(err) {}
+        const res = window.WeracleMarketSync
+          ? await window.WeracleMarketSync.createOrder(newOrder)
+          : { success: true, order: newOrder, source: 'local' };
 
-      // 장바구니 비우기
-      saveCartItems([]);
+        if (!res || !res.success) {
+          alert('❌ 주문 접수에 실패했습니다: ' + ((res && res.error) || '잠시 후 다시 시도해 주세요.'));
+          return;
+        }
 
-      closeCheckoutModal();
+        const savedOrder = res.order || newOrder;
+        currentCheckoutItems = [];
+        saveCartItems([]);
+        closeCheckoutModal();
+        refreshMyOrdersBadge();
 
-      const payMethodLabel = payMethod === 'vbank' ? '가상계좌/무통장입금(세금계산서 발행)' : (payMethod === 'card' ? '신용카드' : '카카오페이/토스');
-
-      alert(`🎉 주문이 성공적으로 접수되었습니다!\n\n• 주문번호: ${orderId}\n• 주문자: ${buyerName} (${buyerPhone})\n• 결제금액: ${totalAmount.toLocaleString()}원\n• 결제방식: ${payMethodLabel}\n\n위크레잇 전담 디자이너가 배정되어 1:1 맞춤 각인 시안을 카카오톡으로 안내해 드립니다.`);
+        const goCheck = confirm(`🎉 주문이 성공적으로 접수되었습니다!\n\n• 주문번호: ${savedOrder.id}\n• 주문자: ${buyerName} (${buyerPhone})\n• 결제금액: ${totalAmount.toLocaleString()}원\n• 결제방식: 무통장입금 / 세금계산서 발행\n\n관리자 확인 후 제작 및 배송 단계가 실시간으로 업데이트됩니다.\n지금 [내 주문/배송조회]에서 확인하시겠습니까?`);
+        if (goCheck) {
+          openMyOrdersModal();
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origBtnText || '✓ 최종 주문 접수하기';
+        }
+      }
     }
 
     // 메인 카탈로그로 화면 전환
@@ -7086,6 +7367,9 @@ filteredKeys.forEach(key => {
     window.addEventListener('DOMContentLoaded', () => {
       filterCategory('all');
       initShopAuthUI();
+      updateCartBadge();
+      hydrateProductsFromCloud();
+      refreshMyOrdersBadge();
     });
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
       filterCategory('all');
@@ -7132,7 +7416,7 @@ filteredKeys.forEach(key => {
           </div>
           <div class="footer-link-col">
             <div class="link-title">CUSTOMER HELP</div>
-            <a href="#">주문 / 배송 조회</a>
+            <a href="#" onclick="openMyOrdersModal(); return false;">주문 / 배송 조회</a>
             <a href="#">1:1 각인 시안 확인</a>
             <a href="#">교환 및 반품 안내</a>
             <a href="#">세금계산서 발행</a>
@@ -7491,7 +7775,7 @@ filteredKeys.forEach(key => {
        2. [관리자 전용 대시보드 모달] - 주문/송장/공통안내 관리 전담
        ======================================================== -->
   <div class="admin-modal" id="orderAdminModal">
-    <div class="admin-box" style="max-width: 820px; max-height: 90vh; overflow-y: auto;">
+    <div class="admin-box" style="max-width: 1080px; width: 95vw; max-height: 90vh; overflow-y: auto;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 12px;">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 24px;">⚙️</span>
@@ -7511,8 +7795,9 @@ filteredKeys.forEach(key => {
       <!-- 탭 0: 주문/각인정보 확인 (실시간 주문 데이터 자동 바인딩) -->
       <div id="orderAdminPane0">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-          <div style="font-size: 13px; font-weight: 800; color: #0f172a;" id="orderAdminCountNotice">
-            📦 접수된 고객 주문 목록
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="font-size: 13px; font-weight: 800; color: #0f172a;" id="orderAdminCountNotice">📦 접수된 고객 주문 목록</div>
+            <span id="orderAdminSyncStatus"></span>
           </div>
           <button type="button" onclick="renderOrderAdminList()" style="font-size: 11.5px; font-weight: 700; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 8px; cursor: pointer;">
             🔄 새로고침
@@ -7523,8 +7808,8 @@ filteredKeys.forEach(key => {
             <tr style="background: #f8fafc;">
               <th style="padding: 10px; border: 1px solid #e2e8f0;">주문번호</th>
               <th style="padding: 10px; border: 1px solid #e2e8f0;">주문상품 및 수량</th>
-              <th style="padding: 10px; border: 1px solid #e2e8f0;">주문자</th>
-              <th style="padding: 10px; border: 1px solid #e2e8f0;">1:1 각인 요청 문구</th>
+              <th style="padding: 10px; border: 1px solid #e2e8f0; min-width: 110px; white-space: nowrap;">주문자</th>
+              <th style="padding: 10px; border: 1px solid #e2e8f0; min-width: 160px; word-break: keep-all;">1:1 각인 요청 문구</th>
               <th style="padding: 10px; border: 1px solid #e2e8f0;">결제금액</th>
               <th style="padding: 10px; border: 1px solid #e2e8f0;">진행상태</th>
               <th style="padding: 10px; border: 1px solid #e2e8f0; width: 60px;">관리</th>
@@ -7536,16 +7821,27 @@ filteredKeys.forEach(key => {
         </table>
       </div>
 
-      <!-- 탭 1: 송장 입력 & 알림톡 발송 -->
+      <!-- 탭 1: 송장 입력 & 배송중 전환 -->
       <div id="orderAdminPane1" style="display: none;">
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 16px;">
-          <h4 style="font-size: 14.5px; font-weight: 800; color: #0f172a; margin: 0 0 10px;">🚚 우체국 택배 송장 연동</h4>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <input type="text" id="trackingNumInput" value="6892-4112-9014" placeholder="운송장 번호 입력" style="flex: 1; height: 40px; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 13.5px; font-weight: 700;">
-            <button type="button" class="btn-primary" onclick="simulateSendTracking()" style="height: 40px; padding: 0 18px; font-size: 13px; font-weight: 700; background: #16a34a; border: none; border-radius: 8px; color: #fff; cursor: pointer;">
-              알림톡 발송
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 16px; display:flex; flex-direction:column; gap:10px;">
+          <h4 style="font-size: 14.5px; font-weight: 800; color: #0f172a; margin: 0;">🚚 택배 송장 등록 및 [배송중] 전환</h4>
+          <select id="trackingOrderSelect" style="width:100%; height:40px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:13px; font-weight:700; background:#fff;">
+            <option value="">주문 목록 불러오는 중...</option>
+          </select>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap:wrap;">
+            <select id="trackingCarrierSelect" style="height: 40px; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 13px; font-weight: 700; background:#fff;">
+              <option value="우체국택배">우체국택배</option>
+              <option value="CJ대한통운">CJ대한통운</option>
+              <option value="한진택배">한진택배</option>
+              <option value="로젠택배">로젠택배</option>
+              <option value="롯데택배">롯데택배</option>
+            </select>
+            <input type="text" id="trackingNumInput" value="" placeholder="운송장 번호 입력 (예: 689241129014)" style="flex: 1; min-width:180px; height: 40px; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 13.5px; font-weight: 700;">
+            <button type="button" class="btn-primary" onclick="simulateSendTracking()" style="height: 40px; padding: 0 18px; font-size: 13px; font-weight: 800; background: #0284c7; border: none; border-radius: 8px; color: #fff; cursor: pointer;">
+              🚚 송장 저장 · 배송중 처리
             </button>
           </div>
+          <div style="font-size:12px; color:#64748b;">송장을 저장하면 주문이 즉시 <b>[배송중]</b>으로 바뀌고, 고객의 <b>[내 주문/배송조회]</b>와 <b>[마이페이지]</b>에 실시간 배송조회 버튼이 표시됩니다.</div>
         </div>
       </div>
 
@@ -7711,11 +8007,11 @@ filteredKeys.forEach(key => {
             <label style="border: 1.5px solid #0284c7; background: #f0f9ff; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;">
               <input type="radio" name="payMethod" value="vbank" checked style="margin-right: 4px;"> 무통장입금/세금계산서
             </label>
-            <label style="border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;">
-              <input type="radio" name="payMethod" value="card" style="margin-right: 4px;"> 신용카드
+            <label style="border: 1px solid #e2e8f0; background: #f8fafc; color: #94a3b8; border-radius: 8px; padding: 9px; font-size: 11.5px; font-weight: 700; text-align: center; cursor: not-allowed;" title="PG사 계약 완료 후 오픈 예정">
+              <input type="radio" name="payMethod" value="card" disabled style="margin-right: 4px;"> 신용카드 <span style="font-size:10px;">(준비중)</span>
             </label>
-            <label style="border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;">
-              <input type="radio" name="payMethod" value="easypay" style="margin-right: 4px;"> 카카오페이/토스
+            <label style="border: 1px solid #e2e8f0; background: #f8fafc; color: #94a3b8; border-radius: 8px; padding: 9px; font-size: 11.5px; font-weight: 700; text-align: center; cursor: not-allowed;" title="PG사 계약 완료 후 오픈 예정">
+              <input type="radio" name="payMethod" value="easypay" disabled style="margin-right: 4px;"> 간편결제 <span style="font-size:10px;">(준비중)</span>
             </label>
           </div>
         </div>
@@ -7733,9 +8029,30 @@ filteredKeys.forEach(key => {
   </div>
 
 
+  <!-- ========================================================
+       고객용: 내 주문 및 배송조회 모달 (#myOrdersModal)
+       ======================================================== -->
+  <div class="admin-modal" id="myOrdersModal">
+    <div class="admin-box" style="max-width: 680px; max-height: 90vh; border-radius: 20px; padding: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 22px;">📦</span>
+          <h2 style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 0;">내 주문 및 실시간 배송조회</h2>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" onclick="renderMyOrdersModalList()" style="font-size:12px; font-weight:700; background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd; border-radius:7px; padding:5px 10px; cursor:pointer;">🔄 새로고침</button>
+          <button type="button" style="background: none; border: none; font-size: 22px; cursor: pointer; color: #64748b; font-weight: bold;" onclick="closeMyOrdersModal()">✕</button>
+        </div>
+      </div>
+      <div id="myOrdersListBody" style="display: flex; flex-direction: column; gap: 14px; max-height: 66vh; overflow-y: auto; padding-right: 4px;">
+        <!-- JS 동적 렌더링 -->
+      </div>
+    </div>
+  </div>
+
   <script>
     // 모달 배경 딤 영역 클릭 시 자동 닫기 바인딩
-    ['productRegisterModal', 'orderAdminModal', 'cartModal', 'checkoutModal'].forEach(function(id) {
+    ['productRegisterModal', 'orderAdminModal', 'cartModal', 'checkoutModal', 'myOrdersModal'].forEach(function(id) {
       var m = document.getElementById(id);
       if (m) {
         m.addEventListener('click', function(e) {

@@ -197,7 +197,8 @@ module.exports = async (req, res) => {
                 userPw: String(body.userPw || '').trim()
             };
         } else if (serviceType === 'nhis') {
-            // [건보공단 진료내역 엔드포인트 /in0165001213 - 2단계 분리 호출로 504 타임아웃 방지]
+            // [건보공단 진료내역 엔드포인트 /in0165001213]
+            // 하이픈 건보공단 규격: step에 인증사업자명(kakao, pass, toss, naver) 지정 + stepMode:'step'으로 1/2단계 분리
             endpoint = EP_NHIS;
             const today = new Date();
             const yyyy = today.getFullYear();
@@ -205,28 +206,55 @@ module.exports = async (req, res) => {
             const dd = String(today.getDate()).padStart(2, '0');
             const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-            hyphenPayload = {
-                loginMethod: 'EASY',
-                loginOrgCd: targetOrg,
-                name: name,
-                mobileNo: cleanPhone,
-                ssn1: cleanSsn1.substring(0, 6),
-                ssn2: cleanSsn2,
-                sdate: `${yyyy - 5}${mm}${dd}`,
-                edate: `${yyyy}${mm}${dd}`,
-                diseaseItemYn: 'Y',
-                sensitiveCondYn: 'Y',
-                showCookie: 'Y',
-                stepMode: 'step',
-                step: isStep2 ? 'sign' : 'init'
-            };
-
-            if (isStep2) {
+            if (!isStep2) {
+                // [1단계: 간편인증 발송 요청]
+                // step에 targetOrg('kakao' 등)를 넣고 stepMode:'step'을 함께 전달하여 504 대기 없이 즉시 stepData 수신
+                hyphenPayload = {
+                    loginMethod: 'EASY',
+                    loginOrgCd: targetOrg,
+                    resLoginOrgCd: targetOrg,
+                    certOrg: targetOrg,
+                    stepMode: 'step',
+                    step: targetOrg,
+                    name: name,
+                    resNm: name,
+                    mobileNo: cleanPhone,
+                    ssn1: cleanSsn1.substring(0, 6),
+                    ssn2: cleanSsn2,
+                    resNo: fullSsn,
+                    sdate: `${yyyy - 5}${mm}${dd}`,
+                    edate: `${yyyy}${mm}${dd}`,
+                    diseaseItemYn: 'Y',
+                    sensitiveCondYn: 'Y',
+                    showCookie: 'Y'
+                };
+            } else {
+                // [2단계: 스마트폰 인증 완료 후 진료·투약 데이터 수신]
                 const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
                 const effectiveStep = stepData || body.stepData || '';
-                hyphenPayload.stepData = effectiveStep;
-                hyphenPayload.cookie = effectiveCookie;
-                hyphenPayload.cookieData = effectiveCookie;
+
+                hyphenPayload = {
+                    loginMethod: 'EASY',
+                    loginOrgCd: targetOrg,
+                    resLoginOrgCd: targetOrg,
+                    certOrg: targetOrg,
+                    stepMode: 'step',
+                    step: 'sign',
+                    stepData: effectiveStep,
+                    cookie: effectiveCookie,
+                    cookieData: effectiveCookie,
+                    name: name,
+                    resNm: name,
+                    mobileNo: cleanPhone,
+                    ssn1: cleanSsn1.substring(0, 6),
+                    ssn2: cleanSsn2,
+                    resNo: fullSsn,
+                    sdate: `${yyyy - 5}${mm}${dd}`,
+                    edate: `${yyyy}${mm}${dd}`,
+                    diseaseItemYn: 'Y',
+                    sensitiveCondYn: 'Y',
+                    showCookie: 'Y'
+                };
             }
         } else {
             // [국세청 홈택스 연말정산간소화 엔드포인트 /in0076001151]
@@ -239,7 +267,7 @@ module.exports = async (req, res) => {
                 loginMethod: 'EASY',
                 loginOrgCd: selectedOrgCd,
                 resNm: name,
-                resNo: fullSsn, // 국세청 간소화 필수: 13자리 주민등록번호
+                resNo: fullSsn,
                 mobileNo: cleanPhone,
                 showCookie: 'Y',
                 mateKndCd: 'G0001,G0003',
@@ -275,11 +303,22 @@ module.exports = async (req, res) => {
         }
 
         console.log(`[Hyphen Call] Service: ${serviceType}, Endpoint: ${endpoint}, Step: ${hyphenPayload.step || 'query'}, Name: ${name}`);
-        if (hyphenPayload.step === 'sign') {
+        if (isStep2) {
             console.log(`[Hyphen Call] Step2 Data Check - StepData: ${!!hyphenPayload.stepData}, Cookie length: ${(hyphenPayload.cookie || '').length}`);
         }
 
         let result = await callHyphen(endpoint, hyphenPayload);
+
+        // [건보공단 2단계 예외 자동 폴백]
+        // 만약 2단계에서 step:'sign' 대신 step:targetOrg + stepData 조합을 요구하여 LOGIN-004가 반환되면 즉시 재호출
+        if (serviceType === 'nhis' && isStep2) {
+            const errMsg = result?.data?.common?.errMsg || '';
+            if (errMsg.includes('LOGIN-004')) {
+                console.log('[Hyphen Call] NHIS Step2 fallback: retrying with step = targetOrg + stepData');
+                hyphenPayload.step = String(loginOrgCd || 'kakao').toLowerCase();
+                result = await callHyphen(endpoint, hyphenPayload);
+            }
+        }
 
         // [국세청 홈택스 2단계 서명 완료 후 데이터 처리 및 3개년(2024, 2023, 2022) 통합 수집]
         if (serviceType === 'hometax' && isStep2 && result.success) {
@@ -287,7 +326,6 @@ module.exports = async (req, res) => {
             const authCookie = resData.cookie || hyphenPayload.cookie || '';
             const isCommonOk = !result.data?.common?.errYn || result.data?.common?.errYn === 'N';
 
-            // 1. 만약 2단계에서 info/G0003이 없고 쿠키가 발급된 경우 세션 쿠키로 2024년 데이터 직접 수신
             if (!resData.info && !resData.G0003 && authCookie && isCommonOk) {
                 console.log('[Hyphen Call] Step 2 sign completed. Querying 2024 Hometax records with session cookie...');
                 const queryPayload = {
@@ -316,7 +354,6 @@ module.exports = async (req, res) => {
                 }
             }
 
-            // 2. 2023년 및 2022년 데이터 추가 수집 (3개년 자동 병합)
             if (authCookie && isCommonOk && result.data?.data) {
                 console.log('[Hyphen Call] Fetching 2023 and 2022 Hometax records to merge 3-year data...');
                 const fetchYears = ['2023', '2022'];
@@ -347,14 +384,12 @@ module.exports = async (req, res) => {
                             if (!result.data.data.yearList) result.data.data.yearList = [];
                             result.data.data.yearList.push(dYr);
 
-                            // 의료비(G0003) 병합
                             if (dYr.G0003?.outB6001 && result.data.data.G0003?.outB6001) {
                                 result.data.data.G0003.outB6001.push(...dYr.G0003.outB6001);
                             } else if (dYr.G0003?.outB6001 && !result.data.data.G0003) {
                                 result.data.data.G0003 = dYr.G0003;
                             }
 
-                            // 보험료(G0001) 병합
                             if (dYr.G0001?.outB6001 && result.data.data.G0001?.outB6001) {
                                 result.data.data.G0001.outB6001.push(...dYr.G0001.outB6001);
                             } else if (dYr.G0001?.outB6001 && !result.data.data.G0001) {

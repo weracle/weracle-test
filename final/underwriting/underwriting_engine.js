@@ -1,10 +1,10 @@
 /**
- * 위라클랩(WERACLE LAB) AI 언더라이팅 심사 분석 및 매칭 엔진 (완성본)
- * - 일반심사(건강체/표준체): 3개월 의료행위 일체 + 5대 특별약물 강조, 1년 추가검사 vs 추적관찰 구분,
- *   5년 입원/수술(제왕절개 포함)/동일원인 계속 7일치료·30일투약, 11대 중대질병(실손 항문질환 구분)
- * - 유병자(간편심사): 3.5.5 / 3.2.5 등 가능 상품군 검토 및 고지 질환 안내
- * - 치아보험: 틀니, 1년 충치, 5년 치주수술·발치 점검
- * - 하이픈 건보공단 1단계(인증요청) ↔ 2단계(인증완료 후 조회) 분리로 HTTP 504 타임아웃 차단
+- 위라클랩(WERACLE LAB) AI 언더라이팅 심사 분석 및 매칭 엔진 (완성본)
+- - 일반심사(건강체/표준체): 3개월 의료행위 일체 + 5대 특별약물 강조, 1년 추가검사 vs 추적관찰 구분,
+-   5년 입원/수술(제왕절개 포함)/동일원인 계속 7일치료·30일투약, 11대 중대질병(실손 항문질환 구분)
+- - 유병자(간편심사): 3.5.5 / 3.2.5 등 가능 상품군 검토 및 고지 질환 안내
+- - 치아보험: 틀니, 1년 충치, 5년 치주수술·발치 점검
+- - /api/nhis 전용 엔드포인트(Max Duration 300s) 연동으로 HTTP 504 타임아웃 차단
  */
 
 let nhisStepSession = null;
@@ -327,7 +327,7 @@ function filterAllMedical(key, btn) {
 }
 
 // ========================================================
-// 7. 건보공단 간편인증 (1단계 요청 ↔ 2단계 인증완료 조회) 및 API 통신
+// 7. 건보공단 간편인증 및 /api/nhis (MaxDuration 300s) 통신
 // ========================================================
 function openAuthModal() {
     const modal = document.getElementById('uAuthModal');
@@ -340,8 +340,8 @@ function closeAuthModal() {
 }
 
 function getUnderwritingApiUrl() {
-    if (window.HYPHEN_API_URL) return window.HYPHEN_API_URL;
-    return '/api/hyphen';
+    if (window.NHIS_API_URL) return window.NHIS_API_URL;
+    return '/api/nhis';
 }
 
 async function callUnderwritingApi(payload) {
@@ -360,7 +360,7 @@ async function callUnderwritingApi(payload) {
     const text = await resp.text();
     let resData;
     try {
-        resData = JSON.parse(text);
+        resData = JSON.parse(text.trim());
     } catch (jsonErr) {
         if (!resp.ok) throw new Error(`서버 응답 오류 (HTTP ${resp.status})`);
         throw new Error('서버 응답 데이터를 파싱할 수 없습니다.');
@@ -373,7 +373,7 @@ async function callUnderwritingApi(payload) {
     return resData;
 }
 
-// [1단계] 스마트폰 간편인증 발송 및 최근 5년 전수 조회 (원스텝 직결)
+// [1단계] 스마트폰 간편인증 발송 및 최근 5년 전수 조회 (원스텝 직결 - /api/nhis 300초 엔드포인트)
 async function requestNhisAuth() {
     const name = document.getElementById('uAuthName')?.value?.trim();
     const ssn1 = document.getElementById('uAuthSsn1')?.value?.trim();
@@ -412,7 +412,7 @@ async function requestNhisAuth() {
     }, 1000);
 
     try {
-        const resp = await fetch('/api/hyphen', {
+        const resp = await fetch(getUnderwritingApiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -434,7 +434,7 @@ async function requestNhisAuth() {
         try {
             resData = JSON.parse(rawText.trim());
         } catch (parseErr) {
-            throw new Error(`데이터 수신 중 서버 제한시간으로 연결이 끊겼습니다 (${sec}초). Vercel 설정의 Max Duration이 300초인지 확인해주세요.`);
+            throw new Error(`데이터 수신 중 연결이 종료되었습니다 (${sec}초 경과). 다시 시도해주세요.`);
         }
 
         try { localStorage.setItem('LAST_NHIS_RAW_RESPONSE', JSON.stringify(resData)); } catch (e) {}
@@ -860,7 +860,7 @@ async function requestAiUnderwritingBriefing(payload) {
     const simDetails = document.getElementById('aiSimDetails');
 
     if (stdStatus) { stdStatus.className = 'point-tag tag-pass'; stdStatus.innerText = 'AI 분석 중...'; }
-    if (simStatus) { simStatus.className = 'point-tag tag-pass'; simStatus.innerText = 'AI 분석 중...'; }
+    if (simStatus) { simStatus.className = 'point-tag tag-pass'; stdStatus.innerText = 'AI 분석 중...'; }
     if (stdSummary) stdSummary.innerText = '3개월(5대 주의약물 포함)·1년 추가검사·5년 계속치료/투약·11대질병(실손 항문질환 구분)을 AI가 정밀 분석 중입니다...';
     if (simSummary) simSummary.innerText = '유병자 간편고지 가입 가능 상품군과 고지 대상 질환을 AI가 매칭 중입니다...';
 
@@ -910,7 +910,7 @@ async function requestAiUnderwritingBriefing(payload) {
                 ? '최근 3개월·1년·5년·11대 중대질병 고지 해당 내역이 없어 건강체(표준체) 가입 검토가 가능합니다.'
                 : '하단 상세 점검표에서 빨간색 [고지필요 / 확인필요] 항목을 확인해 청약 시 고지해 주세요.';
         }
-        if (simSummary) stdSummary.innerText = payload.simple.desc;
+        if (simSummary) simSummary.innerText = payload.simple.desc;
         console.warn('[AI Underwriting Fallback]', err.message);
     }
 }

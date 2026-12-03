@@ -340,11 +340,11 @@ async function handleGemini(req, res) {
     return res.status(400).json({ error: '분석할 콘텐츠(parts)가 비어 있습니다.' });
   }
 
-  // 속도 최우선 + 504 타임아웃 방지용 검증 모델 순서
+  // 속도·가성비 최우선 + 504 타임아웃 방지용 검증 모델 순서
   const defaultModels = [
+    'gemini-3.8-flash',
     'gemini-3.5-flash',
     'gemini-3-flash-preview',
-    'gemini-flash-latest',
     'gemini-3.5-flash-lite'
   ];
   const models = Array.isArray(body.preferredModels) && body.preferredModels.length
@@ -359,7 +359,7 @@ async function handleGemini(req, res) {
     // 느린 내부 사고(Thinking)로 인한 504 타임아웃 원천 차단
     if (modelName === 'gemini-3-flash-preview') {
       base.thinkingConfig = { thinkingLevel: 'minimal' };
-    } else if (modelName === 'gemini-3.5-flash' || modelName === 'gemini-flash-latest') {
+    } else if (modelName === 'gemini-3.8-flash' || modelName === 'gemini-3.5-flash' || modelName === 'gemini-flash-latest') {
       base.thinkingConfig = { thinkingBudget: 0 };
     } else {
       delete base.thinkingConfig;

@@ -283,7 +283,7 @@ function applyCoverDocTypeText(st, docType) {
         .replace(/PROPOSAL\s*REPORT/gi, 'ANALYSIS REPORT');
     }
   };
-  ['headline', 'clientName', 'title', 'subtitle', 'badgeText', 'topBadge', 'docLabel', 'clientSub', 'sloganTitle', 'sloganBody', 'subTitle', 'reportTitle', 'infoBoxTitle', 'summaryTitle'].forEach(k => {
+  ['headline', 'clientName', 'title', 'subtitle', 'badgeText', 'topBadge', 'docLabel', 'clientSub', 'sloganTitle', 'sloganBody', 'subTitle', 'reportTitle', 'infoBoxTitle', 'summaryTitle', 'summaryItems', 'plannerNotice'].forEach(k => {
     if (typeof st[k] === 'string') st[k] = swap(st[k]);
   });
   st.coverPurpose = isProp ? 'proposal' : 'analysis';
@@ -5705,6 +5705,12 @@ function applyCompleteTemplate(tplId, silent) {
 }
 function openAllTemplatesModal(catId) {
   if (catId) activeCompleteCategory = catId;
+  const titleEl = document.getElementById('allTplModalTitleText');
+  if (titleEl) {
+    titleEl.innerText = (coverDocType === 'proposal')
+      ? '가입제안서 표지 템플릿 50종 전체 모아보기'
+      : '보장분석 표지 템플릿 50종 전체 모아보기';
+  }
   const m = document.getElementById('allTemplatesModal');
   if (m) {
     m.style.display = 'flex';
@@ -5759,7 +5765,7 @@ function resetCompleteTemplateBgColor() {
   if (typeof showToast === 'function') showToast('원본 일러스트 색감으로 복원되었습니다.');
 }
 function renderCompleteTemplateThumb(tpl) {
-  const st = tpl.state;
+  const st = applyCoverDocTypeText(Object.assign({}, tpl.state), coverDocType);
   const bgHtml = getCompleteTemplateBgLayer(tpl.id, st.bgColor, st.elementColor, st.accentColor, 'thumb_' + tpl.id);
   const isBook = tpl.layoutType === 'book_cover';
   const hLines = String(st.headline || '').replace(/</g, '&lt;').replace(/\n/g, '<br>');
@@ -6783,7 +6789,7 @@ function renderCoverCanvas() {
           <span style="font-size:10px; color:${pAccent};">${s.plannerPhone}</span>
         </div>
         <div style="font-size:9.5px; line-height:1.45; color:${pSubText};">
-          ※ ${s.plannerNotice || '본 보장분석 보고서는 고객님의 보험증권 및 가입내역을 바탕으로 작성된 참고자료입니다.'}
+          ※ ${s.plannerNotice || (coverDocType === 'proposal' ? '본 가입제안서는 고객님의 맞춤 설계안을 바탕으로 작성된 참고자료입니다.' : '본 보장분석 보고서는 고객님의 보험증권 및 가입내역을 바탕으로 작성된 참고자료입니다.')}
         </div>
       </div>
     `;
@@ -9071,8 +9077,16 @@ function closeLauncher() {
 }
 
 function selectLauncherMode(mode) {
-  launcherMode = mode;
-  openLauncherStep2(mode);
+  if (mode === 'proposal') {
+    coverDocType = 'proposal';
+    launcherMode = 'cover';
+  } else if (mode === 'cover') {
+    coverDocType = 'analysis';
+    launcherMode = 'cover';
+  } else {
+    launcherMode = mode;
+  }
+  openLauncherStep2(launcherMode);
 }
 
 function hideAllLauncherSteps() {
@@ -9101,6 +9115,19 @@ function openLauncherCoverChoice() {
   hideAllLauncherSteps();
   const s2b = document.getElementById('launcherStep2b');
   if (s2b) s2b.style.display = 'flex';
+  const isProp = (coverDocType === 'proposal');
+  const bEl = document.getElementById('launcherStep2bBadge');
+  const tEl = document.getElementById('launcherStep2bTitle');
+  const sub1 = document.getElementById('step2bTplSub');
+  const sub2 = document.getElementById('step2bDiySub');
+  if (bEl) {
+    bEl.innerHTML = isProp
+      ? '<i class="fa-solid fa-file-signature"></i> 가입제안서 VIP 표지 새로 만들기'
+      : '<i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 새로 만들기';
+  }
+  if (tEl) tEl.innerText = isProp ? '가입제안서 표지, 어떻게 만들까요?' : '보장분석 표지, 어떻게 만들까요?';
+  if (sub1) sub1.innerText = isProp ? '가입제안서 맞춤 템플릿 · 고르고 이름만 바꾸기' : '보장분석 맞춤 템플릿 · 고르고 이름만 바꾸기';
+  if (sub2) sub2.innerText = isProp ? '가입제안서 표지 배경·글꼴·요소 직접 꾸미기' : '보장분석 표지 배경·글꼴·요소 직접 꾸미기';
 }
 
 function backToLauncherStep1() {

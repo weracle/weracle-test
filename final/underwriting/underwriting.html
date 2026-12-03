@@ -6,7 +6,8 @@
     <title>AI 언더라이팅 심사 분석 리포트 - 위라클랩</title>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         :root {
             --brand-navy: #113f67;
@@ -107,6 +108,23 @@
         .btn-sgez.btn-primary { background: #059669; border-color: #059669; color: #ffffff; }
         .btn-sgez.btn-primary:hover { background: #047857; border-color: #047857; }
 
+        /* 최근 3개월 심평원 청구 지연 상시 안내 배너 */
+        .nhis-lag-notice {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-left: 4px solid var(--brand-navy);
+            border-radius: 10px;
+            padding: 11px 16px;
+            margin-bottom: 16px;
+            font-size: 12.5px;
+            color: #1e3a8a;
+            line-height: 1.5;
+        }
+        .nhis-lag-notice i { color: var(--brand-navy); margin-top: 2px; font-size: 14px; }
+
         /* 메인 6대 탭바 */
         .sgez-main-tabs-wrap {
             background: #f1f5f9;
@@ -177,6 +195,80 @@
             box-shadow: 0 1px 3px rgba(0,0,0,0.02);
         }
 
+        /* 건강체·유병자 탭 최상단 [핵심 브리핑] 고가독성 히어로 카드 */
+        .hero-brief-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-left: 6px solid var(--brand-navy);
+            border-radius: 14px;
+            padding: 22px 24px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+        }
+        .hero-brief-card.hero-simple {
+            border-left-color: #059669;
+        }
+        .hero-brief-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .hero-brief-label {
+            font-size: 13px;
+            font-weight: 800;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .hero-brief-headline {
+            font-size: 19px;
+            font-weight: 900;
+            color: #0f172a;
+            line-height: 1.4;
+            letter-spacing: -0.3px;
+            margin-bottom: 12px;
+        }
+        .hero-stat-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .hero-stat-pill {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 7px 13px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .hero-stat-pill b { font-size: 14px; font-weight: 900; }
+        .hero-brief-details {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 13.5px;
+            color: #1e293b;
+            line-height: 1.7;
+            font-weight: 500;
+        }
+        .hero-lag-subnote {
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px dashed #e2e8f0;
+            font-size: 12px;
+            font-weight: 700;
+            color: #b45309;
+        }
+
         .section-title {
             font-size: 14.5px;
             font-weight: 800;
@@ -232,16 +324,17 @@
             border-bottom: 1px solid #f1f5f9;
         }
         .exec-verdict-line {
-            font-size: 18px;
+            font-size: 19px;
             font-weight: 900;
             color: #0f172a;
             letter-spacing: -0.3px;
             margin-top: 6px;
         }
         .exec-reason-line {
-            font-size: 13px;
-            color: #475569;
+            font-size: 13.5px;
+            color: #334155;
             margin-top: 4px;
+            font-weight: 600;
         }
         .exec-risk-strip {
             display: flex;
@@ -268,8 +361,6 @@
             border-radius: 10px;
             padding: 14px 16px;
             background: #ffffff;
-            page-break-inside: avoid;
-            break-inside: avoid;
         }
         .exec-check-top {
             display: flex;
@@ -277,15 +368,15 @@
             align-items: center;
             margin-bottom: 8px;
         }
-        .exec-check-title { font-size: 13px; font-weight: 800; color: #1e293b; }
+        .exec-check-title { font-size: 13.5px; font-weight: 800; color: #1e293b; }
         .exec-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
         .exec-chip {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            font-size: 12px;
+            font-size: 12.5px;
             font-weight: 600;
-            padding: 4px 10px;
+            padding: 5px 10px;
             border-radius: 6px;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
@@ -308,24 +399,23 @@
 
         .tbl-box { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; background: #ffffff; }
         table.sgez-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
-        table.sgez-tbl tr { page-break-inside: avoid; break-inside: avoid; }
         table.sgez-tbl th { background: #f8fafc; color: var(--text-sub); font-weight: 800; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
         table.sgez-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--border-light); color: var(--text-title); vertical-align: middle; background: #ffffff; }
 
         /* 항목별 직관적 컬러 배지 시스템 */
-        .point-tag { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 5px; display: inline-block; white-space: nowrap; }
+        .point-tag { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 6px; display: inline-block; white-space: nowrap; }
         .point-tag.tag-pass { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
         .point-tag.tag-warn { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
 
         .uw-badge { font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-        .b-hosp { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }        /* 입원 / 10대 중대질병: 레드 */
-        .b-surg { background: #f3e8ff; color: #7c3aed; border: 1px solid #ddd6fe; }        /* 수술(제왕절개 포함): 퍼플 */
-        .b-treat7 { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }      /* 7일이상 치료 / 추가·재검사: 앰버 */
-        .b-drug30 { background: #dbeafe; color: #2563eb; border: 1px solid #bfdbfe; }      /* 30일이상 투약: 블루 */
-        .b-special { background: #113f67; color: #00e6f6; border: 1px solid #113f67; }     /* 5대 특별약물 / 신경계 주의약물: 다크 네이비 */
-        .b-indem { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }       /* 실손 전용(항문질환): 청록 */
-        .b-Visit3m { background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; }     /* 3개월 외래·검사: 로즈 */
-        .b-muted { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }       /* 상병코드·일반참고: 슬레이트 */
+        .b-hosp { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        .b-surg { background: #f3e8ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+        .b-treat7 { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+        .b-drug30 { background: #dbeafe; color: #2563eb; border: 1px solid #bfdbfe; }
+        .b-special { background: #113f67; color: #00e6f6; border: 1px solid #113f67; }
+        .b-indem { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }
+        .b-Visit3m { background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; }
+        .b-muted { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
 
         tr.row-hosp td:first-child { border-left: 4px solid #dc2626; }
         tr.row-surg td:first-child { border-left: 4px solid #7c3aed; }
@@ -351,17 +441,17 @@
             background: #f8fafc !important;
         }
 
-        /* 모달 */
+        /* 공통 모달 */
         .u-modal-backdrop {
             position: fixed; inset: 0;
-            background: rgba(15, 23, 42, 0.6);
+            background: rgba(15, 23, 42, 0.65);
             backdrop-filter: blur(4px);
             display: flex; align-items: center; justify-content: center;
             z-index: 99999;
         }
         .u-modal-box {
             background: #ffffff; border-radius: 14px; width: 92%; max-width: 460px;
-            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.18); border: 1px solid #e2e8f0; overflow: hidden;
         }
         .u-modal-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px 14px; border-bottom: 1px solid #f1f5f9; }
         .u-modal-title { font-size: 16px; font-weight: 800; color: #0f172a; }
@@ -373,7 +463,6 @@
         .u-form-input { width: 100%; padding: 9px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px; }
         .u-modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px; background: #f8fafc; border-top: 1px solid #f1f5f9; }
 
-        /* PDF 선택 체크리스트 스타일 */
         .pdf-opt-item {
             display: flex;
             align-items: center;
@@ -386,53 +475,106 @@
             font-size: 13px;
             font-weight: 700;
             color: #1e293b;
-            transition: background 0.15s;
         }
         .pdf-opt-item:hover { background: #f8fafc; }
         .pdf-opt-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--brand-navy); cursor: pointer; }
 
-        /* PDF 캡처용 시트 (첫 페이지 백지 버그 방지를 위해 최상단 좌표 고정형으로 설계) */
-        #uwPdfPrintWrapper {
+        /* =========================================================
+           A4 PDF 실시간 미리보기 전용 풀스크린 모달 (확인 후 직접 다운로드!)
+           - 표준 A4 비율: 794px × 1123px (210mm × 297mm)
+           ========================================================= */
+        #uPdfPreviewModal {
             display: none;
             position: fixed;
             inset: 0;
-            z-index: 999999;
-            background: rgba(15, 23, 42, 0.75);
-            overflow-y: auto;
-            padding: 20px 0;
+            z-index: 100000;
+            background: rgba(15, 23, 42, 0.85);
+            flex-direction: column;
         }
-        #uwPdfPrintSheet {
-            width: 750px;
-            margin: 0 auto;
+        .pdf-prev-topbar {
+            height: 62px;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #334155;
+            flex-shrink: 0;
+        }
+        .pdf-prev-scroll-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 28px 16px 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+        }
+        .a4-preview-page {
+            width: 794px;
+            min-width: 794px;
+            height: 1123px;
+            min-height: 1123px;
+            max-height: 1123px;
             background: #ffffff;
             color: #0f172a;
-            padding: 18px 22px;
+            padding: 34px 36px 28px 36px;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            box-sizing: border-box;
+            position: relative;
         }
-        #uwPdfPrintSheet table.sgez-tbl { font-size: 11px; }
-        #uwPdfPrintSheet table.sgez-tbl th,
-        #uwPdfPrintSheet table.sgez-tbl td { padding: 7px 8px; white-space: normal; word-break: keep-all; }
-        #uwPdfPrintSheet .tbl-box { overflow: visible !important; }
-        .pdf-sec-heading {
-            font-size: 13.5px;
+        .a4-page-content {
+            width: 100%;
+            flex: 0 0 auto;
+        }
+        .a4-page-footer {
+            width: 100%;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10.5px;
+            color: #64748b;
+            flex: 0 0 auto;
+        }
+        /* A4 내부 컴팩트 스타일 */
+        .a4-preview-page .exec-board-card { padding: 14px 16px; border-radius: 10px; box-shadow: none; }
+        .a4-preview-page .exec-verdict-line { font-size: 15.5px; }
+        .a4-preview-page .exec-reason-line { font-size: 11.5px; }
+        .a4-preview-page .exec-grid-checklist { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; margin-top: 10px !important; }
+        .a4-preview-page .exec-check-item { padding: 10px 12px; }
+        .a4-preview-page .exec-check-title { font-size: 11.5px; }
+        .a4-preview-page .exec-chip { font-size: 10.5px; padding: 3px 7px; }
+        .a4-preview-page .tbl-box { overflow: visible !important; margin-bottom: 10px !important; border-radius: 6px; }
+        .a4-preview-page table.sgez-tbl { width: 100% !important; font-size: 10.5px !important; table-layout: fixed; }
+        .a4-preview-page table.sgez-tbl th,
+        .a4-preview-page table.sgez-tbl td {
+            padding: 5.5px 7px !important;
+            white-space: normal !important;
+            word-break: break-word !important;
+            line-height: 1.38 !important;
+        }
+        .a4-preview-page .uw-badge { font-size: 10px; padding: 2px 6px; }
+        .a4-preview-page .point-tag { font-size: 10px; padding: 2px 6px; }
+        .a4-sec-heading {
+            font-size: 12.5px;
             font-weight: 900;
             color: #113f67;
-            margin: 18px 0 8px 0;
-            padding-bottom: 5px;
+            margin: 10px 0 6px 0;
+            padding-bottom: 4px;
             border-bottom: 2px solid #113f67;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-
-        @media print {
-            body { background: #ffffff; padding: 0; }
-            .meta-actions, .sgez-main-tabs-wrap, .sub-pill-bar, .no-print { display: none !important; }
-            #tabSummary, #tabStandard, #tabSimple { display: block !important; margin-bottom: 20px; }
         }
     </style>
 </head>
 <body>
 <div class="container" id="uwReportRoot">
-    <!-- 상단 고객 정보 및 상용 액션 바 -->
+    <!-- 상단 고객 정보 및 액션 바 -->
     <div class="top-meta-bar">
         <div class="meta-left">
             <div class="cust-avatar-badge" id="uCustAvatar">고</div>
@@ -448,11 +590,19 @@
         </div>
         <div class="meta-actions no-print">
             <button type="button" class="btn-sgez" id="btnDownloadPdf" onclick="openPdfSelectModal()">
-                <i class="fa-regular fa-file-pdf" style="color:#dc2626;"></i> PDF 다운로드
+                <i class="fa-regular fa-file-pdf" style="color:#dc2626;"></i> PDF 미리보기 · 다운로드
             </button>
             <button type="button" class="btn-sgez btn-primary" onclick="openAuthModal()">
                 <i class="fa-solid fa-shield-halved"></i> 간편인증 심사 조회
             </button>
+        </div>
+    </div>
+
+    <!-- [필수 고지 안내] 심평원·건보공단 최근 1~3개월 청구 반영 지연 안내 -->
+    <div class="nhis-lag-notice">
+        <i class="fa-solid fa-circle-info"></i>
+        <div>
+            <b>[중요] 최근 3개월 이내 병원 기록 미반영 주의 안내:</b> 병·의원이 건강보험심사평가원·건보공단에 진료비를 청구하기까지 통상 <b>1~3개월의 반영 시차</b>가 발생하며, 비급여 진료(도수·수액·검진 등)는 전산에 조회되지 않습니다. 따라서 조회 결과에 없더라도 <b>최근 3개월 이내 실제 병원 방문·검사·처방 이력은 고객님께 반드시 직접 재확인</b>해 주시기 바랍니다.
         </div>
     </div>
 
@@ -468,7 +618,7 @@
         </div>
     </div>
 
-    <!-- TAB 1: 요약브리핑 (상단 4카드 -> 하단 직관적 요약 브리핑 고정) -->
+    <!-- TAB 1: 요약브리핑 -->
     <div id="tabSummary" class="tab-pane active">
         <div class="summary-unified-grid">
             <div class="sum-tile-card" onclick="switchMainTab('tabStandard')">
@@ -520,7 +670,7 @@
         </div>
     </div>
 
-    <!-- TAB 2: 건강체 (일반심사) -->
+    <!-- TAB 2: 건강체 (일반심사) - 크게 잘 보이는 히어로 브리핑 적용 -->
     <div id="tabStandard" class="tab-pane">
         <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterStandard('all', this)">전체항목 보기</button>
@@ -533,18 +683,24 @@
             <button type="button" class="sub-pill" onclick="filterStandard('5y_11dis', this)">4. 5년 11대 중대질병</button>
         </div>
 
-        <div id="aiBoxStandard" class="white-card" style="border-left: 4px solid var(--brand-navy);">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                <strong style="font-size:14.5px; color:#0f172a;">AI 건강체(일반심사) 알릴의무 핵심 브리핑</strong>
-                <div style="display:flex; gap:8px; align-items:center;">
+        <div id="aiBoxStandard" class="hero-brief-card">
+            <div class="hero-brief-top">
+                <div class="hero-brief-label">
+                    <span class="uw-badge b-special" style="font-size:12px; padding:4px 10px;">건강체(일반심사) 핵심 결과</span>
                     <span class="point-tag tag-pass" id="aiStdStatus">대기 중</span>
-                    <button type="button" class="btn-sgez no-print" style="padding:5px 10px; font-size:11.5px;" onclick="copyUwText('standard')">일반심사 고지문 복사</button>
                 </div>
+                <button type="button" class="btn-sgez no-print" onclick="copyUwText('standard')">
+                    <i class="fa-regular fa-copy"></i> 일반심사 고지문 복사
+                </button>
             </div>
-            <div id="aiStdSummary" style="font-size:13.5px; font-weight:700; color:#1e293b; margin-bottom:6px;">
-                간편인증 조회 완료 후 일반심사 알릴의무 분석 요약이 표시됩니다.
+            <div id="aiStdSummary" class="hero-brief-headline">
+                간편인증 조회 완료 후 일반심사 알릴의무 핵심 판정 결과가 크게 표시됩니다.
             </div>
-            <div id="aiStdDetails" style="font-size:12.5px; color:#475569; line-height:1.65;"></div>
+            <div id="stdHeroStats" class="hero-stat-strip" style="display:none;"></div>
+            <div id="aiStdDetails" class="hero-brief-details" style="display:none;"></div>
+            <div class="hero-lag-subnote">
+                ※ 최근 1~3개월 이내 실제 내원·검사·처방 기록은 심평원 청구 시차로 아직 전산에 반영되지 않았을 수 있으니 반드시 고객께 구두 재확인하세요.
+            </div>
         </div>
 
         <div id="stdDetailSection">
@@ -552,12 +708,12 @@
                 <table class="sgez-tbl" id="stdTable">
                     <thead>
                         <tr>
-                            <th style="width:130px;">일자 / 기간</th>
+                            <th style="width:125px;">일자 / 기간</th>
                             <th>상병코드(진단명) · 검사 · 수술 · 투약약물</th>
-                            <th style="width:170px;">알릴의무 분류</th>
-                            <th style="width:95px; text-align:center;">일수/횟수</th>
-                            <th style="width:170px;">의료기관</th>
-                            <th style="width:105px; text-align:center;">고지판정</th>
+                            <th style="width:165px;">알릴의무 분류</th>
+                            <th style="width:90px; text-align:center;">일수/횟수</th>
+                            <th style="width:160px;">의료기관</th>
+                            <th style="width:100px; text-align:center;">고지판정</th>
                         </tr>
                     </thead>
                     <tbody id="stdTableTbody">
@@ -568,7 +724,7 @@
         </div>
     </div>
 
-    <!-- TAB 3: 유병자 (간편심사) -->
+    <!-- TAB 3: 유병자 (간편심사) - 크게 잘 보이는 히어로 브리핑 적용 -->
     <div id="tabSimple" class="tab-pane">
         <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterSimple('all', this)">전체보기</button>
@@ -577,18 +733,24 @@
             <button type="button" class="sub-pill" onclick="filterSimple('5y_6dis', this)">5년 6대 중대질병</button>
         </div>
 
-        <div id="aiBoxSimple" class="white-card" style="border-left: 4px solid #059669;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                <strong style="font-size:14.5px; color:#0f172a;">AI 유병자(간편심사 3/N/5) 고지사항 & 플랜 브리핑</strong>
-                <div style="display:flex; gap:8px; align-items:center;">
+        <div id="aiBoxSimple" class="hero-brief-card hero-simple">
+            <div class="hero-brief-top">
+                <div class="hero-brief-label">
+                    <span class="uw-badge" style="background:#059669; color:#ffffff; font-size:12px; padding:4px 10px;">유병자(간편심사 3/N/5) 핵심 결과</span>
                     <span class="point-tag tag-pass" id="aiSimStatus">대기 중</span>
-                    <button type="button" class="btn-sgez no-print" style="padding:5px 10px; font-size:11.5px;" onclick="copyUwText('simple')">간편심사 고지문 복사</button>
                 </div>
+                <button type="button" class="btn-sgez btn-navy no-print" onclick="copyUwText('simple')">
+                    <i class="fa-solid fa-bolt" style="color:#00e6f6;"></i> 간편심사 고지문 복사
+                </button>
             </div>
-            <div id="aiSimSummary" style="font-size:13.5px; font-weight:700; color:#1e293b; margin-bottom:6px;">
-                간편인증 조회 완료 후 3/N/5 고지 내역과 경과기간별 가능 플랜이 표시됩니다.
+            <div id="aiSimSummary" class="hero-brief-headline">
+                간편인증 조회 완료 후 최적 간편심사 플랜과 고지 대상 항목이 크게 표시됩니다.
             </div>
-            <div id="aiSimDetails" style="font-size:12.5px; color:#475569; line-height:1.65;"></div>
+            <div id="simHeroStats" class="hero-stat-strip" style="display:none;"></div>
+            <div id="aiSimDetails" class="hero-brief-details" style="display:none;"></div>
+            <div class="hero-lag-subnote">
+                ※ 최근 3개월 이내 입원·수술·의사 추가검사(재검사) 필요 소견은 심평원 미반영분이 없는지 고객께 한 번 더 확인해 주세요.
+            </div>
         </div>
 
         <div id="simDetailSection">
@@ -596,12 +758,12 @@
                 <table class="sgez-tbl" id="simTable">
                     <thead>
                         <tr>
-                            <th style="width:130px;">일자 / 경과</th>
+                            <th style="width:125px;">일자 / 경과</th>
                             <th>상병코드(진단명) · 수술 · 소견 항목</th>
-                            <th style="width:170px;">구분</th>
-                            <th style="width:95px; text-align:center;">일수/횟수</th>
-                            <th style="width:170px;">의료기관</th>
-                            <th style="width:125px; text-align:center;">플랜 판정</th>
+                            <th style="width:165px;">구분</th>
+                            <th style="width:90px; text-align:center;">일수/횟수</th>
+                            <th style="width:160px;">의료기관</th>
+                            <th style="width:120px; text-align:center;">플랜 판정</th>
                         </tr>
                     </thead>
                     <tbody id="simTableTbody">
@@ -667,7 +829,7 @@
         <div id="medBasic" class="tbl-box">
             <table class="sgez-tbl">
                 <thead>
-                    <tr><th>진료개시일</th><th>의료기관명</th><th>구분/진료과</th><th>주상병코드</th><th>주상병명</th><th style="text-align:center;">일수</th><th style="text-align:right;">본인부담금</th><th style="text-align:right;">공단부담금</th><th style="text-align:right;">총진료비</th></tr>
+                    <tr><th style="width:95px;">진료개시일</th><th style="width:150px;">의료기관명</th><th style="width:115px;">구분/진료과</th><th style="width:85px;">주상병코드</th><th>주상병명</th><th style="width:65px; text-align:center;">일수</th><th style="width:95px; text-align:right;">본인부담금</th><th style="width:95px; text-align:right;">공단부담금</th><th style="width:95px; text-align:right;">총진료비</th></tr>
                 </thead>
                 <tbody>
                     <tr><td colspan="9" style="text-align:center; padding:32px; color:#94a3b8;">조회된 진료내역이 없습니다.</td></tr>
@@ -679,7 +841,7 @@
         <div id="medDetail" class="tbl-box">
             <table class="sgez-tbl">
                 <thead>
-                    <tr><th>진료일자</th><th>의료기관명</th><th>분류</th><th>처치 · 수술 · 검사명</th><th style="text-align:center;">투여</th><th style="text-align:center;">횟수</th><th style="text-align:center;">일수</th></tr>
+                    <tr><th style="width:95px;">진료일자</th><th style="width:160px;">의료기관명</th><th style="width:90px;">분류</th><th>처치 · 수술 · 검사명</th><th style="width:65px; text-align:center;">투여</th><th style="width:65px; text-align:center;">횟수</th><th style="width:65px; text-align:center;">일수</th></tr>
                 </thead>
                 <tbody>
                     <tr><td colspan="7" style="text-align:center; padding:32px; color:#94a3b8;">조회된 세부 처치·수술·검사 내역이 없습니다.</td></tr>
@@ -691,7 +853,7 @@
         <div id="medOrgs" class="tbl-box">
             <table class="sgez-tbl">
                 <thead>
-                    <tr><th>병·의원명</th><th style="text-align:center;">입원 · 내원 요약</th><th style="text-align:right;">본인부담금</th><th style="text-align:right;">공단부담금</th><th style="text-align:right;">총 진료비</th></tr>
+                    <tr><th>병·의원명</th><th style="width:150px; text-align:center;">입원 · 내원 요약</th><th style="width:120px; text-align:right;">본인부담금</th><th style="width:120px; text-align:right;">공단부담금</th><th style="width:120px; text-align:right;">총 진료비</th></tr>
                 </thead>
                 <tbody>
                     <tr><td colspan="5" style="text-align:center; padding:32px; color:#94a3b8;">조회된 의료기관 내역이 없습니다.</td></tr>
@@ -700,7 +862,7 @@
         </div>
     </div>
 
-    <!-- TAB 6: 모든투약내역 (매칭 상병코드 컬럼 반영!) -->
+    <!-- TAB 6: 모든투약내역 -->
     <div id="tabAllDrugs" class="tab-pane">
         <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterDrugs('all', this)">전체보기</button>
@@ -725,13 +887,13 @@
             <table class="sgez-tbl" id="drugTable">
                 <thead>
                     <tr>
-                        <th style="width:95px;">처방일자</th>
-                        <th style="width:195px;">매칭 상병코드 (진단명)</th>
+                        <th style="width:90px;">처방일자</th>
+                        <th style="width:190px;">매칭 상병코드 (진단명)</th>
                         <th>처방 약물명 (성분)</th>
-                        <th style="width:135px;">약효 분류</th>
-                        <th style="width:80px; text-align:center;">투약일수</th>
-                        <th style="width:150px;">처방 병·의원</th>
-                        <th style="width:120px; text-align:center;">분류 배지</th>
+                        <th style="width:125px;">약효 분류</th>
+                        <th style="width:75px; text-align:center;">투약일수</th>
+                        <th style="width:145px;">처방 병·의원</th>
+                        <th style="width:115px; text-align:center;">분류 배지</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -744,13 +906,13 @@
     </div>
 </div>
 
-<!-- PDF 출력 항목 선택 모달 -->
+<!-- 1단계: PDF 포함 섹션 선택 모달 -->
 <div id="uPdfSelectModal" class="u-modal-backdrop" style="display:none;" onclick="if(event.target === this) closePdfSelectModal();">
     <div class="u-modal-box">
         <div class="u-modal-head">
             <div>
-                <h3 class="u-modal-title">PDF 다운로드 포함 항목 선택</h3>
-                <p class="u-modal-subtitle">리포트에 포함할 섹션을 선택해 주세요. (A4 규격 자동 정렬)</p>
+                <h3 class="u-modal-title">PDF 리포트 구성 항목 선택</h3>
+                <p class="u-modal-subtitle">포함할 항목을 선택하면 A4 미리보기 창이 열립니다.</p>
             </div>
             <button type="button" class="u-modal-close" onclick="closePdfSelectModal()">&times;</button>
         </div>
@@ -768,16 +930,33 @@
         </div>
         <div class="u-modal-footer">
             <button type="button" class="btn-sgez" onclick="closePdfSelectModal()">취소</button>
-            <button type="button" id="btnConfirmPdf" class="btn-sgez btn-navy" onclick="executeUnderwritingPdfDownload()">
-                <i class="fa-solid fa-download"></i> 선택 항목 PDF 저장
+            <button type="button" class="btn-sgez btn-navy" onclick="openPdfPreviewModal()">
+                <i class="fa-solid fa-eye"></i> A4 미리보기 열기
             </button>
         </div>
     </div>
 </div>
 
-<!-- PDF 캡처용 오버레이 시트 (첫 페이지 밀림 방지) -->
-<div id="uwPdfPrintWrapper">
-    <div id="uwPdfPrintSheet"></div>
+<!-- 2단계: A4 실시간 미리보기 & 다운로드 모달 (직접 확인 후 클릭해야 저장됨!) -->
+<div id="uPdfPreviewModal">
+    <div class="pdf-prev-topbar">
+        <div style="display:flex; align-items:center; gap:12px;">
+            <span style="background:#113f67; color:#00e6f6; font-size:12px; font-weight:800; padding:4px 10px; border-radius:6px;">A4 정사이즈 미리보기</span>
+            <span id="pdfPrevPageCount" style="font-size:13.5px; font-weight:700; color:#e2e8f0;">총 0 페이지</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button type="button" class="btn-sgez" style="background:#1e293b; color:#e2e8f0; border-color:#475569;" onclick="backToPdfOptions()">
+                <i class="fa-solid fa-sliders"></i> 항목 다시 선택
+            </button>
+            <button type="button" id="btnSaveFinalPdf" class="btn-sgez btn-primary" style="padding:9px 18px; font-size:13px;" onclick="savePreviewedPdfFile()">
+                <i class="fa-solid fa-download"></i> A4 PDF 파일 다운로드
+            </button>
+            <button type="button" class="btn-sgez" style="background:#334155; color:#ffffff; border:none;" onclick="closePdfPreviewModal()">
+                닫기 &times;
+            </button>
+        </div>
+    </div>
+    <div class="pdf-prev-scroll-area" id="pdfPreviewPagesContainer"></div>
 </div>
 
 <!-- 간편인증 모달 -->

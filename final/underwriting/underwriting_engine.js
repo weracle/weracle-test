@@ -373,8 +373,7 @@ async function callUnderwritingApi(payload) {
     return resData;
 }
 
-// [1단계] 스마트폰 간편인증 발송 요청
-// [1단계] 스마트폰 간편인증 발송 요청
+// [1단계] 스마트폰 간편인증 발송 및 최근 5년 전수 조회 (원스텝 직결)
 async function requestNhisAuth() {
     const name = document.getElementById('uAuthName')?.value?.trim();
     const ssn1 = document.getElementById('uAuthSsn1')?.value?.trim();
@@ -393,94 +392,50 @@ async function requestNhisAuth() {
     const btnReq = document.getElementById('btnRequestAuth');
     const btnVer = document.getElementById('btnVerifyAuth');
 
+    if (btnVer) btnVer.style.display = 'none';
     if (statusBox) statusBox.style.display = 'block';
-    if (statusTitle) statusTitle.innerText = '1단계: 스마트폰 간편인증 발송 중...';
-    if (statusDesc) statusDesc.innerText = `${orgCd.toUpperCase()} 앱으로 인증 요청을 보내고 있습니다.`;
-    if (btnReq) { btnReq.disabled = true; btnReq.innerText = '인증 발송 중...'; }
+    if (btnReq) { btnReq.disabled = true; btnReq.innerText = '인증 및 5년 조회 중...'; }
 
-    try {
-        const resData = await callUnderwritingApi({
-            serviceType: 'nhis',
-            step: 'init',
-            name,
-            ssn1,
-            ssn2,
-            mobileNo: phone,
-            loginOrgCd: orgCd
-        });
-
-        try { localStorage.setItem('LAST_NHIS_RAW_RESPONSE', JSON.stringify(resData)); } catch (e) {}
-
-        const common = resData.data?.common || resData.common || {};
-        if (resData.success === false || common.errYn === 'Y') {
-            throw new Error((common.errMsg || '간편인증 요청 발송에 실패했습니다.').replace(/<\/?br\s*\/?>/gi, '\n'));
-        }
-
-        const inner = resData.data?.data || resData.data || {};
-        nhisStepSession = {
-            name,
-            ssn1,
-            ssn2,
-            mobileNo: phone,
-            loginOrgCd: orgCd,
-            directMode: Boolean(resData.requireDirectAuth || inner.directMode),
-            stepData: inner.stepData || resData.data?.stepData || '',
-            cookie: inner.cookieData || inner.cookie || resData.data?.cookieData || resData.data?.cookie || ''
-        };
-
-        // 만약 원스텝 전용 계정(directMode)으로 판별된 경우: 바로 카톡 발송 + 5년 분할 수집 실행
-        if (nhisStepSession.directMode) {
-            if (statusTitle) statusTitle.innerText = '스마트폰에서 카카오톡 인증을 바로 완료해주세요!';
-            if (statusDesc) statusDesc.innerText = '인증 완료 즉시 최근 5년 전체 진료·투약·상병코드를 분할 수집합니다 (약 30~60초 소요).';
-            await verifyNhisAndAnalyze();
-            return;
-        }
-
-        if (statusTitle) statusTitle.innerText = '스마트폰으로 인증 알림이 발송되었습니다!';
-        if (statusDesc) {
-            statusDesc.innerText = `${orgCd.toUpperCase()} 앱에서 인증 서명을 완료하신 뒤, 아래 파란색 [2단계: 인증완료 후 조회] 버튼을 눌러주세요.`;
-        }
-        if (btnVer) btnVer.style.display = 'inline-flex';
-    } catch (err) {
-        if (statusTitle) statusTitle.innerText = '인증 요청 오류';
-        if (statusDesc) statusDesc.innerText = err.message;
-        notifyUser(err.message, 'error');
-    } finally {
-        if (btnReq) {
-            btnReq.disabled = false;
-            btnReq.innerText = '1단계: 간편인증 요청';
-        }
-    }
-}
-
-// [2단계] 서명 완료 후 5년 전체 진료·투약·주상병·민감상병 무누락 수집
-async function verifyNhisAndAnalyze() {
-    if (!nhisStepSession) {
-        notifyUser('먼저 [1단계: 간편인증 요청]을 눌러주세요.', 'warning');
-        return;
+    let sec = 0;
+    if (statusTitle) statusTitle.innerText = `스마트폰 ${orgCd.toUpperCase()} 앱에서 인증 서명을 완료해주세요! (0초)`;
+    if (statusDesc) {
+        statusDesc.innerText = '서명을 완료하시면 다른 버튼을 누르지 않아도 최근 5년 전체 진료·투약·주상병코드를 자동으로 불러옵니다.';
     }
 
-    const statusTitle = document.getElementById('uAuthStatusTitle');
-    const statusDesc = document.getElementById('uAuthStatusDesc');
-    const btnVer = document.getElementById('btnVerifyAuth');
-
-    if (statusTitle) statusTitle.innerText = '최근 5년 전체 진료·투약·주상병코드 정밀 수집 중...';
-    if (statusDesc) statusDesc.innerText = '누락 방지를 위해 5년 전수 기록과 민감상병·주상병코드를 모두 불러오고 있습니다. 잠시만 기다려주세요.';
-    if (btnVer) { btnVer.disabled = true; btnVer.innerText = '5년 전수 수집 중...'; }
+    const uiTimer = setInterval(() => {
+        sec += 1;
+        if (statusTitle) {
+            statusTitle.innerText = sec < 15
+                ? `스마트폰 ${orgCd.toUpperCase()} 앱에서 인증 서명을 완료해주세요! (${sec}초)`
+                : `최근 5년 전체 진료·투약 및 주상병코드 정밀 수집 중... (${sec}초 경과)`;
+        }
+    }, 1000);
 
     try {
-        const resData = await callUnderwritingApi({
-            serviceType: 'nhis',
-            step: 'sign',
-            name: nhisStepSession.name,
-            ssn1: nhisStepSession.ssn1,
-            ssn2: nhisStepSession.ssn2,
-            mobileNo: nhisStepSession.mobileNo,
-            loginOrgCd: nhisStepSession.loginOrgCd,
-            stepData: nhisStepSession.stepData,
-            cookie: nhisStepSession.cookie,
-            cookieData: nhisStepSession.cookie
+        const resp = await fetch('/api/hyphen', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                serviceType: 'nhis',
+                name,
+                ssn1,
+                ssn2,
+                mobileNo: phone,
+                loginOrgCd: orgCd
+            })
         });
+
+        const rawText = await resp.text();
+        if (!resp.ok) {
+            throw new Error(`서버 응답 오류 (HTTP ${resp.status})`);
+        }
+
+        let resData;
+        try {
+            resData = JSON.parse(rawText.trim());
+        } catch (parseErr) {
+            throw new Error(`데이터 수신 중 서버 제한시간으로 연결이 끊겼습니다 (${sec}초). Vercel 설정의 Max Duration이 300초인지 확인해주세요.`);
+        }
 
         try { localStorage.setItem('LAST_NHIS_RAW_RESPONSE', JSON.stringify(resData)); } catch (e) {}
 
@@ -501,19 +456,25 @@ async function verifyNhisAndAnalyze() {
             dataObj = dataObj.data;
         }
 
-        renderUnderwritingData(dataObj, nhisStepSession.name);
+        renderUnderwritingData(dataObj, name);
         closeAuthModal();
-        notifyUser(`${nhisStepSession.name} 님의 5년 진료·투약·주상병 수집 및 AI 분석이 완료되었습니다.`, 'success');
+        notifyUser(`${name} 님의 최근 5년 진료·투약·주상병코드 수집 및 AI 분석이 완료되었습니다.`, 'success');
     } catch (err) {
-        if (statusTitle) statusTitle.innerText = '데이터 수집 오류';
+        if (statusTitle) statusTitle.innerText = '조회 오류';
         if (statusDesc) statusDesc.innerText = err.message;
         notifyUser(err.message, 'error');
     } finally {
-        if (btnVer) {
-            btnVer.disabled = false;
-            btnVer.innerText = '2단계: 인증완료 후 조회';
+        clearInterval(uiTimer);
+        if (btnReq) {
+            btnReq.disabled = false;
+            btnReq.innerText = '1단계: 간편인증 요청';
         }
     }
+}
+
+// HTML 버튼 호환용 유지
+async function verifyNhisAndAnalyze() {
+    return requestNhisAuth();
 }
 
 // 시연 및 즉시 점검용 샘플 데이터 로드 (3개월 혈압약·진통제, 1년 추가검사, 5년 항문질환 실손 예시 포함)

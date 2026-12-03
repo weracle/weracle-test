@@ -2236,11 +2236,7 @@ function renderUnderwritingData(data, patientName) {
 }
 
 // =========================================================================
-// [완성형 PDF 엔진] 1단계: 항목 선택 -> 2단계: A4 실시간 미리보기 팝업 -> 3단계: 클릭 시 백지 없는 A4 저장!
-// - 실제 화면에 렌더링된 794×1123px A4 페이지를 눈으로 확인 후 그대로 찍어 빈 페이지 발생 0%!
-// =========================================================================
-// =========================================================================
-// [완성형 PDF 엔진 v2.3] 항목 선택 -> A4 실시간 미리보기 -> 백지 없는 정사이즈 저장
+// [완성형 PDF 엔진 v2.4] A4 폭 100% 비율 고정(세로 찌그러짐·우측 잘림 완벽 해결)
 // =========================================================================
 function ensurePdfModalsExist() {
     if (!document.getElementById('uPdfPreviewModal')) {
@@ -2264,42 +2260,65 @@ function ensurePdfModalsExist() {
         document.body.appendChild(modal);
     }
 
-    if (!document.getElementById('uwA4PreviewFixStyle')) {
-        const st = document.createElement('style');
+    // 기존 스타일 충돌 방지를 위해 최신 A4 테이블 비율 고정 스타일 강제 주입
+    let st = document.getElementById('uwA4PreviewFixStyle');
+    if (!st) {
+        st = document.createElement('style');
         st.id = 'uwA4PreviewFixStyle';
-        st.textContent = `
-            .a4-preview-page {
-                width: 794px !important;
-                min-width: 794px !important;
-                height: 1123px !important;
-                min-height: 1123px !important;
-                max-height: 1123px !important;
-                background: #ffffff !important;
-                color: #0f172a !important;
-                padding: 32px 34px 26px 34px !important;
-                box-shadow: 0 14px 34px rgba(0,0,0,0.35);
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                overflow: hidden !important;
-                box-sizing: border-box !important;
-            }
-            .a4-preview-page table.sgez-tbl {
-                width: 100% !important;
-                table-layout: auto !important;
-                font-size: 10px !important;
-            }
-            .a4-preview-page table.sgez-tbl th,
-            .a4-preview-page table.sgez-tbl td {
-                width: auto !important;
-                padding: 5px 6px !important;
-                white-space: normal !important;
-                word-break: break-word !important;
-                line-height: 1.35 !important;
-            }
-        `;
         document.head.appendChild(st);
     }
+    st.textContent = `
+        .a4-preview-page {
+            width: 794px !important;
+            min-width: 794px !important;
+            max-width: 794px !important;
+            height: 1123px !important;
+            min-height: 1123px !important;
+            max-height: 1123px !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            padding: 28px 30px 24px 30px !important;
+            box-shadow: 0 14px 34px rgba(0,0,0,0.35);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+        .a4-preview-page .tbl-box {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            margin-bottom: 8px !important;
+        }
+        .a4-preview-page table.sgez-tbl {
+            width: 100% !important;
+            max-width: 100% !important;
+            table-layout: fixed !important;
+            border-collapse: collapse !important;
+            font-size: 9.5px !important;
+        }
+        .a4-preview-page table.sgez-tbl th {
+            padding: 5px 4px !important;
+            font-size: 9.5px !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+        }
+        .a4-preview-page table.sgez-tbl td {
+            padding: 5px 5px !important;
+            font-size: 9.5px !important;
+            white-space: normal !important;
+            word-break: keep-all !important;
+            overflow-wrap: break-word !important;
+            line-height: 1.35 !important;
+        }
+        .a4-preview-page .uw-badge,
+        .a4-preview-page .point-tag {
+            font-size: 9px !important;
+            padding: 2px 5px !important;
+        }
+    `;
 }
 
 function loadPdfLibIfNeeded(src) {
@@ -2376,10 +2395,7 @@ function openPdfPreviewModal() {
         const prevModal = document.getElementById('uPdfPreviewModal');
         const container = document.getElementById('pdfPreviewPagesContainer');
         const pageCntLabel = document.getElementById('pdfPrevPageCount');
-        if (!prevModal || !container) {
-            notifyUser('미리보기 창을 초기화할 수 없습니다. 페이지를 새로고침 해주세요.', 'error');
-            return;
-        }
+        if (!prevModal || !container) return;
 
         container.innerHTML = '';
         prevModal.style.display = 'flex';
@@ -2387,7 +2403,7 @@ function openPdfPreviewModal() {
 
         const custName = window._currentPatientName || '고객';
         const todayStr = formatLocalDate(new Date());
-        const MAX_CONTENT_H = 1020;
+        const MAX_CONTENT_H = 985; // 하단 푸터 침범 방지를 위한 안전 본문 높이
 
         const pages = [];
         let curContent = null;
@@ -2445,7 +2461,8 @@ function openPdfPreviewModal() {
             }
         }
 
-        const paginateTableIntoA4 = (title, color, tableSelector) => {
+        // 각 테이블의 열 개수에 맞춘 A4 100% 비율(<colgroup>) 주입으로 우측 잘림·세로 찌그러짐 원천 차단!
+        const paginateTableIntoA4 = (title, color, tableSelector, colPercents = []) => {
             const srcTbl = document.querySelector(tableSelector);
             if (!srcTbl) return;
 
@@ -2469,6 +2486,17 @@ function openPdfPreviewModal() {
                 box.className = 'tbl-box';
                 const tbl = document.createElement('table');
                 tbl.className = 'sgez-tbl';
+
+                if (colPercents.length > 0) {
+                    const cg = document.createElement('colgroup');
+                    colPercents.forEach(w => {
+                        const col = document.createElement('col');
+                        col.style.width = w;
+                        cg.appendChild(col);
+                    });
+                    tbl.appendChild(cg);
+                }
+
                 if (thead) {
                     const thClone = thead.cloneNode(true);
                     thClone.querySelectorAll('th').forEach(th => th.style.removeProperty('width'));
@@ -2483,6 +2511,7 @@ function openPdfPreviewModal() {
             const cloneRow = (tr) => {
                 const r = tr.cloneNode(true);
                 r.style.display = '';
+                r.querySelectorAll('td').forEach(td => td.style.removeProperty('width'));
                 r.querySelectorAll('.no-print').forEach(el => el.remove());
                 return r;
             };
@@ -2521,16 +2550,23 @@ function openPdfPreviewModal() {
             }
         };
 
-        if (incStd) paginateTableIntoA4('■ 일반심사(건강체) 계약전 알릴의무 정밀 분류표', '#113f67', '#stdTable');
-        if (incSim) paginateTableIntoA4('■ 유병자(간편심사 3/N/5) 경과기간 및 고지 분석표', '#059669', '#simTable');
-        if (incDen) paginateTableIntoA4('■ 치아보험 3대 고지 점검표', '#113f67', '#denTable');
+        if (incStd) {
+            paginateTableIntoA4('■ 일반심사(건강체) 계약전 알릴의무 정밀 분류표', '#113f67', '#stdTable', ['14%', '35%', '17%', '9%', '15%', '10%']);
+        }
+        if (incSim) {
+            paginateTableIntoA4('■ 유병자(간편심사 3/N/5) 경과기간 및 고지 분석표', '#059669', '#simTable', ['14%', '34%', '16%', '9%', '15%', '12%']);
+        }
+        if (incDen) {
+            paginateTableIntoA4('■ 치아보험 3대 고지 점검표', '#113f67', '#denTable', ['14%', '34%', '16%', '9%', '16%', '11%']);
+        }
         if (incMed) {
-            paginateTableIntoA4('■ 최근 5년 전체 병·의원 기본 진료내역', '#113f67', '#medBasic table');
-            paginateTableIntoA4('■ 최근 5년 세부 처치 · 수술 · 검사 내역', '#113f67', '#medDetail table');
-            paginateTableIntoA4('■ 방문 병·의원 요약', '#113f67', '#medOrgs table');
+            // 9열 기본 진료내역: 주상병명에 22.5% 폭을 확보하고 우측 3개 금액열을 각 9%로 안착!
+            paginateTableIntoA4('■ 최근 5년 전체 병·의원 기본 진료내역', '#113f67', '#medBasic table', ['10%', '16%', '11%', '8%', '22.5%', '5.5%', '9%', '9%', '9%']);
+            paginateTableIntoA4('■ 최근 5년 세부 처치 · 수술 · 검사 내역', '#113f67', '#medDetail table', ['10%', '18%', '10%', '41%', '7%', '7%', '7%']);
+            paginateTableIntoA4('■ 방문 병·의원 요약', '#113f67', '#medOrgs table', ['34%', '21%', '15%', '15%', '15%']);
         }
         if (incDrug) {
-            paginateTableIntoA4('■ 최근 5년 전체 처방·투약 내역 (상병코드 매칭)', '#113f67', '#drugTable');
+            paginateTableIntoA4('■ 최근 5년 전체 처방·투약 내역 (상병코드 매칭)', '#113f67', '#drugTable', ['10%', '23%', '24%', '12%', '8%', '13%', '10%']);
         }
 
         const total = pages.length;
@@ -2545,7 +2581,6 @@ function openPdfPreviewModal() {
     }
 }
 
-// 미리보기 창 뒤쪽 (0,0) 고정 캡처 슬롯을 이용해 스크롤 오프셋·백지 현상 100% 원천 차단!
 async function savePreviewedPdfFile() {
     const pages = Array.from(document.querySelectorAll('#pdfPreviewPagesContainer .a4-preview-page'));
     if (pages.length === 0) {
@@ -2560,7 +2595,6 @@ async function savePreviewedPdfFile() {
     const custName = window._currentPatientName || '고객';
     const todayStr = formatLocalDate(new Date());
 
-    // 미리보기 모달(z-index:100000) 바로 뒤(z-index:99998) 정위치(0,0)에 캡처 전용 슬롯 생성
     const captureSlot = document.createElement('div');
     captureSlot.style.cssText = 'position:fixed; top:0; left:0; width:794px; height:1123px; z-index:99998; background:#ffffff; overflow:hidden; pointer-events:none;';
     document.body.appendChild(captureSlot);

@@ -117,8 +117,8 @@ async function uploadVaultImageToStorage(fileOrDataUrl, tag = 'img') {
     (typeof fileOrDataUrl === 'string' && /^data:image\/(png|webp)/i.test(fileOrDataUrl)) ||
     (fileOrDataUrl && typeof fileOrDataUrl === 'object' && /^image\/(png|webp)/i.test(fileOrDataUrl.type || ''))
   );
-  const maxDim = (tag === 'logo') ? 800 : (isPng ? 1000 : 1400);
-  const opt = await optimizeStudioImage(fileOrDataUrl, { isPng, maxDim, quality: 0.86 });
+  const maxDim = (tag === 'logo') ? 900 : (isPng ? 1400 : 1800);
+  const opt = await optimizeStudioImage(fileOrDataUrl, { isPng, maxDim, quality: 0.92 });
 
   let uploadBody = opt && opt.blob ? opt.blob : null;
   let mime = opt && opt.mime ? opt.mime : (isPng ? 'image/png' : 'image/jpeg');
@@ -164,7 +164,7 @@ async function uploadVaultImageToStorage(fileOrDataUrl, tag = 'img') {
 
   // 네트워크 오프라인 등 예외 시: 초경량 압축본(max 720px JPEG/PNG) 반환하여 5MB 초과 방지
   if (opt && opt.dataUrl && opt.dataUrl.length < (typeof fileOrDataUrl === 'string' ? fileOrDataUrl.length : Infinity)) {
-    const light = await optimizeStudioImage(fileOrDataUrl, { isPng, maxDim: 720, quality: 0.76 });
+    const light = await optimizeStudioImage(fileOrDataUrl, { isPng, maxDim: 1000, quality: 0.85 });
     return (light && light.dataUrl) ? light.dataUrl : opt.dataUrl;
   }
   return (typeof fileOrDataUrl === 'string') ? fileOrDataUrl : '';

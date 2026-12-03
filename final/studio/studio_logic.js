@@ -3270,8 +3270,11 @@ const DEFAULT_COVER_TEMPLATE = {
   // 5. 사진 & 로고
   showPhoto: true,
   photoUrl: getCleanSuitSvgUrl(),
-  photoSize: 100, // 40 ~ 220
+  photoSize: 100, // 40 ~ 240 (틀/전체 크기)
   photoFlip: false,
+  photoOffsetX: 0, // -120 ~ 120 (틀 안 사진 가로 이동 px)
+  photoOffsetY: 0, // -120 ~ 120 (틀 안 사진 세로 이동 px)
+  photoZoom: 100,  // 50 ~ 260 (틀 안 사진 확대/축소 %)
 
   showLogo: true,
   logoUrl: '',
@@ -5194,11 +5197,76 @@ function renderToolDrawer() {
             </div>
             <div class="tool-group">
               <label class="tool-label">
-                <span>사진 크기</span>
+                <span>${(!s.photoShape || s.photoShape==='cutout') ? '사진 전체 크기' : '사진 틀 크기'}</span>
                 <span class="value-badge" id="lblPhotoSize">${s.photoSize}%</span>
               </label>
-              <input type="range" class="tool-range" min="40" max="220" value="${s.photoSize}" oninput="updateRange('photoSize', this.value, 'lblPhotoSize', '%')">
+              <input type="range" class="tool-range" min="40" max="240" value="${s.photoSize}" oninput="updateRange('photoSize', this.value, 'lblPhotoSize', '%')">
             </div>
+
+            <!-- 틀 안 사진 자유 이동 & 확대/축소 (디지털명함 스타일) -->
+            <div class="slot-card" style="padding:13px; margin:10px 0 12px; background:#f0f9ff; border:1.5px solid #bae6fd;">
+              <div class="form-section-title" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:#0369a1; font-size:12px;">
+                  <i class="fa-solid fa-arrows-up-down-left-right"></i>
+                  ${(!s.photoShape || s.photoShape==='cutout') ? '사진 미세 위치 이동' : '틀 안 사진 이동 & 크기 조절'}
+                </span>
+                <span class="value-badge" style="background:#0284c7; color:#ffffff; font-size:10px; font-weight:800;">자유 조절</span>
+              </div>
+
+              ${(s.photoShape && s.photoShape !== 'cutout') ? `
+                <button type="button" id="btnToggleCoverPhotoPan" onclick="toggleCoverPhotoPanMode()" style="width:100%; margin-bottom:10px; padding:9px 10px; border-radius:9px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:0.15s; ${isCoverPhotoPanMode ? 'background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:1.5px solid #0284c7; box-shadow:0 4px 12px rgba(2,132,199,0.28);' : 'background:#ffffff; color:#0369a1; border:1.5px solid #7dd3fc;'}">
+                  <i class="fa-solid fa-hand"></i>
+                  ${isCoverPhotoPanMode ? '틀 안 사진 이동 모드 ON (드래그·휠 사용 가능)' : '마우스로 틀 안 사진 직접 이동하기'}
+                </button>
+                <div style="background:#ffffff; border:1px solid #bae6fd; border-radius:7px; padding:6px 9px; font-size:10.5px; color:#0369a1; line-height:1.4; margin-bottom:10px;">
+                  <i class="fa-solid fa-circle-info"></i> 캔버스 사진을 <b>더블클릭</b>하거나 위 버튼을 켜면 <b>틀 안에서 드래그 이동 · 휠 확대/축소</b>가 바로 됩니다.
+                </div>
+              ` : `
+                <div style="background:#ffffff; border:1px solid #bae6fd; border-radius:7px; padding:6px 9px; font-size:10.5px; color:#0369a1; line-height:1.4; margin-bottom:10px;">
+                  <i class="fa-solid fa-hand-pointer"></i> 캔버스에서 사진을 마우스로 끌거나 아래 방향키로 원하는 위치에 배치하세요.
+                </div>
+              `}
+
+              <!-- 4방향 원클릭 이동 패드 -->
+              <div style="display:flex; flex-direction:column; align-items:center; margin-bottom:10px;">
+                <div style="display:grid; grid-template-columns:repeat(3, 38px); gap:4px; justify-content:center;">
+                  <div></div>
+                  <button type="button" onclick="panCoverPhoto(0, -10)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="위로 이동">▲</button>
+                  <div></div>
+                  <button type="button" onclick="panCoverPhoto(-10, 0)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="왼쪽 이동">◀</button>
+                  <button type="button" onclick="resetCoverPhotoInner()" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
+                  <button type="button" onclick="panCoverPhoto(10, 0)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="오른쪽 이동">▶</button>
+                  <div></div>
+                  <button type="button" onclick="panCoverPhoto(0, 10)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="아래로 이동">▼</button>
+                  <div></div>
+                </div>
+              </div>
+
+              ${(s.photoShape && s.photoShape !== 'cutout') ? `
+                <div style="margin-bottom:7px;">
+                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:2px;">
+                    <span>가로 이동 (좌 ↔ 우)</span>
+                    <span id="lblCoverPhotoOffX" style="color:#0284c7; font-weight:800;">${Math.round(s.photoOffsetX || 0)}px</span>
+                  </div>
+                  <input type="range" id="rangeCoverPhotoOffX" min="-140" max="140" value="${Math.round(s.photoOffsetX || 0)}" oninput="updateCoverPhotoOffset(this.value, coverState.photoOffsetY || 0)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:7px;">
+                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:2px;">
+                    <span>세로 이동 (상 ↔ 하)</span>
+                    <span id="lblCoverPhotoOffY" style="color:#0284c7; font-weight:800;">${Math.round(s.photoOffsetY || 0)}px</span>
+                  </div>
+                  <input type="range" id="rangeCoverPhotoOffY" min="-140" max="140" value="${Math.round(s.photoOffsetY || 0)}" oninput="updateCoverPhotoOffset(coverState.photoOffsetX || 0, this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+                </div>
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:2px;">
+                    <span>틀 안 사진 확대 / 축소</span>
+                    <span id="lblCoverPhotoZoom" style="color:#0284c7; font-weight:800;">${Math.round(s.photoZoom || 100)}%</span>
+                  </div>
+                  <input type="range" id="rangeCoverPhotoZoom" min="50" max="260" step="2" value="${Math.round(s.photoZoom || 100)}" oninput="updateCoverPhotoZoom(this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
+                </div>
+              ` : ''}
+            </div>
+
             <div class="tool-group" style="display:flex; justify-content:space-between; align-items:center;">
               <label class="tool-label" style="margin:0;">좌우 반전</label>
               <input type="checkbox" ${s.photoFlip ? 'checked' : ''} onchange="updateToggle('photoFlip', this.checked)">
@@ -5701,6 +5769,7 @@ function setCompleteCategory(catId) {
 function setPhotoShape(shape) {
   coverState.photoShape = shape;
   coverState.showPhoto = true;
+  if (shape === 'cutout') isCoverPhotoPanMode = false;
   if (coverState.positions && coverState.positions.photo) {
     coverState.positions.photo = { x: 0, y: 0 };
   }
@@ -6030,15 +6099,18 @@ function handlePhotoUpload(input) {
       const dataUrl = e.target.result;
       coverState.photoUrl = dataUrl;
       coverState.showPhoto = true;
+      coverState.photoOffsetX = 0;
+      coverState.photoOffsetY = 0;
+      coverState.photoZoom = 100;
       const isTransparentPng = /^image\/(png|webp)/i.test(file.type || '');
-      if (!isTransparentPng && coverState.photoShape !== 'circle') {
+      if (!isTransparentPng && coverState.photoShape !== 'circle' && coverState.photoShape !== 'square') {
         coverState.photoShape = 'original';
       }
       renderToolDrawer();
       renderCoverCanvas();
-      showToast('내 사진이 원본 비율 그대로 등록되었습니다.');
+      showToast('내 사진이 등록되었습니다. 틀 안에서 위치와 크기를 자유롭게 조절할 수 있어요!');
       if (typeof uploadVaultImageToStorage === 'function') {
-        const tag = /^image/(png|webp)/i.test(file.type || '') ? 'cutout' : 'photo';
+        const tag = isTransparentPng ? 'cutout' : 'photo';
         uploadVaultImageToStorage(file, tag).then((url) => {
           if (url && coverState.photoUrl === dataUrl) {
             coverState.photoUrl = url;
@@ -6054,6 +6126,10 @@ function resetToSuitCharacter() {
   coverState.photoUrl = getCleanSuitSvgUrl();
   coverState.photoSize = 100;
   coverState.photoFlip = false;
+  coverState.photoOffsetX = 0;
+  coverState.photoOffsetY = 0;
+  coverState.photoZoom = 100;
+  isCoverPhotoPanMode = false;
   renderToolDrawer();
   renderCoverCanvas();
   showToast('기본 정장 캐릭터로 복원되었습니다.');
@@ -6274,11 +6350,151 @@ function selectCanvasElement(elementId, event) {
   updateSelectionOverlay();
 }
 
+let isCoverPhotoPanMode = false;
+let isPanningCoverPhoto = false;
+let panStartClientX = 0;
+let panStartClientY = 0;
+let panInitialOffX = 0;
+let panInitialOffY = 0;
+
+function toggleCoverPhotoPanMode(forceVal) {
+  const shape = coverState.photoShape || 'cutout';
+  if (shape === 'cutout') {
+    isCoverPhotoPanMode = false;
+    showToast('누끼 모드에서는 캔버스에서 사진을 바로 드래그하여 자유롭게 이동할 수 있습니다.');
+    return;
+  }
+  isCoverPhotoPanMode = (typeof forceVal === 'boolean') ? forceVal : !isCoverPhotoPanMode;
+  const el = document.getElementById('canvasEl_photo');
+  if (el) {
+    el.style.cursor = isCoverPhotoPanMode ? 'grab' : 'move';
+    el.style.outline = isCoverPhotoPanMode ? '2.5px dashed #0284c7' : '';
+  }
+  if (selectedElementId === 'photo') {
+    updateSelectionOverlay();
+  }
+  if (currentTool === 'photo') renderToolDrawer();
+  if (isCoverPhotoPanMode) {
+    showToast('틀 안 사진 이동 모드 ON — 사진을 드래그하거나 마우스 휠로 확대/축소하세요.');
+  }
+}
+
+function fitCoverFrameImg(img) {
+  if (!img) return;
+  const box = img.parentElement;
+  if (!box) return;
+  const shape = coverState.photoShape || 'cutout';
+  if (shape === 'circle' || shape === 'square') {
+    const bw = box.clientWidth || parseFloat(box.style.width) || 150;
+    const bh = box.clientHeight || parseFloat(box.style.height) || 150;
+    const nw = img.naturalWidth || bw;
+    const nh = img.naturalHeight || bh;
+    if (nw > 0 && nh > 0 && bw > 0 && bh > 0) {
+      const imgRatio = nw / nh;
+      const boxRatio = bw / bh;
+      // 원본 비율 100% 유지하면서 틀을 빈틈없이 채움 (찌그러짐/깨짐 0%)
+      if (imgRatio > boxRatio) {
+        img.style.height = '100%';
+        img.style.width = 'auto';
+      } else {
+        img.style.width = '100%';
+        img.style.height = 'auto';
+      }
+    }
+  }
+  applyCoverPhotoTransformToDOM();
+}
+
+function applyCoverPhotoTransformToDOM() {
+  const img = document.getElementById('canvasImg_photo');
+  if (!img) return;
+  const shape = coverState.photoShape || 'cutout';
+  const flip = coverState.photoFlip ? 'scaleX(-1)' : '';
+  const offX = Math.round(Number(coverState.photoOffsetX) || 0);
+  const offY = Math.round(Number(coverState.photoOffsetY) || 0);
+  const zoom = Math.max(50, Math.min(260, Number(coverState.photoZoom) || 100)) / 100;
+
+  if (shape === 'circle' || shape === 'square') {
+    img.style.transform = `translate(calc(-50% + ${offX}px), calc(-50% + ${offY}px)) scale(${zoom}) ${flip}`.trim();
+  } else if (shape === 'original') {
+    img.style.transform = `translate(${offX}px, ${offY}px) scale(${zoom}) ${flip}`.trim();
+  } else {
+    img.style.transform = flip;
+  }
+}
+
+function updateCoverPhotoOffset(x, y) {
+  coverState.photoOffsetX = Math.max(-140, Math.min(140, Math.round(Number(x) || 0)));
+  coverState.photoOffsetY = Math.max(-140, Math.min(140, Math.round(Number(y) || 0)));
+  const lx = document.getElementById('lblCoverPhotoOffX');
+  const ly = document.getElementById('lblCoverPhotoOffY');
+  const rx = document.getElementById('rangeCoverPhotoOffX');
+  const ry = document.getElementById('rangeCoverPhotoOffY');
+  if (lx) lx.innerText = coverState.photoOffsetX + 'px';
+  if (ly) ly.innerText = coverState.photoOffsetY + 'px';
+  if (rx) rx.value = coverState.photoOffsetX;
+  if (ry) ry.value = coverState.photoOffsetY;
+  applyCoverPhotoTransformToDOM();
+}
+
+function updateCoverPhotoZoom(zoom) {
+  coverState.photoZoom = Math.max(50, Math.min(260, Math.round(Number(zoom) || 100)));
+  const lz = document.getElementById('lblCoverPhotoZoom');
+  const rz = document.getElementById('rangeCoverPhotoZoom');
+  if (lz) lz.innerText = coverState.photoZoom + '%';
+  if (rz) rz.value = coverState.photoZoom;
+  applyCoverPhotoTransformToDOM();
+}
+
+function panCoverPhoto(dx, dy) {
+  const shape = coverState.photoShape || 'cutout';
+  if (shape === 'cutout') {
+    const pos = getElementPos('photo');
+    pos.x = Math.round((pos.x || 0) + dx);
+    pos.y = Math.round((pos.y || 0) + dy);
+    const el = document.getElementById('canvasEl_photo');
+    if (el) el.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+    if (selectedElementId === 'photo') updateSelectionOverlay();
+  } else {
+    updateCoverPhotoOffset((coverState.photoOffsetX || 0) + dx, (coverState.photoOffsetY || 0) + dy);
+  }
+}
+
+function resetCoverPhotoInner() {
+  const shape = coverState.photoShape || 'cutout';
+  if (shape === 'cutout') {
+    resetCanvasElementPosition('photo');
+    return;
+  }
+  coverState.photoOffsetX = 0;
+  coverState.photoOffsetY = 0;
+  coverState.photoZoom = 100;
+  updateCoverPhotoOffset(0, 0);
+  updateCoverPhotoZoom(100);
+}
+
+function onCoverPhotoWheel(e) {
+  const shape = coverState.photoShape || 'cutout';
+  if (shape === 'cutout') return;
+  if (!isCoverPhotoPanMode && !e.altKey && !e.ctrlKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const delta = e.deltaY < 0 ? 8 : -8;
+  updateCoverPhotoZoom((coverState.photoZoom || 100) + delta);
+}
+
 function deselectCanvasElement() {
   selectedElementId = null;
+  if (isCoverPhotoPanMode) {
+    isCoverPhotoPanMode = false;
+    if (currentTool === 'photo') renderToolDrawer();
+  }
   const overlay = document.getElementById('canvasSelectionOverlay');
   if (overlay) overlay.classList.remove('active');
-  document.querySelectorAll('.canvas-movable').forEach(el => el.classList.remove('canvas-active'));
+  document.querySelectorAll('.canvas-movable').forEach(el => {
+    el.classList.remove('canvas-active');
+    el.style.outline = '';
+  });
 }
 
 function updateSelectionOverlay() {
@@ -6297,9 +6513,9 @@ function updateSelectionOverlay() {
     return;
   }
 
-  // Exact target bounds: for photo and logo, use the image element; for headline, use h1
+  // Exact target bounds: framed photos measure the outer frame; cutout/logo measure img; headline measures h1
   let measureEl = targetEl;
-  if (selectedElementId === 'photo' || selectedElementId === 'logo') {
+  if (selectedElementId === 'logo' || (selectedElementId === 'photo' && (!coverState.photoShape || coverState.photoShape === 'cutout'))) {
     const img = targetEl.querySelector('img');
     if (img) measureEl = img;
   } else if (selectedElementId === 'headline') {
@@ -6421,6 +6637,11 @@ function renderFloatingToolbar(elementId, topPos) {
       </button>
     ` : ''}
     ${elementId === 'photo' ? `
+      ${(coverState.photoShape && coverState.photoShape !== 'cutout') ? `
+        <button type="button" class="quick-tb-btn" onclick="toggleCoverPhotoPanMode()" style="${isCoverPhotoPanMode ? 'background:#0284c7; color:#ffffff; border-color:#0284c7;' : ''}" title="틀 안에서 사진 위치 드래그 및 휠 확대/축소">
+          <i class="fa-solid fa-hand"></i> ${isCoverPhotoPanMode ? '틀 안 이동중' : '틀 안 이동'}
+        </button>
+      ` : ''}
       <button type="button" class="quick-tb-btn" onclick="togglePhotoFlip()" title="좌우 반전">
         <i class="fa-solid fa-arrows-left-right"></i> 반전
       </button>
@@ -6536,7 +6757,25 @@ function onCanvasMovableMouseDown(e, elementId) {
   e.preventDefault();
   e.stopPropagation();
 
+  if (elementId !== 'photo' && isCoverPhotoPanMode) {
+    isCoverPhotoPanMode = false;
+  }
   selectCanvasElement(elementId);
+
+  // 틀 안 사진 이동 모드(또는 Shift+드래그): 바깥 틀은 고정하고 안쪽 사진만 자유롭게 이동!
+  const shape = coverState.photoShape || 'cutout';
+  if (elementId === 'photo' && shape !== 'cutout' && (isCoverPhotoPanMode || e.shiftKey)) {
+    isPanningCoverPhoto = true;
+    panStartClientX = e.clientX;
+    panStartClientY = e.clientY;
+    panInitialOffX = Number(coverState.photoOffsetX) || 0;
+    panInitialOffY = Number(coverState.photoOffsetY) || 0;
+    const targetEl = document.getElementById('canvasEl_photo');
+    if (targetEl) targetEl.style.cursor = 'grabbing';
+    window.addEventListener('mousemove', onCanvasDragMouseMove);
+    window.addEventListener('mouseup', onCanvasDragMouseUp);
+    return;
+  }
 
   isDragging = true;
   dragStartX = e.clientX;
@@ -6554,6 +6793,12 @@ function onCanvasMovableMouseDown(e, elementId) {
 }
 
 function onCanvasDragMouseMove(e) {
+  if (isPanningCoverPhoto) {
+    const dx = (e.clientX - panStartClientX) / currentZoom;
+    const dy = (e.clientY - panStartClientY) / currentZoom;
+    updateCoverPhotoOffset(panInitialOffX + dx, panInitialOffY + dy);
+    return;
+  }
   if (isDragging && selectedElementId) {
     const dx = (e.clientX - dragStartX) / currentZoom;
     const dy = (e.clientY - dragStartY) / currentZoom;
@@ -6595,6 +6840,11 @@ function onCanvasDragMouseMove(e) {
 }
 
 function onCanvasDragMouseUp(e) {
+  if (isPanningCoverPhoto) {
+    isPanningCoverPhoto = false;
+    const targetEl = document.getElementById('canvasEl_photo');
+    if (targetEl) targetEl.style.cursor = isCoverPhotoPanMode ? 'grab' : 'move';
+  }
   if (isDragging && selectedElementId) {
     const targetEl = document.getElementById('canvasEl_' + selectedElementId);
     if (targetEl) targetEl.classList.remove('canvas-dragging');
@@ -6733,40 +6983,45 @@ function renderCoverCanvas() {
     </div>
   ` : '';
 
-  // 2. Photo HTML (누끼 자유형 / 원형 프로필 틀 / 사각 액자 틀 — 모두 클릭 시 좌측 '사진' 툴과 연동!)
+  // 2. Photo HTML (원본 비율 100% 유지 + 틀 안 자유 이동/확대축소 지원 · html2canvas 왜곡 0%)
   let photoHtml = '';
   if (s.showPhoto && s.photoUrl) {
     const sc = (s.photoSize || 100) / 100;
     const flip = s.photoFlip ? 'scaleX(-1)' : '';
     const shape = s.photoShape || 'cutout';
+    const offX = Math.round(Number(s.photoOffsetX) || 0);
+    const offY = Math.round(Number(s.photoOffsetY) || 0);
+    const pZoom = Math.max(50, Math.min(260, Number(s.photoZoom) || 100)) / 100;
+    const panCursor = isCoverPhotoPanMode ? 'cursor:grab; outline:2.5px dashed #0284c7;' : '';
+
     if (shape === 'circle') {
-      const dia = Math.max(84, Math.min(260, Math.round(142 * sc)));
+      const dia = Math.max(84, Math.min(340, Math.round(152 * sc)));
       photoHtml = `
-        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="클릭하여 프로필 사진 교체 · 크기/위치 조절 (좌측 사진 툴 연동)" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:36px; bottom:74px; z-index:24; width:${dia}px; height:${dia}px; border-radius:50%; overflow:hidden; border:4px solid #ffffff; box-shadow:0 10px 26px rgba(15,23,42,0.24), 0 0 0 2px ${accent}55; background:linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%); pointer-events:auto; box-sizing:border-box;">
-          <img id="canvasImg_photo" src="${s.photoUrl}" style="width:100%; height:100%; object-fit:cover; object-position:center 8%; transform:${flip}; display:block; pointer-events:none;" />
+        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" ondblclick="toggleCoverPhotoPanMode()" onwheel="onCoverPhotoWheel(event)" title="드래그: 틀 위치 이동 · 더블클릭: 틀 안 사진 자유 이동/확대" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:36px; bottom:74px; z-index:24; width:${dia}px; height:${dia}px; border-radius:50%; overflow:hidden; border:4px solid #ffffff; box-shadow:0 10px 26px rgba(15,23,42,0.24), 0 0 0 2px ${accent}55; background:linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%); pointer-events:auto; box-sizing:border-box; ${panCursor}">
+          <img id="canvasImg_photo" src="${s.photoUrl}" onload="fitCoverFrameImg(this)" style="position:absolute; left:50%; top:50%; width:100%; height:auto; max-width:none; max-height:none; transform:translate(calc(-50% + ${offX}px), calc(-50% + ${offY}px)) scale(${pZoom}) ${flip}; transform-origin:center center; image-rendering:auto; display:block; pointer-events:none;" />
+        </div>
+      `;
+    } else if (shape === 'square') {
+      const boxW = Math.max(96, Math.min(360, Math.round(176 * sc)));
+      const boxH = Math.max(116, Math.min(440, Math.round(220 * sc)));
+      photoHtml = `
+        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" ondblclick="toggleCoverPhotoPanMode()" onwheel="onCoverPhotoWheel(event)" title="드래그: 액자 위치 이동 · 더블클릭: 액자 안 사진 자유 이동/확대" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:36px; bottom:76px; z-index:24; width:${boxW}px; height:${boxH}px; border-radius:10px; overflow:hidden; border:3.5px solid ${accent}; background:linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%); box-shadow:0 12px 28px rgba(0,0,0,0.30); pointer-events:auto; box-sizing:border-box; ${panCursor}">
+          <img id="canvasImg_photo" src="${s.photoUrl}" onload="fitCoverFrameImg(this)" style="position:absolute; left:50%; top:50%; width:100%; height:auto; max-width:none; max-height:none; transform:translate(calc(-50% + ${offX}px), calc(-50% + ${offY}px)) scale(${pZoom}) ${flip}; transform-origin:center center; image-rendering:auto; display:block; pointer-events:none;" />
         </div>
       `;
     } else if (shape === 'original') {
       const maxH = Math.max(120, Math.min(760, Math.round(320 * sc)));
       const maxW = Math.max(120, Math.min(540, Math.round(320 * sc)));
       photoHtml = `
-        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="원본 가로·세로 비율 유지 · 클릭하여 크기/위치 조절" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:28px; bottom:64px; z-index:24; display:inline-block; line-height:0; border-radius:10px; overflow:hidden; box-shadow:0 12px 28px rgba(0,0,0,0.28); pointer-events:auto;">
-          <img id="canvasImg_photo" src="${s.photoUrl}" style="display:block; width:auto; height:auto; max-width:${maxW}px; max-height:${maxH}px; transform:${flip}; pointer-events:none;" />
-        </div>
-      `;
-    } else if (shape === 'square') {
-      const maxW = Math.max(100, Math.min(340, Math.round(180 * sc)));
-      const maxH = Math.max(110, Math.min(420, Math.round(220 * sc)));
-      photoHtml = `
-        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="원본 비율 사각 액자 · 클릭하여 크기/위치 조절" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:36px; bottom:76px; z-index:24; display:inline-block; line-height:0; border-radius:8px; overflow:hidden; border:3.5px solid ${accent}; box-shadow:0 12px 28px rgba(0,0,0,0.34); pointer-events:auto; box-sizing:border-box;">
-          <img id="canvasImg_photo" src="${s.photoUrl}" style="display:block; width:auto; height:auto; max-width:${maxW}px; max-height:${maxH}px; transform:${flip}; pointer-events:none;" />
+        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" ondblclick="toggleCoverPhotoPanMode()" onwheel="onCoverPhotoWheel(event)" title="원본 비율 유지 · 더블클릭: 사진 내부 확대/이동" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:28px; bottom:64px; z-index:24; display:inline-block; line-height:0; border-radius:10px; overflow:hidden; box-shadow:0 12px 28px rgba(0,0,0,0.28); pointer-events:auto; ${panCursor}">
+          <img id="canvasImg_photo" src="${s.photoUrl}" style="display:block; width:auto; height:auto; max-width:${maxW}px; max-height:${maxH}px; transform:translate(${offX}px, ${offY}px) scale(${pZoom}) ${flip}; transform-origin:center center; image-rendering:auto; pointer-events:none;" />
         </div>
       `;
     } else {
       const photoH = Math.max(140, Math.min(780, Math.round(440 * sc)));
       photoHtml = `
-        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="클릭하여 내 사진 위치/크기 조절 (좌측 사진 툴 연동)" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:20px; bottom:44px; z-index:18; display:inline-flex; align-items:flex-end; justify-content:center; pointer-events:auto; line-height:0;">
-          <img id="canvasImg_photo" src="${s.photoUrl}" style="height:auto; max-height:${photoH}px; width:auto; max-width:560px; transform:${flip}; transform-origin:bottom center; filter:drop-shadow(0 20px 25px rgba(0,0,0,0.3)); -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); display:block; pointer-events:none;" />
+        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="드래그하여 내 사진 위치/크기 자유 조절" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:20px; bottom:44px; z-index:18; display:inline-flex; align-items:flex-end; justify-content:center; pointer-events:auto; line-height:0;">
+          <img id="canvasImg_photo" src="${s.photoUrl}" style="height:auto; max-height:${photoH}px; width:auto; max-width:560px; transform:${flip}; transform-origin:bottom center; image-rendering:auto; filter:drop-shadow(0 20px 25px rgba(0,0,0,0.3)); -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); display:block; pointer-events:none;" />
         </div>
       `;
     }
@@ -7534,6 +7789,10 @@ function renderCoverCanvas() {
     `;
   }
 
+  const _photoImgEl = document.getElementById('canvasImg_photo');
+  if (_photoImgEl && _photoImgEl.complete && _photoImgEl.naturalWidth > 0) {
+    fitCoverFrameImg(_photoImgEl);
+  }
   if (selectedElementId) {
     setTimeout(updateSelectionOverlay, 30);
   }

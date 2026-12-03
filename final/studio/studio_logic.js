@@ -4352,6 +4352,7 @@ function applyCutoutToStudio(dataUrl) {
   }
   renderToolDrawer();
   closeCutoutStudioModal();
+  closeLauncher();
   showToast('🎉 누끼 사진이 현재 캔버스에 즉시 반영되었습니다!');
   if (typeof uploadVaultImageToStorage === 'function' && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
     uploadVaultImageToStorage(dataUrl, 'cutout').then((url) => {
@@ -9220,6 +9221,38 @@ function hideAllLauncherSteps() {
   });
 }
 
+function updateLauncherVaultCounts() {
+  try {
+    const covers = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
+    const cards = (typeof getCardVault === 'function') ? getCardVault() : [];
+    const totalCovers = Array.isArray(covers) ? covers.length : 0;
+    const propCovers = Array.isArray(covers) ? covers.filter(c => c && (c.coverPurpose === 'proposal' || /제안서|가입제안/.test((c.title || '') + (c.subtitle || '')))).length : 0;
+    const analCovers = Math.max(0, totalCovers - propCovers);
+    const totalCards = Array.isArray(cards) ? cards.length : 0;
+
+    const setPill = (id, count) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (count > 0) {
+        el.innerHTML = '<i class="fa-solid fa-box-archive" style="font-size:10px;"></i> 보관 ' + count + '개';
+        el.classList.add('has-items');
+      } else {
+        el.innerHTML = '';
+        el.classList.remove('has-items');
+      }
+    };
+    setPill('launcherCountCover', analCovers || totalCovers);
+    setPill('launcherCountProposal', propCovers || totalCovers);
+    setPill('launcherCountCard', totalCards);
+
+    const s2Badge = document.getElementById('launcherStep2VaultCount');
+    if (s2Badge) {
+      const curCount = (launcherMode === 'card') ? totalCards : totalCovers;
+      s2Badge.innerText = curCount > 0 ? ('내 보관함 · ' + curCount + '개') : '내 보관함';
+    }
+  } catch (e) {}
+}
+
 function openLauncherStep2(mode) {
   hideAllLauncherSteps();
   const s2 = document.getElementById('launcherStep2');
@@ -9228,11 +9261,12 @@ function openLauncherStep2(mode) {
   const badge = document.getElementById('launcherSelectedModeBadge');
   if (badge) {
     if (mode === 'cover') {
-      badge.innerHTML = (coverDocType === 'proposal') ? '<i class="fa-solid fa-file-signature"></i> 가입제안서 VIP 표지 디자인' : '<i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 디자인';
+      badge.innerHTML = (coverDocType === 'proposal') ? '<i class="fa-solid fa-file-signature"></i> 가입제안서 표지 디자인' : '<i class="fa-solid fa-file-shield"></i> 보장분석 표지 디자인';
     } else {
-      badge.innerHTML = '<i class="fa-solid fa-id-badge"></i> 디지털명함 랜딩페이지 디자인';
+      badge.innerHTML = '<i class="fa-solid fa-id-badge"></i> 디지털 명함 디자인';
     }
   }
+  updateLauncherVaultCounts();
 }
 
 function openLauncherCoverChoice() {
@@ -9258,6 +9292,7 @@ function backToLauncherStep1() {
   hideAllLauncherSteps();
   const s1 = document.getElementById('launcherStep1');
   if (s1) s1.style.display = 'flex';
+  updateLauncherVaultCounts();
 }
 
 function backToLauncherStep2() {
@@ -9510,6 +9545,7 @@ async function autoHydrateFromUserCloudVault() {
     if (typeof syncCoverVaultFromCloud === 'function') {
       try { await syncCoverVaultFromCloud(); } catch(e) {}
     }
+    if (typeof updateLauncherVaultCounts === 'function') updateLauncherVaultCounts();
 
     let hydratedCard = false;
     let hydratedCover = false;

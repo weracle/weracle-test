@@ -1189,8 +1189,70 @@
     .launcher-cards-grid.cols-3 .launcher-card {
       padding: 26px 22px;
     }
+    .launcher-cards-grid.cols-2x2 {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      max-width: 920px;
+    }
+    .launcher-cards-grid.cols-2x2 .launcher-card {
+      padding: 24px 24px 22px;
+    }
+    .launcher-cards-grid.cols-2x2 .launcher-card-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .launcher-cards-grid.cols-2x2 .launcher-card-title {
+      font-size: 19px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 7px;
+      width: 100%;
+    }
+    .launcher-cards-grid.cols-2x2 .launcher-card-desc {
+      font-size: 13px;
+      margin-bottom: 18px;
+      line-height: 1.55;
+    }
+    .launcher-cards-grid.cols-2x2 .launcher-card-btn {
+      padding: 11px 14px;
+      font-size: 13.5px;
+    }
+    .launcher-card.card-cutout:hover {
+      border-color: #10b981;
+      box-shadow: 0 20px 45px rgba(16, 185, 129, 0.16);
+    }
+    .launcher-card.card-cutout:hover::before {
+      background: linear-gradient(90deg, #10b981, #06b6d4);
+    }
+    .launcher-card.card-proposal:hover {
+      border-color: #0d9488;
+      box-shadow: 0 20px 45px rgba(13, 148, 136, 0.16);
+    }
+    .launcher-card.card-proposal:hover::before {
+      background: linear-gradient(90deg, #0d9488, #0284c7);
+    }
+    .launcher-count-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 800;
+      border: 1px solid #e2e8f0;
+      margin-left: auto;
+      white-space: nowrap;
+      display: none;
+    }
+    .launcher-count-pill.has-items {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
     @media (max-width: 768px) {
-      .launcher-cards-grid {
+      .launcher-cards-grid,
+      .launcher-cards-grid.cols-2x2 {
         grid-template-columns: 1fr;
       }
     }
@@ -2196,39 +2258,40 @@
         <i class="fa-solid fa-xmark"></i>
       </button>
 
-      <!-- STEP 1: 작업 선택 (보장분석 vs 디지털명함) -->
+      <!-- STEP 1: 작업 선택 (B안 · 결과물 중심 4카드 2x2) -->
       <div id="launcherStep1" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
         <div class="launcher-badge">
           <i class="fa-solid fa-wand-magic-sparkles"></i> 쉽고 직관적인 맞춤 디자인 도구
         </div>
 
-        <!-- 타이틀 바: 제목은 정가운데, 누끼편집실 버튼은 왼쪽에 띄워서 시원하고 크게 배치 -->
-        <div style="position: relative; width: 100%; display: flex; align-items: center; justify-content: center; margin: 12px 0 16px 0; min-height: 64px;">
-          <!-- 왼쪽에 띄워서 크게 배치된 누끼 편집실 버튼 -->
-          <div style="position: absolute; left: 0; top: 50%; transform: translateY(-50%);">
-            <button type="button" class="btn-cutout-hero" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)">
-              <span class="cutout-hero-icon"><i class="fa-solid fa-scissors"></i></span>
-              <div class="cutout-hero-text-wrap">
-                <div class="cutout-hero-title">
-                  <span>누끼 편집실</span>
-                  </div>
-                <div class="cutout-hero-desc">인물 배경 초정밀 자동 제거</div>
-              </div>
+        <h1 class="launcher-title" style="margin: 8px 0 8px 0; text-align: center;">디자인편집 스튜디오</h1>
+        <p class="launcher-desc" style="margin-bottom: 24px;">
+          원하시는 작업 유형을 선택하세요. 누끼 제작부터 표지·디지털 명함까지 한 번에 완성할 수 있습니다.
+        </p>
+
+        <div class="launcher-cards-grid cols-2x2">
+          <!-- 1. AI 누끼 제작소 -->
+          <div class="launcher-card card-cutout" onclick="openCutoutStudioModal()">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #10b981, #06b6d4);">
+              <i class="fa-solid fa-scissors" style="font-size: 24px;"></i>
+            </div>
+            <div class="launcher-card-title">
+              <span>누끼 제작소</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(16,185,129,0.16); color: #059669; font-weight: 800; white-space: nowrap;">AI 배경 제거</span>
+            </div>
+            <p class="launcher-card-desc">
+              배경 없이 깔끔한 인물·로고 이미지를 만들어드립니다. 1클릭 자동 배경 제거 후 표지와 명함에 바로 적용하세요.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-emerald" style="background: linear-gradient(135deg, #059669, #0891b2);">
+              <span>누끼 제작소 열기</span>
+              <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
 
-          <!-- 정가운데 제목 -->
-          <h1 class="launcher-title" style="margin: 0; text-align: center;">디자인편집 스튜디오</h1>
-        </div>
-        <p class="launcher-desc">
-          원하시는 작업 유형을 선택하세요. 복잡한 설정 없이 배경과 문구, 사진만 가볍게 변경할 수 있습니다.
-        </p>
-
-        <div class="launcher-cards-grid cols-3">
-          <!-- 1. 보장분석 -->
+          <!-- 2. 보장분석 표지 -->
           <div class="launcher-card card-cover" onclick="selectLauncherMode('cover')">
             <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0284c7, #2563eb);">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
                 <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -2237,44 +2300,46 @@
               </svg>
             </div>
             <div class="launcher-card-title">
-              <span>보장분석 VIP 표지</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700; white-space: nowrap;">A4 표지</span>
+              <span>보장분석 표지</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.18); color: #0284c7; font-weight: 800; white-space: nowrap;">A4 표지</span>
+              <span id="launcherCountCover" class="launcher-count-pill"></span>
             </div>
             <p class="launcher-card-desc">
-              고객 성함, 대제목, 다짐 슬로건, 설계사 정보와 로고를 원하는 디자인 테마와 함께 직관적으로 편집합니다.
+              고객 성함, 대제목, 다짐 슬로건, 설계사 정보와 로고를 원하는 테마와 함께 직관적으로 편집합니다.
             </p>
             <button type="button" class="launcher-card-btn btn-launcher-primary">
-              <span>보장분석 표지 디자인 시작</span>
+              <span>보장분석 표지 시작</span>
               <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
 
-          <!-- 2. 가입제안서 -->
-          <div class="launcher-card card-cover" onclick="selectLauncherMode('proposal')">
+          <!-- 3. 가입제안서 표지 -->
+          <div class="launcher-card card-proposal" onclick="selectLauncherMode('proposal')">
             <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
                 <path d="M9 15l2 2 4-4"></path>
               </svg>
             </div>
             <div class="launcher-card-title">
-              <span>가입제안서 VIP 표지</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(13,148,136,0.16); color: #0f766e; font-weight: 700; white-space: nowrap;">A4 표지</span>
+              <span>가입제안서 표지</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(13,148,136,0.16); color: #0f766e; font-weight: 800; white-space: nowrap;">A4 표지</span>
+              <span id="launcherCountProposal" class="launcher-count-pill"></span>
             </div>
             <p class="launcher-card-desc">
               가입제안서 요약·비교 브리핑에 바로 결합되는 맞춤 A4 표지를 동일한 테마와 템플릿으로 간편하게 제작합니다.
             </p>
             <button type="button" class="launcher-card-btn btn-launcher-primary" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
-              <span>가입제안서 표지 디자인 시작</span>
+              <span>가입제안서 표지 시작</span>
               <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
 
-          <!-- 3. 디지털명함 -->
+          <!-- 4. 디지털 명함 -->
           <div class="launcher-card card-card" onclick="selectLauncherMode('card')">
             <div class="launcher-card-icon" style="background: linear-gradient(135deg, #6366f1, #a855f7);">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="2" y="3" width="20" height="18" rx="3"></rect>
                 <circle cx="8" cy="10" r="3"></circle>
                 <path d="M14 9h4"></path>
@@ -2283,14 +2348,15 @@
               </svg>
             </div>
             <div class="launcher-card-title">
-              <span>디지털명함</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(168,85,247,0.2); color: #c084fc; font-weight: 700; white-space: nowrap;">모바일 명함</span>
+              <span>디지털 명함</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(168,85,247,0.16); color: #7c3aed; font-weight: 800; white-space: nowrap;">모바일 명함</span>
+              <span id="launcherCountCard" class="launcher-count-pill"></span>
             </div>
             <p class="launcher-card-desc">
               스마트폰에서 바로 열리는 모바일 디지털 명함. 프로필 사진, 연락처, 주요 태그와 컬러 테마를 맞춤 제작합니다.
             </p>
             <button type="button" class="launcher-card-btn btn-launcher-purple">
-              <span>디지털명함 디자인 시작</span>
+              <span>디지털 명함 시작</span>
               <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
@@ -2340,7 +2406,7 @@
             </div>
             <div class="launcher-card-title">
               <span>기존 디자인 수정하기</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700;">내 보관함</span>
+              <span id="launcherStep2VaultCount" style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.18); color: #0284c7; font-weight: 800;">내 보관함</span>
             </div>
             <p class="launcher-card-desc">
               내 보관함에 저장된 이전 디자인 목록을 열고, 원하는 디자인을 선택하여 그대로 이어서 수정합니다.
@@ -2595,6 +2661,6 @@
   <script src="../login/config.js"></script>
   <script src="../login/auth.js"></script>
   <script src="../shared.js?v=20261203_v7"></script>
-  <script src="studio_logic.js?v=20261203_v8"></script>
+  <script src="studio_logic.js?v=20261203_v9"></script>
 </body>
 </html>

@@ -836,8 +836,67 @@
       transition: 0.15s;
     }
     .vd-main input[type="file"]::file-selector-button:hover { filter: brightness(1.08); }
-    .mode-card { border-radius: 13px; border: 1.5px solid #e2e8f0; background: #f8fafc; }
-    .mode-card.active { border-color: var(--t-accent); background: var(--t-mode-act-bg); box-shadow: 0 4px 12px var(--t-mode-act-glow); }
+    /* 서브 모드 선택 스위치 (위라클랩 보장분석지 / 기존+신규 전·후 비교 / 복합·비교) — 누르는 맛 강화 */
+    #analysisModeSelector { order: -1; }
+    .mode-selector {
+      background: #edf2f7; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 6px; gap: 8px;
+      box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
+    }
+    .mode-card {
+      position: relative; border-radius: 12px; padding: 14px 16px;
+      border: 1.5px solid transparent; background: rgba(255, 255, 255, 0.58);
+      gap: 6px; cursor: pointer; user-select: none;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .mode-card:hover:not(.active):not(.disabled) {
+      background: #ffffff; border-color: #bae6fd;
+      transform: translateY(-1.5px);
+      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.10);
+    }
+    .mode-card:active:not(.disabled) {
+      transform: translateY(1px) scale(0.986);
+    }
+    .mode-card.active {
+      background: #ffffff; border: 2px solid #0284c7;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.16), 0 2px 6px rgba(2, 132, 199, 0.08);
+    }
+    .mode-card-title {
+      font-size: 14px; font-weight: 900; color: #334155;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .mode-card.active .mode-card-title { color: #0f172a; }
+    .mode-card-title > span:first-child {
+      display: inline-flex; align-items: center; gap: 9px;
+    }
+    .mode-card-title > span:first-child::before {
+      content: ''; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid #cbd5e1; background: #ffffff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: #ffffff;
+      transition: all 0.18s ease;
+    }
+    .mode-card:hover:not(.active):not(.disabled) .mode-card-title > span:first-child::before {
+      border-color: #38bdf8;
+    }
+    .mode-card.active .mode-card-title > span:first-child::before {
+      content: '✓'; border-color: #0284c7;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      box-shadow: 0 3px 8px rgba(2, 132, 199, 0.34);
+    }
+    .mode-card .limit-chip {
+      font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      background: rgba(100, 116, 139, 0.13); color: #64748b; transition: all 0.18s ease;
+    }
+    .mode-card.active .limit-chip {
+      background: linear-gradient(135deg, #0284c7, #2563eb); color: #ffffff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+    }
+    .mode-card-desc {
+      font-size: 11.5px; color: #64748b; line-height: 1.4; padding-left: 29px;
+    }
+    .mode-card.active .mode-card-desc { color: #475569; }
 
     .vd-main .btn-row { justify-content: flex-end; gap: 10px; margin-top: 6px; }
     .vd-main .btn-primary {

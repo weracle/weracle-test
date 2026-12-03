@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>위라클 · 숨은보험금 찾기 간편인증</title>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        :root {
+            --navy: #113f67;
+            --navy-dark: #0b2944;
+            --mint: #00e6f6;
+            --mint-soft: #e0fbff;
+            --bg-page: #f5f7fa;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-sub: #334155;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --emerald: #059669;
+            --amber: #d97706;
+            --rose: #dc2626;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.55;
+            min-height: 100vh;
+            padding: 16px 14px 48px;
+        }
+
+        .auth-wrap {
+            max-width: 520px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .top-brand-card {
+            background: linear-gradient(135deg, var(--navy) 0%, var(--navy-dark) 100%);
+            color: #ffffff;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 8px 24px rgba(17, 63, 103, 0.18);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .top-brand-card::after {
+            content: '';
+            position: absolute;
+            right: -30px;
+            top: -30px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(0, 230, 246, 0.12);
+            pointer-events: none;
+        }
+
+        .brand-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--mint);
+            background: rgba(255, 255, 255, 0.1);
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+
+        .brand-title {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 6px;
+        }
+
+        .brand-desc {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.86);
+        }
+
+        .planner-bar {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+
+        .sec-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--navy);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .sec-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-sub);
+            margin-bottom: 5px;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            height: 44px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 0 12px;
+            font-size: 14px;
+            color: var(--text-main);
+            background: #ffffff;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--navy);
+            box-shadow: 0 0 0 3px rgba(17, 63, 103, 0.1);
+        }
+
+        .jumin-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .jumin-dash {
+            font-weight: 800;
+            color: var(--text-muted);
+        }
+
+        .auth-method-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .method-btn {
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 10px 6px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-sub);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s;
+        }
+
+        .method-btn.active {
+            border-color: var(--navy);
+            background: #f0f9ff;
+            color: var(--navy);
+            box-shadow: 0 0 0 2px rgba(17, 63, 103, 0.12);
+        }
+
+        .kcis-box {
+            margin-top: 10px;
+            background: #f8fafc;
+            border: 1px dashed #94a3b8;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .kcis-helper-btns {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .helper-chip-btn {
+            flex: 1;
+            min-width: 130px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--navy);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .helper-chip-btn:hover {
+            background: #eff6ff;
+            border-color: var(--navy);
+        }
+
+        .consent-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 8px;
+            font-size: 12.5px;
+            color: var(--text-sub);
+            cursor: pointer;
+        }
+
+        .consent-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .consent-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin-top: 1px;
+            accent-color: var(--navy);
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .req-badge {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 5px;
+            margin-right: 4px;
+        }
+
+        .req-badge.must {
+            background: #fee2e2;
+            color: var(--rose);
+        }
+
+        .req-badge.opt {
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .security-note {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .btn-submit {
+            width: 100%;
+            height: 50px;
+            border: none;
+            border-radius: 12px;
+            background: var(--navy);
+            color: #ffffff;
+            font-size: 15.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 16px rgba(17, 63, 103, 0.22);
+            transition: transform 0.12s, background 0.15s;
+        }
+
+        .btn-submit:hover:not(:disabled) {
+            background: var(--navy-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-box {
+            text-align: center;
+            padding: 24px 16px;
+        }
+
+        .status-icon {
+            font-size: 40px;
+            margin-bottom: 12px;
+        }
+
+        .status-title {
+            font-size: 18px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: var(--navy);
+        }
+
+        .status-desc {
+            font-size: 13.5px;
+            color: var(--text-sub);
+            margin-bottom: 16px;
+        }
+
+        /* 신정원 가입/찾기 안내 팝업 */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 999;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 460px;
+            background: #ffffff;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            max-height: 88vh;
+            overflow-y: auto;
+        }
+
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--navy);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 22px;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .step-guide-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 12px 0 16px;
+            font-size: 13px;
+            color: var(--text-sub);
+        }
+
+        .step-guide-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+
+        .step-guide-item strong {
+            color: var(--navy);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .ext-link-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 10px;
+            background: #eff6ff;
+            border: 1px solid #93c5fd;
+            color: #1d4ed8;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            margin-bottom: 10px;
+        }
+
+        .btn-return-auth {
+            width: 100%;
+            height: 44px;
+            border: none;
+            border-radius: 10px;
+            background: var(--emerald);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+        }
+
+        .toast-msg {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            z-index: 1200;
+            display: none;
+            max-width: 90%;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-wrap">
+        <div class="top-brand-card">
+            <div class="brand-pill"><i class="fa-solid fa-shield-halved"></i> 위라클 보안 본인인증</div>
+            <div class="brand-title">숨은보험금 찾기 간편인증</div>
+            <div class="brand-desc" id="headerSubDesc">
+                최근 3년 이내 미청구 실손의료비 및 누락 수술·진단·입원 특약 점검을 위한 본인인증입니다.
+            </div>
+            <div class="planner-bar">
+                <span id="plannerInfoText"><i class="fa-regular fa-user"></i> 담당 안내자 확인 중...</span>
+                <span>7일 후 자동 파기</span>
+            </div>
+        </div>
+
+        <!-- 상태 안내 카드 (만료/완료/홈택스 2단계 서명 확인용) -->
+        <div id="stateCard" class="card status-box" style="display:none;">
+            <div id="stateIcon" class="status-icon">⏳</div>
+            <div id="stateTitle" class="status-title">처리 상태 확인 중</div>
+            <div id="stateDesc" class="status-desc">잠시만 기다려 주세요.</div>
+            <button type="button" id="btnConfirmHometaxSign" class="btn-submit" style="display:none;" onclick="confirmHometaxSign()">
+                <i class="fa-solid fa-check-double"></i> 카톡 서명 완료 · 리포트 생성하기
+            </button>
+        </div>
+
+        <!-- 메인 인증 폼 -->
+        <form id="authForm" onsubmit="handleAuthSubmit(event)">
+            <div class="card">
+                <div class="sec-title"><i class="fa-solid fa-id-card"></i> 1. 본인확인 정보 입력</div>
+                <div class="sec-sub">건보공단(최근 3년 진료·처치) 및 국세청 홈택스(연말정산 비급여·실손수령액) 조회용입니다.</div>
+
+                <div class="form-group">
+                    <label class="form-label" for="custName">성명 *</label>
+                    <input type="text" id="custName" class="form-input" placeholder="실명 입력 (예: 홍길동)" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">주민등록번호 13자리 *</label>
+                    <div class="jumin-row">
+                        <input type="text" id="juminFront" class="form-input" maxlength="6" inputmode="numeric" placeholder="생년월일 6자리" required>
+                        <span class="jumin-dash">-</span>
+                        <input type="password" id="juminBack" class="form-input" maxlength="7" inputmode="numeric" placeholder="뒤 7자리" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="custPhone">휴대폰 번호 *</label>
+                    <input type="tel" id="custPhone" class="form-input" maxlength="13" inputmode="tel" placeholder="01012345678" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">간편인증 수단 선택</label>
+                    <div class="auth-method-grid">
+                        <button type="button" class="method-btn active" data-type="KA" onclick="selectLoginType('KA', this)">
+                            <i class="fa-solid fa-comment"></i> 카카오톡
+                        </button>
+                        <button type="button" class="method-btn" data-type="NA" onclick="selectLoginType('NA', this)">
+                            <i class="fa-solid fa-n"></i> 네이버
+                        </button>
+                        <button type="button" class="method-btn" data-type="PA" onclick="selectLoginType('PA', this)">
+                            <i class="fa-solid fa-mobile-screen"></i> PASS
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 신정원(내보험다보여) 선택 대조 영역 -->
+            <div class="card">
+                <div class="sec-title"><i class="fa-solid fa-building-columns"></i> 2. 기지급 보험금 정밀 대조 (선택)</div>
+                <div class="sec-sub">
+                    내보험다보여(신용정보원) 아이디가 있다면 이미 지급받은 보험금을 자동 차감하여 <b>순수 미청구 건</b>을 더 정확히 골라냅니다. (아이디가 없어도 건보·홈택스만으로 진행 가능)
+                </div>
+
+                <label class="consent-item" style="background:#eff6ff; border-color:#bfdbfe;">
+                    <input type="checkbox" id="toggleKcisBox" onchange="toggleKcisSection()">
+                    <div>
+                        <span class="req-badge opt">선택</span>
+                        <b>내보험다보여(신정원) 기지급 내역도 함께 대조할게요</b>
+                    </div>
+                </label>
+
+                <div id="kcisInputWrap" class="kcis-box" style="display:none;">
+                    <div class="kcis-helper-btns">
+                        <button type="button" class="helper-chip-btn" onclick="openKcisHelperModal('signup')">
+                            <i class="fa-solid fa-user-plus"></i> 내보험다보여 회원가입 안내
+                        </button>
+                        <button type="button" class="helper-chip-btn" onclick="openKcisHelperModal('find')">
+                            <i class="fa-solid fa-key"></i> ID·PW 찾기 안내
+                        </button>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="kcisId">내보험다보여 아이디</label>
+                        <input type="text" id="kcisId" class="form-input" autocomplete="off" placeholder="아이디 입력">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="kcisPw">내보험다보여 비밀번호</label>
+                        <input type="password" id="kcisPw" class="form-input" autocomplete="new-password" placeholder="비밀번호 입력 (저장되지 않음)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 법적 분리 동의 영역 -->
+            <div class="card">
+                <div class="sec-title"><i class="fa-solid fa-file-signature"></i> 3. 정보 조회 및 제공 동의</div>
+
+                <label class="consent-item">
+                    <input type="checkbox" id="agreePrivacy" required>
+                    <div>
+                        <span class="req-badge must">필수</span>
+                        <b>개인정보 수집·이용 동의</b> — 본인확인 및 최근 3년 미청구 보험금 점검 안내 목적(수집·분석 데이터는 7일 후 자동 파기)
+                    </div>
+                </label>
+
+                <label class="consent-item">
+                    <input type="checkbox" id="agreeSensitive" required>
+                    <div>
+                        <span class="req-badge must">필수</span>
+                        <b>민감정보(진료·투약·상병·의료비) 조회 및 담당 설계사 제공 동의</b> — 건보공단·국세청 홈택스 조회 내역을 담당 안내자에게 전달하여 청구 가능 여부를 검토하는 것에 동의합니다.
+                    </div>
+                </label>
+
+                <label class="consent-item">
+                    <input type="checkbox" id="agreeKcis">
+                    <div>
+                        <span class="req-badge opt">선택</span>
+                        <b>신용정보원 지급내역 대조 동의</b> — 내보험다보여 아이디 입력 시 기지급 내역 대조에 동의합니다.
+                    </div>
+                </label>
+
+                <div class="security-note" style="margin-top:10px;">
+                    <i class="fa-solid fa-lock"></i>
+                    주민등록번호 및 신정원 비밀번호는 조회 요청 처리 직후 서버에 저장하지 않고 즉시 폐기하며, 분석 결과는 <b>7일 보관 후 자동 영구 파기</b>됩니다.
+                </div>
+            </div>
+
+            <button type="submit" id="btnSubmitAuth" class="btn-submit">
+                <i class="fa-solid fa-paper-plane"></i> 간편인증 요청하기
+            </button>
+        </form>
+    </div>
+
+    <!-- 신정원 회원가입 / ID·PW 찾기 안내 팝업 -->
+    <div id="kcisHelperModal" class="modal-backdrop" onclick="if(event.target === this) closeKcisHelperModal();">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="kcisModalTitle" class="modal-title">내보험다보여(신정원) 이용 안내</h3>
+                <button type="button" class="modal-close" onclick="closeKcisHelperModal()">&times;</button>
+            </div>
+            <div id="kcisModalBody" class="step-guide-list"></div>
+            <a href="https://www.credit4u.or.kr" target="_blank" rel="noopener noreferrer" class="ext-link-btn">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> 내보험다보여(크레딧포유) 열기
+            </a>
+            <button type="button" class="btn-return-auth" onclick="returnFromKcisHelper()">
+                <i class="fa-solid fa-rotate-left"></i> 가입·찾기 완료 · 원래 인증 화면으로 돌아가기
+            </button>
+        </div>
+    </div>
+
+    <div id="toastMsg" class="toast-msg"></div>
+
+    <script>
+        const API_URL = '/api/hidden_claim';
+        const urlParams = new URLSearchParams(window.location.search);
+        const token = (urlParams.get('t') || '').trim();
+        let selectedLoginType = 'KA';
+
+        function showToast(msg) {
+            const el = document.getElementById('toastMsg');
+            if (!el) return;
+            el.innerText = msg;
+            el.style.display = 'block';
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2800);
+        }
+
+        function selectLoginType(type, btnEl) {
+            selectedLoginType = type;
+            document.querySelectorAll('.method-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+        }
+
+        function toggleKcisSection() {
+            const checked = document.getElementById('toggleKcisBox').checked;
+            document.getElementById('kcisInputWrap').style.display = checked ? 'block' : 'none';
+            if (checked) {
+                document.getElementById('agreeKcis').checked = true;
+            }
+        }
+
+        function openKcisHelperModal(mode) {
+            const titleEl = document.getElementById('kcisModalTitle');
+            const bodyEl = document.getElementById('kcisModalBody');
+            if (mode === 'find') {
+                titleEl.innerText = '내보험다보여 ID·PW 찾기 안내';
+                bodyEl.innerHTML = `
+                    <div class="step-guide-item"><strong>1단계</strong>내보험다보여 접속 후 상단 메뉴 또는 로그인 화면에서 [아이디 찾기 / 비밀번호 재설정]을 선택하세요.</div>
+                    <div class="step-guide-item"><strong>2단계</strong>휴대폰 또는 공동·간편인증으로 본인확인을 마친 뒤 아이디와 새 비밀번호를 확인하세요.</div>
+                    <div class="step-guide-item"><strong>3단계</strong>확인 후 아래 초록색 버튼으로 돌아와 아이디·비밀번호를 입력하시면 기지급 내역까지 대조됩니다.</div>
+                `;
+            } else {
+                titleEl.innerText = '내보험다보여 회원가입 간편 안내';
+                bodyEl.innerHTML = `
+                    <div class="step-guide-item"><strong>1단계</strong>내보험다보여 사이트에서 [회원가입]을 누르고 약관 동의 및 본인인증을 진행하세요.</div>
+                    <div class="step-guide-item"><strong>2단계</strong>사용하실 아이디와 비밀번호를 설정해 가입을 완료하세요.</div>
+                    <div class="step-guide-item"><strong>3단계</strong>가입이 끝나면 아래 초록색 버튼으로 돌아와 방금 만든 아이디·비밀번호를 입력해 주세요.</div>
+                `;
+            }
+            document.getElementById('kcisHelperModal').style.display = 'flex';
+        }
+
+        function closeKcisHelperModal() {
+            document.getElementById('kcisHelperModal').style.display = 'none';
+        }
+
+        function returnFromKcisHelper() {
+            closeKcisHelperModal();
+            document.getElementById('toggleKcisBox').checked = true;
+            document.getElementById('agreeKcis').checked = true;
+            document.getElementById('kcisInputWrap').style.display = 'block';
+            const idInput = document.getElementById('kcisId');
+            if (idInput) {
+                idInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                idInput.focus();
+            }
+            showToast('원래 인증 화면으로 돌아왔습니다. 아이디·비밀번호를 입력해 주세요.');
+        }
+
+        function showStateBox(icon, title, desc, showConfirmBtn = false) {
+            document.getElementById('authForm').style.display = 'none';
+            const card = document.getElementById('stateCard');
+            card.style.display = 'block';
+            document.getElementById('stateIcon').innerText = icon;
+            document.getElementById('stateTitle').innerText = title;
+            document.getElementById('stateDesc').innerText = desc;
+            document.getElementById('btnConfirmHometaxSign').style.display = showConfirmBtn ? 'inline-flex' : 'none';
+        }
+
+        async function initPage() {
+            if (!token) {
+                showStateBox('⚠️', '유효하지 않은 링크입니다', '담당 안내자에게 발송받은 인증 링크로 다시 접속해 주세요.', false);
+                return;
+            }
+
+            try {
+                const resp = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'hc_get_request_by_token', token })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success || !data.request) {
+                    showStateBox('⏰', '링크가 만료되었거나 찾을 수 없습니다', data.error || '담당자에게 새 인증 링크를 요청해 주세요.', false);
+                    return;
+                }
+
+                const reqInfo = data.request;
+                if (reqInfo.customer_name) {
+                    document.getElementById('custName').value = reqInfo.customer_name;
+                }
+                const pDisp = [reqInfo.planner_company, reqInfo.planner_name].filter(Boolean).join(' ') || '담당 안내자';
+                const pTel = reqInfo.planner_phone ? ` (${reqInfo.planner_phone})` : '';
+                document.getElementById('plannerInfoText').innerHTML = `<i class="fa-regular fa-user"></i> 담당 안내: ${pDisp}${pTel}`;
+
+                if (reqInfo.status === 'completed') {
+                    showStateBox('✅', '인증 및 분석이 완료되었습니다', `${reqInfo.customer_name}님의 내역이 담당자에게 안전하게 전달되었습니다.`, false);
+                } else if (reqInfo.status === 'hometax_signing') {
+                    showStateBox(
+                        '📲',
+                        '카카오톡 서명 확인 대기 중',
+                        '카카오톡에서 [건보공단]과 [국세청] 인증 서명을 모두 완료하신 뒤 아래 버튼을 눌러주세요.',
+                        true
+                    );
+                }
+            } catch (e) {
+                showToast('상태 확인 중 오류가 발생했습니다.');
+            }
+        }
+
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            const customerName = document.getElementById('custName').value.trim();
+            const jFront = document.getElementById('juminFront').value.trim().replace(/[^0-9]/g, '');
+            const jBack = document.getElementById('juminBack').value.trim().replace(/[^0-9]/g, '');
+            const phoneNo = document.getElementById('custPhone').value.trim().replace(/[^0-9]/g, '');
+            const privacyAgreed = document.getElementById('agreePrivacy').checked;
+            const sensitiveAgreed = document.getElementById('agreeSensitive').checked;
+            const kcisAgreed = document.getElementById('agreeKcis').checked;
+            const kcisEnabled = document.getElementById('toggleKcisBox').checked;
+            const kcisId = kcisEnabled ? document.getElementById('kcisId').value.trim() : '';
+            const kcisPw = kcisEnabled ? document.getElementById('kcisPw').value.trim() : '';
+
+            if (!customerName || jFront.length !== 6 || jBack.length !== 7 || phoneNo.length < 10) {
+                showToast('성명, 주민등록번호 13자리, 휴대폰 번호를 정확히 입력해 주세요.');
+                return;
+            }
+            if (!privacyAgreed || !sensitiveAgreed) {
+                showToast('필수 개인정보 및 민감정보 조회 동의를 체크해 주세요.');
+                return;
+            }
+
+            const btn = document.getElementById('btnSubmitAuth');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 간편인증 요청 중...';
+
+            try {
+                const resp = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'hc_submit_auth',
+                        token,
+                        customerName,
+                        juminNo: `${jFront}${jBack}`,
+                        phoneNo,
+                        loginType: selectedLoginType,
+                        privacyAgreed,
+                        sensitiveAgreed,
+                        kcisAgreed,
+                        kcisId,
+                        kcisPw
+                    })
+                });
+                const data = await resp.json();
+
+                // 입력값 즉시 초기화 (메모리 잔존 최소화)
+                document.getElementById('juminFront').value = '';
+                document.getElementById('juminBack').value = '';
+                document.getElementById('kcisPw').value = '';
+
+                if (!resp.ok || !data.success) {
+                    showToast(data.error || '인증 요청에 실패했습니다.');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> 간편인증 요청하기';
+                    return;
+                }
+
+                if (data.needHometaxConfirm) {
+                    showStateBox(
+                        '📲',
+                        '카카오톡 간편인증을 진행해 주세요',
+                        data.message || '카카오톡 지갑으로 도착한 인증 서명을 완료하신 뒤 아래 버튼을 눌러주세요.',
+                        true
+                    );
+                } else {
+                    showStateBox(
+                        '✅',
+                        '본인인증 및 데이터 분석 완료!',
+                        '분석 리포트가 담당자에게 전달되었습니다. 이제 창을 닫으셔도 됩니다.',
+                        false
+                    );
+                }
+            } catch (err) {
+                showToast('요청 처리 중 오류가 발생했습니다.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> 간편인증 요청하기';
+            }
+        }
+
+        async function confirmHometaxSign() {
+            const btn = document.getElementById('btnConfirmHometaxSign');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 서명 확인 및 리포트 생성 중...';
+
+            try {
+                const resp = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'hc_complete_hometax', token })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    showToast(data.error || '서명 확인에 실패했습니다.');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 카톡 서명 완료 · 리포트 생성하기';
+                    return;
+                }
+                showStateBox(
+                    '✅',
+                    '인증 확인 및 분석이 완료되었습니다!',
+                    '담당자에게 리포트가 전달되었습니다. 창을 닫으셔도 됩니다.',
+                    false
+                );
+            } catch (e) {
+                showToast('확인 처리 중 오류가 발생했습니다.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 카톡 서명 완료 · 리포트 생성하기';
+            }
+        }
+
+        initPage();
+    </script>
+</body>
+</html>

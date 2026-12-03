@@ -2259,6 +2259,9 @@ function renderUnderwritingData(data, patientName) {
 // ========================================================
 // PDF 선택 모달 & 첫 페이지 백지(밀림) 완벽 방지 다운로드 엔진
 // ========================================================
+// ========================================================
+// PDF 선택 모달 & A4 페이지별 자동 분할 다운로드 엔진 (백지·잘림 원천 차단)
+// ========================================================
 function openPdfSelectModal() {
     if (!window._lastFullEval) {
         notifyUser('먼저 고객 간편인증 조회를 완료한 뒤 PDF를 다운로드해주세요.', 'warning');
@@ -2283,6 +2286,99 @@ function setPdfPreset(mode) {
     document.getElementById('pdfOptAllDrug').checked = isAll;
 }
 
+// 외부 스크립트 동적 로더 (html2canvas + jsPDF)
+function loadExternalScript(src) {
+    return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error(`스크립트 로드 실패: ${src}`));
+        document.head.appendChild(s);
+    });
+}
+
+async function ensurePdfEnginesReady() {
+    if (typeof window.html2canvas !== 'function') {
+        await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    }
+}
+
+function injectPdfStageStyles() {
+    if (document.getElementById('uwA4PdfStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'uwA4PdfStyles';
+    style.textContent = `
+        #uwPdfStage {
+            width: 1040px;
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+        }
+        .pdf-a4-page {
+            width: 1040px;
+            height: 1471px;
+            padding: 38px 42px 34px 42px;
+            background: #ffffff;
+            color: #0f172a;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+        .pdf-page-body {
+            width: 100%;
+            flex: 0 0 auto;
+        }
+        .pdf-page-footer {
+            width: 100%;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: #94a3b8;
+            flex: 0 0 auto;
+        }
+        #uwPdfStage .exec-grid-checklist {
+            display: grid !important;
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 12px !important;
+        }
+        #uwPdfStage .tbl-box {
+            overflow: visible !important;
+            margin-bottom: 14px !important;
+        }
+        #uwPdfStage table.sgez-tbl {
+            width: 100% !important;
+            table-layout: auto !important;
+            font-size: 11.5px !important;
+        }
+        #uwPdfStage table.sgez-tbl th,
+        #uwPdfStage table.sgez-tbl td {
+            padding: 7px 9px !important;
+            white-space: normal !important;
+            word-break: keep-all !important;
+        }
+        #uwPdfProgressOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 999999;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
 async function executeUnderwritingPdfDownload() {
     const incSummary = document.getElementById('pdfOptSummary')?.checked;
     const incStd = document.getElementById('pdfOptStandard')?.checked;
@@ -2297,6 +2393,7 @@ async function executeUnderwritingPdfDownload() {
     }
 
     closePdfSelectModal();
+    injectPdfStageStyles();
 
     const btn = document.getElementById('btnDownloadPdf');
     const origHtml = btn ? btn.innerHTML : '';
@@ -2305,109 +2402,247 @@ async function executeUnderwritingPdfDownload() {
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PDF 생성 중...';
     }
 
-    const prevScrollY = window.scrollY || 0;
-    const wrapper = document.getElementById('uwPdfPrintWrapper');
-    const sheet = document.getElementById('uwPdfPrintSheet');
-    const custName = window._currentPatientName || '고객';
-    const todayStr = formatLocalDate(new Date());
-
-    // 숨겨진 필터 행이 없도록 복제본의 모든 행 표시 보정 헬퍼
-    const cloneCleanSection = (selector) => {
-        const src = document.querySelector(selector);
-        if (!src) return '';
-        const clone = src.cloneNode(true);
-        clone.querySelectorAll('.no-print').forEach(el => el.remove());
-        clone.querySelectorAll('tr').forEach(tr => {
-            if (tr.id !== 'drugNoWarnRow') tr.style.display = '';
-        });
-        return clone.innerHTML;
-    };
-
-    try {
-        let sectionsHtml = `
-            <div style="border-bottom:3px solid #113f67; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-end;">
-                <div>
-                    <div style="font-size:10.5px; font-weight:800; color:#113f67; letter-spacing:0.5px;">WERACLE LAB · AI UNDERWRITING REPORT</div>
-                    <h1 style="font-size:19px; font-weight:900; color:#0f172a; margin-top:2px;">${custName} 님 AI 언더라이팅 심사 분석 리포트</h1>
-                </div>
-                <div style="font-size:11px; color:#64748b; text-align:right;">발행일: ${todayStr}</div>
+    // 캡처에서 제외되는 진행률 안내 오버레이 표시
+    let overlay = document.getElementById('uwPdfProgressOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'uwPdfProgressOverlay';
+        overlay.setAttribute('data-html2canvas-ignore', 'true');
+        overlay.innerHTML = `
+            <div style="background:#ffffff; padding:24px 32px; border-radius:14px; text-align:center; box-shadow:0 20px 30px rgba(0,0,0,0.25); min-width:300px;">
+                <div style="font-size:15px; font-weight:900; color:#113f67; margin-bottom:6px;" id="uwPdfProgTitle">A4 페이지 자동 정렬 중...</div>
+                <div style="font-size:12.5px; color:#64748b;" id="uwPdfProgSub">표 잘림과 빈 페이지 없이 규격을 맞추고 있습니다.</div>
             </div>
         `;
+        document.body.appendChild(overlay);
+    }
+    overlay.style.display = 'flex';
+    const setProg = (t, s) => {
+        const elT = document.getElementById('uwPdfProgTitle');
+        const elS = document.getElementById('uwPdfProgSub');
+        if (elT && t) elT.innerText = t;
+        if (elS && s) elS.innerText = s;
+    };
 
-        if (incSummary) {
-            sectionsHtml += `<div style="margin-bottom:16px;">${cloneCleanSection('#uwExecutiveBoard')}</div>`;
+    const reportRoot = document.getElementById('uwReportRoot');
+    const prevScrollY = window.scrollY || 0;
+    const prevBodyPadding = document.body.style.padding;
+    const prevBodyBg = document.body.style.background;
+
+    const stage = document.createElement('div');
+    stage.id = 'uwPdfStage';
+
+    const custName = window._currentPatientName || '고객';
+    const todayStr = formatLocalDate(new Date());
+    const MAX_BODY_HEIGHT = 1335; // A4(1471px) 내 본문 최대 안전 높이
+
+    try {
+        await ensurePdfEnginesReady();
+        if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
         }
-        if (incStd) {
-            sectionsHtml += `
-                <div class="pdf-sec-heading">■ 일반심사(건강체) 계약전 알릴의무 정밀 분류표</div>
-                <div style="margin-bottom:16px;">${cloneCleanSection('#stdDetailSection')}</div>
+
+        // 원본 루트를 잠시 숨기고 (0,0) 정위치에 A4 스테이지 배치 (좌표 밀림·클리핑 원천 차단)
+        if (reportRoot) reportRoot.style.display = 'none';
+        document.body.style.padding = '0';
+        document.body.style.background = '#ffffff';
+        document.body.appendChild(stage);
+        window.scrollTo(0, 0);
+
+        const pages = [];
+        let currentBody = null;
+
+        const createNewA4Page = (withTopBanner = false) => {
+            const page = document.createElement('div');
+            page.className = 'pdf-a4-page';
+
+            const body = document.createElement('div');
+            body.className = 'pdf-page-body';
+
+            if (withTopBanner) {
+                const banner = document.createElement('div');
+                banner.style.cssText = 'border-bottom:3px solid #113f67; padding-bottom:12px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:flex-end;';
+                banner.innerHTML = `
+                    <div>
+                        <div style="font-size:11px; font-weight:800; color:#113f67; letter-spacing:0.6px;">WERACLE LAB · AI UNDERWRITING REPORT</div>
+                        <h1 style="font-size:21px; font-weight:900; color:#0f172a; margin-top:3px;">${custName} 님 AI 언더라이팅 심사 분석 리포트</h1>
+                    </div>
+                    <div style="font-size:12px; color:#64748b; font-weight:600;">발행일: ${todayStr}</div>
+                `;
+                body.appendChild(banner);
+            }
+
+            const footer = document.createElement('div');
+            footer.className = 'pdf-page-footer';
+            footer.innerHTML = `
+                <span>위라클랩 AI 언더라이팅 분석 리포트 (${custName} 님)</span>
+                <span class="pdf-page-num"></span>
             `;
+
+            page.appendChild(body);
+            page.appendChild(footer);
+            stage.appendChild(page);
+            pages.push(page);
+            currentBody = body;
+            return body;
+        };
+
+        // 첫 번째 A4 페이지 생성
+        createNewA4Page(true);
+
+        // 1) 요약 브리핑 블록 추가
+        if (incSummary) {
+            const execSrc = document.getElementById('uwExecutiveBoard');
+            if (execSrc) {
+                const execClone = execSrc.cloneNode(true);
+                execClone.querySelectorAll('.no-print').forEach(el => el.remove());
+                execClone.style.marginBottom = '18px';
+                currentBody.appendChild(execClone);
+            }
+        }
+
+        // 2) 긴 테이블을 행(tr) 단위로 측정하여 페이지 넘어갈 때 자동 분할 + thead 반복하는 함수
+        const appendPaginatedTable = (sectionTitle, titleColor, tableSelector) => {
+            const srcTable = document.querySelector(tableSelector);
+            if (!srcTable) return;
+
+            const thead = srcTable.querySelector('thead');
+            const rawRows = Array.from(srcTable.querySelectorAll('tbody > tr')).filter(tr => {
+                if (tr.id === 'drugNoWarnRow' && (window._currentDrugList || []).length > 0) return false;
+                return true;
+            });
+            if (rawRows.length === 0) return;
+
+            const buildHeading = (isCont = false) => {
+                const h = document.createElement('div');
+                h.style.cssText = `font-size:14px; font-weight:900; color:${titleColor}; margin:14px 0 8px 0; padding-bottom:5px; border-bottom:2px solid ${titleColor};`;
+                h.innerText = isCont ? `${sectionTitle} (계속)` : sectionTitle;
+                return h;
+            };
+
+            const buildEmptyTableWrap = () => {
+                const wrap = document.createElement('div');
+                wrap.className = 'tbl-box';
+                const tbl = document.createElement('table');
+                tbl.className = 'sgez-tbl';
+                if (thead) tbl.appendChild(thead.cloneNode(true));
+                const tb = document.createElement('tbody');
+                tbl.appendChild(tb);
+                wrap.appendChild(tbl);
+                return { wrap, tb };
+            };
+
+            const cloneCleanRow = (tr) => {
+                const c = tr.cloneNode(true);
+                c.style.display = '';
+                c.querySelectorAll('.no-print').forEach(el => el.remove());
+                return c;
+            };
+
+            const hadPriorItems = currentBody.children.length > 0;
+            let headingEl = buildHeading(false);
+            let { wrap, tb } = buildEmptyTableWrap();
+            const firstRow = cloneCleanRow(rawRows[0]);
+            tb.appendChild(firstRow);
+
+            currentBody.appendChild(headingEl);
+            currentBody.appendChild(wrap);
+
+            // 현재 페이지 하단 공간이 부족해 제목+첫 행이 넘치면 새 페이지에서 깔끔하게 시작
+            if (hadPriorItems && currentBody.offsetHeight > MAX_BODY_HEIGHT) {
+                currentBody.removeChild(headingEl);
+                currentBody.removeChild(wrap);
+                createNewA4Page(false);
+                currentBody.appendChild(headingEl);
+                currentBody.appendChild(wrap);
+            }
+
+            // 나머지 행들을 한 줄씩 넣으며 높이가 차면 자동으로 다음 A4 페이지 생성
+            for (let i = 1; i < rawRows.length; i++) {
+                const rowClone = cloneCleanRow(rawRows[i]);
+                tb.appendChild(rowClone);
+
+                if (currentBody.offsetHeight > MAX_BODY_HEIGHT && tb.children.length > 1) {
+                    tb.removeChild(rowClone);
+                    createNewA4Page(false);
+                    const contHeading = buildHeading(true);
+                    const nextTbl = buildEmptyTableWrap();
+                    wrap = nextTbl.wrap;
+                    tb = nextTbl.tb;
+                    tb.appendChild(rowClone);
+                    currentBody.appendChild(contHeading);
+                    currentBody.appendChild(wrap);
+                }
+            }
+        };
+
+        if (incStd) {
+            appendPaginatedTable('■ 일반심사(건강체) 계약전 알릴의무 정밀 분류표', '#113f67', '#stdTable');
         }
         if (incSim) {
-            sectionsHtml += `
-                <div class="pdf-sec-heading" style="color:#059669; border-bottom-color:#059669;">■ 유병자(간편심사 3/N/5) 경과기간 및 고지 분석표</div>
-                <div style="margin-bottom:16px;">${cloneCleanSection('#simDetailSection')}</div>
-            `;
+            appendPaginatedTable('■ 유병자(간편심사 3/N/5) 경과기간 및 고지 분석표', '#059669', '#simTable');
         }
         if (incDen) {
-            sectionsHtml += `
-                <div class="pdf-sec-heading">■ 치아보험 3대 고지 점검표</div>
-                <div style="margin-bottom:16px;">${cloneCleanSection('#denDetailSection')}</div>
-            `;
+            appendPaginatedTable('■ 치아보험 3대 고지 점검표', '#113f67', '#denTable');
         }
         if (incMed) {
-            sectionsHtml += `
-                <div class="pdf-sec-heading">■ 최근 5년 전체 병·의원 기본 진료내역</div>
-                <div style="margin-bottom:14px;">${cloneCleanSection('#medBasic')}</div>
-                <div class="pdf-sec-heading">■ 최근 5년 세부 처치 · 수술 · 검사 내역</div>
-                <div style="margin-bottom:16px;">${cloneCleanSection('#medDetail')}</div>
-            `;
+            appendPaginatedTable('■ 최근 5년 전체 병·의원 기본 진료내역', '#113f67', '#medBasic table');
+            appendPaginatedTable('■ 최근 5년 세부 처치 · 수술 · 검사 내역', '#113f67', '#medDetail table');
         }
         if (incDrug) {
-            sectionsHtml += `
-                <div class="pdf-sec-heading">■ 최근 5년 전체 처방·투약 내역 (상병코드 매칭)</div>
-                <div style="margin-bottom:12px;">${cloneCleanSection('#drugAllSection')}</div>
-            `;
+            appendPaginatedTable('■ 최근 5년 전체 처방·투약 내역 (상병코드 매칭)', '#113f67', '#drugTable');
         }
 
-        // 스크롤 최상단 정렬 및 고정 오버레이 노출 -> 1페이지 백지/오프셋 밀림 100% 차단!
-        window.scrollTo(0, 0);
-        wrapper.style.display = 'block';
-        wrapper.scrollTop = 0;
-        sheet.innerHTML = sectionsHtml;
+        // 페이지 번호 기입 (1 / N)
+        const totalPages = pages.length;
+        pages.forEach((p, idx) => {
+            const numEl = p.querySelector('.pdf-page-num');
+            if (numEl) numEl.innerText = `${idx + 1} / ${totalPages} 페이지`;
+            p.style.display = 'none';
+        });
 
-        await new Promise(r => setTimeout(r, 150));
+        // 한 번에 1페이지씩만 (0,0)에 띄워 고화질 캡처 -> 백지 및 메모리 초과 0% 보장!
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
 
-        if (typeof window.html2pdf === 'function') {
-            // 'avoid-all' 제거 -> 큰 표가 통째로 2페이지로 밀려 1페이지가 비워지는 현상 원천 차단!
-            await window.html2pdf()
-                .set({
-                    margin: [10, 8, 10, 8],
-                    filename: `AI언더라이팅_${custName}_${todayStr}.pdf`,
-                    image: { type: 'jpeg', quality: 0.97 },
-                    html2canvas: {
-                        scale: 2,
-                        useCORS: true,
-                        backgroundColor: '#ffffff',
-                        scrollX: 0,
-                        scrollY: 0
-                    },
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak: { mode: ['css', 'legacy'] }
-                })
-                .from(sheet)
-                .save();
-            notifyUser(`${custName} 님의 선택 항목 PDF 저장이 완료되었습니다.`, 'success');
-        } else {
-            window.print();
+        for (let i = 0; i < totalPages; i++) {
+            setProg(`PDF 고화질 렌더링 중... (${i + 1} / ${totalPages} 페이지)`, '잠시만 기다려 주세요.');
+            const targetPage = pages[i];
+            targetPage.style.display = 'flex';
+            window.scrollTo(0, 0);
+
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+            const canvas = await window.html2canvas(targetPage, {
+                scale: 2,
+                useCORS: true,
+                allowTaint: false,
+                backgroundColor: '#ffffff',
+                width: 1040,
+                height: 1471,
+                windowWidth: 1200,
+                scrollX: 0,
+                scrollY: 0
+            });
+
+            const imgData = canvas.toDataURL('image/jpeg', 0.95);
+            if (i > 0) pdf.addPage();
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+
+            targetPage.style.display = 'none';
         }
+
+        pdf.save(`AI언더라이팅_${custName}_${todayStr}.pdf`);
+        notifyUser(`${custName} 님의 리포트(총 ${totalPages}페이지) 다운로드가 완료되었습니다.`, 'success');
     } catch (e) {
         console.error('[PDF Download Error]', e);
-        notifyUser('PDF 생성 중 오류가 발생하여 브라우저 인쇄 창을 엽니다.', 'warning');
-        window.print();
+        notifyUser('PDF 생성 중 오류가 발생했습니다: ' + e.message, 'error');
     } finally {
-        wrapper.style.display = 'none';
-        sheet.innerHTML = '';
+        if (stage.parentNode) stage.parentNode.removeChild(stage);
+        if (reportRoot) reportRoot.style.display = '';
+        document.body.style.padding = prevBodyPadding;
+        document.body.style.background = prevBodyBg;
+        if (overlay) overlay.style.display = 'none';
         window.scrollTo(0, prevScrollY);
         if (btn) {
             btn.disabled = false;

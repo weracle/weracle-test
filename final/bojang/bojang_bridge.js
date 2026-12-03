@@ -263,18 +263,14 @@
   // 2. 디자인 스튜디오 & 표지 보관함 연동 (제안서 / 보장분석 필터 & 캡처)
   // =========================================================================
   function inferCoverPurpose(item) {
-    if (!item) return 'common';
-    const raw = String(item.coverPurpose || item.purpose || item.docType || '').toLowerCase();
+    if (!item) return 'analysis';
+    const raw = String(item.coverPurpose || item.purpose || item.docType || (item.state && item.state.coverPurpose) || '').toLowerCase();
     if (raw === 'proposal' || raw === '제안서' || raw === '가입제안서') return 'proposal';
     if (raw === 'analysis' || raw === 'bojang' || raw === '보장분석') return 'analysis';
-    if (raw === 'common' || raw === '공통') return 'common';
 
     const txt = ((item.title || '') + ' ' + (item.subtitle || '') + ' ' + (item.badge || '') + ' ' + (item.category || '')).toLowerCase();
     const isProp = /제안서|가입제안|설계안|비교표|신규설계|포트폴리오/.test(txt);
-    const isAnal = /보장분석|보장\s*진단|증권분석|리모델링|보장현황/.test(txt);
-    if (isProp && !isAnal) return 'proposal';
-    if (isAnal && !isProp) return 'analysis';
-    return 'common';
+    return isProp ? 'proposal' : 'analysis';
   }
 
   function purposeBadgeText(purpose) {
@@ -329,11 +325,11 @@
   function loadVaultLibrary() {
     state.vaultItems = readVaultFromLocal();
     const activeId = (() => { try { return localStorage.getItem('weracle_active_cover_id') || ''; } catch (e) { return ''; } })();
+    const filtered = getFilteredVaultItems();
 
-    if (!state.selectedCoverId || !state.vaultItems.some(v => v.id === state.selectedCoverId)) {
-      const filtered = getFilteredVaultItems();
-      const actMatch = filtered.find(v => v.id === activeId) || state.vaultItems.find(v => v.id === activeId);
-      state.selectedCoverId = (actMatch && actMatch.id) || (filtered[0] && filtered[0].id) || (state.vaultItems[0] && state.vaultItems[0].id) || null;
+    if (!state.selectedCoverId || !filtered.some(v => v.id === state.selectedCoverId)) {
+      const actMatch = filtered.find(v => v.id === activeId);
+      state.selectedCoverId = (actMatch && actMatch.id) || (filtered[0] && filtered[0].id) || null;
     }
 
     renderVaultSelectorUI();
@@ -341,10 +337,8 @@
   }
 
   function getFilteredVaultItems() {
-    if (state.vaultFilter === 'all') return state.vaultItems;
-    const target = state.vaultFilter === 'auto' ? state.activeDocCategory : state.vaultFilter;
-    const matched = state.vaultItems.filter(v => v._purpose === target || v._purpose === 'common');
-    return matched.length ? matched : state.vaultItems;
+    const target = state.activeDocCategory === 'analysis' ? 'analysis' : 'proposal';
+    return state.vaultItems.filter(v => v._purpose === target);
   }
 
   function getSelectedCover() {
@@ -391,11 +385,11 @@
 
   function setActiveDocCategory(cat) {
     state.activeDocCategory = cat === 'analysis' ? 'analysis' : 'proposal';
-    if (state.vaultFilter === 'auto') {
-      const list = getFilteredVaultItems();
-      if (list.length && !list.some(v => v.id === state.selectedCoverId)) {
-        state.selectedCoverId = list[0].id;
-      }
+    const list = getFilteredVaultItems();
+    if (!list.length) {
+      state.selectedCoverId = null;
+    } else if (!list.some(v => v.id === state.selectedCoverId)) {
+      state.selectedCoverId = list[0].id;
     }
     renderVaultSelectorUI();
     applySelectedCoverToPreview();
@@ -420,34 +414,33 @@
     const studioBtn = document.getElementById('btnOpenStudioMatching');
     if (!strip) return;
 
-    if (countBadge) countBadge.innerText = `${state.vaultItems.length}개`;
+    const list = getFilteredVaultItems();
+    const isAnal = state.activeDocCategory === 'analysis';
+    const targetText = isAnal ? '보장분석' : '가입제안서';
+
+    if (countBadge) countBadge.innerText = `${list.length}개`;
     if (studioBtn) {
-      studioBtn.innerText = state.activeDocCategory === 'analysis'
+      studioBtn.innerText = isAnal
         ? '🎨 보장분석 표지 새로 만들기 (스튜디오)'
         : '🎨 가입제안서 표지 새로 만들기 (스튜디오)';
     }
 
     if (filterBar) {
-      const autoLabel = state.activeDocCategory === 'analysis' ? '추천 · 보장분석' : '추천 · 제안서';
-      const filters = [
-        ['auto', autoLabel],
-        ['all', '전체'],
-        ['proposal', '가입제안서'],
-        ['analysis', '보장분석']
-      ];
-      filterBar.innerHTML = filters.map(([k, lbl]) => `
-        <button type="button" class="vault-filter-btn ${state.vaultFilter === k ? 'active' : ''}" onclick="WeracleBojangBridge.setVaultFilter('${k}')">${lbl}</button>
-      `).join('');
+      filterBar.innerHTML = `
+        <span class="vault-active-cat-label ${isAnal ? 'is-analysis' : 'is-proposal'}">
+          <span class="vault-cat-dot"></span>
+          <span>${targetText} 보관함</span>
+          <span class="vault-cat-cnt">${list.length}</span>
+        </span>
+      `;
     }
 
-    const list = getFilteredVaultItems();
     if (!list.length) {
-      const targetText = state.activeDocCategory === 'analysis' ? '보장분석' : '가입제안서';
       strip.innerHTML = `
         <div class="vault-empty-card">
           <div>
-            <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">보관함에 저장된 표지가 아직 없습니다</div>
-            <div style="font-size:11px; color:#64748b;">스튜디오에서 ${targetText} 표지를 만들어 저장하면 이곳에서 바로 꺼내 쓸 수 있어요.</div>
+            <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">${targetText} 보관함이 비어 있어요</div>
+            <div style="font-size:11px; color:#64748b;">스튜디오에서 ${targetText} 표지를 저장하면 이곳에서 바로 선택할 수 있어요.</div>
           </div>
           <button type="button" class="btn-go-studio-sm" onclick="WeracleBojangBridge.openDesignStudio()">🎨 표지 만들기</button>
         </div>
@@ -524,7 +517,8 @@
     }
     const stageName = document.getElementById('previewStageCoverName');
     const stageTag = document.getElementById('previewStageCoverTag');
-    if (stageName) stageName.innerText = sel ? (sel.title || '선택된 표지') : '기본 스튜디오 표지';
+    const fallbackName = state.activeDocCategory === 'analysis' ? '보장분석 기본 표지' : '가입제안서 기본 표지';
+    if (stageName) stageName.innerText = sel ? (sel.title || '선택된 표지') : fallbackName;
     if (stageTag) stageTag.innerText = sel ? (purposeBadgeText(sel._purpose) + ' 표지') : 'A4 기본 표지';
 
     if (!frame || !frame.contentWindow) return;
@@ -657,22 +651,12 @@
   function updateGeminiKeyBoxVisibility() {
     const badge = document.getElementById('aiReadyBadge');
     const fallbackWrap = document.getElementById('manualApiKeyWrap');
-    if (state.serverGeminiReady) {
-      if (badge) {
-        badge.innerText = '⚡ 위라클 공용 AI 연결됨 (별도 키 입력 불필요)';
-        badge.style.background = '#ecfdf5';
-        badge.style.color = '#166534';
-        badge.style.borderColor = '#86efac';
-      }
-      if (fallbackWrap) fallbackWrap.style.display = 'none';
-    } else {
-      if (badge) {
-        badge.innerText = '🔑 서버 공용 키 대기중 (로컬 키 입력 가능)';
-        badge.style.background = '#fffbeb';
-        badge.style.color = '#92400e';
-        badge.style.borderColor = '#fde68a';
-      }
-      if (fallbackWrap) fallbackWrap.style.display = 'block';
+    if (fallbackWrap) fallbackWrap.style.display = 'none';
+    if (badge) {
+      badge.innerText = '⚡ 위라클 AI 연동됨';
+      badge.style.background = '#ecfdf5';
+      badge.style.color = '#166534';
+      badge.style.borderColor = '#86efac';
     }
   }
 

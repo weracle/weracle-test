@@ -8,7 +8,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="bojang_bridge.js"></script>
+  <script src="bojang_bridge.js?v=20261203_v2"></script>
   <style>
     :root {
       --navy: #113f67;
@@ -625,6 +625,244 @@
       font-size: 10px; font-weight: 900; letter-spacing: 0.4px; color: var(--t-main);
       background: var(--t-soft); border: 1px solid var(--t-bdr); padding: 2px 7px; border-radius: 5px;
     }
+
+    /* ===== 4번 레이아웃 · 컬러 2 화이트 미니멀 & 아이스 블루 + 2번 빅 세그먼트 토글 ===== */
+    :root {
+      --navy: #0284c7;
+      --navy-dark: #0369a1;
+      --navy-soft: #f0f9ff;
+      --t-page-bg: #f4f7fb;
+      --t-logo-grad: linear-gradient(135deg, #0284c7, #2563eb);
+      --t-accent: #0284c7;
+      --t-pill-bg: #eff6ff;
+      --t-pill-bdr: #bfdbfe;
+      --t-hero-bg: #ffffff;
+      --t-hero-bdr: 1px solid #e2e8f0;
+      --t-hero-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+      --t-hero-title: #0f172a;
+      --t-hero-sub: #64748b;
+      --t-ghost-bg: #f8fafc;
+      --t-ghost-text: #334155;
+      --t-ghost-bdr: #e2e8f0;
+      --t-ghost-hover: #f1f5f9;
+      --t-track-bg: #edf2f7;
+      --t-track-bdr: 1px solid #e2e8f0;
+      --t-track-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
+      --t-inact-opacity: 0.72;
+      --t-inact-hover: rgba(255, 255, 255, 0.55);
+      --t-inact-dot-bg: #cbd5e1;
+      --t-inact-dot-txt: #475569;
+      --t-inact-title: #334155;
+      --t-inact-sub: #64748b;
+      --t-inact-pill-bg: rgba(100, 116, 139, 0.12);
+      --t-inact-pill-txt: #64748b;
+      --t-act-shadow: 0 8px 22px rgba(2, 132, 199, 0.14);
+      --t-act-ring: #0284c7;
+      --t-act2-ring: #2563eb;
+      --t-act-dot-bg: linear-gradient(135deg, #0284c7, #38bdf8);
+      --t-act-dot-glow: rgba(2, 132, 199, 0.28);
+      --t-act2-dot-bg: linear-gradient(135deg, #2563eb, #4f46e5);
+      --t-act2-dot-glow: rgba(37, 99, 235, 0.28);
+      --t-act-pill-bg: #e0f2fe;
+      --t-act-pill-txt: #0284c7;
+      --t-act2-pill-bg: #e0e7ff;
+      --t-act2-pill-txt: #2563eb;
+      --t-card-bdr: #e2e8f0;
+      --t-drop-bg: #f8fafc;
+      --t-drop-bdr: #cbd5e1;
+      --t-file-bdr: #cbd5e1;
+      --t-file-btn-bg: #0284c7;
+      --t-mode-act-bg: #f0f9ff;
+      --t-mode-act-glow: rgba(2, 132, 199, 0.10);
+      --t-cta-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+      --t-cta-shadow: 0 8px 20px rgba(2, 132, 199, 0.24);
+      --t-studio-btn-bg: #f0f9ff;
+      --t-studio-btn-txt: #0284c7;
+      --t-studio-btn-bdr: #bae6fd;
+      --t-feat-ico-bg: #eff6ff;
+      --t-feat-ico-txt: #0284c7;
+    }
+    .hero-banner { display: none; }
+    #manualApiKeyWrap { display: none !important; }
+    body { background: var(--t-page-bg); min-height: 100vh; }
+    .top-brand-bar {
+      background: rgba(255,255,255,0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid #e2e8f0; padding: 11px 28px;
+    }
+    .brand-logo-text {
+      background: var(--t-logo-grad);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      font-size: 16.5px; font-weight: 900;
+    }
+    .brand-pill { background: var(--t-pill-bg); color: var(--t-accent); border: 1px solid var(--t-pill-bdr); font-weight: 800; }
+    .left-stage-tabs { flex-shrink: 0; }
+    .left-stage-tab-btn { white-space: nowrap; border-radius: 8px; padding: 5px 10px; }
+    .left-stage-tab-btn.active { background: var(--t-accent); border-color: var(--t-accent); color: #fff; }
+
+    .page-shell { max-width: 1360px; margin: 16px auto 0; padding: 0 22px 52px; }
+
+    /* 상단 일체형 히어로 카드 + 2번 빅 토글 */
+    .vd-hero-box {
+      background: var(--t-hero-bg);
+      border: var(--t-hero-bdr);
+      border-radius: 24px; padding: 22px 26px 20px; margin-bottom: 18px;
+      box-shadow: var(--t-hero-shadow);
+    }
+    .vd-hero-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 14px;
+      margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .vd-hero-top h1 { margin: 0; font-size: 21px; font-weight: 900; color: var(--t-hero-title); letter-spacing: -0.4px; }
+    .vd-hero-top p { margin: 3px 0 0; font-size: 12.5px; color: var(--t-hero-sub); font-weight: 500; }
+    .vd-hero-actions { display: flex; gap: 8px; }
+    .vd-ghost-btn {
+      background: var(--t-ghost-bg); color: var(--t-ghost-text); border: 1px solid var(--t-ghost-bdr);
+      border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
+      transition: 0.15s;
+    }
+    .vd-ghost-btn:hover { background: var(--t-ghost-hover); border-color: #cbd5e1; }
+
+    /* 2번 빅 세그먼트 토글 스위치 */
+    .vd-hero-box .main-category-tabs.seg2-track {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--t-track-bg); border: var(--t-track-bdr);
+      border-radius: 20px; padding: 7px; margin: 0;
+      box-shadow: var(--t-track-shadow);
+    }
+    .vd-hero-box .main-cat-btn.seg2-btn {
+      border: none; border-radius: 15px; padding: 15px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: transparent; opacity: var(--t-inact-opacity); box-shadow: none;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: left; cursor: pointer;
+    }
+    .vd-hero-box .main-cat-btn.seg2-btn:hover:not(.active) {
+      opacity: 1; background: var(--t-inact-hover);
+    }
+    .vd-hero-box .main-cat-btn.seg2-btn.active {
+      background: #ffffff; opacity: 1;
+      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act-ring);
+    }
+    .vd-hero-box #catBtnAnalysis.seg2-btn.active {
+      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act2-ring);
+    }
+    .seg2-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .seg2-dot {
+      width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px; font-weight: 900;
+      background: var(--t-inact-dot-bg); color: var(--t-inact-dot-txt);
+      transition: all 0.2s ease;
+    }
+    #catBtnProposal.seg2-btn.active .seg2-dot {
+      background: var(--t-act-dot-bg); color: #ffffff;
+      box-shadow: 0 4px 12px var(--t-act-dot-glow);
+    }
+    #catBtnAnalysis.seg2-btn.active .seg2-dot {
+      background: var(--t-act2-dot-bg); color: #ffffff;
+      box-shadow: 0 4px 12px var(--t-act2-dot-glow);
+    }
+    .seg2-texts { min-width: 0; }
+    .seg2-title { font-size: 16.5px !important; font-weight: 900 !important; color: var(--t-inact-title) !important; line-height: 1.25; }
+    .seg2-sub { font-size: 12px !important; color: var(--t-inact-sub) !important; margin-top: 2px; font-weight: 600; }
+    .seg2-btn.active .seg2-title { color: #0f172a !important; }
+    .seg2-btn.active .seg2-sub { color: #64748b !important; }
+    .seg2-pill {
+      font-size: 11.5px; font-weight: 900; padding: 6px 13px; border-radius: 999px;
+      white-space: nowrap; flex-shrink: 0;
+      background: var(--t-inact-pill-bg); color: var(--t-inact-pill-txt);
+      transition: all 0.18s ease;
+    }
+    .seg2-btn .seg2-on { display: none; }
+    .seg2-btn .seg2-off { display: inline; }
+    .seg2-btn.active .seg2-on { display: inline; }
+    .seg2-btn.active .seg2-off { display: none; }
+    #catBtnProposal.seg2-btn.active .seg2-pill { background: var(--t-act-pill-bg); color: var(--t-act-pill-txt); }
+    #catBtnAnalysis.seg2-btn.active .seg2-pill { background: var(--t-act2-pill-bg); color: var(--t-act2-pill-txt); }
+
+    /* 하단 2단: 좌측 표지 사이드바(360px) + 우측 와이드 작업대 */
+    .vd-layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+    .panel-card {
+      background: #ffffff; border: 1px solid var(--t-card-bdr);
+      box-shadow: 0 12px 32px rgba(17, 63, 103, 0.05);
+    }
+    .vd-sidebar .panel-card { border-radius: 20px; padding: 18px; position: sticky; top: 16px; }
+    .vd-sidebar .panel-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .vd-sidebar .cover-preview-frame-box { max-width: 190px; }
+    .vd-sidebar .cover-action-footer { flex-direction: column; gap: 7px; }
+    .vd-sidebar .btn-studio-link {
+      background: var(--t-studio-btn-bg); color: var(--t-studio-btn-txt);
+      border: 1.5px solid var(--t-studio-btn-bdr); border-radius: 11px; padding: 10px 12px;
+    }
+    .vd-sidebar .btn-studio-link:hover { filter: brightness(0.97); }
+    .vd-sidebar .btn-vault-link { border-radius: 11px; font-weight: 800; background: #f8fafc; }
+    .cover-switch-input:checked + .cover-switch-track { background: var(--t-accent); }
+    .cover-status-chip { background: var(--t-pill-bg); color: var(--t-accent); border-color: var(--t-pill-bdr); }
+    .btn-go-studio-sm { background: var(--t-cta-bg); border-radius: 8px; }
+
+    /* 깔끔한 단일 보관함 헤더 (가입제안서 보관함 / 보장분석 보관함 전용) */
+    .vault-drawer-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 11px 12px; }
+    .vault-filter-row { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
+    .vault-filter-bar { background: transparent !important; padding: 0 !important; }
+    .vault-active-cat-label {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 12.2px; font-weight: 800; color: #0f172a;
+    }
+    .vault-cat-dot { width: 8px; height: 8px; border-radius: 50%; background: #0284c7; flex-shrink: 0; }
+    .vault-active-cat-label.is-analysis .vault-cat-dot { background: #2563eb; }
+    .vault-cat-cnt {
+      font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+      background: #e0f2fe; color: #0284c7;
+    }
+    .vault-active-cat-label.is-analysis .vault-cat-cnt { background: #e0e7ff; color: #2563eb; }
+    .vault-empty-card {
+      background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 11px;
+      padding: 14px 12px; flex-direction: column; align-items: stretch; gap: 10px; text-align: left;
+    }
+    .vault-empty-card .btn-go-studio-sm { width: 100%; padding: 8px 12px; text-align: center; }
+
+    .vd-main { display: flex; flex-direction: column; gap: 16px; }
+    .vd-main .panel-card { border-radius: 22px; padding: 26px 28px; border: 1px solid #e2e8f0; }
+    .vd-main .drop-hint-box {
+      background: var(--t-drop-bg);
+      border: 2px dashed var(--t-drop-bdr); border-radius: 16px; padding: 28px 24px; min-height: 220px; justify-content: center;
+    }
+    .vd-main input[type="file"] {
+      border: 1.5px solid var(--t-file-bdr); border-radius: 12px; padding: 12px 14px; font-size: 13px; background: #fff;
+    }
+    .vd-main input[type="file"]::file-selector-button {
+      background: var(--t-file-btn-bg); color: #ffffff; border: none; border-radius: 9px;
+      padding: 9px 17px; margin-right: 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+      transition: 0.15s;
+    }
+    .vd-main input[type="file"]::file-selector-button:hover { filter: brightness(1.08); }
+    .mode-card { border-radius: 13px; border: 1.5px solid #e2e8f0; background: #f8fafc; }
+    .mode-card.active { border-color: var(--t-accent); background: var(--t-mode-act-bg); box-shadow: 0 4px 12px var(--t-mode-act-glow); }
+
+    .vd-main .btn-row { justify-content: flex-end; gap: 10px; margin-top: 6px; }
+    .vd-main .btn-primary {
+      flex: 0 0 auto; min-width: 280px; padding: 15px 28px; font-size: 15.5px; font-weight: 900; border-radius: 13px;
+      background: var(--t-cta-bg); box-shadow: var(--t-cta-shadow); transition: 0.18s;
+    }
+    .vd-main .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+
+    .vd-feature-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .vd-feat {
+      background: #ffffff; border: 1px solid var(--t-card-bdr); border-radius: 16px; padding: 14px 16px;
+      display: flex; align-items: flex-start; gap: 11px;
+      box-shadow: 0 6px 18px rgba(17, 63, 103, 0.04);
+    }
+    .vd-feat-ico {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 900;
+      background: var(--t-feat-ico-bg); color: var(--t-feat-ico-txt);
+    }
+    .vd-feat h4 { margin: 0 0 3px; font-size: 13px; font-weight: 800; color: #0f172a; }
+    .vd-feat p { margin: 0; font-size: 11.3px; color: #64748b; line-height: 1.4; }
+    @media (max-width: 980px) {
+      .vd-layout, .vd-feature-strip, .vd-hero-box .main-category-tabs.seg2-track { grid-template-columns: 1fr; }
+      .vd-main .btn-primary { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -637,7 +875,7 @@
       <button type="button" id="brandSyncPill" class="brand-sync-pill" onclick="WeracleBojangBridge.openMyPage()" title="클릭하여 마이페이지에서 로고/프로필 사진을 변경합니다">
         <span>✨ 마이페이지 로고 연동 확인 중...</span>
       </button>
-      <span id="aiReadyBadge" class="ai-ready-badge">⚡ 위라클 공용 AI 연결 확인 중...</span>
+      <span id="aiReadyBadge" class="ai-ready-badge">⚡ 위라클 AI 연동됨</span>
     </div>
   </div>
 
@@ -648,25 +886,50 @@
       <p class="hero-desc">신규 가입제안서 요약·통합·비교는 물론, 위라클랩 전용 보장분석지와 기존 보장+신규 제안 전·후 비교까지 한 곳에서 처리합니다.</p>
     </div>
 
-    <div class="main-category-tabs">
-      <button type="button" class="main-cat-btn active" id="catBtnProposal" onclick="selectMainCategory('proposal')">
+    <div class="vd-hero-box">
+      <div class="vd-hero-top">
         <div>
-          <div class="main-cat-title">1. 가입제안서 요약 & 비교</div>
-          <div class="main-cat-sub">단일/복합 요약·합산 및 각사 A·B·C 비교</div>
+          <h1>보장리포트 AI 작업실</h1>
+          <p>리포트 유형을 선택하고 PDF를 올리면 표지 결합부터 AI 요약·비교까지 자동 완성됩니다.</p>
         </div>
-        <span class="main-cat-tag">제안서 전용</span>
+        <div class="vd-hero-actions">
+          <button type="button" class="vd-ghost-btn" onclick="WeracleBojangBridge.openDesignStudio()">🎨 디자인 스튜디오</button>
+          <button type="button" class="vd-ghost-btn" onclick="WeracleBojangBridge.openCoverVault()">📁 표지 보관함</button>
+        </div>
+      </div>
+    <div class="main-category-tabs seg2-track">
+      <button type="button" class="main-cat-btn seg2-btn active" id="catBtnProposal" onclick="selectMainCategory('proposal')">
+        <div class="seg2-left">
+          <div class="seg2-dot">1</div>
+          <div class="seg2-texts">
+            <div class="main-cat-title seg2-title">가입제안서 요약 &amp; 비교</div>
+            <div class="main-cat-sub seg2-sub">단일/복합 요약·합산 · 각사 A·B·C 비교</div>
+          </div>
+        </div>
+        <span class="seg2-pill">
+          <span class="seg2-on">✓ 선택됨</span>
+          <span class="seg2-off">선택하기</span>
+        </span>
       </button>
 
-      <button type="button" class="main-cat-btn" id="catBtnAnalysis" onclick="selectMainCategory('analysis')">
-        <div>
-          <div class="main-cat-title">2. 위라클랩 보장분석 & 전·후 비교</div>
-          <div class="main-cat-sub">위라클랩 보장분석지(단일 파일) 및 기존+신규 전·후 비교(2개 첨부)</div>
+      <button type="button" class="main-cat-btn seg2-btn" id="catBtnAnalysis" onclick="selectMainCategory('analysis')">
+        <div class="seg2-left">
+          <div class="seg2-dot">2</div>
+          <div class="seg2-texts">
+            <div class="main-cat-title seg2-title">보장분석 &amp; 전·후 비교</div>
+            <div class="main-cat-sub seg2-sub">보장분석지 진단 · 기존+신규 전·후 비교</div>
+          </div>
         </div>
-        <span class="main-cat-tag">보장분석·전후</span>
+        <span class="seg2-pill">
+          <span class="seg2-on">✓ 선택됨</span>
+          <span class="seg2-off">선택하기</span>
+        </span>
       </button>
     </div>
+    </div>
+    <div class="vd-layout">
+      <aside class="vd-sidebar">
 
-    <div class="workspace-grid">
       <div class="panel-card">
         <div class="panel-head">
           <div>
@@ -721,6 +984,9 @@
         </div>
       </div>
 
+
+      </aside>
+      <main class="vd-main">
       <div class="panel-card">
         <div class="panel-head">
           <div>
@@ -818,7 +1084,24 @@
           <div id="status">대기 중... 파일을 선택해주세요.</div>
         </div>
       </div>
+
+        <div class="vd-feature-strip">
+          <div class="vd-feat">
+            <div class="vd-feat-ico">01</div>
+            <div><h4>다중 PDF 누적</h4><p>여러 회사 제안서를 하나씩 올려 통합·A/B/C 비교표 자동 완성</p></div>
+          </div>
+          <div class="vd-feat">
+            <div class="vd-feat-ico">02</div>
+            <div><h4>표지 1P 자동 결합</h4><p>스튜디오에서 만든 내 브랜드 표지가 PDF 첫 장에 자동 결합</p></div>
+          </div>
+          <div class="vd-feat">
+            <div class="vd-feat-ico">03</div>
+            <div><h4>결과지 직접 편집</h4><p>생성된 A4 화면에서 문구·금액·○△× 등급 즉시 수정 후 저장</p></div>
+          </div>
+        </div>
+      </main>
     </div>
+
   </div>
 
   <div class="progress-modal-backdrop" id="progressModal">

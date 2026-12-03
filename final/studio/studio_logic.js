@@ -3749,9 +3749,10 @@ function handleCardAvatarUpload(event) {
   reader.onload = function(e) {
     const dataUrl = e.target.result;
     cardState.avatarUrl = dataUrl;
+    cardState.photoFitMode = 'original';
     renderToolDrawer();
     renderCardCanvas();
-    showToast('프로필 사진이 업로드되어 실시간 반영되었습니다.');
+    showToast('프로필 사진이 원본 비율 그대로 반영되었습니다.');
     if (typeof uploadVaultImageToStorage === 'function') {
       uploadVaultImageToStorage(file, 'avatar').then((url) => {
         if (url && cardState.avatarUrl === dataUrl) {
@@ -5169,21 +5170,24 @@ function renderToolDrawer() {
                 <i class="fa-solid fa-scissors"></i> AI 누끼 편집실 열기 (배경 제거)
               </button>
               <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:#f0f9ff; border:1px solid #bae6fd; font-size:11px; color:#0369a1; line-height:1.4;">
-                <i class="fa-solid fa-circle-info"></i> 사진을 업로드하면 현재 표지의 <b>${s.photoShape==='circle' ? '원형 프로필 틀' : (s.photoShape==='square' ? '사각 액자 틀' : '누끼 자유 영역')}</b>에 자동으로 적용됩니다.
+                <i class="fa-solid fa-circle-info"></i> 일반 사진(JPG) 업로드 시 <b>원본 가로·세로 비율 그대로 여백 없이</b> 적용되며, 아래에서 누끼/원형/사각 틀로 자유롭게 전환할 수 있습니다.
               </div>
             </div>
-            <!-- 사진 프레임 모양 선택 (누끼 / 원형 / 사각) -->
+            <!-- 사진 프레임 모양 선택 (원본 비율 / 누끼 / 원형 / 사각) -->
             <div class="tool-group">
-              <label class="tool-label" style="margin-bottom:5px;">사진 프레임 모양 (템플릿·직접편집 공용)</label>
-              <div class="el-seg-tabs-3">
-                <button type="button" class="el-seg-btn ${(!s.photoShape || s.photoShape==='cutout') ? 'active' : ''}" onclick="setPhotoShape('cutout')">
+              <label class="tool-label" style="margin-bottom:5px;">사진 형태 (원본 비율 · 누끼 · 원형 · 사각)</label>
+              <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px;">
+                <button type="button" class="el-seg-btn ${s.photoShape==='original' ? 'active' : ''}" onclick="setPhotoShape('original')" style="padding:7px 2px; font-size:11px;">
+                  <i class="fa-solid fa-expand"></i> 원본비율
+                </button>
+                <button type="button" class="el-seg-btn ${(!s.photoShape || s.photoShape==='cutout') ? 'active' : ''}" onclick="setPhotoShape('cutout')" style="padding:7px 2px; font-size:11px;">
                   <i class="fa-solid fa-user"></i> 누끼
                 </button>
-                <button type="button" class="el-seg-btn ${s.photoShape==='circle' ? 'active' : ''}" onclick="setPhotoShape('circle')">
-                  <i class="fa-regular fa-circle-user"></i> 원형 틀
+                <button type="button" class="el-seg-btn ${s.photoShape==='circle' ? 'active' : ''}" onclick="setPhotoShape('circle')" style="padding:7px 2px; font-size:11px;">
+                  <i class="fa-regular fa-circle-user"></i> 원형
                 </button>
-                <button type="button" class="el-seg-btn ${s.photoShape==='square' ? 'active' : ''}" onclick="setPhotoShape('square')">
-                  <i class="fa-regular fa-square"></i> 사각 액자
+                <button type="button" class="el-seg-btn ${s.photoShape==='square' ? 'active' : ''}" onclick="setPhotoShape('square')" style="padding:7px 2px; font-size:11px;">
+                  <i class="fa-regular fa-square"></i> 사각액자
                 </button>
               </div>
             </div>
@@ -6024,8 +6028,14 @@ function handlePhotoUpload(input) {
     reader.onload = (e) => {
       const dataUrl = e.target.result;
       coverState.photoUrl = dataUrl;
+      coverState.showPhoto = true;
+      const isTransparentPng = /^image\/(png|webp)/i.test(file.type || '');
+      if (!isTransparentPng && coverState.photoShape !== 'circle') {
+        coverState.photoShape = 'original';
+      }
+      renderToolDrawer();
       renderCoverCanvas();
-      showToast('내 사진이 등록되었습니다.');
+      showToast('내 사진이 원본 비율 그대로 등록되었습니다.');
       if (typeof uploadVaultImageToStorage === 'function') {
         const tag = /^image/(png|webp)/i.test(file.type || '') ? 'cutout' : 'photo';
         uploadVaultImageToStorage(file, tag).then((url) => {
@@ -6735,19 +6745,27 @@ function renderCoverCanvas() {
           <img id="canvasImg_photo" src="${s.photoUrl}" style="width:100%; height:100%; object-fit:cover; object-position:center 8%; transform:${flip}; display:block; pointer-events:none;" />
         </div>
       `;
-    } else if (shape === 'square') {
-      const boxW = Math.max(80, Math.min(240, Math.round(126 * sc)));
-      const boxH = Math.max(96, Math.min(280, Math.round(150 * sc)));
+    } else if (shape === 'original') {
+      const maxH = Math.max(120, Math.min(760, Math.round(320 * sc)));
+      const maxW = Math.max(120, Math.min(540, Math.round(320 * sc)));
       photoHtml = `
-        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="클릭하여 프로필 사진 교체 · 크기/위치 조절 (좌측 사진 툴 연동)" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:36px; bottom:76px; z-index:24; width:${boxW}px; height:${boxH}px; border-radius:8px; overflow:hidden; border:3.5px solid ${accent}; box-shadow:0 12px 28px rgba(0,0,0,0.34); background:linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%); pointer-events:auto; box-sizing:border-box;">
-          <img id="canvasImg_photo" src="${s.photoUrl}" style="width:100%; height:100%; object-fit:cover; object-position:center 8%; transform:${flip}; display:block; pointer-events:none;" />
+        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="원본 가로·세로 비율 유지 · 클릭하여 크기/위치 조절" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:28px; bottom:64px; z-index:24; display:inline-block; line-height:0; border-radius:10px; overflow:hidden; box-shadow:0 12px 28px rgba(0,0,0,0.28); pointer-events:auto;">
+          <img id="canvasImg_photo" src="${s.photoUrl}" style="display:block; width:auto; height:auto; max-width:${maxW}px; max-height:${maxH}px; transform:${flip}; pointer-events:none;" />
+        </div>
+      `;
+    } else if (shape === 'square') {
+      const maxW = Math.max(100, Math.min(340, Math.round(180 * sc)));
+      const maxH = Math.max(110, Math.min(420, Math.round(220 * sc)));
+      photoHtml = `
+        <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="원본 비율 사각 액자 · 클릭하여 크기/위치 조절" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:36px; bottom:76px; z-index:24; display:inline-block; line-height:0; border-radius:8px; overflow:hidden; border:3.5px solid ${accent}; box-shadow:0 12px 28px rgba(0,0,0,0.34); pointer-events:auto; box-sizing:border-box;">
+          <img id="canvasImg_photo" src="${s.photoUrl}" style="display:block; width:auto; height:auto; max-width:${maxW}px; max-height:${maxH}px; transform:${flip}; pointer-events:none;" />
         </div>
       `;
     } else {
-      const photoH = Math.round(440 * sc);
+      const photoH = Math.max(140, Math.min(780, Math.round(440 * sc)));
       photoHtml = `
         <div id="canvasEl_photo" class="canvas-movable" onmousedown="onCanvasMovableMouseDown(event, 'photo')" title="클릭하여 내 사진 위치/크기 조절 (좌측 사진 툴 연동)" style="transform:translate(${posPhoto.x}px, ${posPhoto.y}px); position:absolute; right:20px; bottom:44px; z-index:18; display:inline-flex; align-items:flex-end; justify-content:center; pointer-events:auto; line-height:0;">
-          <img id="canvasImg_photo" src="${s.photoUrl}" style="height:${photoH}px; max-height:780px; width:auto; max-width:560px; object-fit:contain; transform:${flip}; transform-origin:bottom center; filter:drop-shadow(0 20px 25px rgba(0,0,0,0.3)); -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); display:block; pointer-events:none;" />
+          <img id="canvasImg_photo" src="${s.photoUrl}" style="height:auto; max-height:${photoH}px; width:auto; max-width:560px; transform:${flip}; transform-origin:bottom center; filter:drop-shadow(0 20px 25px rgba(0,0,0,0.3)); -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); mask-image:linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 90%, rgba(0,0,0,0) 100%); display:block; pointer-events:none;" />
         </div>
       `;
     }
@@ -8191,8 +8209,18 @@ function renderCardToolDrawer() {
               <button type="button" onclick="openCutoutStudioModal()" style="cursor:pointer; width:100%; padding:9px 12px; border-radius:8px; background:linear-gradient(135deg, #10b981, #0284c7); color:#ffffff; border:none; font-size:12px; font-weight:850; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 3px 10px rgba(16,185,129,0.25); margin-bottom:6px;">
                 <i class="fa-solid fa-scissors"></i> AI 누끼 편집실 (배경 자동 제거)
               </button>
-              <div style="font-size:10.5px; color:#64748b; line-height:1.4;">인물 사진을 올리시면 액자틀 안에서 얼굴 위치를 자유롭게 조절할 수 있습니다.</div>
+              <div style="font-size:10.5px; color:#64748b; line-height:1.4;">사진 업로드 시 원본 세로·가로 비율 그대로 여백 없이 반영됩니다.</div>
             </div>
+          </div>
+
+          <!-- 사진 비율 모드 선택 -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+            <button type="button" onclick="updateCardField('photoFitMode', 'original'); renderToolDrawer();" style="cursor:pointer; padding:7px 8px; border-radius:8px; font-size:11px; font-weight:800; border:${(c.photoFitMode || 'original') === 'original' ? '2px solid #0284c7' : '1px solid #e2e8f0'}; background:${(c.photoFitMode || 'original') === 'original' ? '#e0f2fe' : '#f8fafc'}; color:${(c.photoFitMode || 'original') === 'original' ? '#0369a1' : '#475569'};">
+              <i class="fa-solid fa-expand"></i> 원본 비율 그대로
+            </button>
+            <button type="button" onclick="updateCardField('photoFitMode', 'cover'); renderToolDrawer();" style="cursor:pointer; padding:7px 8px; border-radius:8px; font-size:11px; font-weight:800; border:${c.photoFitMode === 'cover' ? '2px solid #0284c7' : '1px solid #e2e8f0'}; background:${c.photoFitMode === 'cover' ? '#e0f2fe' : '#f8fafc'}; color:${c.photoFitMode === 'cover' ? '#0369a1' : '#475569'};">
+              <i class="fa-solid fa-crop"></i> 고정 액자 채우기
+            </button>
           </div>
 
           <!-- 샘플 사진 4종 선택 -->
@@ -8666,12 +8694,16 @@ function renderCardCanvas() {
   // [디자인 01: 클래식 리틀리 - 시그니처 대형 프로필 히어로]
   const imgTransform = getCardAvatarTransform(c);
   const imgOrigin = getCardAvatarOrigin(c);
+  const keepCardOriginal = (c.photoFitMode === 'original');
   if (c.cardDesignId === 'card_01') {
-    const heroH = 540;
+    const heroH = keepCardOriginal ? 'auto' : '540px';
+    const imgStyle = keepCardOriginal
+      ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+      : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
     designContent = `
       <!-- LARGE PROFILE HERO IMAGE -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; flex-shrink:0; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab; isolation:isolate;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}; flex-shrink:0; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); cursor:grab; isolation:isolate;">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
         
         <!-- 상단 플로팅 브랜드 바 -->
         <div style="position:absolute; top:0; inset-inline:0; padding:24px 18px 8px; z-index:10; display:flex; justify-content:center; align-items:center; pointer-events:none;">
@@ -8746,14 +8778,17 @@ function renderCardCanvas() {
   }
   // [디자인 03: 다크 럭셔리 VIP - 상하단 모든 모서리 깔끔한 곡선 클리핑]
   else if (c.cardDesignId === 'card_03') {
-    const heroH = 520;
+    const heroH = keepCardOriginal ? 'auto' : '520px';
+    const imgStyle = keepCardOriginal
+      ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+      : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
     designContent = `
       ${topNavBarHtml}
 
       <!-- LARGE VIP EXECUTIVE PORTRAIT (상하단 곡선 모서리 완벽 클리핑 - 이미지 튀어나감 차단) -->
       <div style="margin:0 14px 10px; border-radius:26px; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); overflow:hidden; background:#1e293b; flex-shrink:0;">
-        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b; cursor:grab;">
-          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b; cursor:grab;">
+          <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
           ${getCardLogoHtml(c, 12, 12)}
           ${getCardStickersHtml(c)}
           <!-- 하단 글래스 네임 플레이트 오버레이 (하단 둥근 모서리 완벽 일치) -->
@@ -8781,13 +8816,16 @@ function renderCardCanvas() {
   }
   // [디자인 04: 핀테크 와이드 히어로 - 썸네일 미리보기와 100% 일치]
   else if (c.cardDesignId === 'card_04') {
-    const heroH = 500;
+    const heroH = keepCardOriginal ? 'auto' : '500px';
+    const imgStyle = keepCardOriginal
+      ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+      : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
     designContent = `
       ${topNavBarHtml}
 
       <!-- FINTECH WIDE PORTRAIT HERO -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; flex-shrink:0; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab; isolation:isolate; clip-path:inset(0 round 22px);">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}; flex-shrink:0; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; cursor:grab; isolation:isolate; clip-path:inset(0 round 22px);">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
       </div>
@@ -8841,7 +8879,10 @@ function renderCardCanvas() {
   }
   // [디자인 06: 네오 테크니컬 풀배너]
   else {
-    const heroH = 520;
+    const heroH = keepCardOriginal ? 'auto' : '520px';
+    const imgStyle = keepCardOriginal
+      ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+      : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
     designContent = `
       <div style="background:${c.bgColor}; padding:24px 14px 8px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
         <div style="font-size:13px; font-weight:900; color:${c.accentColor}; letter-spacing:0.5px;">WERACLE SMART CARD</div>
@@ -8851,8 +8892,8 @@ function renderCardCanvas() {
       </div>
 
       <!-- FULL BLEED PHOTO HERO -->
-      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; flex-shrink:0; overflow:hidden; background:#111827; cursor:grab; isolation:isolate;">
-        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+      <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}; flex-shrink:0; overflow:hidden; background:#111827; cursor:grab; isolation:isolate;">
+        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
         ${getCardLogoHtml(c, 12, 12)}
         ${getCardStickersHtml(c)}
         <div style="position:absolute; bottom:0; inset-inline:0; padding:18px 14px; background:linear-gradient(to top, #0f172a 0%, rgba(15,23,42,0.85) 60%, transparent 100%); pointer-events:none;">

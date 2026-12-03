@@ -181,7 +181,7 @@ module.exports = async (req, res) => {
 
         const cleanPhone = mobileNo ? String(mobileNo).replace(/[^0-9]/g, '') : '';
         const cleanSsn1 = ssn1 ? String(ssn1).replace(/[^0-9]/g, '') : '';
-        const cleanSsn2 = ssn2 ? String(ssn2).replace(/[^0-9]/g, '') : '';
+        const cleanSsn2 = ssn2 ? String(ssn2 || '').replace(/[^0-9]/g, '') : '';
         const birth8 = getBirthYear8(cleanSsn1, cleanSsn2);
         const fullSsn = cleanSsn1 + cleanSsn2;
         const selectedOrgCd = loginOrgCd || 'kakao';
@@ -197,19 +197,17 @@ module.exports = async (req, res) => {
                 userPw: String(body.userPw || '').trim()
             };
         } else if (serviceType === 'nhis') {
-            // [건보공단 진료내역 엔드포인트 /in0165001213]
+            // [건보공단 진료내역 엔드포인트 /in0165001213 - 2단계 분리 호출로 504 타임아웃 방지]
             endpoint = EP_NHIS;
             const today = new Date();
             const yyyy = today.getFullYear();
             const mm = String(today.getMonth() + 1).padStart(2, '0');
             const dd = String(today.getDate()).padStart(2, '0');
-
-            // 하이픈 건보공단 공식 규격: step에 간편인증사명(kakao, pass, naver, toss) 전달
             const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
             hyphenPayload = {
                 loginMethod: 'EASY',
-                step: targetOrg,
+                loginOrgCd: targetOrg,
                 name: name,
                 mobileNo: cleanPhone,
                 ssn1: cleanSsn1.substring(0, 6),
@@ -217,8 +215,19 @@ module.exports = async (req, res) => {
                 sdate: `${yyyy - 5}${mm}${dd}`,
                 edate: `${yyyy}${mm}${dd}`,
                 diseaseItemYn: 'Y',
-                sensitiveCondYn: 'Y'
+                sensitiveCondYn: 'Y',
+                showCookie: 'Y',
+                stepMode: 'step',
+                step: isStep2 ? 'sign' : 'init'
             };
+
+            if (isStep2) {
+                const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
+                const effectiveStep = stepData || body.stepData || '';
+                hyphenPayload.stepData = effectiveStep;
+                hyphenPayload.cookie = effectiveCookie;
+                hyphenPayload.cookieData = effectiveCookie;
+            }
         } else {
             // [국세청 홈택스 연말정산간소화 엔드포인트 /in0076001151]
             endpoint = EP_HOMETAX;

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>보험 가입 사전심사 간편인증 - 위라클랩</title>
+    <link rel="stylesheet" as="style" crossorigin href="[https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css](https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css)" />
+    <link rel="stylesheet" href="[https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css](https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css)" />
+    <style>
+        :root {
+            --navy: #113f67;
+            --mint: #00e6f6;
+            --bg: #f4f7fa;
+            --border: #e2e8f0;
+            --text-dark: #0f172a;
+            --text-body: #334155;
+            --text-sub: #64748b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Pretendard", -apple-system, sans-serif; }
+        body {
+            background: var(--bg);
+            color: var(--text-body);
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 16px 40px;
+            -webkit-font-smoothing: antialiased;
+        }
+        .auth-wrap {
+            width: 100%;
+            max-width: 440px;
+            margin: 0 auto;
+        }
+        .brand-top {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--navy);
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 5px 12px;
+            border-radius: 999px;
+            letter-spacing: 0.4px;
+        }
+        .card {
+            background: #ffffff;
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            padding: 24px 20px;
+            box-shadow: 0 10px 30px rgba(17, 63, 103, 0.06);
+        }
+        .planner-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid var(--navy);
+            border-radius: 12px;
+            padding: 13px 15px;
+            margin-bottom: 20px;
+        }
+        .planner-label { font-size: 11.5px; color: var(--text-sub); font-weight: 700; margin-bottom: 3px; }
+        .planner-name { font-size: 15px; font-weight: 900; color: var(--text-dark); }
+        .title { font-size: 19px; font-weight: 900; color: var(--text-dark); letter-spacing: -0.4px; margin-bottom: 6px; }
+        .subtitle { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin-bottom: 20px; }
+
+        .form-group { margin-bottom: 14px; }
+        .form-label { display: block; font-size: 12.5px; font-weight: 800; color: var(--text-body); margin-bottom: 6px; }
+        .form-input {
+            width: 100%;
+            height: 46px;
+            padding: 0 14px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-dark);
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .form-input:focus { border-color: var(--navy); }
+        .ssn-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+
+        .org-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        .org-btn {
+            height: 44px;
+            border-radius: 10px;
+            border: 1.5px solid #e2e8f0;
+            background: #ffffff;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--text-body);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .org-btn.active {
+            border-color: var(--navy);
+            background: #eff6ff;
+            color: var(--navy);
+        }
+
+        .consent-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 13px 14px;
+            margin: 18px 0;
+        }
+        .consent-check {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--text-dark);
+        }
+        .consent-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--navy); flex-shrink: 0; }
+        .consent-desc {
+            font-size: 11.5px;
+            color: var(--text-sub);
+            line-height: 1.5;
+            margin-top: 8px;
+            padding-left: 27px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            height: 52px;
+            border: none;
+            border-radius: 12px;
+            background: var(--navy);
+            color: #ffffff;
+            font-size: 15.5px;
+            font-weight: 900;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 16px rgba(17, 63, 103, 0.22);
+        }
+        .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .status-panel {
+            display: none;
+            margin-top: 16px;
+            padding: 15px;
+            border-radius: 12px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            text-align: center;
+        }
+        .status-title { font-size: 14px; font-weight: 900; color: var(--navy); margin-bottom: 5px; }
+        .status-sub { font-size: 12.5px; color: var(--text-body); line-height: 1.5; }
+
+        .done-view { display: none; text-align: center; padding: 24px 8px; }
+        .done-icon {
+            width: 64px; height: 64px; border-radius: 50%;
+            background: #ecfdf5; color: #059669; border: 2px solid #a7f3d0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; margin: 0 auto 16px;
+        }
+        .security-foot {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 11.5px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+<div class="auth-wrap">
+    <div class="brand-top">
+        <span class="brand-badge"><i class="fa-solid fa-shield-halved" style="color:#00e6f6;"></i> WERACLE LAB 안심 병력인증</span>
+    </div>
+
+    <div class="card" id="loadingCard" style="text-align:center; padding:44px 20px;">
+        <i class="fa-solid fa-spinner fa-spin" style="font-size:24px; color:#113f67; margin-bottom:10px;"></i>
+        <div style="font-size:14px; font-weight:700; color:#334155;">심사 요청 정보를 확인하고 있습니다...</div>
+    </div>
+
+    <div class="card" id="errorCard" style="display:none; text-align:center; padding:36px 20px;">
+        <div style="font-size:34px; color:#dc2626; margin-bottom:10px;"><i class="fa-solid fa-circle-exclamation"></i></div>
+        <div style="font-size:17px; font-weight:900; color:#0f172a; margin-bottom:8px;">유효하지 않거나 만료된 링크입니다</div>
+        <div id="errorCardMsg" style="font-size:13px; color:#64748b; line-height:1.5;">담당 설계사님께 새로운 인증 링크를 요청해 주세요.</div>
+    </div>
+
+    <div class="card" id="formCard" style="display:none;">
+        <div class="planner-box">
+            <div class="planner-label">요청 담당자</div>
+            <div class="planner-name" id="plannerDisplay">담당 설계사</div>
+        </div>
+
+        <h1 class="title">건보공단 병력 간편인증</h1>
+        <p class="subtitle">정확한 보험 가입 가능 여부 및 알릴의무 점검을 위해 건강보험공단 진료·투약 내역 조회를 진행합니다.</p>
+
+        <div id="inputSection">
+            <div class="form-group">
+                <label class="form-label">성명</label>
+                <input type="text" id="custName" class="form-input" placeholder="성명 입력">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">주민등록번호 (조회 즉시 폐기·미저장)</label>
+                <div class="ssn-row">
+                    <input type="tel" id="custSsn1" class="form-input" maxlength="6" inputmode="numeric" placeholder="앞 6자리">
+                    <span style="font-weight:800; color:#94a3b8;">-</span>
+                    <input type="password" id="custSsn2" class="form-input" maxlength="7" inputmode="numeric" placeholder="뒤 7자리">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">휴대폰 번호 (- 없이 숫자만)</label>
+                <input type="tel" id="custPhone" class="form-input" maxlength="11" inputmode="numeric" placeholder="01012345678">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">간편인증 앱 선택</label>
+                <div class="org-grid" id="orgGrid">
+                    <button type="button" class="org-btn active" data-org="kakao" onclick="selectOrg('kakao', this)">💬 카카오톡</button>
+                    <button type="button" class="org-btn" data-org="pass" onclick="selectOrg('pass', this)">📱 통신사 PASS</button>
+                    <button type="button" class="org-btn" data-org="toss" onclick="selectOrg('toss', this)">💙 토스 (Toss)</button>
+                    <button type="button" class="org-btn" data-org="naver" onclick="selectOrg('naver', this)">💚 네이버</button>
+                </div>
+            </div>
+
+            <div class="consent-box">
+                <label class="consent-check">
+                    <input type="checkbox" id="agreeCheck">
+                    <span>[필수] 보험 사전심사용 진료·투약정보 조회 동의</span>
+                </label>
+                <div class="consent-desc">
+                    • 입력하신 <b>주민등록번호는 공단 본인확인 직후 즉시 폐기되며 서버에 절대 저장되지 않습니다.</b><br>
+                    • 조회된 진료·투약 분석 결과는 담당 설계사에게 전달되며, 개인정보 보호를 위해 <b>수집일로부터 7일 후 자동 영구 파기</b>됩니다.
+                </div>
+            </div>
+
+            <button type="button" id="btnStartAuth" class="submit-btn" onclick="startCustomerAuth()">
+                <i class="fa-solid fa-lock"></i> 간편인증 요청하기
+            </button>
+        </div>
+
+        <div class="status-panel" id="statusPanel">
+            <div class="status-title" id="statusTitle">스마트폰 앱에서 인증을 완료해 주세요!</div>
+            <div class="status-sub" id="statusSub">선택하신 앱으로 인증 알림이 발송되었습니다.<br>앱에서 <b>[인증완료]</b>를 누르신 뒤 이 화면에서 잠시만 기다려 주세요.</div>
+        </div>
+
+        <div class="done-view" id="doneView">
+            <div class="done-icon"><i class="fa-solid fa-check"></i></div>
+            <div style="font-size:19px; font-weight:900; color:#0f172a; margin-bottom:8px;">간편인증 및 전송이 완료되었습니다!</div>
+            <div style="font-size:13.5px; color:#475569; line-height:1.6;">
+                담당 설계사님께 심사 분석 데이터가 안전하게 전달되었습니다.<br>
+                이제 이 창을 닫으셔도 됩니다. 감사합니다.
+            </div>
+        </div>
+    </div>
+
+    <div class="security-foot">
+        SSL 암호화 보안 구간 적용 · 7일 보관 후 자동 영구 파기<br>
+        © WERACLE LAB
+    </div>
+</div>
+
+<script>
+    let currentToken = '';
+    let selectedOrg = 'kakao';
+
+    function selectOrg(org, btn) {
+        selectedOrg = org;
+        document.querySelectorAll('#orgGrid .org-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+    }
+
+    async function initTokenPage() {
+        const params = new URLSearchParams(window.location.search);
+        currentToken = (params.get('t') || params.get('token') || '').trim();
+
+        const loadingCard = document.getElementById('loadingCard');
+        const errorCard = document.getElementById('errorCard');
+        const errorMsg = document.getElementById('errorCardMsg');
+        const formCard = document.getElementById('formCard');
+
+        if (!currentToken) {
+            loadingCard.style.display = 'none';
+            errorCard.style.display = 'block';
+            return;
+        }
+
+        try {
+            const resp = await fetch('/api/nhis', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'uw_get_public_token', token: currentToken })
+            });
+            const data = await resp.json();
+            loadingCard.style.display = 'none';
+
+            if (!resp.ok || !data.success || !data.info) {
+                errorCard.style.display = 'block';
+                if (data.error) errorMsg.innerText = data.error;
+                return;
+            }
+
+            const info = data.info;
+            const pText = [info.planner_company, info.planner_name ? `${info.planner_name} 설계사` : ''].filter(Boolean).join(' · ');
+            document.getElementById('plannerDisplay').innerText = pText || '담당 설계사';
+
+            if (info.customer_name) {
+                document.getElementById('custName').value = info.customer_name;
+            }
+
+            formCard.style.display = 'block';
+
+            if (info.status === 'completed') {
+                document.getElementById('inputSection').style.display = 'none';
+                document.getElementById('doneView').style.display = 'block';
+            }
+        } catch (err) {
+            loadingCard.style.display = 'none';
+            errorCard.style.display = 'block';
+            errorMsg.innerText = '서버 연결 중 오류가 발생했습니다. 잠시 후 다시 열어주세요.';
+        }
+    }
+
+    async function startCustomerAuth() {
+        const name = document.getElementById('custName').value.trim();
+        const ssn1 = document.getElementById('custSsn1').value.trim();
+        const ssn2 = document.getElementById('custSsn2').value.trim();
+        const phone = document.getElementById('custPhone').value.trim().replace(/[^0-9]/g, '');
+        const agreed = document.getElementById('agreeCheck').checked;
+
+        if (!name) { alert('성명을 입력해 주세요.'); return; }
+        if (!/^\d{6}$/.test(ssn1)) { alert('주민등록번호 앞 6자리를 정확히 입력해 주세요.'); return; }
+        if (!/^\d{7}$/.test(ssn2)) { alert('주민등록번호 뒤 7자리를 정확히 입력해 주세요.'); return; }
+        if (phone.length < 10) { alert('휴대폰 번호를 숫자만 정확히 입력해 주세요.'); return; }
+        if (!agreed) { alert('개인정보 조회 동의에 체크해 주세요.'); return; }
+
+        const btn = document.getElementById('btnStartAuth');
+        const statusPanel = document.getElementById('statusPanel');
+        const statusTitle = document.getElementById('statusTitle');
+        const statusSub = document.getElementById('statusSub');
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 스마트폰 인증 대기 및 전송 중...';
+        statusPanel.style.display = 'block';
+
+        let sec = 0;
+        const orgLabel = selectedOrg.toUpperCase();
+        statusTitle.innerText = `${orgLabel} 앱에서 인증을 승인해 주세요 (0초)`;
+
+        const timer = setInterval(() => {
+            sec += 1;
+            if (sec < 18) {
+                statusTitle.innerText = `${orgLabel} 앱에서 인증을 승인해 주세요 (${sec}초)`;
+            } else {
+                statusTitle.innerText = `건보공단 내역을 안전하게 분석·전송 중입니다... (${sec}초)`;
+                statusSub.innerHTML = '인증이 확인되면 약 30~50초간 5년 병력을 정리하여 담당 설계사님께 전달합니다.<br>잠시만 그대로 기다려 주세요.';
+            }
+        }, 1000);
+
+        try {
+            const resp = await fetch('/api/nhis', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    serviceType: 'nhis',
+                    clientMode: 'customer_link',
+                    token: currentToken,
+                    name,
+                    ssn1,
+                    ssn2,
+                    mobileNo: phone,
+                    loginOrgCd: selectedOrg
+                })
+            });
+
+            const raw = await resp.text();
+            const resData = JSON.parse(raw.trim());
+
+            if (!resp.ok || resData.success === false || resData?.data?.common?.errYn === 'Y') {
+                const msg = resData?.data?.common?.errMsg || resData?.error || '인증 시간이 초과되었거나 입력 정보가 일치하지 않습니다.';
+                throw new Error(msg);
+            }
+
+            // 완료 화면 전환 및 입력 민감정보 즉시 클리어
+            document.getElementById('custSsn2').value = '';
+            document.getElementById('inputSection').style.display = 'none';
+            statusPanel.style.display = 'none';
+            document.getElementById('doneView').style.display = 'block';
+        } catch (err) {
+            statusTitle.innerText = '인증 확인 안내';
+            statusSub.innerText = err.message;
+            alert(err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> 다시 간편인증 요청하기';
+        } finally {
+            clearInterval(timer);
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', initTokenPage);
+</script>
+</body>
+</html>

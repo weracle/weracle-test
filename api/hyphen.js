@@ -5,17 +5,13 @@ const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
 const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
 
-// 엔드포인트: 국세청 홈택스(숨은보험금) & 건보공단(언더라이팅) & 한국신용정보원(기지급실손)
+// 엔드포인트
 const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
 const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역
 const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 내보험다보여 실손형 보장 지급내역
 
-// Vercel 서버리스 함수 최대 실행 시간 60초 명시 (Node 런타임 직접 적용)
-module.exports.config = {
-    maxDuration: 60
-};
-
-function callHyphen(endpoint, payloadObj) {
+// 하이픈 API 호출 헬퍼 (55초 안전 타임아웃 내장으로 Vercel 504 강제종료 원천 방지)
+function callHyphen(endpoint, payloadObj, timeoutMs = 55000) {
     return new Promise((resolve) => {
         const payloadStr = JSON.stringify(payloadObj);
         const options = {
@@ -32,19 +28,28 @@ function callHyphen(endpoint, payloadObj) {
             }
         };
 
+        let settled = false;
+        const finish = (obj) => {
+            if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                resolve(obj);
+            }
+        };
+
         const req = https.request(options, (res) => {
             let data = '';
             res.on('data', chunk => data += chunk);
             res.on('end', () => {
                 try {
                     const parsed = JSON.parse(data);
-                    resolve({
+                    finish({
                         statusCode: res.statusCode,
                         success: res.statusCode >= 200 && res.statusCode < 300,
                         data: parsed
                     });
                 } catch (e) {
-                    resolve({
+                    finish({
                         statusCode: res.statusCode,
                         success: false,
                         raw: data,
@@ -54,8 +59,17 @@ function callHyphen(endpoint, payloadObj) {
             });
         });
 
+        const timer = setTimeout(() => {
+            try { req.destroy(); } catch (e) {}
+            finish({
+                statusCode: 408,
+                success: false,
+                error: '건보공단 응답 대기 시간(55초)이 초과되었습니다. 카톡을 미리 열어둔 상태에서 인증 요청 후 즉시 서명해주세요.'
+            });
+        }, timeoutMs);
+
         req.on('error', (err) => {
-            resolve({
+            finish({
                 statusCode: 500,
                 success: false,
                 error: err.message
@@ -142,13 +156,8 @@ const handler = async (req, res) => {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
-    if (req.method === 'OPTIONS') {
-        return res.status(200).end();
-    }
-
-    if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'POST 메서드만 지원합니다.' });
-    }
+    if (req.method === 'OPTIONS') return res.status(200).end();
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST 메서드만 지원합니다.' });
 
     const reqBody = req.body || {};
     if (reqBody.action === 'ai_analyze') {
@@ -182,7 +191,7 @@ const handler = async (req, res) => {
                 userPw: String(body.userPw || '').trim()
             };
         } else if (serviceType === 'nhis') {
-            // [건보공단 진료내역 /in0165001213 - 충돌 필드 제거한 순정 2단계 분리 규격]
+            // [건보공단 진료내역 /in0165001213 - 진짜 2단계 분리(step: 'init' -> 'sign') 적용]
             endpoint = EP_NHIS;
             const today = new Date();
             const yyyy = today.getFullYear();
@@ -190,9 +199,14 @@ const handler = async (req, res) => {
             const dd = String(today.getDate()).padStart(2, '0');
             const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
+            // 1단계 step:'init' 사용 시 LOGIN-004 방지를 위해 하이픈 인증사업자 키 전체 매핑
             hyphenPayload = {
                 loginMethod: 'EASY',
                 loginOrgCd: targetOrg,
+                easyOrg: targetOrg,
+                loginOrg: targetOrg,
+                certOrg: targetOrg,
+                telecom: '',
                 name: String(name || '').trim(),
                 mobileNo: cleanPhone,
                 ssn1: cleanSsn1.substring(0, 6),
@@ -203,7 +217,7 @@ const handler = async (req, res) => {
                 sensitiveCondYn: 'Y',
                 showCookie: 'Y',
                 stepMode: 'step',
-                step: isStep2 ? 'sign' : targetOrg
+                step: isStep2 ? 'sign' : 'init'
             };
 
             if (isStep2) {
@@ -255,13 +269,25 @@ const handler = async (req, res) => {
 
         let result = await callHyphen(endpoint, hyphenPayload);
 
-        // 건보공단 2단계 호출 시 만약 step:'sign' 대신 step:targetOrg를 요구하면 자동 재시도
-        if (serviceType === 'nhis' && isStep2) {
+        // 만약 건보공단 1단계에서 step:'init'이 막혀 LOGIN-004가 뜨면, 조회기간을 줄여 고속 단일호출로 즉시 폴백
+        if (serviceType === 'nhis' && !isStep2) {
             const errMsg = result?.data?.common?.errMsg || '';
-            if (errMsg.includes('LOGIN-004') || errMsg.includes('LOGIN-999')) {
-                console.log('[Hyphen Call] NHIS Step2 retry with targetOrg');
-                hyphenPayload.step = String(loginOrgCd || 'kakao').toLowerCase();
-                result = await callHyphen(endpoint, hyphenPayload);
+            if (errMsg.includes('LOGIN-004')) {
+                console.log('[Hyphen Call] NHIS init not supported -> Fast single-step fallback');
+                const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
+                const singlePayload = {
+                    loginMethod: 'EASY',
+                    step: targetOrg,
+                    name: String(name || '').trim(),
+                    mobileNo: cleanPhone,
+                    ssn1: cleanSsn1.substring(0, 6),
+                    ssn2: cleanSsn2.substring(0, 7),
+                    sdate: hyphenPayload.sdate,
+                    edate: hyphenPayload.edate,
+                    diseaseItemYn: 'Y',
+                    sensitiveCondYn: 'Y'
+                };
+                result = await callHyphen(endpoint, singlePayload, 52000);
             }
         }
 
@@ -314,7 +340,7 @@ const handler = async (req, res) => {
                             cookieData: authCookie
                         };
                         const resYr = await Promise.race([
-                            callHyphen(endpoint, queryYr),
+                            callHyphen(endpoint, queryYr, 3500),
                             new Promise((_, reject) => setTimeout(() => reject(new Error(`${yr} Timeout`)), 3500))
                         ]);
                         if (resYr?.data?.data) {

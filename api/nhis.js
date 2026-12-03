@@ -91,7 +91,6 @@ function formatYmd(dt) {
     return `${yyyy}${mm}${dd}`;
 }
 
-// 별도 상병 배열이 내려올 경우 기본진료내역에 주상병코드·상병명 누락 없이 교차 매핑
 function enrichNhisDiseaseCodes(dataObj) {
     if (!dataObj || typeof dataObj !== 'object') return dataObj;
 
@@ -148,33 +147,38 @@ async function runGeminiUnderwriting(analysisPayload) {
         encodeURIComponent(apiKey);
 
     const prompt = `
-당신은 대한민국 보험 설계사 업무를 지원하는 언더라이팅(계약전 알릴의무) 분석 AI입니다.
-제공된 '1차 분석 데이터'에 있는 사실만 바탕으로 아래 JSON 스키마로만 응답하세요. 데이터에 없는 사실을 추측하거나 만들어내지 마세요.
+당신은 대한민국 보험 설계사(GA)의 실전 청약 전략을 책임지는 수석 언더라이팅 AI입니다.
+설계사가 데이터를 보고 혼란스러워하지 않도록, 제공된 '사건 단위 통합 분석 데이터'에 있는 사실만을 바탕으로 **어떤 플랜으로 청약해야 하는지, 왜 그렇게 해야 하는지, 청약서에 무엇을 적어야 하는지** 아주 명쾌하고 간결하게 결론 내려주세요.
+데이터에 없는 사실을 절대 추측하거나 지어내지 마세요.
 
-[일반심사(건강체/표준체) 기준]
-1. 최근 3개월 이내: 진찰·검사(건강검진 포함)를 통한 1) 질병확정진단 2) 질병의심소견 3) 치료 4) 입원 5) 수술(제왕절개 포함) 6) 투약 기록 일체.
-  - 투약 중 혈압강하제, 신경안정제, 수면제, 각성제(흥분제), 진통제는 '특별고지주의약물'로 별도 강조·분류하세요.
-2. 최근 1년 이내: 추가검사 및 재검사 내역.
-  - 이상 소견 확인 후 정밀 진단을 위한 추가·재검사를 우선 분류하고, 병증 치료 없이 유지되는 정기검사·단순 추적관찰은 별도로 구분 안내하세요.
-3. 최근 5년 이내: 1) 입원 2) 수술(제왕절개 포함) 3) 동일 원인으로 계속하여 7일 이상 치료 4) 동일 원인으로 계속하여 30일 이상 투약.
-4. 최근 5년 이내 11대 중대질병: 암, 백혈병, 고혈압, 협심증, 심근경색, 심장판막증, 간경화증, 뇌졸중증(뇌출혈·뇌경색), 당뇨병, 에이즈 및 HIV보균, 직장 또는 항문 관련질환(치질, 치루/누공, 치열, 항문농양, 직장·항문 탈출, 항문출혈, 항문궤양).
-  - 직장 또는 항문 관련질환은 '실손의료비 가입 시 해당'임을 명확히 구분해 안내하세요.
+[핵심 판단 지침]
+1. 장황한 나열 금지: 파편화된 병원 방문을 읊지 말고, '질환/사건 단위(언제, 무슨 병명/코드로, 며칠 입원·수술·통원·투약했는지)'로 핵심만 딱 짚으세요.
+2. 추천 트랙 결정:
+   - 일반심사(표준체)가 깔끔하게 가능한지, 아니면 서류보완·부담보·거절 위험(예: 항우울제·신경안정제 장기투약, 흉통 응급실·심초음파·내시경 조직검사, 다수 근골격/소화기 30일 이상 투약 등) 때문에 간편심사(3.5.5 / 3.4.5 / 3.3.5 / 3.2.5 / 3.1.5)로 우회하는 것이 유리한지 명확히 비교해 결론 내리세요.
+   - 특히 최근 입원·수술의 경과 연수를 정확히 반영해 무고지 통과가 가능한 간편플랜(예: 4년 전 입원·수술이면 3.3.5 또는 3.4.5 무고지 통과 가능)을 콕 집어 추천하세요.
+3. 청약서 복사용 고지문구(copyReadyText):
+   - 설계사가 보험사 청약서 고지란에 그대로 복사·붙여넣기 할 수 있도록 날짜, 진단명(코드), 병원명, 치료내용(입원 N일/수술명/통원 N회/투약 N일), 완치여부 확인 포인트를 한눈에 정리하세요.
 
-[유병자(간편심사) 기준]
-- 간편고지 관점에서 검토 가능한 상품군과 청약 시 고지해야 할 질환·항목을 알기 쉽게 정리하세요.
-
-응답 JSON 스키마:
+반드시 아래 JSON 스키마로만 응답하세요:
 {
-  "standardSummary": "건강체(일반심사) 핵심 요약 2~3문장",
-  "threeMonthsNote": "3개월 의료행위 및 5대 약물(혈압강하제·신경안정제·수면제·각성제·진통제) 고지 포인트",
-  "oneYearNote": "1년 추가검사·재검사 vs 정기검사·추적관찰 구분 안내",
-  "fiveYearsNote": "5년 입원·수술·동일원인 7일치료·30일투약 및 11대질병(실손 항문질환 포함) 안내",
-  "simpleCandidatePlans": ["검토 가능 상품군 1", "검토 가능 상품군 2"],
-  "simpleDisclosureDiseases": ["고지할 질환/항목 1", "고지할 질환/항목 2"],
-  "simpleSummary": "유병자 간편심사 상담 브리핑 요약"
+  "finalHeadline": "한 줄 최종 결론 (예: '일반심사 시 약물·검사 보완 주의 → 3.3.5 / 3.4.5 간편심사 무고지 청약 강력 추천')",
+  "recommendedTrack": "추천 트랙명 (예: '3.3.5 간편심사' 또는 '건강체(표준체)')",
+  "whyThisTrack": "이 트랙을 추천하는 핵심 실무 근거 2~3문장 (입원·수술 경과기간 및 일반심사 대비 유불리 명확 비교)",
+  "hiddenRisks": [
+    "일반심사 진행 시 주의해야 할 숨은 지뢰 1 (정신과/신경계 약물, 응급실/정밀검사, 장기투약 등 없으면 빈 배열)"
+  ],
+  "standardSummary": "일반심사(건강체) 진행 시 핵심 판단 요약 2문장",
+  "threeMonthsNote": "최근 3개월 고지 요약 (사건 단위로 간결하게, 5대 특별약물 여부 포함)",
+  "oneYearNote": "최근 1년 추가검사·재검사 요약 (1년 경과 검사 제외 안내 포함)",
+  "fiveYearsNote": "최근 5년 입원·수술·7일치료·30일투약·11대질병(실손 항문질환 구분) 핵심 요약",
+  "simpleCandidatePlans": ["무고지 또는 유리고지 가능 간편플랜 1", "간편플랜 2"],
+  "simpleDisclosureDiseases": ["추천 간편플랜 청약 시 실제 고지해야 할 항목 (없으면 '해당 플랜 기준 고지할 입원·수술·중대질병 없음')"],
+  "simpleSummary": "유병자 간편심사 전략 브리핑 2문장",
+  "copyReadyStandard": "일반심사(건강체) 청약서 입력용 고지 요약 텍스트 (줄바꿈 \\n 활용)",
+  "copyReadySimple": "추천 간편심사 청약서 입력용 고지 요약 텍스트 (줄바꿈 \\n 활용)"
 }
 
-1차 분석 데이터:
+사건 단위 통합 분석 데이터:
 ${JSON.stringify(analysisPayload, null, 2)}
 `;
 
@@ -185,7 +189,7 @@ ${JSON.stringify(analysisPayload, null, 2)}
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
                 responseMimeType: 'application/json',
-                temperature: 0.2
+                temperature: 0.15
             }
         })
     });
@@ -233,14 +237,9 @@ const handler = async (req, res) => {
         const fullSsn = cleanSsn1 + cleanSsn2;
         const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-        // =========================================================================
-        // [건보공단 최근 5년 전체 진료·투약 + 주상병코드 조회 (스트리밍 Keep-Alive 적용)]
-        // - sensitiveCondYn 제외: 심평원 2차 추가인증 팝업 무한대기(504 원인) 원천 차단
-        // - 5초 단위 공백 스트리밍: 대용량 병력 수집 중 게이트웨이 504 끊김 원천 차단
-        // =========================================================================
+        // [건보공단 최근 5년 전체 진료·투약 + 주상병코드 조회]
         if (serviceType === 'nhis') {
             const today = new Date();
-            // 공단 만 5년 경계 오류 방지를 위해 (5년 전 + 2일) ~ 오늘까지 5년 전수 설정
             const start5yDt = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 2);
 
             const nhisPayload = {
@@ -255,7 +254,6 @@ const handler = async (req, res) => {
                 diseaseItemYn: 'Y'
             };
 
-            // 즉시 200 헤더 전송 후 5초마다 공백(' ') 전송 -> 게이트웨이/프록시 504 원천 방지
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -339,7 +337,7 @@ const handler = async (req, res) => {
                 hyphenPayload.cookieData = effectiveCookie;
             } else if (isQuery) {
                 const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
-                hyphenPayload.stepMode = 'step';
+                hyphenPayload.stepMode = 'step',
                 hyphenPayload.step = 'query';
                 hyphenPayload.cookie = effectiveCookie;
                 hyphenPayload.cookieData = effectiveCookie;
@@ -362,6 +360,5 @@ const handler = async (req, res) => {
         return res.status(500).json({ error: '서버 내부 오류: ' + err.message });
     }
 };
-
 
 module.exports = handler;

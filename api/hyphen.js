@@ -363,6 +363,5 @@ const handler = async (req, res) => {
     }
 };
 
-handler.maxDuration = 300;
-handler.config = { maxDuration: 300 };
+
 module.exports = handler;

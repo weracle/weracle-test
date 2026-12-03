@@ -1,0 +1,1198 @@
+const crypto = require('crypto');
+const popbill = require('popbill');
+
+// ============================================================================
+// 1. 환경 설정 (Supabase · 하이픈 · 팝빌 · Gemini)
+// ============================================================================
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://fvvgvwicqhxajhvqdzps.supabase.co';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ2dmd2d2ljcWh4YWpodnFkenBzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzNTQ1MTksImV4cCI6MjA4NzkzMDUxOX0.7s40F20T40z1-hC5e9n4e8f3g9h1j2k3l4m5n6o7p8q';
+
+const HYPHEN_BASE_URL = process.env.HYPHEN_BASE_URL || 'https://api.hyphen.im';
+const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || '';
+const HYPHEN_HKEY = process.env.HYPHEN_HKEY || '';
+
+const EP_NHIS_TREAT = '/in0165001213';
+const EP_HOMETAX_MED = '/in0076001151';
+const EP_KCIS_PAYOUT = '/in0017000052';
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+const POPBILL_IS_TEST = process.env.POPBILL_IS_TEST === 'true';
+popbill.config({
+    LinkID: process.env.POPBILL_LINK_ID || 'WERACLELAB',
+    SecretKey: process.env.POPBILL_SECRET_KEY || 'dJeTv/Yfc5xc8xfImnY2ypmt1aVfv/tG4LcPzP1FBec=',
+    IsTest: POPBILL_IS_TEST,
+    defaultErrorHandler: function (err) {
+        console.error('[HiddenClaim Popbill Error]', err);
+    }
+});
+
+const popbillKakaoSvc = popbill.KakaoService();
+const popbillMsgSvc = popbill.MessageService();
+
+const POPBILL_CORP_NUM = process.env.POPBILL_CORP_NUM || '1168180481';
+const POPBILL_SENDER = process.env.POPBILL_SENDER || '0318755188';
+const POPBILL_HC_TEMPLATE_CODE = (process.env.POPBILL_HC_TEMPLATE_CODE || process.env.POPBILL_UW_TEMPLATE_CODE || '').trim();
+
+const ALLOWED_ORIGINS = [
+    'https://weraclelab.com',
+    'https://www.weraclelab.com',
+    'https://xn--ok0b34c354c.com',
+    'https://www.xn--ok0b34c354c.com',
+    'http://localhost:3000',
+    'http://127.0.0.1:5500'
+];
+
+// ============================================================================
+// 2. 공통 유틸리티 및 Supabase 헬퍼
+// ============================================================================
+function setCors(req, res) {
+    const origin = req.headers?.origin || '';
+    if (ALLOWED_ORIGINS.includes(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+    } else {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
+
+function generateShortToken() {
+    return 'hc_' + crypto.randomBytes(6).toString('hex');
+}
+
+function maskPhone(phone) {
+    const d = String(phone || '').replace(/[^0-9]/g, '');
+    if (d.length === 11) return `${d.slice(0, 3)}-****-${d.slice(7)}`;
+    if (d.length === 10) return `${d.slice(0, 3)}-***-${d.slice(6)}`;
+    return d ? '****' : '';
+}
+
+function formatPhoneHyphen(numStr) {
+    const d = String(numStr || '').replace(/[^0-9]/g, '');
+    if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+    if (d.length === 10) {
+        return d.startsWith('02')
+            ? `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6)}`
+            : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+    }
+    return numStr || '031-875-5188';
+}
+
+function extractBirthInfo(rrn) {
+    const clean = String(rrn || '').replace(/[^0-9]/g, '');
+    if (clean.length < 7) return '';
+    const yy = clean.slice(0, 2);
+    const genderDigit = clean.slice(6, 7);
+    const century = ['1', '2', '5', '6'].includes(genderDigit) ? '19' : '20';
+    const genderLabel = ['1', '3', '5', '7'].includes(genderDigit) ? '남' : '여';
+    return `${century}${yy}년생 (${genderLabel})`;
+}
+
+function formatDateHyphen(raw) {
+    const d = String(raw || '').replace(/[^0-9]/g, '');
+    if (d.length === 8) return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+    if (d.length === 6) return `${d.slice(0, 4)}-${d.slice(4, 6)}-01`;
+    return String(raw || '').slice(0, 10);
+}
+
+function calcRemainingDays(dateStr) {
+    const clean = formatDateHyphen(dateStr);
+    if (!clean || clean.length < 10) return 999;
+    const treatDate = new Date(`${clean}T00:00:00`);
+    if (Number.isNaN(treatDate.getTime())) return 999;
+    const expireDate = new Date(treatDate);
+    expireDate.setFullYear(expireDate.getFullYear() + 3);
+    const diffMs = expireDate.getTime() - Date.now();
+    return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+}
+
+function getLast3YearsDates() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const endDate = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    const startDt = new Date(now.getFullYear() - 3, now.getMonth(), now.getDate());
+    const startDate = `${startDt.getFullYear()}${pad(startDt.getMonth() + 1)}${pad(startDt.getDate())}`;
+    const currentYear = now.getFullYear();
+    // 국세청 연말정산 간소화는 통상 전년도 귀속분까지 확정 제공되므로 직전 3개 귀속연도 조회
+    const hometaxYears = [String(currentYear - 1), String(currentYear - 2), String(currentYear - 3)];
+    return { startDate, endDate, hometaxYears, currentYear };
+}
+
+async function sbRequest(method, query = '', body = null) {
+    const url = `${SUPABASE_URL}/rest/v1/hidden_claim_requests${query}`;
+    const opts = {
+        method,
+        headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': method === 'POST' ? 'return=representation' : 'return=minimal'
+        }
+    };
+    if (body !== null) opts.body = JSON.stringify(body);
+    const resp = await fetch(url, opts);
+    const text = await resp.text();
+    if (!resp.ok) {
+        throw new Error(`Supabase(${method}) 오류 [${resp.status}]: ${text}`);
+    }
+    if (!text) return null;
+    try {
+        return JSON.parse(text);
+    } catch {
+        return text;
+    }
+}
+
+// 7일 경과 데이터 자동 영구 파기
+async function purgeExpiredRecords() {
+    try {
+        const nowIso = new Date().toISOString();
+        await sbRequest('DELETE', `?expires_at=lt.${encodeURIComponent(nowIso)}`);
+    } catch (err) {
+        console.warn('[HC Purge Warning]', err.message);
+    }
+}
+
+// ============================================================================
+// 3. 팝빌 알림톡 / LMS 발송 (담당 설계사 직통 연락처 자동 기재)
+// ============================================================================
+function buildHcInviteMessage({ customerName, plannerDisplay, plannerContact, authUrl }) {
+    return [
+        `[위라클] 숨은보험금 찾기 간편인증 안내`,
+        `안녕하세요 ${customerName}님,`,
+        `최근 3년 내 놓치신 미청구 실손의료비 및 정액 특약(수술·입원·진단비 등) 점검을 위해 본인인증 링크를 보내드립니다.`,
+        ``,
+        `■ 담당 설계사: ${plannerDisplay}`,
+        `■ 간편인증 링크:`,
+        `${authUrl}`,
+        ``,
+        `본인인증 완료 후 미청구 의심 내역을 정리해 안내해 드립니다.`,
+        `(주민등록번호 및 비밀번호는 저장되지 않으며, 분석 결과는 7일 후 자동 파기됩니다.)`,
+        ``,
+        `※ 문의: ${plannerDisplay} (${plannerContact})`
+    ].join('\n');
+}
+
+function sendPopbillLms(receiverPhone, receiverName, subject, content) {
+    return new Promise((resolve) => {
+        const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
+        if (!cleanRcv || cleanRcv.length < 10) {
+            return resolve({ success: false, error: '유효하지 않은 수신자 휴대폰 번호입니다.' });
+        }
+        popbillMsgSvc.sendLMS_one(
+            POPBILL_CORP_NUM,
+            POPBILL_SENDER,
+            cleanRcv,
+            receiverName || '고객',
+            subject,
+            content,
+            '',
+            false,
+            '',
+            '',
+            (receiptNum) => resolve({ success: true, channel: 'LMS', receiptNum }),
+            (err) => resolve({ success: false, error: `[팝빌 문자 오류 ${err.code}] ${err.message}` })
+        );
+    });
+}
+
+function sendPopbillHcInvite({ receiverPhone, customerName, plannerName, plannerCompany, plannerPhone, authUrl }) {
+    return new Promise(async (resolve) => {
+        const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
+        if (!cleanRcv || cleanRcv.length < 10) {
+            return resolve({ success: false, error: '고객 휴대폰 번호를 정확히 입력해 주세요.' });
+        }
+
+        const pNameOnly = String(plannerName || '담당 설계사').trim();
+        const plannerDisplay = [
+            String(plannerCompany || '').trim(),
+            pNameOnly.endsWith('설계사') ? pNameOnly : `${pNameOnly} 설계사`
+        ].filter(Boolean).join(' ');
+
+        const cleanPlannerTel = String(plannerPhone || '').replace(/[^0-9]/g, '');
+        const plannerContact = cleanPlannerTel.length >= 9
+            ? formatPhoneHyphen(cleanPlannerTel)
+            : formatPhoneHyphen(POPBILL_SENDER);
+
+        const content = buildHcInviteMessage({
+            customerName,
+            plannerDisplay,
+            plannerContact,
+            authUrl
+        });
+        const subject = '[위라클] 숨은보험금 찾기 간편인증 안내';
+
+        if (POPBILL_HC_TEMPLATE_CODE) {
+            const tryAlim = (altType) => {
+                popbillKakaoSvc.sendATS_one(
+                    POPBILL_CORP_NUM,
+                    POPBILL_HC_TEMPLATE_CODE,
+                    POPBILL_SENDER,
+                    content,
+                    content,
+                    altType,
+                    '',
+                    cleanRcv,
+                    customerName || '고객',
+                    (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
+                    async (err) => {
+                        if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(err.code)) {
+                            return tryAlim('');
+                        }
+                        console.warn('[HC Alimtalk Fallback -> LMS]', err.code, err.message);
+                        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+                        resolve({ ...lmsRes, content });
+                    }
+                );
+            };
+            return tryAlim('C');
+        }
+
+        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+        return resolve({ ...lmsRes, content });
+    });
+}
+
+// ============================================================================
+// 4. 하이픈(HYPHEN) API 호출 래퍼 (건보 3년 + 홈택스 다년도 + 신정원 지급내역)
+// ============================================================================
+async function callHyphen(endpoint, payload) {
+    if (!HYPHEN_USER_ID || !HYPHEN_HKEY) {
+        throw new Error('서버에 HYPHEN_USER_ID 또는 HYPHEN_HKEY 환경변수가 설정되지 않았습니다.');
+    }
+    const resp = await fetch(`${HYPHEN_BASE_URL}${endpoint}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'user-id': HYPHEN_USER_ID,
+            'Hkey': HYPHEN_HKEY
+        },
+        body: JSON.stringify(payload)
+    });
+    const text = await resp.text();
+    let json = {};
+    try {
+        json = JSON.parse(text);
+    } catch {
+        throw new Error(`하이픈 응답 JSON 파싱 실패 [${resp.status}]: ${text.slice(0, 200)}`);
+    }
+    return json;
+}
+
+function findDeepKey(obj, targetKeys, depth = 0, maxDepth = 6) {
+    if (!obj || typeof obj !== 'object' || depth > maxDepth) return null;
+    const targets = targetKeys.map(k => k.toLowerCase());
+    for (const key of Object.keys(obj)) {
+        if (targets.includes(key.toLowerCase()) && obj[key] !== null && obj[key] !== undefined) {
+            return obj[key];
+        }
+    }
+    for (const key of Object.keys(obj)) {
+        const val = obj[key];
+        if (val && typeof val === 'object') {
+            const found = findDeepKey(val, targetKeys, depth + 1, maxDepth);
+            if (found) return found;
+        }
+    }
+    return null;
+}
+
+function findAllDeep(obj, targetKeys, depth = 0, maxDepth = 6, results = []) {
+    if (!obj || typeof obj !== 'object' || depth > maxDepth) return results;
+    const targets = targetKeys.map(k => k.toLowerCase());
+    for (const key of Object.keys(obj)) {
+        const val = obj[key];
+        if (targets.includes(key.toLowerCase()) && val !== null && val !== undefined) {
+            results.push(val);
+        }
+        if (val && typeof val === 'object') {
+            findAllDeep(val, targetKeys, depth + 1, maxDepth, results);
+        }
+    }
+    return results;
+}
+
+function detectInstitutionType(name) {
+    if (!name) return '의원';
+    if (name.includes('약국')) return '약국';
+    if (name.includes('대학교병원') || name.includes('의료원') || name.includes('아산병원') || name.includes('삼성서울') || name.includes('세브란스') || name.includes('서울대병원')) {
+        return '상급종합병원';
+    }
+    if (name.includes('종합병원') || name.includes('병원') || name.includes('한방병원')) {
+        return '병원';
+    }
+    return '의원';
+}
+
+// 정액 특약(수술·용종·창상봉합·골절·화상·깁스·응급실·입원) 후보 자동 스캔
+function scanFixedBenefitCandidates(item) {
+    const candidates = [];
+    const code = String(item.diseaseCode || '').toUpperCase();
+    const dName = String(item.diseaseName || '');
+    const tType = String(item.treatmentType || '');
+    const instName = String(item.institutionName || '');
+    const combined = `${code} ${dName} ${tType} ${instName}`;
+
+    if (tType.includes('입원')) {
+        candidates.push('입원일당(질병/상해 입원 1일~)');
+    }
+    if (/수술|절제|봉합|적출|파쇄|관절경|내시경하|제왕절개|백내장|녹내장|치핵|용종|폴립|용종절제/.test(combined)) {
+        candidates.push('수술비 특약(1~5종·질병/상해·N대수술)');
+    }
+    if (/창상|열상|자상|봉합/.test(combined)) {
+        candidates.push('상해 창상봉합술 특약');
+    }
+    if (/^S\d{2}|^T0[0-7]|골절|탈구|파절/.test(code) || /골절|탈구|파절/.test(dName)) {
+        candidates.push('골절 진단·수술비 특약');
+    }
+    if (/^T2[0-9]|^T3[0-2]|화상/.test(code) || /화상/.test(dName)) {
+        candidates.push('화상 진단·수술비 특약');
+    }
+    if (/깁스|부목|캐스트|석고/.test(combined)) {
+        candidates.push('깁스치료비 특약');
+    }
+    if (/응급/.test(combined)) {
+        candidates.push('응급실 내원진료비 특약');
+    }
+
+    return Array.from(new Set(candidates));
+}
+
+// 건보공단(3년) + 국세청 홈택스(다년도) + 신정원 기지급내역 통합 및 중복 제거
+function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [], kcisRaw = null }) {
+    const toArr = (v) => (!v ? [] : Array.isArray(v) ? v : [v]);
+    const itemMap = new Map();
+    let totalClaimedPayoutFromNTS = 0;
+    const claimReceipts = [];
+    const insurancePremiums = [];
+    let nhisMatched = false;
+    let ntsMatched = false;
+
+    const makeKey = (date, instName, tType) =>
+        `${formatDateHyphen(date)}|${String(instName || '').trim().replace(/\s+/g, '')}|${String(tType || '').includes('입원') ? '입원' : '외래'}`;
+
+    // 1) 건보공단 3년 진료·처치 내역 파싱
+    nhisRawList.forEach((raw) => {
+        if (!raw) return;
+        const basicTreat = toArr(findDeepKey(raw, ['basicMedicalTreatmentInfoList']));
+        const careList = toArr(findDeepKey(raw, ['personalCareInfoList']));
+        const rows = basicTreat.length > 0 ? basicTreat : careList;
+        if (rows.length > 0) nhisMatched = true;
+
+        rows.forEach((row, idx) => {
+            const instName = row.medicalCenter || row.orgNm || '의료기관';
+            const instType = detectInstitutionType(instName);
+            const dateStr = formatDateHyphen(row.treatmentStartDate || row.trtmDt || '');
+            const tType = row.inOutpatient || (instType === '약국' ? '처방조제' : '통원');
+            const nhisAmt = Number(String(row.medicalExpensesIPaid || row.amt || 0).replace(/[^0-9]/g, ''));
+            const dxCode = String(row.primaryDxCode || '').trim();
+            const dxName = String(row.primaryDxName || '').trim();
+
+            const key = makeKey(dateStr, instName, tType);
+            const existing = itemMap.get(key);
+            const baseObj = existing || {
+                id: `HC-${idx + 1}`,
+                date: dateStr,
+                institutionName: instName,
+                institutionType: instType,
+                businessNumber: row.hospitalNo || '',
+                treatmentType: tType,
+                patientName: clientName,
+                isSelf: true,
+                diseaseCode: dxCode,
+                diseaseName: dxName,
+                nhisAmount: nhisAmt,
+                hometaxAmount: 0,
+                amount: nhisAmt,
+                source: 'NHIS',
+                remainingDays: calcRemainingDays(dateStr),
+                benefitCandidates: []
+            };
+
+            baseObj.nhisAmount = Math.max(baseObj.nhisAmount || 0, nhisAmt);
+            if (!baseObj.diseaseCode && dxCode) baseObj.diseaseCode = dxCode;
+            if (!baseObj.diseaseName && dxName) baseObj.diseaseName = dxName;
+            if (tType.includes('입원')) baseObj.treatmentType = '입원';
+            baseObj.amount = baseObj.hometaxAmount > 0 ? baseObj.hometaxAmount : baseObj.nhisAmount;
+            baseObj.benefitCandidates = scanFixedBenefitCandidates(baseObj);
+
+            itemMap.set(key, baseObj);
+        });
+    });
+
+    // 2) 국세청 홈택스 다년도 의료비(G0003/B101Y), 기수령액(anulAmt2), 보장성보험료(G0001/A102Y) 파싱
+    hometaxRawList.forEach((raw, rIdx) => {
+        if (!raw) return;
+        const defaultYear = String(findDeepKey(raw, ['attrYr', 'bizYear', 'year']) || '');
+
+        const g3Nodes = findAllDeep(raw, ['G0003', 'g0003', 'B101Y', 'B101Y_MedicalExpenses', 'medicalExpenses']);
+        g3Nodes.forEach((g3Block, gIdx) => {
+            const yr = String(g3Block?.attrYr || defaultYear || '');
+            const personList = toArr(g3Block?.outB6001 || g3Block?.list || g3Block?.manList || g3Block?.resList || (Array.isArray(g3Block) ? g3Block : [g3Block]));
+
+            personList.forEach((person) => {
+                if (!person) return;
+                ntsMatched = true;
+                const pName = String(person.txprNm || person.patientName || clientName || '').trim();
+                const isSelf = !pName || !clientName || pName === String(clientName).trim() || pName === '본인';
+
+                totalClaimedPayoutFromNTS += Number(String(person.anulAmt2 || person.claimedAmt || 0).replace(/[^0-9]/g, ''));
+
+                toArr(person.list2 || person.payoutList).forEach((payout, pIdx) => {
+                    claimReceipts.push({
+                        id: `NTS-PAY-${yr}-${rIdx}-${gIdx}-${pIdx}`,
+                        companyName: payout.isnOrgnNm || payout.companyName || '보험회사',
+                        businessNumber: payout.isnOrgnDscmNo || '',
+                        amount: Number(String(payout.anulSumAmt || payout.amt || payout.amount || 0).replace(/[^0-9]/g, '')),
+                        year: yr
+                    });
+                });
+
+                const orgList = toArr(person.list || person.orgList || person.medList || (person.isnOrgnNm ? [person] : []));
+                orgList.forEach((org, oIdx) => {
+                    const instName = org.isnOrgnNm || org.orgNm || org.institutionName || '의료기관';
+                    const instType = detectInstitutionType(instName);
+                    const bizNo = org.isnOrgnDscmNo || org.bizNo || '';
+
+                    let mList = toArr(org.mlist || org.mList || org.detailList);
+                    if (mList.length === 0) {
+                        const orgAmt = Number(String(org.anulSumAmt || org.amt || org.amount || org.sumAmt || org.totAmt || org.useAmt || 0).replace(/[^0-9]/g, ''));
+                        if (orgAmt > 0) {
+                            mList = [{ date: org.date || org.treatmentDate || org.trtmDt || `${yr || '2025'}-06-01`, amt: orgAmt }];
+                        }
+                    }
+
+                    mList.forEach((mItem, mIdx) => {
+                        const dateStr = formatDateHyphen(mItem.date || mItem.treatmentDate || mItem.trtmDt || `${yr || '2025'}-06-01`);
+                        const amt = Number(String(mItem.amt || mItem.amount || mItem.useAmt || mItem.anulSumAmt || org.anulSumAmt || 0).replace(/[^0-9]/g, ''));
+                        if (amt <= 0) return;
+
+                        const tType = instType === '약국' ? '처방조제' : '통원';
+                        const key = makeKey(dateStr, instName, tType);
+                        const existing = itemMap.get(key);
+
+                        if (existing) {
+                            // 국세청 금액은 비급여까지 포함된 총결제액이므로 우선 반영
+                            existing.hometaxAmount = Math.max(existing.hometaxAmount || 0, amt);
+                            existing.amount = existing.hometaxAmount;
+                            existing.source = 'NHIS+HOMETAX';
+                            if (!existing.businessNumber && bizNo) existing.businessNumber = bizNo;
+                            existing.isSelf = existing.isSelf && isSelf;
+                            if (pName) existing.patientName = pName;
+                        } else {
+                            const newObj = {
+                                id: `HTX-${rIdx}-${gIdx}-${oIdx}-${mIdx}`,
+                                date: dateStr,
+                                institutionName: instName,
+                                institutionType: instType,
+                                businessNumber: bizNo,
+                                treatmentType: tType,
+                                patientName: pName || clientName,
+                                isSelf,
+                                diseaseCode: '',
+                                diseaseName: '',
+                                nhisAmount: 0,
+                                hometaxAmount: amt,
+                                amount: amt,
+                                source: 'HOMETAX',
+                                remainingDays: calcRemainingDays(dateStr),
+                                benefitCandidates: []
+                            };
+                            newObj.benefitCandidates = scanFixedBenefitCandidates(newObj);
+                            itemMap.set(key, newObj);
+                        }
+                    });
+                });
+            });
+        });
+
+        // 보장성보험료(G0001/A102Y) 파싱
+        const g1Nodes = findAllDeep(raw, ['G0001', 'g0001', 'A102Y', 'A102Y_InsurancePremiums', 'insurancePremiums']);
+        g1Nodes.forEach((g1Block, gIdx) => {
+            const personList = toArr(g1Block?.outB6001 || g1Block?.list || g1Block?.manList || (Array.isArray(g1Block) ? g1Block : [g1Block]));
+            personList.forEach((person) => {
+                if (!person) return;
+                toArr(person.list || person.orgList || (person.isnOrgnNm ? [person] : [])).forEach((insu, idx) => {
+                    insurancePremiums.push({
+                        id: `INS-${rIdx}-${gIdx}-${idx}`,
+                        company: insu.isnOrgnNm || insu.companyName || '보험회사',
+                        policyNumber: insu.scrtNo || insu.policyNumber || '',
+                        name: insu.inscPrdNm || insu.name || '보장성보험',
+                        annualAmount: Number(String(insu.anulSumAmt || insu.annualAmount || 0).replace(/[^0-9]/g, '')),
+                        startDate: insu.ctrStrtDt || '',
+                        endDate: insu.ctrEndDt || ''
+                    });
+                });
+            });
+        });
+    });
+
+    // 3) 한국신용정보원(내보험다보여) 실손/정액 지급내역 파싱 및 날짜 매칭 표시
+    const kcisPayouts = [];
+    let kcisTotalPayout = 0;
+    let kcisMatched = false;
+
+    if (kcisRaw) {
+        const root = kcisRaw.data?.data || kcisRaw.data || kcisRaw;
+        const pList = toArr(root.list);
+        if (pList.length > 0) kcisMatched = true;
+
+        pList.forEach((item, idx) => {
+            const coNm = item.coNm || '보험회사';
+            const goodsNm = item.goodsNm || '실손/정액보험';
+            const polNo = item.polNo || '';
+            const orgDate = formatDateHyphen(item.orgnAccdOccrDtm || '');
+            const dtlList = toArr(item.dtlPmntList);
+
+            if (dtlList.length > 0) {
+                dtlList.forEach((dtl, dIdx) => {
+                    const amt = Number(String(dtl.pmntAmt || item.pmntAmt || 0).replace(/[^0-9]/g, ''));
+                    kcisTotalPayout += amt;
+                    kcisPayouts.push({
+                        id: `KCIS-${idx}-${dIdx}`,
+                        company: coNm,
+                        productName: goodsNm,
+                        policyNumber: polNo,
+                        accidentDate: orgDate,
+                        payoutDate: formatDateHyphen(dtl.pmntDt || ''),
+                        payoutClass: dtl.pmntClass || '보험금지급',
+                        payoutReason: dtl.pmntResnNm || '',
+                        judgementResult: dtl.pmntJgmnRstNm || '지급',
+                        payoutAmount: amt
+                    });
+                });
+            } else {
+                const amt = Number(String(item.pmntAmt || 0).replace(/[^0-9]/g, ''));
+                kcisTotalPayout += amt;
+                kcisPayouts.push({
+                    id: `KCIS-${idx}`,
+                    company: coNm,
+                    productName: goodsNm,
+                    policyNumber: polNo,
+                    accidentDate: orgDate,
+                    payoutDate: '',
+                    payoutClass: '보험금지급',
+                    payoutReason: '',
+                    judgementResult: '지급',
+                    payoutAmount: amt
+                });
+            }
+        });
+    }
+
+    const medicalExpenses = Array.from(itemMap.values()).map((med) => {
+        const matchedPay = kcisPayouts.find(p => p.accidentDate && p.accidentDate === med.date);
+        return {
+            ...med,
+            kcisClaimed: Boolean(matchedPay),
+            kcisPayoutAmount: matchedPay ? matchedPay.payoutAmount : 0,
+            kcisCompany: matchedPay ? matchedPay.company : ''
+        };
+    });
+
+    medicalExpenses.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    return {
+        clientName,
+        nhisMatched,
+        ntsMatched,
+        kcisMatched,
+        medicalExpenses,
+        totalClaimedPayoutFromNTS,
+        claimReceipts,
+        kcisPayouts,
+        kcisTotalPayout,
+        insurancePremiums
+    };
+}
+
+// ============================================================================
+// 5. Gemini 2.5 Flash AI 보상·정액특약·리모델링 영업 브리핑 생성
+// ============================================================================
+async function generateHiddenClaimAiBriefing({ customerName, silsonGeneration, kcisMatched, mergedData }) {
+    const items = Array.isArray(mergedData?.medicalExpenses) ? mergedData.medicalExpenses : [];
+    const urgentItems = items.filter(i => i.remainingDays > 0 && i.remainingDays <= 120);
+    const benefitItems = items.filter(i => Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0);
+    const highAmtItems = [...items].sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0)).slice(0, 8);
+
+    const compactPayload = {
+        customerName,
+        silsonGeneration,
+        kcisMatched,
+        totalRecords: items.length,
+        urgentExpiringCount: urgentItems.length,
+        urgentExpiringSamples: urgentItems.slice(0, 5).map(i => ({
+            date: i.date,
+            institution: i.institutionName,
+            amount: i.amount,
+            daysLeft: i.remainingDays
+        })),
+        fixedBenefitCandidates: benefitItems.slice(0, 8).map(i => ({
+            date: i.date,
+            institution: i.institutionName,
+            disease: `${i.diseaseCode || ''} ${i.diseaseName || ''}`.trim(),
+            amount: i.amount,
+            candidates: i.benefitCandidates
+        })),
+        topExpenseItems: highAmtItems.map(i => ({
+            date: i.date,
+            institution: i.institutionName,
+            type: i.treatmentType,
+            disease: `${i.diseaseCode || ''} ${i.diseaseName || ''}`.trim(),
+            amount: i.amount,
+            kcisClaimed: i.kcisClaimed
+        })),
+        insuranceContracts: (mergedData?.insurancePremiums || []).slice(0, 8).map(p => ({
+            company: p.company,
+            name: p.name,
+            annualAmount: p.annualAmount
+        }))
+    };
+
+    if (!GEMINI_API_KEY) {
+        return {
+            headline: `${customerName}님 최근 3년 진료 ${items.length}건 기준 미청구 실손 및 정액 특약 점검 브리핑`,
+            urgentSummary: urgentItems.length > 0
+                ? `소멸시효(3년) 120일 이내 임박 건이 ${urgentItems.length}건 확인되었습니다. 기한 경과 전 우선 확인이 필요합니다.`
+                : `소멸시효 임박 긴급 건은 없으나, 최근 3년 내 통원·수술·입원 이력을 순차 점검해 보세요.`,
+            benefitHighlights: benefitItems.length > 0
+                ? benefitItems.slice(0, 4).map(b => `${b.date} ${b.institutionName}: ${b.benefitCandidates.join(', ')} 점검 대상`)
+                : ['수술·입원·골절·응급실 처치 이력이 있는 건은 진료비세부내역서와 진단서/소견서로 정액 특약 동시 청구를 확인하세요.'],
+            salesCoaching: '미청구 보험금 청구 대행으로 신뢰를 먼저 확보한 뒤, 반복 치료 부위 및 기존 가입 보험료(G0001) 구조를 바탕으로 보장분석 및 리모델링 상담으로 자연스럽게 연결하세요.',
+            customerMessage: `안녕하세요 ${customerName}님, 담당 설계사입니다.\n최근 3년간 병·의원 이용 내역을 점검한 결과, 실손의료비 외에 놓치기 쉬운 정액 특약(수술·입원·진단 등) 청구 가능 항목을 정리해 두었습니다.\n소멸시효(3년)가 지나기 전에 함께 확인하고 청구 도와드릴까요? 편하신 시간 알려주세요!`
+        };
+    }
+
+    const prompt = `당신은 10년 경력의 대한민국 보험 보상·보장분석 수석 코치입니다.
+설계사가 고객에게 '숨은보험금 찾기' 영업을 진행할 수 있도록 아래 3개년 의료·보험 데이터를 분석해 JSON으로만 답하세요.
+
+[분석 데이터]
+${JSON.stringify(compactPayload)}
+
+[응답 JSON 스키마 - 반드시 이 키만 사용]
+{
+  "headline": "핵심 한줄 요약 (35자 이내)",
+  "urgentSummary": "3년 소멸시효 임박 건 및 우선 청구 순서 안내 (2~3문장)",
+  "benefitHighlights": ["놓치기 쉬운 정액 특약(수술·용종·창상봉합·골절·화상·깁스·응급실·입원일당) 핀셋 포인트 3~5개"],
+  "salesCoaching": "청구 대행에서 보장분석·리모델링 상담으로 넘어가는 설계사 전용 영업 화법 및 체크 포인트 (3~4문장)",
+  "customerMessage": "설계사가 고객에게 바로 카톡으로 보낼 수 있는 친절하고 신뢰감 있는 안내 멘트 (과장·단정 금지)"
+}`;
+
+    const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: {
+                    temperature: 0.35,
+                    responseMimeType: 'application/json'
+                }
+            })
+        }
+    );
+
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    try {
+        return JSON.parse(rawText);
+    } catch {
+        return {
+            headline: `${customerName}님 숨은보험금 정밀 분석 브리핑`,
+            urgentSummary: rawText.slice(0, 400) || '소멸시효(3년) 내 미청구 건을 우선 확인해 주세요.',
+            benefitHighlights: ['진료비세부내역서 및 수술/진단 확인서를 통한 정액 특약 누락 여부 점검'],
+            salesCoaching: '무료 청구 대행으로 접점을 만든 뒤 기존 보험료 납입 현황에 맞춰 보장 보완·리모델링을 제안하세요.',
+            customerMessage: `안녕하세요 ${customerName}님, 최근 3년 미청구 보험금 점검 결과를 정리했습니다. 함께 확인해 보실까요?`
+        };
+    }
+}
+
+// ============================================================================
+// 6. 메인 핸들러
+// ============================================================================
+module.exports = async function handler(req, res) {
+    setCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+
+    let reqBody = req.body || {};
+    if (typeof reqBody === 'string') {
+        try { reqBody = JSON.parse(reqBody); } catch { reqBody = {}; }
+    }
+    const action = String(reqBody.action || req.query?.action || '').trim();
+
+    if (!action) {
+        return res.status(400).json({ success: false, error: 'action 파라미터가 필요합니다.' });
+    }
+
+    // [1] 설계사 숨은보험금 찾기 현황 목록 조회 (7일 만료 자동 파기 포함)
+    if (action === 'hc_list_requests') {
+        try {
+            await purgeExpiredRecords();
+            const plannerId = String(reqBody.plannerId || req.query?.plannerId || '').trim();
+            if (!plannerId) {
+                return res.status(400).json({ success: false, error: 'plannerId가 필요합니다.' });
+            }
+            const rows = await sbRequest(
+                'GET',
+                `?planner_id=eq.${encodeURIComponent(plannerId)}&select=id,token,planner_id,planner_name,planner_company,planner_phone,customer_name,customer_phone,birth_info,silson_generation,status,kcis_matched,nts_matched,nhis_matched,error_msg,summary_meta,created_at,completed_at,expires_at&order=created_at.desc&limit=100`
+            );
+            return res.status(200).json({ success: true, requests: Array.isArray(rows) ? rows : [] });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [2] 요청 건 생성 + 팝빌 알림톡/문자 즉시 발송
+    if (action === 'hc_create_request') {
+        try {
+            await purgeExpiredRecords();
+            const plannerId = String(reqBody.plannerId || 'guest').trim();
+            const plannerName = String(reqBody.plannerName || '담당 설계사').trim();
+            const plannerCompany = String(reqBody.plannerCompany || '').trim();
+            let plannerPhone = String(reqBody.plannerPhone || '').trim();
+            const customerName = String(reqBody.customerName || '').trim();
+            const rawCustomerPhone = String(reqBody.customerPhone || '').replace(/[^0-9]/g, '');
+            const silsonGeneration = Math.min(5, Math.max(1, Number(reqBody.silsonGeneration || 3)));
+            const sendNow = Boolean(reqBody.sendNow);
+
+            if (!customerName) {
+                return res.status(400).json({ success: false, error: '고객 성명을 입력해 주세요.' });
+            }
+            if (sendNow && rawCustomerPhone.length < 10) {
+                return res.status(400).json({ success: false, error: '알림톡/문자를 발송할 고객 휴대폰 번호를 정확히 입력해 주세요.' });
+            }
+
+            // 설계사 전화번호가 비어 있으면 Supabase profiles에서 조회 보강
+            if (!plannerPhone && plannerId && !plannerId.startsWith('planner_')) {
+                try {
+                    const pResp = await fetch(
+                        `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(plannerId)}&select=phone,name,company&limit=1`,
+                        { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
+                    );
+                    const pRows = await pResp.json();
+                    if (Array.isArray(pRows) && pRows[0]?.phone) {
+                        plannerPhone = pRows[0].phone;
+                    }
+                } catch {}
+            }
+
+            const token = generateShortToken();
+            const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+            const insertPayload = {
+                token,
+                planner_id: plannerId,
+                planner_name: plannerName,
+                planner_company: plannerCompany,
+                planner_phone: plannerPhone,
+                customer_name: customerName,
+                customer_phone: maskPhone(rawCustomerPhone),
+                silson_generation: silsonGeneration,
+                status: 'pending_auth',
+                summary_meta: rawCustomerPhone ? { rawPhone: rawCustomerPhone } : {},
+                expires_at: expiresAt
+            };
+
+            const created = await sbRequest('POST', '', insertPayload);
+            const row = Array.isArray(created) ? created[0] : created;
+
+            let sendResult = null;
+            if (sendNow && rawCustomerPhone) {
+                const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/hiddenclaim/auth.html').split('?')[0];
+                const authUrl = `${originUrl}?t=${encodeURIComponent(token)}`;
+                sendResult = await sendPopbillHcInvite({
+                    receiverPhone: rawCustomerPhone,
+                    customerName,
+                    plannerName,
+                    plannerCompany,
+                    plannerPhone,
+                    authUrl
+                });
+            }
+
+            return res.status(200).json({ success: true, request: row, sendResult });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [2-2] 현황 리스트에서 알림톡/문자 재발송
+    if (action === 'hc_resend_invite') {
+        try {
+            const reqId = String(reqBody.requestId || '').trim();
+            const overridePhone = String(reqBody.customerPhone || '').replace(/[^0-9]/g, '');
+            if (!reqId) return res.status(400).json({ success: false, error: '요청 ID가 없습니다.' });
+
+            const rows = await sbRequest('GET', `?id=eq.${encodeURIComponent(reqId)}&select=*&limit=1`);
+            const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!item) return res.status(404).json({ success: false, error: '요청 내역을 찾을 수 없습니다.' });
+
+            const targetPhone = overridePhone || item.summary_meta?.rawPhone || '';
+            if (!targetPhone || targetPhone.length < 10) {
+                return res.status(400).json({ success: false, needPhone: true, error: '저장된 휴대폰 번호가 없습니다.' });
+            }
+
+            const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/hiddenclaim/auth.html').split('?')[0];
+            const authUrl = `${originUrl}?t=${encodeURIComponent(item.token)}`;
+
+            const sendResult = await sendPopbillHcInvite({
+                receiverPhone: targetPhone,
+                customerName: item.customer_name,
+                plannerName: item.planner_name || reqBody.plannerName,
+                plannerCompany: item.planner_company || reqBody.plannerCompany,
+                plannerPhone: item.planner_phone || reqBody.plannerPhone,
+                authUrl
+            });
+
+            if (!sendResult.success) {
+                return res.status(400).json({ success: false, error: sendResult.error || '발송에 실패했습니다.' });
+            }
+            return res.status(200).json({ success: true, sendResult });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [3] 고객 인증 페이지 진입 시 토큰 유효성 및 설계사 정보 조회
+    if (action === 'hc_get_auth_info') {
+        try {
+            const token = String(reqBody.token || req.query?.token || '').trim();
+            if (!token) return res.status(400).json({ success: false, error: '유효하지 않은 접근 링크입니다.' });
+
+            const rows = await sbRequest(
+                'GET',
+                `?token=eq.${encodeURIComponent(token)}&select=id,token,planner_name,planner_company,planner_phone,customer_name,status,kcis_matched,expires_at&limit=1`
+            );
+            const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!item) {
+                return res.status(404).json({ success: false, error: '만료되었거나 존재하지 않는 인증 링크입니다.' });
+            }
+            if (new Date(item.expires_at).getTime() < Date.now()) {
+                return res.status(410).json({ success: false, error: '7일 보관 기간이 만료된 링크입니다. 담당 설계사에게 재발송을 요청해 주세요.' });
+            }
+            return res.status(200).json({ success: true, info: item });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [4] 고객 간편인증 시작 (건보 3년 + 홈택스 1단계 init + 선택적 신정원 지급내역 조회)
+    if (action === 'hc_auth_start') {
+        try {
+            const token = String(reqBody.token || '').trim();
+            const customerName = String(reqBody.customerName || '').trim();
+            const rrn = String(reqBody.rrn || '').replace(/[^0-9]/g, '');
+            const phoneNo = String(reqBody.phoneNo || '').replace(/[^0-9]/g, '');
+            const loginType = String(reqBody.loginType || 'KAKAO').trim(); // KAKAO | PASS | NAVER 등
+            const includeHometax = reqBody.includeHometax !== false;
+            const kcisId = String(reqBody.kcisId || '').trim();
+            const kcisPw = String(reqBody.kcisPw || '').trim();
+            const consentLog = reqBody.consentLog || {};
+
+            if (!token) return res.status(400).json({ success: false, error: '인증 토큰이 누락되었습니다.' });
+            if (!customerName || rrn.length < 13 || phoneNo.length < 10) {
+                return res.status(400).json({ success: false, error: '성명, 주민등록번호(13자리), 휴대폰 번호를 정확히 입력해 주세요.' });
+            }
+
+            const rows = await sbRequest('GET', `?token=eq.${encodeURIComponent(token)}&select=*&limit=1`);
+            const reqRow = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!reqRow) {
+                return res.status(404).json({ success: false, error: '인증 요청을 찾을 수 없습니다.' });
+            }
+
+            const birthInfo = extractBirthInfo(rrn);
+            const { startDate, endDate, hometaxYears } = getLast3YearsDates();
+
+            await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
+                customer_name: customerName,
+                customer_phone: maskPhone(phoneNo),
+                birth_info: birthInfo,
+                status: 'analyzing',
+                error_msg: null,
+                consent_log: {
+                    ...consentLog,
+                    submittedAt: new Date().toISOString()
+                }
+            });
+
+            // 4-1) 건보공단 3년 진료·처치 내역 조회
+            const nhisResp = await callHyphen(EP_NHIS_TREAT, {
+                resNm: customerName,
+                resNo: rrn,
+                phoneNo,
+                loginType,
+                sDate: startDate,
+                eDate: endDate
+            });
+
+            // 4-2) 선택적 한국신용정보원 기지급 내역 조회 (ID/PW는 휘발성 사용, DB 저장 금지)
+            let kcisRaw = null;
+            let kcisError = null;
+            if (kcisId && kcisPw) {
+                try {
+                    kcisRaw = await callHyphen(EP_KCIS_PAYOUT, {
+                        userId: kcisId,
+                        userPw: kcisPw
+                    });
+                } catch (e) {
+                    kcisError = e.message;
+                }
+            }
+
+            // 4-3) 국세청 홈택스 1단계(init) 호출
+            let hometaxInitData = null;
+            if (includeHometax) {
+                hometaxInitData = await callHyphen(EP_HOMETAX_MED, {
+                    step: 'init',
+                    resNm: customerName,
+                    resNo: rrn,
+                    phoneNo,
+                    loginType,
+                    attrYr: hometaxYears[0]
+                });
+
+                // 홈택스 2단계 서명 대기 상태 저장 (rrn/kcisPw 미저장)
+                await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
+                    status: 'hometax_signing',
+                    step_session: {
+                        customerName,
+                        phoneNo,
+                        loginType,
+                        hometaxYears,
+                        nhisRawList: [nhisResp],
+                        kcisRaw,
+                        kcisError,
+                        hometaxInit: hometaxInitData
+                    }
+                });
+
+                return res.status(200).json({
+                    success: true,
+                    needHometaxSign: true,
+                    kcisError,
+                    initResult: hometaxInitData,
+                    message: '카카오톡에서 [건보공단]과 [국세청 홈택스] 서명을 완료한 뒤 아래 [인증 완료 확인]을 눌러주세요.'
+                });
+            }
+
+            // 홈택스 미선택 시 건보(+신정원)만으로 즉시 병합 및 완료 처리
+            const merged = mergeClaimDatasets({
+                clientName: customerName,
+                nhisRawList: [nhisResp],
+                hometaxRawList: [],
+                kcisRaw
+            });
+
+            const aiResult = await generateHiddenClaimAiBriefing({
+                customerName,
+                silsonGeneration: reqRow.silson_generation || 3,
+                kcisMatched: merged.kcisMatched,
+                mergedData: merged
+            });
+
+            const urgentCount = merged.medicalExpenses.filter(i => i.remainingDays > 0 && i.remainingDays <= 120).length;
+            const benefitCount = merged.medicalExpenses.filter(i => (i.benefitCandidates || []).length > 0).length;
+            const totalExpense = merged.medicalExpenses.reduce((s, i) => s + Number(i.amount || 0), 0);
+
+            await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
+                status: 'completed',
+                completed_at: new Date().toISOString(),
+                nhis_matched: merged.nhisMatched,
+                nts_matched: false,
+                kcis_matched: merged.kcisMatched,
+                step_session: {},
+                summary_meta: {
+                    ...(reqRow.summary_meta || {}),
+                    totalRecords: merged.medicalExpenses.length,
+                    totalExpense,
+                    urgentCount,
+                    benefitCount,
+                    kcisError: kcisError || ''
+                },
+                merged_data: merged,
+                ai_result: aiResult
+            });
+
+            return res.status(200).json({
+                success: true,
+                needHometaxSign: false,
+                kcisError,
+                summary: {
+                    totalRecords: merged.medicalExpenses.length,
+                    totalExpense,
+                    urgentCount,
+                    benefitCount,
+                    kcisMatched: merged.kcisMatched
+                }
+            });
+        } catch (err) {
+            const token = String(reqBody.token || '').trim();
+            if (token) {
+                await sbRequest('PATCH', `?token=eq.${encodeURIComponent(token)}`, {
+                    status: 'failed',
+                    error_msg: err.message
+                }).catch(() => {});
+            }
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [5] 고객 홈택스 서명 완료 후 2단계(sign) 및 다년도(3개년) 연속 수집 확정
+    if (action === 'hc_auth_complete_hometax') {
+        try {
+            const token = String(reqBody.token || '').trim();
+            if (!token) return res.status(400).json({ success: false, error: '인증 토큰이 누락되었습니다.' });
+
+            const rows = await sbRequest('GET', `?token=eq.${encodeURIComponent(token)}&select=*&limit=1`);
+            const reqRow = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!reqRow) return res.status(404).json({ success: false, error: '요청 정보를 찾을 수 없습니다.' });
+
+            const sess = reqRow.step_session || {};
+            const years = Array.isArray(sess.hometaxYears) && sess.hometaxYears.length > 0
+                ? sess.hometaxYears
+                : getLast3YearsDates().hometaxYears;
+
+            const hometaxRawList = [];
+            for (const yr of years) {
+                const yrResp = await callHyphen(EP_HOMETAX_MED, {
+                    step: 'sign',
+                    resNm: sess.customerName || reqRow.customer_name,
+                    phoneNo: sess.phoneNo || '',
+                    loginType: sess.loginType || 'KAKAO',
+                    attrYr: yr,
+                    initData: sess.hometaxInit || {}
+                });
+                hometaxRawList.push(yrResp);
+            }
+
+            const clientName = sess.customerName || reqRow.customer_name;
+            const merged = mergeClaimDatasets({
+                clientName,
+                nhisRawList: sess.nhisRawList || [],
+                hometaxRawList,
+                kcisRaw: sess.kcisRaw || null
+            });
+
+            const aiResult = await generateHiddenClaimAiBriefing({
+                customerName: clientName,
+                silsonGeneration: reqRow.silson_generation || 3,
+                kcisMatched: merged.kcisMatched,
+                mergedData: merged
+            });
+
+            const urgentCount = merged.medicalExpenses.filter(i => i.remainingDays > 0 && i.remainingDays <= 120).length;
+            const benefitCount = merged.medicalExpenses.filter(i => (i.benefitCandidates || []).length > 0).length;
+            const totalExpense = merged.medicalExpenses.reduce((s, i) => s + Number(i.amount || 0), 0);
+
+            await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
+                status: 'completed',
+                completed_at: new Date().toISOString(),
+                nhis_matched: merged.nhisMatched,
+                nts_matched: merged.ntsMatched,
+                kcis_matched: merged.kcisMatched,
+                step_session: {}, // 임시 세션 즉시 삭제
+                summary_meta: {
+                    ...(reqRow.summary_meta || {}),
+                    totalRecords: merged.medicalExpenses.length,
+                    totalExpense,
+                    urgentCount,
+                    benefitCount,
+                    kcisError: sess.kcisError || ''
+                },
+                merged_data: merged,
+                ai_result: aiResult
+            });
+
+            return res.status(200).json({
+                success: true,
+                summary: {
+                    totalRecords: merged.medicalExpenses.length,
+                    totalExpense,
+                    urgentCount,
+                    benefitCount,
+                    ntsMatched: merged.ntsMatched,
+                    kcisMatched: merged.kcisMatched
+                }
+            });
+        } catch (err) {
+            const token = String(reqBody.token || '').trim();
+            if (token) {
+                await sbRequest('PATCH', `?token=eq.${encodeURIComponent(token)}`, {
+                    status: 'failed',
+                    error_msg: err.message
+                }).catch(() => {});
+            }
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [6] 설계사용 상세 리포트 단건 조회 (AI 브리핑 누락 시 자동 생성 및 캐싱)
+    if (action === 'hc_get_report') {
+        try {
+            const id = String(reqBody.id || req.query?.id || '').trim();
+            if (!id) return res.status(400).json({ success: false, error: '대상 ID가 필요합니다.' });
+
+            const rows = await sbRequest('GET', `?id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
+            const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!item) return res.status(404).json({ success: false, error: '리포트 데이터를 찾을 수 없습니다.' });
+
+            let aiResult = item.ai_result;
+            if (!aiResult && item.merged_data) {
+                aiResult = await generateHiddenClaimAiBriefing({
+                    customerName: item.customer_name,
+                    silsonGeneration: item.silson_generation || 3,
+                    kcisMatched: item.kcis_matched,
+                    mergedData: item.merged_data
+                });
+                await sbRequest('PATCH', `?id=eq.${encodeURIComponent(item.id)}`, { ai_result: aiResult }).catch(() => {});
+            }
+
+            return res.status(200).json({
+                success: true,
+                request: { ...item, ai_result: aiResult }
+            });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [7] 실손 세대 변경 저장(1~5세대) 및 수동 기수령 체크 토글 저장
+    if (action === 'hc_update_state') {
+        try {
+            const id = String(reqBody.id || '').trim();
+            if (!id) return res.status(400).json({ success: false, error: '대상 ID가 필요합니다.' });
+
+            const patch = {};
+            if (reqBody.silsonGeneration !== undefined) {
+                patch.silson_generation = Math.min(5, Math.max(1, Number(reqBody.silsonGeneration || 3)));
+            }
+            if (reqBody.manualChecks && typeof reqBody.manualChecks === 'object') {
+                patch.manual_checks = reqBody.manualChecks;
+            }
+
+            await sbRequest('PATCH', `?id=eq.${encodeURIComponent(id)}`, patch);
+            return res.status(200).json({ success: true });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // [8] 요청 건 삭제 (7일 전 즉시 파기)
+    if (action === 'hc_delete_request') {
+        try {
+            const id = String(reqBody.id || '').trim();
+            if (!id) return res.status(400).json({ success: false, error: '대상 ID가 필요합니다.' });
+            await sbRequest('DELETE', `?id=eq.${encodeURIComponent(id)}`);
+            return res.status(200).json({ success: true });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    return res.status(400).json({ success: false, error: `지원하지 않는 action입니다: ${action}` });
+};

@@ -3422,6 +3422,13 @@ function handleCardLogoUpload(event) {
     renderToolDrawer();
     renderCardCanvas();
     showToast('회사 로고가 업로드되어 실시간 반영되었습니다.');
+    if (typeof uploadVaultImageToStorage === 'function') {
+      uploadVaultImageToStorage(file, 'logo').then((url) => {
+        if (url && cardState.logoUrl === dataUrl) {
+          cardState.logoUrl = url;
+        }
+      }).catch(() => {});
+    }
   };
   reader.readAsDataURL(file);
 }
@@ -3745,6 +3752,13 @@ function handleCardAvatarUpload(event) {
     renderToolDrawer();
     renderCardCanvas();
     showToast('프로필 사진이 업로드되어 실시간 반영되었습니다.');
+    if (typeof uploadVaultImageToStorage === 'function') {
+      uploadVaultImageToStorage(file, 'avatar').then((url) => {
+        if (url && cardState.avatarUrl === dataUrl) {
+          cardState.avatarUrl = url;
+        }
+      }).catch(() => {});
+    }
   };
   reader.readAsDataURL(file);
 }
@@ -3853,10 +3867,14 @@ function updateCardTags(tagsStr) {
   renderCardCanvas();
 }
 
-function saveCardToVault() {
+let __isSavingCardVault = false;
+async function saveCardToVault() {
+  if (__isSavingCardVault) return;
+  __isSavingCardVault = true;
   try {
-    const raw = localStorage.getItem('weracle_card_vault_v2');
-    const list = raw ? JSON.parse(raw) : [];
+    const list = (typeof getCardVault === 'function')
+      ? getCardVault()
+      : (JSON.parse(localStorage.getItem('weracle_card_vault_v2') || '[]'));
     const item = {
       id: 'card_' + Date.now(),
       savedAt: new Date().toISOString(),
@@ -3865,17 +3883,31 @@ function saveCardToVault() {
       designId: cardState.cardDesignId,
       state: JSON.parse(JSON.stringify(cardState))
     };
+    const isHeavy = (v) => typeof v === 'string' && v.startsWith('data:image/') && !v.startsWith('data:image/svg+xml') && v.length >= 12000;
+    if (isHeavy(item.state.avatarUrl) || isHeavy(item.state.logoUrl)) {
+      showToast('이미지를 클라우드에 최적화 저장 중입니다...');
+    }
     list.unshift(item);
     if (typeof setActiveCard === 'function') { setActiveCard(item.id); }
-    if (typeof saveCardVaultToCloud === 'function') { saveCardVaultToCloud(list); } else { localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list)); }
-    showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
+
+    if (typeof saveCardVaultSmart === 'function') {
+      const res = await saveCardVaultSmart(list);
+      if (item.state.avatarUrl && !item.state.avatarUrl.startsWith('data:image/')) cardState.avatarUrl = item.state.avatarUrl;
+      if (item.state.logoUrl && !item.state.logoUrl.startsWith('data:image/')) cardState.logoUrl = item.state.logoUrl;
+      showToast((res && res.ok) ? '디지털명함이 보관함에 안전하게 저장되었습니다.' : '디지털명함이 임시 저장되었습니다. 네트워크 상태를 확인해 주세요.');
+    } else if (typeof saveCardVaultToCloud === 'function') {
+      await saveCardVaultToCloud(list);
+      showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
+    } else {
+      localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
+      showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
+    }
     if (currentTool === 'vault') renderToolDrawer();
   } catch (e) {
-    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
-      alert('브라우저 저장 공간(5MB)이 초과되었습니다. 불필요한 보관함 항목을 정리해 주시거나 사진 크기를 줄여주세요.');
-    } else {
-      showToast('저장 중 오류가 발생했습니다.');
-    }
+    console.error('[Studio] saveCardToVault error:', e);
+    showToast('저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    __isSavingCardVault = false;
   }
 }
 
@@ -4320,6 +4352,14 @@ function applyCutoutToStudio(dataUrl) {
   renderToolDrawer();
   closeCutoutStudioModal();
   showToast('🎉 누끼 사진이 현재 캔버스에 즉시 반영되었습니다!');
+  if (typeof uploadVaultImageToStorage === 'function' && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+    uploadVaultImageToStorage(dataUrl, 'cutout').then((url) => {
+      if (!url) return;
+      if (coverState.photoUrl === dataUrl) coverState.photoUrl = url;
+      if (cardState.avatarUrl === dataUrl) cardState.avatarUrl = url;
+      try { localStorage.setItem('weracle_profile_cutout_latest', url); } catch (err) {}
+    }).catch(() => {});
+  }
 }
 
 function setStudioTool(tool) {
@@ -5979,13 +6019,23 @@ function handleClientFileUpload(input) {
 
 function handlePhotoUpload(input) {
   if (input.files && input.files[0]) {
+    const file = input.files[0];
     const reader = new FileReader();
     reader.onload = (e) => {
-      coverState.photoUrl = e.target.result;
+      const dataUrl = e.target.result;
+      coverState.photoUrl = dataUrl;
       renderCoverCanvas();
       showToast('내 사진이 등록되었습니다.');
+      if (typeof uploadVaultImageToStorage === 'function') {
+        const tag = /^image/(png|webp)/i.test(file.type || '') ? 'cutout' : 'photo';
+        uploadVaultImageToStorage(file, tag).then((url) => {
+          if (url && coverState.photoUrl === dataUrl) {
+            coverState.photoUrl = url;
+          }
+        }).catch(() => {});
+      }
     };
-    reader.readAsDataURL(input.files[0]);
+    reader.readAsDataURL(file);
   }
 }
 
@@ -6089,16 +6139,27 @@ async function syncProfileFromSupabaseDirectly() {
 
 function handleLogoUpload(input) {
   if (input.files && input.files[0]) {
+    const file = input.files[0];
     const reader = new FileReader();
     reader.onload = (e) => {
-      coverState.logoUrl = e.target.result;
+      const dataUrl = e.target.result;
+      coverState.logoUrl = dataUrl;
       coverState.logoSource = 'custom';
-      try { localStorage.setItem('weracle_user_logo', e.target.result); } catch(err) {}
       renderToolDrawer();
       renderCoverCanvas();
       showToast('상단 로고가 등록되었습니다.');
+      if (typeof uploadVaultImageToStorage === 'function') {
+        uploadVaultImageToStorage(file, 'logo').then((url) => {
+          if (url) {
+            if (coverState.logoUrl === dataUrl) coverState.logoUrl = url;
+            try { localStorage.setItem('weracle_user_logo', url); } catch(err) {}
+          }
+        }).catch(() => {});
+      } else {
+        try { localStorage.setItem('weracle_user_logo', dataUrl); } catch(err) {}
+      }
     };
-    reader.readAsDataURL(input.files[0]);
+    reader.readAsDataURL(file);
   }
 }
 
@@ -7491,50 +7552,72 @@ function getCoverThemeDisplayMeta(item) {
   return { themeName: item.themeName || '맞춤 표지', shortBadge: '커스텀', bgImageUrl: item.bgImageUrl || '', bgGradient: item.bgGradient || 'linear-gradient(135deg, #0f172a, #0284c7)', isLight: !isDark(item.bgColor || '#0f172a') };
 }
 
-function saveDesignToVault() {
-  const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
-  const meta = getCoverThemeDisplayMeta(coverState);
-  const firstHeadline = String(coverState.headline || '보장분석 제안서').split('\n')[0];
-  const entry = {
-    id: 'sv_' + Date.now(),
-    date: new Date().toLocaleDateString('ko-KR'),
-    title: `${coverState.clientName || '고객님'} ${firstHeadline}`.trim(),
-    subtitle: coverState.sloganTitle || coverState.clientSub || meta.themeName,
-    themeName: meta.themeName,
-    bgImageUrl: meta.bgImageUrl,
-    bgGradient: meta.bgGradient,
-    isLight: meta.isLight,
-    agency: coverState.plannerOrg || '',
-    plannerTitle: coverState.plannerRole || '',
-    phone: coverState.plannerPhone || '',
-    source: 'studio_v3',
-    coverPurpose: (coverDocType === 'proposal' ? 'proposal' : 'analysis'),
-    ...JSON.parse(JSON.stringify(coverState))
-  };
-  list.unshift(entry);
-  if (typeof setActiveCover === 'function') { setActiveCover(entry.id); }
-  else { try { localStorage.setItem('weracle_active_cover_id', entry.id); } catch(e) {} }
-
+let __isSavingCoverVault = false;
+async function saveDesignToVault() {
+  if (__isSavingCoverVault) return;
+  __isSavingCoverVault = true;
   try {
-    if (typeof saveCoverVault === 'function') {
+    const list = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
+    const meta = getCoverThemeDisplayMeta(coverState);
+    const firstHeadline = String(coverState.headline || '보장분석 제안서').split('\n')[0];
+    const entry = {
+      id: 'sv_' + Date.now(),
+      date: new Date().toLocaleDateString('ko-KR'),
+      title: `${coverState.clientName || '고객님'} ${firstHeadline}`.trim(),
+      subtitle: coverState.sloganTitle || coverState.clientSub || meta.themeName,
+      themeName: meta.themeName,
+      bgImageUrl: meta.bgImageUrl,
+      bgGradient: meta.bgGradient,
+      isLight: meta.isLight,
+      agency: coverState.plannerOrg || '',
+      plannerTitle: coverState.plannerRole || '',
+      phone: coverState.plannerPhone || '',
+      source: 'studio_v3',
+      coverPurpose: (coverDocType === 'proposal' ? 'proposal' : 'analysis'),
+      ...JSON.parse(JSON.stringify(coverState))
+    };
+
+    const isHeavy = (v) => typeof v === 'string' && v.startsWith('data:image/') && !v.startsWith('data:image/svg+xml') && v.length >= 12000;
+    const listHasHeavy = list.some(it => it && (isHeavy(it.photoUrl) || isHeavy(it.logoUrl) || isHeavy(it.bgImageUrl) || (it.state && (isHeavy(it.state.photoUrl) || isHeavy(it.state.logoUrl)))));
+    if (isHeavy(entry.photoUrl) || isHeavy(entry.logoUrl) || isHeavy(entry.bgImageUrl) || listHasHeavy) {
+      showToast('표지 이미지를 클라우드에 최적화 저장 중입니다...');
+    }
+
+    list.unshift(entry);
+    if (typeof setActiveCover === 'function') { setActiveCover(entry.id); }
+    else { try { localStorage.setItem('weracle_active_cover_id', entry.id); } catch(e) {} }
+
+    if (typeof saveCoverVaultSmart === 'function') {
+      const res = await saveCoverVaultSmart(list);
+      // 현재 캔버스 상태도 경량 URL로 치환해 다음 저장 시 즉시 완료
+      if (entry.photoUrl && !entry.photoUrl.startsWith('data:image/')) coverState.photoUrl = entry.photoUrl;
+      if (entry.logoUrl && !entry.logoUrl.startsWith('data:image/')) coverState.logoUrl = entry.logoUrl;
+      try {
+        localStorage.setItem('weracle_bojang_cover_config', JSON.stringify(Object.assign({ activeCoverId: entry.id, coverTitle: entry.title }, entry)));
+      } catch(e) {}
+      if (res && res.ok) {
+        showToast(coverDocType === 'proposal' ? '현재 표지가 보관함에 저장되고 가입제안서 표지로 즉시 적용되었습니다.' : '현재 표지가 보관함에 저장되고 보장분석 표지로 즉시 적용되었습니다.');
+      } else {
+        showToast('표지가 임시 저장되었습니다. 네트워크 상태를 확인해 주세요.');
+      }
+    } else if (typeof saveCoverVault === 'function') {
       saveCoverVault(list, true);
+      try {
+        localStorage.setItem('weracle_bojang_cover_config', JSON.stringify(Object.assign({ activeCoverId: entry.id, coverTitle: entry.title }, entry)));
+      } catch(e) {}
+      showToast(coverDocType === 'proposal' ? '현재 표지가 보관함에 저장되고 가입제안서 표지로 즉시 적용되었습니다.' : '현재 표지가 보관함에 저장되고 보장분석 표지로 즉시 적용되었습니다.');
     } else {
       localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
-      localStorage.setItem('weracle_a4_cover_library_v2', JSON.stringify(list));
-      if (typeof saveCoverVaultToCloud === 'function') saveCoverVaultToCloud(list);
+      if (typeof saveCoverVaultToCloud === 'function') await saveCoverVaultToCloud(list);
+      showToast('현재 표지가 보관함에 저장되었습니다.');
     }
-    try {
-      localStorage.setItem('weracle_bojang_cover_config', JSON.stringify(Object.assign({ activeCoverId: entry.id, coverTitle: entry.title }, entry)));
-    } catch(e) {}
-    showToast(coverDocType === 'proposal' ? '현재 표지가 보관함에 저장되고 가입제안서 표지로 즉시 적용되었습니다.' : '현재 표지가 보관함에 저장되고 보장분석 표지로 즉시 적용되었습니다.');
+    if (currentTool === 'vault') renderToolDrawer();
   } catch(e) {
-    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
-      alert('브라우저 저장 공간(5MB)이 초과되었습니다. 불필요한 표지를 정리해 주시거나 사진 크기를 줄여주세요.');
-    } else {
-      showToast('저장 중 오류가 발생했습니다.');
-    }
+    console.error('[Studio] saveDesignToVault error:', e);
+    showToast('저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    __isSavingCoverVault = false;
   }
-  if (currentTool === 'vault') renderToolDrawer();
 }
 
 function loadDesignFromVault(idx) {

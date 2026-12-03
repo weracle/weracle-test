@@ -18,6 +18,219 @@ const STORAGE_KEYS = {
 const DEFAULT_COVERS = [];
 const DEFAULT_CARDS = [];
 
+// 메모리 안전 캐시 (localStorage 용량 초과 시에도 현재 세션 무중단 동작)
+window.__weracleCoverVaultMem = window.__weracleCoverVaultMem || null;
+window.__weracleCardVaultMem = window.__weracleCardVaultMem || null;
+window.__weracleUploadedMediaCache = window.__weracleUploadedMediaCache || new Map();
+
+// ==========================================================================
+// 스튜디오/보관함 이미지 자동 경량화 & Supabase Storage(ad_media) 직통 업로드
+// - Base64 원본(1~3MB)을 Storage URL(~100B)로 치환하여 5MB 한도 영구 해결
+// ==========================================================================
+
+function _getSupabaseStorageConfig() {
+  const cfg = window.SUPABASE_CONFIG || (window.parent && window.parent !== window && window.parent.SUPABASE_CONFIG) || {};
+  return {
+    url: cfg.url || 'https://tjohrovsvgnkrlqhjkwt.supabase.co',
+    key: cfg.anonKey || 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR'
+  };
+}
+
+function _quickStrHash(str) {
+  let h = 2166136261;
+  const len = str.length;
+  const step = Math.max(1, Math.floor(len / 512));
+  for (let i = 0; i < len; i += step) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return len + '_' + (h >>> 0).toString(36);
+}
+
+function optimizeStudioImage(fileOrDataUrl, options = {}) {
+  const { isPng = false, maxDim = 1200, quality = 0.86 } = options;
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width || 1;
+          let h = img.naturalHeight || img.height || 1;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxDim) / w));
+              w = maxDim;
+            } else {
+              w = Math.max(1, Math.round((w * maxDim) / h));
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!isPng) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          const outMime = isPng ? 'image/png' : 'image/jpeg';
+          canvas.toBlob((blob) => {
+            let fallbackDataUrl = '';
+            try { fallbackDataUrl = canvas.toDataURL(outMime, isPng ? undefined : quality); } catch (e) {}
+            resolve({ blob, mime: outMime, ext: isPng ? 'png' : 'jpg', dataUrl: fallbackDataUrl });
+          }, outMime, isPng ? undefined : quality);
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      if (typeof fileOrDataUrl === 'string') {
+        img.src = fileOrDataUrl;
+      } else {
+        const objUrl = URL.createObjectURL(fileOrDataUrl);
+        img.onload = ((orig) => () => { try { URL.revokeObjectURL(objUrl); } catch (e) {} orig(); })(img.onload);
+        img.src = objUrl;
+      }
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function uploadVaultImageToStorage(fileOrDataUrl, tag = 'img') {
+  if (!fileOrDataUrl) return '';
+  if (typeof fileOrDataUrl === 'string') {
+    const s = fileOrDataUrl.trim();
+    if (!s.startsWith('data:image/')) return s;
+    if (s.startsWith('data:image/svg+xml')) return s;
+    if (s.length < 12000) return s; // 12KB 미만 초소형은 그대로 유지
+    const cacheKey = tag + ':' + _quickStrHash(s);
+    if (window.__weracleUploadedMediaCache.has(cacheKey)) {
+      return window.__weracleUploadedMediaCache.get(cacheKey);
+    }
+  }
+
+  const isPng = Boolean(
+    tag === 'logo' || tag === 'cutout' ||
+    (typeof fileOrDataUrl === 'string' && /^data:image\/(png|webp)/i.test(fileOrDataUrl)) ||
+    (fileOrDataUrl && typeof fileOrDataUrl === 'object' && /^image\/(png|webp)/i.test(fileOrDataUrl.type || ''))
+  );
+  const maxDim = (tag === 'logo') ? 800 : (isPng ? 1000 : 1400);
+  const opt = await optimizeStudioImage(fileOrDataUrl, { isPng, maxDim, quality: 0.86 });
+
+  let uploadBody = opt && opt.blob ? opt.blob : null;
+  let mime = opt && opt.mime ? opt.mime : (isPng ? 'image/png' : 'image/jpeg');
+  let ext = opt && opt.ext ? opt.ext : (isPng ? 'png' : 'jpg');
+
+  if (!uploadBody && fileOrDataUrl instanceof Blob) {
+    uploadBody = fileOrDataUrl;
+  } else if (!uploadBody && typeof fileOrDataUrl === 'string' && fileOrDataUrl.startsWith('data:')) {
+    try { uploadBody = await (await fetch(fileOrDataUrl)).blob(); } catch (e) {}
+  }
+
+  if (uploadBody) {
+    try {
+      const { url, key } = _getSupabaseStorageConfig();
+      let uid = 'shared';
+      try {
+        const rawUid = await getCloudUserId();
+        if (rawUid) uid = String(rawUid).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 48) || 'shared';
+      } catch (e) {}
+      const safeTag = String(tag || 'img').replace(/[^a-z0-9_-]/gi, '').slice(0, 16) || 'img';
+      const objectPath = `users/${uid}/studio_${safeTag}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+      const upRes = await fetch(`${url}/storage/v1/object/ad_media/${objectPath}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': mime,
+          'apikey': key,
+          'Authorization': `Bearer ${key}`,
+          'x-upsert': 'true'
+        },
+        body: uploadBody
+      });
+      if (upRes.ok) {
+        const publicUrl = `${url}/storage/v1/object/public/ad_media/${objectPath}`;
+        if (typeof fileOrDataUrl === 'string') {
+          window.__weracleUploadedMediaCache.set(tag + ':' + _quickStrHash(fileOrDataUrl), publicUrl);
+        }
+        return publicUrl;
+      }
+    } catch (e) {
+      console.warn('[Vault Storage] Direct upload fallback to compressed dataUrl:', e);
+    }
+  }
+
+  // 네트워크 오프라인 등 예외 시: 초경량 압축본(max 720px JPEG/PNG) 반환하여 5MB 초과 방지
+  if (opt && opt.dataUrl && opt.dataUrl.length < (typeof fileOrDataUrl === 'string' ? fileOrDataUrl.length : Infinity)) {
+    const light = await optimizeStudioImage(fileOrDataUrl, { isPng, maxDim: 720, quality: 0.76 });
+    return (light && light.dataUrl) ? light.dataUrl : opt.dataUrl;
+  }
+  return (typeof fileOrDataUrl === 'string') ? fileOrDataUrl : '';
+}
+
+const _VAULT_MEDIA_FIELDS = [
+  { key: 'photoUrl', tag: 'photo' },
+  { key: 'photoSrc', tag: 'photo' },
+  { key: 'logoUrl', tag: 'logo' },
+  { key: 'logoSrc', tag: 'logo' },
+  { key: 'avatarUrl', tag: 'avatar' },
+  { key: 'avatar', tag: 'avatar' },
+  { key: 'bgImage', tag: 'bg' },
+  { key: 'bgImageUrl', tag: 'bg' },
+  { key: 'customBg', tag: 'bg' },
+  { key: 'customBgUrl', tag: 'bg' },
+  { key: 'thumbnail', tag: 'thumb' },
+  { key: 'thumbUrl', tag: 'thumb' }
+];
+
+async function offloadVaultItemMedia(item) {
+  if (!item || typeof item !== 'object') return item;
+  const targets = [item];
+  if (item.state && typeof item.state === 'object') targets.push(item.state);
+
+  for (const obj of targets) {
+    for (const f of _VAULT_MEDIA_FIELDS) {
+      const val = obj[f.key];
+      if (typeof val === 'string' && val.startsWith('data:image/') && !val.startsWith('data:image/svg+xml') && val.length >= 12000) {
+        const tag = (f.key === 'photoUrl' && (obj.photoShape === 'cutout' || val.startsWith('data:image/png'))) ? 'cutout' : f.tag;
+        const uploaded = await uploadVaultImageToStorage(val, tag);
+        if (uploaded) obj[f.key] = uploaded;
+      }
+    }
+  }
+  // 동일 항목 내 avatar / avatarUrl 동기화
+  if (item.state && item.state.avatarUrl && item.avatar && item.avatar.startsWith('data:image/')) {
+    item.avatar = item.state.avatarUrl;
+  }
+  if (item.state && item.state.avatarUrl && item.avatarUrl && item.avatarUrl.startsWith('data:image/')) {
+    item.avatarUrl = item.state.avatarUrl;
+  }
+  return item;
+}
+
+async function offloadVaultListMedia(items) {
+  if (!Array.isArray(items)) return [];
+  for (let i = 0; i < items.length; i++) {
+    await offloadVaultItemMedia(items[i]);
+  }
+  return items;
+}
+
+function _freeRedundantVaultLocalStorage() {
+  try { localStorage.removeItem(STORAGE_KEYS.COVERS); } catch (e) {}
+  try { localStorage.removeItem(STORAGE_KEYS.CARDS_LEGACY); } catch (e) {}
+  try {
+    const cut = localStorage.getItem('weracle_profile_cutout_latest');
+    if (cut && cut.length > 200000) localStorage.removeItem('weracle_profile_cutout_latest');
+  } catch (e) {}
+}
+
+window.uploadVaultImageToStorage = uploadVaultImageToStorage;
+window.offloadVaultItemMedia = offloadVaultItemMedia;
+window.offloadVaultListMedia = offloadVaultListMedia;
+
 // ==========================================================================
 // SUPABASE 클라우드 동기화 헬퍼 (다른 PC에서도 내 보관함 100% 노출)
 // ==========================================================================
@@ -83,21 +296,27 @@ async function syncCardVaultFromCloud() {
 }
 
 async function saveCardVaultToCloud(items) {
-  saveCardVault(items, false); // 로컬 즉시 저장 (재귀 호출 방지)
+  const list = Array.isArray(items) ? items : [];
+  await offloadVaultListMedia(list);
+  _writeCardVaultLocal(list);
   const client = await getSupabaseClient();
   const uid = await getCloudUserId();
   if (client && uid) {
     try {
-      await client.from('partners_settings').upsert({
+      const { error } = await client.from('partners_settings').upsert({
         key: 'vault_cards_' + uid,
-        value: items,
+        value: list,
         description: `회원 [${uid}] 맞춤 디지털 명함 보관함 데이터`
       }, { onConflict: 'key' });
-      console.log("Card vault successfully synced to Supabase Cloud!");
+      if (!error) {
+        console.log("Card vault successfully synced to Supabase Cloud!");
+        return true;
+      }
     } catch(e) {
       console.warn("Cloud card vault save warning:", e);
     }
   }
+  return false;
 }
 
 // 표지 보관함 클라우드 동기화
@@ -115,7 +334,7 @@ async function syncCoverVaultFromCloud() {
       .maybeSingle();
 
     if (!error && data && Array.isArray(data.value)) {
-      saveCoverVault(data.value, false);
+      _writeCoverVaultLocal(data.value);
       return data.value;
     }
   } catch(e) {
@@ -125,26 +344,72 @@ async function syncCoverVaultFromCloud() {
 }
 
 async function saveCoverVaultToCloud(items) {
-  saveCoverVault(items, false); // 로컬 즉시 저장 (재귀 호출 방지)
+  const list = Array.isArray(items) ? items : [];
+  await offloadVaultListMedia(list);
+  _writeCoverVaultLocal(list);
   const client = await getSupabaseClient();
   const uid = await getCloudUserId();
   if (client && uid) {
     try {
-      await client.from('partners_settings').upsert({
+      const { error } = await client.from('partners_settings').upsert({
         key: 'vault_covers_' + uid,
-        value: items,
+        value: list,
         description: `회원 [${uid}] 맞춤 보장분석 표지 보관함 데이터`
       }, { onConflict: 'key' });
-      console.log("Cover vault successfully synced to Supabase Cloud!");
+      if (!error) {
+        console.log("Cover vault successfully synced to Supabase Cloud!");
+        return true;
+      }
     } catch(e) {
       console.warn("Cloud cover vault save warning:", e);
     }
   }
+  return false;
 }
 
 // ==========================================================================
-// 로컬 스토리지 헬퍼 (클라우드 미연동 시 또는 빠른 로컬 캐시용)
+// 로컬 스토리지 헬퍼 (단일 정규 키 사용으로 2중 중복 낭비 제거 + 클라우드 안전망)
 // ==========================================================================
+
+function _writeCoverVaultLocal(items) {
+  const list = Array.isArray(items) ? items : [];
+  window.__weracleCoverVaultMem = list;
+  // 중복 키 제거로 즉시 용량 2배 확보 (단일 정규 키: weracle_simple_cover_vault)
+  try { localStorage.removeItem(STORAGE_KEYS.COVERS); } catch (e) {}
+  try {
+    localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(list));
+    return true;
+  } catch (e) {
+    _freeRedundantVaultLocalStorage();
+    try {
+      localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(list));
+      return true;
+    } catch (e2) {
+      console.warn('[Vault] localStorage quota tight for covers (cloud/memory active):', e2);
+      return false;
+    }
+  }
+}
+
+function _writeCardVaultLocal(items) {
+  const list = Array.isArray(items) ? items : [];
+  window.__weracleCardVaultMem = list;
+  // 중복 키 제거로 즉시 용량 2배 확보 (단일 정규 키: weracle_card_vault_v2)
+  try { localStorage.removeItem(STORAGE_KEYS.CARDS_LEGACY); } catch (e) {}
+  try {
+    localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(list));
+    return true;
+  } catch (e) {
+    _freeRedundantVaultLocalStorage();
+    try {
+      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(list));
+      return true;
+    } catch (e2) {
+      console.warn('[Vault] localStorage quota tight for cards (cloud/memory active):', e2);
+      return false;
+    }
+  }
+}
 
 function initVaultStorage() {
   // 가짜 샘플 자동 주입 코드 완전 배제
@@ -181,41 +446,63 @@ function normalizeCoverData(item, idx) {
 
 function getCoverVault() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.COVERS) || localStorage.getItem(STORAGE_KEYS.COVERS_STUDIO);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
-        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_'));
-        let needsResave = (cleaned.length !== parsed.length);
-        const normalized = cleaned.map((c, i) => {
-          if (!c || !c.id) needsResave = true;
-          return normalizeCoverData(c, i);
-        });
-        if (needsResave) {
-          localStorage.setItem(STORAGE_KEYS.COVERS, JSON.stringify(normalized));
-          localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(normalized));
+    const rawStudio = localStorage.getItem(STORAGE_KEYS.COVERS_STUDIO);
+    const rawLegacy = localStorage.getItem(STORAGE_KEYS.COVERS);
+    const merged = [];
+    const seen = new Set();
+    let hadLegacyDuplicate = Boolean(rawLegacy);
+    let needsResave = false;
+
+    for (const raw of [rawStudio, rawLegacy]) {
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((c, i) => {
+            if (!c || c.isPreset || String(c.id).startsWith('preset_')) {
+              needsResave = true;
+              return;
+            }
+            const norm = normalizeCoverData(c, i);
+            if (!c.id) needsResave = true;
+            if (!seen.has(norm.id)) {
+              seen.add(norm.id);
+              merged.push(norm);
+            }
+          });
         }
-        return normalized;
+      } catch (e) {}
+    }
+
+    if (merged.length > 0) {
+      if (hadLegacyDuplicate || needsResave) {
+        _writeCoverVaultLocal(merged);
+      } else {
+        window.__weracleCoverVaultMem = merged;
       }
+      return merged;
     }
   } catch (e) {}
-  return [];
+  return Array.isArray(window.__weracleCoverVaultMem) ? window.__weracleCoverVaultMem : [];
 }
 
 function saveCoverVault(items, syncCloud = true) {
-  try {
-    const list = Array.isArray(items) ? items : [];
-    localStorage.setItem(STORAGE_KEYS.COVERS, JSON.stringify(list));
-    localStorage.setItem(STORAGE_KEYS.COVERS_STUDIO, JSON.stringify(list));
-  } catch (e) {
-    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
-      alert('브라우저 로컬 저장 한도(5MB)를 초과했습니다. 보관함의 오래된 항목을 정리해 주세요.');
-    }
-  }
+  const list = Array.isArray(items) ? items : [];
+  const localOk = _writeCoverVaultLocal(list);
   if (syncCloud) {
-    saveCoverVaultToCloud(items).catch(() => {});
+    saveCoverVaultToCloud(list).catch(() => {});
+  } else if (!localOk) {
+    // 로컬이 꽉 찼을 때는 백그라운드로 이미지 경량화 후 재저장
+    offloadVaultListMedia(list).then(() => _writeCoverVaultLocal(list)).catch(() => {});
   }
+}
+
+async function saveCoverVaultSmart(items) {
+  const list = Array.isArray(items) ? items : [];
+  await offloadVaultListMedia(list);
+  const localOk = _writeCoverVaultLocal(list);
+  const cloudOk = await saveCoverVaultToCloud(list).catch(() => false);
+  return { ok: localOk || cloudOk, localOk, cloudOk, list };
 }
 
 function getActiveCover() {
@@ -229,31 +516,49 @@ function getActiveCover() {
 }
 
 function setActiveCover(id) {
-  localStorage.setItem(STORAGE_KEYS.ACTIVE_COVER, id);
+  try { localStorage.setItem(STORAGE_KEYS.ACTIVE_COVER, id); } catch (e) {}
 }
 
 function getCardVault() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.CARDS) || localStorage.getItem(STORAGE_KEYS.CARDS_LEGACY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        // 기존 브라우저에 남아있던 가짜 샘플(preset_, 김위라 등) 영구 정제
-        const cleaned = parsed.filter(c => c && !c.isPreset && !String(c.id).startsWith('preset_'));
-        let needsResave = (cleaned.length !== parsed.length);
-        const normalized = cleaned.map((c, i) => {
-          if (!c || !c.id) needsResave = true;
-          return normalizeCardData(c, i);
-        });
-        if (needsResave) {
-          localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(normalized));
-          localStorage.setItem(STORAGE_KEYS.CARDS_LEGACY, JSON.stringify(normalized));
+    const rawPrimary = localStorage.getItem(STORAGE_KEYS.CARDS);
+    const rawLegacy = localStorage.getItem(STORAGE_KEYS.CARDS_LEGACY);
+    const merged = [];
+    const seen = new Set();
+    let hadLegacyDuplicate = Boolean(rawLegacy);
+    let needsResave = false;
+
+    for (const raw of [rawPrimary, rawLegacy]) {
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((c, i) => {
+            if (!c || c.isPreset || String(c.id).startsWith('preset_')) {
+              needsResave = true;
+              return;
+            }
+            const norm = normalizeCardData(c, i);
+            if (!c.id) needsResave = true;
+            if (!seen.has(norm.id)) {
+              seen.add(norm.id);
+              merged.push(norm);
+            }
+          });
         }
-        return normalized;
+      } catch (e) {}
+    }
+
+    if (merged.length > 0) {
+      if (hadLegacyDuplicate || needsResave) {
+        _writeCardVaultLocal(merged);
+      } else {
+        window.__weracleCardVaultMem = merged;
       }
+      return merged;
     }
   } catch (e) {}
-  return [];
+  return Array.isArray(window.__weracleCardVaultMem) ? window.__weracleCardVaultMem : [];
 }
 
 function normalizeCardData(item, idx) {
@@ -297,19 +602,25 @@ function normalizeCardData(item, idx) {
 }
 
 function saveCardVault(items, syncCloud = true) {
-  try {
-    const list = Array.isArray(items) ? items : [];
-    localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(list));
-    localStorage.setItem(STORAGE_KEYS.CARDS_LEGACY, JSON.stringify(list));
-  } catch (e) {
-    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
-      alert('브라우저 로컬 저장 한도(5MB)를 초과했습니다. 보관함의 오래된 항목을 정리해 주세요.');
-    }
-  }
+  const list = Array.isArray(items) ? items : [];
+  const localOk = _writeCardVaultLocal(list);
   if (syncCloud) {
-    saveCardVaultToCloud(items).catch(() => {});
+    saveCardVaultToCloud(list).catch(() => {});
+  } else if (!localOk) {
+    offloadVaultListMedia(list).then(() => _writeCardVaultLocal(list)).catch(() => {});
   }
 }
+
+async function saveCardVaultSmart(items) {
+  const list = Array.isArray(items) ? items : [];
+  await offloadVaultListMedia(list);
+  const localOk = _writeCardVaultLocal(list);
+  const cloudOk = await saveCardVaultToCloud(list).catch(() => false);
+  return { ok: localOk || cloudOk, localOk, cloudOk, list };
+}
+
+window.saveCoverVaultSmart = saveCoverVaultSmart;
+window.saveCardVaultSmart = saveCardVaultSmart;
 
 function getActiveCard() {
   const id = localStorage.getItem(STORAGE_KEYS.ACTIVE_CARD);
@@ -322,7 +633,7 @@ function getActiveCard() {
 }
 
 function setActiveCard(id) {
-  localStorage.setItem(STORAGE_KEYS.ACTIVE_CARD, id);
+  try { localStorage.setItem(STORAGE_KEYS.ACTIVE_CARD, id); } catch (e) {}
 }
 
 function showToast(message, type = 'success') {

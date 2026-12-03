@@ -1182,6 +1182,13 @@
       width: 100%;
       margin-bottom: 16px;
     }
+    .launcher-cards-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .launcher-cards-grid.cols-3 .launcher-card {
+      padding: 26px 22px;
+    }
     @media (max-width: 768px) {
       .launcher-cards-grid {
         grid-template-columns: 1fr;
@@ -2217,7 +2224,7 @@
           원하시는 작업 유형을 선택하세요. 복잡한 설정 없이 배경과 문구, 사진만 가볍게 변경할 수 있습니다.
         </p>
 
-        <div class="launcher-cards-grid">
+        <div class="launcher-cards-grid cols-3">
           <!-- 1. 보장분석 -->
           <div class="launcher-card card-cover" onclick="selectLauncherMode('cover')">
             <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0284c7, #2563eb);">
@@ -2231,7 +2238,7 @@
             </div>
             <div class="launcher-card-title">
               <span>보장분석 VIP 표지</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700;">A4 표지</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700; white-space: nowrap;">A4 표지</span>
             </div>
             <p class="launcher-card-desc">
               고객 성함, 대제목, 다짐 슬로건, 설계사 정보와 로고를 원하는 디자인 테마와 함께 직관적으로 편집합니다.
@@ -2242,7 +2249,29 @@
             </button>
           </div>
 
-          <!-- 2. 디지털명함 -->
+          <!-- 2. 가입제안서 -->
+          <div class="launcher-card card-cover" onclick="selectLauncherMode('proposal')">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <path d="M9 15l2 2 4-4"></path>
+              </svg>
+            </div>
+            <div class="launcher-card-title">
+              <span>가입제안서 VIP 표지</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(13,148,136,0.16); color: #0f766e; font-weight: 700; white-space: nowrap;">A4 표지</span>
+            </div>
+            <p class="launcher-card-desc">
+              가입제안서 요약·비교 브리핑에 바로 결합되는 맞춤 A4 표지를 동일한 테마와 템플릿으로 간편하게 제작합니다.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-primary" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
+              <span>가입제안서 표지 디자인 시작</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+
+          <!-- 3. 디지털명함 -->
           <div class="launcher-card card-card" onclick="selectLauncherMode('card')">
             <div class="launcher-card-icon" style="background: linear-gradient(135deg, #6366f1, #a855f7);">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2254,8 +2283,8 @@
               </svg>
             </div>
             <div class="launcher-card-title">
-              <span>디지털명함 랜딩페이지</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(168,85,247,0.2); color: #c084fc; font-weight: 700;">모바일 최적화</span>
+              <span>디지털명함</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(168,85,247,0.2); color: #c084fc; font-weight: 700; white-space: nowrap;">모바일 명함</span>
             </div>
             <p class="launcher-card-desc">
               스마트폰에서 바로 열리는 모바일 디지털 명함. 프로필 사진, 연락처, 주요 태그와 컬러 테마를 맞춤 제작합니다.
@@ -2456,11 +2485,14 @@
 
     <!-- Center Mode Switcher -->
     <div class="mode-switcher">
-      <button type="button" class="mode-tab-btn active" id="btnModeCover" onclick="switchStudioMode('cover')">
-        <i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 디자인
+      <button type="button" class="mode-tab-btn active" id="btnModeCover" onclick="switchStudioMode('cover', 'analysis')">
+        <i class="fa-solid fa-file-shield"></i> 보장분석 표지
+      </button>
+      <button type="button" class="mode-tab-btn" id="btnModeProposal" onclick="switchStudioMode('cover', 'proposal')">
+        <i class="fa-solid fa-file-signature"></i> 가입제안서 표지
       </button>
       <button type="button" class="mode-tab-btn" id="btnModeCard" onclick="switchStudioMode('card')">
-        <i class="fa-solid fa-id-badge"></i> 디지털명함 랜딩페이지 디자인
+        <i class="fa-solid fa-id-badge"></i> 디지털명함
       </button>
     </div>
 

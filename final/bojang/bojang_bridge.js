@@ -417,16 +417,22 @@
     const strip = document.getElementById('bojangVaultStrip');
     const filterBar = document.getElementById('vaultFilterBar');
     const countBadge = document.getElementById('vaultTotalCount');
+    const studioBtn = document.getElementById('btnOpenStudioMatching');
     if (!strip) return;
 
     if (countBadge) countBadge.innerText = `${state.vaultItems.length}개`;
+    if (studioBtn) {
+      studioBtn.innerText = state.activeDocCategory === 'analysis'
+        ? '🎨 보장분석 표지 새로 만들기 (스튜디오)'
+        : '🎨 가입제안서 표지 새로 만들기 (스튜디오)';
+    }
 
     if (filterBar) {
-      const autoLabel = state.activeDocCategory === 'analysis' ? '추천(보장분석)' : '추천(제안서)';
+      const autoLabel = state.activeDocCategory === 'analysis' ? '추천 · 보장분석' : '추천 · 제안서';
       const filters = [
         ['auto', autoLabel],
         ['all', '전체'],
-        ['proposal', '제안서'],
+        ['proposal', '가입제안서'],
         ['analysis', '보장분석']
       ];
       filterBar.innerHTML = filters.map(([k, lbl]) => `
@@ -436,26 +442,35 @@
 
     const list = getFilteredVaultItems();
     if (!list.length) {
+      const targetText = state.activeDocCategory === 'analysis' ? '보장분석' : '가입제안서';
       strip.innerHTML = `
         <div class="vault-empty-card">
-          <span>보관함에 저장된 표지가 없습니다.</span>
-          <button type="button" class="btn-go-studio-sm" onclick="WeracleBojangBridge.openDesignStudio()">🎨 디자인 스튜디오에서 만들기</button>
+          <div>
+            <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">보관함에 저장된 표지가 아직 없습니다</div>
+            <div style="font-size:11px; color:#64748b;">스튜디오에서 ${targetText} 표지를 만들어 저장하면 이곳에서 바로 꺼내 쓸 수 있어요.</div>
+          </div>
+          <button type="button" class="btn-go-studio-sm" onclick="WeracleBojangBridge.openDesignStudio()">🎨 표지 만들기</button>
         </div>
       `;
       return;
     }
 
-    strip.innerHTML = list.map(item => {
+    const cardsHtml = list.map(item => {
       const isSel = item.id === state.selectedCoverId;
       const thumb = resolveThumbUrl(item);
       const pTag = purposeBadgeText(item._purpose);
       const title = item.title || item.coverTitle || '맞춤 표지';
+      const bgCss = item.bgGradient || (item.bgColor ? item.bgColor : (item._purpose === 'proposal' ? 'linear-gradient(145deg,#0f766e,#0284c7)' : 'linear-gradient(145deg,#113f67,#1d4ed8)'));
+      const styledMini = `
+        <div class="vault-mini-styled-preview" style="background:${escapeHtml(bgCss)};">
+          <span class="vault-mini-styled-kicker">WERACLE VIP</span>
+          <span class="vault-mini-styled-title">${escapeHtml(title)}</span>
+          <span class="vault-mini-styled-foot">${escapeHtml(item.plannerName || 'A4 COVER')}</span>
+        </div>`;
       return `
         <button type="button" class="vault-mini-card ${isSel ? 'active' : ''}" onclick="WeracleBojangBridge.selectVaultCover('${escapeHtml(item.id)}')" title="${escapeHtml(title)}">
-          <div class="vault-mini-thumb">
-            ${thumb
-              ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(title)}" onerror="this.style.display='none'">`
-              : `<div class="vault-mini-fallback">A4</div>`}
+          <div class="vault-mini-thumb" style="background:${escapeHtml(bgCss)};">
+            ${thumb ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(title)}" onerror="this.remove()">` : styledMini}
             <span class="vault-mini-tag tag-${item._purpose}">${pTag}</span>
             ${isSel ? '<span class="vault-mini-check">✓</span>' : ''}
           </div>
@@ -463,6 +478,14 @@
         </button>
       `;
     }).join('');
+
+    const addCardHtml = `
+      <button type="button" class="vault-add-card" onclick="WeracleBojangBridge.openDesignStudio()" title="디자인 스튜디오에서 새 표지 만들기">
+        <span class="vault-add-plus">+</span>
+        <span class="vault-add-label">새 표지<br>만들기</span>
+      </button>`;
+
+    strip.innerHTML = cardsHtml + addCardHtml;
   }
 
   function syncProfileToPreviewIframe() {
@@ -496,9 +519,13 @@
 
     if (titleEl) {
       titleEl.innerText = sel
-        ? `${sel.title || '선택된 표지'} (${purposeBadgeText(sel._purpose)})`
-        : '기본 스튜디오 표지 (보관함 저장 시 선택 가능)';
+        ? `현재 선택: ${sel.title || '맞춤 표지'}`
+        : '디자인 스튜디오 보관함 표지를 PDF 1페이지로 자동 결합합니다';
     }
+    const stageName = document.getElementById('previewStageCoverName');
+    const stageTag = document.getElementById('previewStageCoverTag');
+    if (stageName) stageName.innerText = sel ? (sel.title || '선택된 표지') : '기본 스튜디오 표지';
+    if (stageTag) stageTag.innerText = sel ? (purposeBadgeText(sel._purpose) + ' 표지') : 'A4 기본 표지';
 
     if (!frame || !frame.contentWindow) return;
     try {

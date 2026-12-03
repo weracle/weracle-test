@@ -255,6 +255,40 @@ let currentMode = 'cover';
 let currentTool = 'bg'; // 'templates' | 'bg' | 'text' | 'infobox' | 'photo' | 'logo' | 'profile' | 'vault'
 let currentZoom = 1.0;
 let launcherMode = 'cover'; // 'cover' | 'card'
+let coverDocType = 'analysis'; // 'analysis' (보장분석 표지) | 'proposal' (가입제안서 표지)
+
+function applyCoverDocTypeText(st, docType) {
+  if (!st || typeof st !== 'object') return st;
+  const isProp = (docType === 'proposal');
+  const swap = (val) => {
+    if (typeof val !== 'string' || !val) return val;
+    if (isProp) {
+      return val
+        .replace(/보장\s*분석\s*&\s*가입\s*제안서/g, '맞춤 가입제안서')
+        .replace(/보장\s*분석\n제안서/g, '맞춤형\n가입제안서')
+        .replace(/보장\s*분석\s+제안서/g, '맞춤형 가입제안서')
+        .replace(/보장\s*분석/g, '가입제안서')
+        .replace(/보장\s*진단/g, '가입제안')
+        .replace(/보장\s*리포트/g, '가입제안서')
+        .replace(/COVERAGE\s*ANALYSIS/gi, 'INSURANCE PROPOSAL')
+        .replace(/ANALYSIS\s*REPORT/gi, 'PROPOSAL REPORT');
+    } else {
+      return val
+        .replace(/맞춤형\n가입\s*제안서/g, '보장분석\n제안서')
+        .replace(/맞춤형\s+가입\s*제안서/g, '보장분석 제안서')
+        .replace(/맞춤\s+가입\s*제안서/g, '보장분석 리포트')
+        .replace(/가입\s*제안서/g, '보장분석')
+        .replace(/가입\s*제안/g, '보장진단')
+        .replace(/INSURANCE\s*PROPOSAL/gi, 'COVERAGE ANALYSIS')
+        .replace(/PROPOSAL\s*REPORT/gi, 'ANALYSIS REPORT');
+    }
+  };
+  ['headline', 'clientName', 'title', 'subtitle', 'badgeText', 'topBadge', 'docLabel', 'clientSub', 'sloganTitle', 'sloganBody', 'subTitle', 'reportTitle', 'infoBoxTitle', 'summaryTitle'].forEach(k => {
+    if (typeof st[k] === 'string') st[k] = swap(st[k]);
+  });
+  st.coverPurpose = isProp ? 'proposal' : 'analysis';
+  return st;
+}
 let isPlannerEditUnlocked = false; // 마이페이지 연동 정보 직접 수정 활성화 여부
 let isClientEditUnlocked = false;  // 파일 연동 고객명 직접 수정 활성화 여부
 
@@ -5660,6 +5694,7 @@ function applyCompleteTemplate(tplId, silent) {
     plannerEmail: keepPlannerEmail || fresh.plannerEmail,
     positions: {}
   });
+  applyCoverDocTypeText(coverState, coverDocType);
   if (typeof deselectCanvasElement === 'function') deselectCanvasElement();
   renderToolNav();
   renderToolDrawer();
@@ -7467,7 +7502,7 @@ function saveDesignToVault() {
     plannerTitle: coverState.plannerRole || '',
     phone: coverState.plannerPhone || '',
     source: 'studio_v3',
-    coverPurpose: (() => { try { const u = new URLSearchParams(window.location.search).get('purpose'); if (u === 'proposal' || u === 'analysis') return u; } catch(e) {} const t = String(coverState.title || '').toLowerCase(); if (/제안서|가입제안|설계안|비교/.test(t) && !/보장분석/.test(t)) return 'proposal'; if (/보장분석|보장\s*진단|증권분석/.test(t)) return 'analysis'; return 'common'; })(),
+    coverPurpose: (coverDocType === 'proposal' ? 'proposal' : 'analysis'),
     ...JSON.parse(JSON.stringify(coverState))
   };
   list.unshift(entry);
@@ -7485,7 +7520,7 @@ function saveDesignToVault() {
     try {
       localStorage.setItem('weracle_bojang_cover_config', JSON.stringify(Object.assign({ activeCoverId: entry.id, coverTitle: entry.title }, entry)));
     } catch(e) {}
-    showToast('현재 표지가 보관함에 저장되고 보장분석 표지로 즉시 적용되었습니다.');
+    showToast(coverDocType === 'proposal' ? '현재 표지가 보관함에 저장되고 가입제안서 표지로 즉시 적용되었습니다.' : '현재 표지가 보관함에 저장되고 보장분석 표지로 즉시 적용되었습니다.');
   } catch(e) {
     if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
       alert('브라우저 저장 공간(5MB)이 초과되었습니다. 불필요한 표지를 정리해 주시거나 사진 크기를 줄여주세요.');
@@ -7561,10 +7596,19 @@ function applyZoom() {
 // -------------------------------------------------------------------------
 // Studio Mode Switcher & Digital Card Preview Engine
 // -------------------------------------------------------------------------
-function switchStudioMode(mode) {
+function switchStudioMode(mode, docType) {
+  if (mode === 'proposal') {
+    mode = 'cover';
+    docType = 'proposal';
+  }
   currentMode = mode;
   launcherMode = mode;
+  if (mode === 'cover' && (docType === 'proposal' || docType === 'analysis')) {
+    coverDocType = docType;
+    applyCoverDocTypeText(coverState, coverDocType);
+  }
   const btnCover = document.getElementById('btnModeCover');
+  const btnProposal = document.getElementById('btnModeProposal');
   const btnCard = document.getElementById('btnModeCard');
   const scalerCover = document.getElementById('scalerCover');
   const scalerCard = document.getElementById('scalerCard');
@@ -7572,7 +7616,8 @@ function switchStudioMode(mode) {
   const btnSwitchWf = document.getElementById('btnCoverWorkflowSwitch');
   if (btnSwitchWf) btnSwitchWf.style.display = (mode === 'cover') ? 'inline-flex' : 'none';
   if (mode === 'cover') {
-    if (btnCover) btnCover.classList.add('active');
+    if (btnCover) btnCover.classList.toggle('active', coverDocType !== 'proposal');
+    if (btnProposal) btnProposal.classList.toggle('active', coverDocType === 'proposal');
     if (btnCard) btnCard.classList.remove('active');
     if (scalerCover) scalerCover.style.display = 'block';
     if (scalerCard) scalerCard.style.display = 'none';
@@ -7581,6 +7626,7 @@ function switchStudioMode(mode) {
     renderCoverCanvas();
   } else {
     if (btnCover) btnCover.classList.remove('active');
+    if (btnProposal) btnProposal.classList.remove('active');
     if (btnCard) btnCard.classList.add('active');
     if (scalerCover) scalerCover.style.display = 'none';
     if (scalerCard) scalerCard.style.display = 'block';
@@ -9044,7 +9090,7 @@ function openLauncherStep2(mode) {
   const badge = document.getElementById('launcherSelectedModeBadge');
   if (badge) {
     if (mode === 'cover') {
-      badge.innerHTML = '<i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 디자인';
+      badge.innerHTML = (coverDocType === 'proposal') ? '<i class="fa-solid fa-file-signature"></i> 가입제안서 VIP 표지 디자인' : '<i class="fa-solid fa-file-shield"></i> 보장분석 VIP 표지 디자인';
     } else {
       badge.innerHTML = '<i class="fa-solid fa-id-badge"></i> 디지털명함 랜딩페이지 디자인';
     }
@@ -9096,7 +9142,8 @@ function startCoverWorkflow(mode) {
     coverState.clientName = cachedClient;
     coverState.clientSub = cachedClient + '의 건강한 삶을 위한';
   }
-  switchStudioMode('cover');
+  applyCoverDocTypeText(coverState, coverDocType);
+  switchStudioMode('cover', coverDocType);
   if (mode === 'complete') {
     const firstTplId = (COMPLETE_COVER_TEMPLATES[0] && COMPLETE_COVER_TEMPLATES[0].id) || 'tpl_general_a';
     applyCompleteTemplate(firstTplId, true);
@@ -9124,7 +9171,7 @@ function openLauncherVault() {
   const badge = document.getElementById('launcherVaultModeBadge');
   if (badge) {
     badge.innerHTML = launcherMode === 'cover' 
-      ? '<i class="fa-solid fa-box-archive"></i> 보장분석 표지 보관함' 
+      ? (coverDocType === 'proposal' ? '<i class="fa-solid fa-box-archive"></i> 가입제안서 표지 보관함' : '<i class="fa-solid fa-box-archive"></i> 보장분석 표지 보관함') 
       : '<i class="fa-solid fa-box-archive"></i> 디지털명함 보관함';
   }
   renderLauncherVaultGrid();
@@ -9617,11 +9664,24 @@ window.addEventListener('DOMContentLoaded', () => {
   const toolParam = urlParams.get('tool');
   const directParam = urlParams.get('direct');
   const modeParam = urlParams.get('mode');
+  const purposeParam = urlParams.get('purpose');
+  if (purposeParam === 'proposal' || modeParam === 'proposal') {
+    coverDocType = 'proposal';
+  } else if (purposeParam === 'analysis') {
+    coverDocType = 'analysis';
+  }
 
   if (toolParam) currentTool = toolParam;
-  if (modeParam && (modeParam === 'cover' || modeParam === 'card')) {
-    currentMode = modeParam;
-    launcherMode = modeParam;
+  if (modeParam && (modeParam === 'cover' || modeParam === 'card' || modeParam === 'proposal')) {
+    currentMode = (modeParam === 'proposal') ? 'cover' : modeParam;
+    launcherMode = currentMode;
+  }
+  if (currentMode === 'cover') {
+    applyCoverDocTypeText(coverState, coverDocType);
+    const bCov = document.getElementById('btnModeCover');
+    const bProp = document.getElementById('btnModeProposal');
+    if (bCov) bCov.classList.toggle('active', coverDocType !== 'proposal');
+    if (bProp) bProp.classList.toggle('active', coverDocType === 'proposal');
   }
 
   // Auto-sync registered Profile, Logo, and Photo from My Page / localStorage

@@ -4242,7 +4242,10 @@ function renderToolNav() {
       <button type="button" class="rail-btn ${currentTool==='infobox'?'active':''}" onclick="setStudioTool('infobox')" title="정보박스 (박스형 / 체크리스트형)">
         <i class="fa-solid fa-layer-group"></i><span>정보박스</span>
       </button>
-      <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="인물 사진">
+      <button type="button" class="rail-btn ${currentTool==='frame'?'active':''}" onclick="setStudioTool('frame')" title="액자 모양 · 액자 크기 · 위치 이동">
+        <i class="fa-regular fa-square"></i><span>액자</span>
+      </button>
+      <button type="button" class="rail-btn ${currentTool==='photo'?'active':''}" onclick="setStudioTool('photo')" title="사진 업로드 · 액자 안 사진 크기/위치 조절">
         <i class="fa-solid fa-camera"></i><span>사진</span>
       </button>
       <button type="button" class="rail-btn" onclick="openCutoutStudioModal()" title="AI 누끼 편집실 (배경 자동 제거)">
@@ -4369,6 +4372,25 @@ function applyCutoutToStudio(dataUrl) {
 
 function setStudioTool(tool) {
   currentTool = tool;
+  if (currentMode === 'cover') {
+    const shape = coverState.photoShape || 'cutout';
+    if (tool === 'photo' && shape !== 'cutout') {
+      isCoverPhotoPanMode = true;
+    } else if (tool !== 'photo') {
+      isCoverPhotoPanMode = false;
+    }
+    const photoEl = document.getElementById('canvasEl_photo');
+    if (photoEl) {
+      photoEl.style.cursor = isCoverPhotoPanMode ? 'grab' : 'move';
+      photoEl.style.outline = isCoverPhotoPanMode ? '2.5px dashed #0284c7' : '';
+    }
+    if ((tool === 'frame' || tool === 'photo') && coverState.showPhoto) {
+      selectedElementId = 'photo';
+      setTimeout(updateSelectionOverlay, 10);
+    } else if (selectedElementId === 'photo') {
+      setTimeout(updateSelectionOverlay, 10);
+    }
+  }
   renderToolNav();
   renderToolDrawer();
 }
@@ -5132,117 +5154,164 @@ function renderToolDrawer() {
     `;
   }
 
-  // 3. 사진
+  // 3-A. 액자 (액자 모양 · 액자 크기 · 액자 위치 이동)
+  else if (currentTool === 'frame') {
+    const posP = (s.positions && s.positions.photo) ? s.positions.photo : { x: 0, y: 0 };
+    drawer.innerHTML = `
+      <div class="drawer-header">
+        <div class="drawer-title"><i class="fa-regular fa-square" style="color:#0284c7;"></i> 액자 설정</div>
+        <span class="drawer-badge">틀 모양 · 크기</span>
+      </div>
+      <div class="drawer-body">
+        <div class="slot-card" id="cardSecFrame">
+          <div class="form-section-title" style="display:flex; justify-content:space-between; align-items:center;">
+            <span><i class="fa-regular fa-square" style="color:#0284c7;"></i> 표지 액자 틀</span>
+            ${s.showPhoto
+              ? `<button type="button" class="btn-el-delete" onclick="removeCanvasElement('photo')" title="표지에서 액자/사진 삭제"><i class="fa-solid fa-trash-can"></i> 삭제</button>`
+              : `<button type="button" class="btn-el-restore" style="width:auto; padding:4px 10px; font-size:11px;" onclick="restoreCanvasElement('photo')"><i class="fa-solid fa-plus"></i> 추가</button>`}
+          </div>
+
+          ${!s.showPhoto ? `
+            <div style="text-align:center; padding:14px 0;">
+              <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">표지에서 사진 액자가 숨겨져 있습니다.</p>
+              <button type="button" class="btn-el-restore" onclick="restoreCanvasElement('photo')"><i class="fa-solid fa-plus"></i> 표지에 액자 다시 추가</button>
+            </div>
+          ` : `
+            <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:8px 10px; font-size:11px; color:#0369a1; line-height:1.45; margin-bottom:12px;">
+              <i class="fa-solid fa-up-down-left-right" style="margin-right:3px;"></i>
+              <b>액자 모드:</b> 캔버스에서 드래그하면 <b>액자(틀) 전체가 이동</b>하고, 모서리를 끌면 <b>액자 크기</b>가 조절됩니다.
+            </div>
+
+            <!-- 액자 모양 선택 -->
+            <div class="tool-group">
+              <label class="tool-label" style="margin-bottom:6px;">액자 모양 선택</label>
+              <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px;">
+                <button type="button" class="el-seg-btn ${s.photoShape==='original' ? 'active' : ''}" onclick="setPhotoShape('original')" style="padding:10px 6px; font-size:12px; font-weight:800; border:1.5px solid #e2e8f0; border-radius:10px;">
+                  <i class="fa-solid fa-expand"></i> 원본비율
+                </button>
+                <button type="button" class="el-seg-btn ${(!s.photoShape || s.photoShape==='cutout') ? 'active' : ''}" onclick="setPhotoShape('cutout')" style="padding:10px 6px; font-size:12px; font-weight:800; border:1.5px solid #e2e8f0; border-radius:10px;">
+                  <i class="fa-solid fa-user"></i> 누끼 (틀없음)
+                </button>
+                <button type="button" class="el-seg-btn ${s.photoShape==='circle' ? 'active' : ''}" onclick="setPhotoShape('circle')" style="padding:10px 6px; font-size:12px; font-weight:800; border:1.5px solid #e2e8f0; border-radius:10px;">
+                  <i class="fa-regular fa-circle-user"></i> 원형 액자
+                </button>
+                <button type="button" class="el-seg-btn ${s.photoShape==='square' ? 'active' : ''}" onclick="setPhotoShape('square')" style="padding:10px 6px; font-size:12px; font-weight:800; border:1.5px solid #e2e8f0; border-radius:10px;">
+                  <i class="fa-regular fa-square"></i> 사각 액자
+                </button>
+              </div>
+            </div>
+
+            <!-- 액자 크기 -->
+            <div class="tool-group" style="margin-top:12px;">
+              <label class="tool-label">
+                <span>액자 크기</span>
+                <span class="value-badge" id="lblPhotoSize">${s.photoSize}%</span>
+              </label>
+              <input type="range" class="tool-range" min="40" max="240" value="${s.photoSize}" oninput="updateRange('photoSize', this.value, 'lblPhotoSize', '%')">
+            </div>
+
+            <!-- 액자 위치 미세 이동 -->
+            <div class="slot-card" style="padding:12px; margin:12px 0; background:#f8fafc; border:1px solid #e2e8f0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:11.5px; font-weight:800; color:#334155;"><i class="fa-solid fa-arrows-up-down-left-right" style="color:#0284c7;"></i> 액자 위치 미세 이동</span>
+                <span id="lblFramePosXY" style="font-size:10.5px; font-weight:800; color:#0284c7;">X ${Math.round(posP.x || 0)} · Y ${Math.round(posP.y || 0)}</span>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:center;">
+                <div style="display:grid; grid-template-columns:repeat(3, 40px); gap:4px; justify-content:center;">
+                  <div></div>
+                  <button type="button" onclick="nudgeCoverFramePos(0, -12)" style="cursor:pointer; width:40px; height:32px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="액자 위로">▲</button>
+                  <div></div>
+                  <button type="button" onclick="nudgeCoverFramePos(-12, 0)" style="cursor:pointer; width:40px; height:32px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="액자 왼쪽">◀</button>
+                  <button type="button" onclick="resetCanvasElementPosition('photo')" style="cursor:pointer; width:40px; height:32px; border-radius:7px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="액자 원래 위치">원위치</button>
+                  <button type="button" onclick="nudgeCoverFramePos(12, 0)" style="cursor:pointer; width:40px; height:32px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="액자 오른쪽">▶</button>
+                  <div></div>
+                  <button type="button" onclick="nudgeCoverFramePos(0, 12)" style="cursor:pointer; width:40px; height:32px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="액자 아래로">▼</button>
+                  <div></div>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn-action" onclick="setStudioTool('photo')" style="width:100%; justify-content:center; padding:10px; font-size:12px; font-weight:800; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff;">
+              <i class="fa-solid fa-camera"></i> 사진 교체 · 액자 안 사진 조절하기 →
+            </button>
+          `}
+        </div>
+      </div>
+      <div class="drawer-footer">
+        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
+          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
+        </button>
+      </div>
+    `;
+  }
+  // 3-B. 사진 (사진 업로드 · 액자 안 사진 크기/위치 자유 조절)
   else if (currentTool === 'photo') {
     const myData = getMyPageRegisteredData();
     const hasMyPageAvatar = !!myData.avatar;
+    const isFramed = !!(s.photoShape && s.photoShape !== 'cutout');
     drawer.innerHTML = `
       <div class="drawer-header">
-        <div class="drawer-title"><i class="fa-solid fa-camera" style="color:#0284c7;"></i> 내 사진 (인물)</div>
-        <span class="drawer-badge">${hasMyPageAvatar ? '마이페이지 연동' : '사진 설정'}</span>
+        <div class="drawer-title"><i class="fa-solid fa-camera" style="color:#0284c7;"></i> 사진 편집</div>
+        <span class="drawer-badge">${isFramed ? '안쪽 사진 조절' : '누끼 사진'}</span>
       </div>
       <div class="drawer-body">
         <div class="slot-card" id="cardSecPhoto">
           <div class="form-section-title" style="display:flex; justify-content:space-between; align-items:center;">
-            <span><i class="fa-solid fa-camera" style="color:#0284c7;"></i> 내 사진 (인물)</span>
+            <span><i class="fa-solid fa-user-tie" style="color:#0284c7;"></i> 인물 사진 교체</span>
             ${hasMyPageAvatar ? `
               <span class="value-badge" style="background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd; font-size:10px;">
                 <i class="fa-solid fa-cloud-arrow-down"></i> 마이페이지 연동됨
               </span>
             ` : ''}
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <span style="font-size:12px; font-weight:750; color:#475569;">표지 인물 사진</span>
-            ${s.showPhoto
-              ? `<button type="button" class="btn-el-delete" onclick="removeCanvasElement('photo')" title="표지에서 사진 삭제"><i class="fa-solid fa-trash-can"></i> 삭제</button>`
-              : `<button type="button" class="btn-el-restore" style="width:auto; padding:4px 10px; font-size:11px;" onclick="restoreCanvasElement('photo')"><i class="fa-solid fa-plus"></i> 추가</button>`}
-          </div>
           ${!s.showPhoto ? `
             <div style="text-align:center; padding:12px 0;">
               <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">인물 사진이 표지에서 삭제되었습니다.</p>
               <button type="button" class="btn-el-restore" onclick="restoreCanvasElement('photo')"><i class="fa-solid fa-plus"></i> 표지에 사진 다시 추가</button>
             </div>
-          ` : ''}
-          ${s.showPhoto ? `
-            <div class="tool-group" style="margin-top:10px;">
-              <label class="tool-label">새 사진 파일 업로드</label>
-              <label class="btn-action btn-action-ghost" style="width:100%; justify-content:center; cursor:pointer; font-size:12px; margin:0; padding:10px;">
-                <i class="fa-solid fa-arrow-up-from-bracket"></i> 사진 파일 선택 (PNG/JPG)
+          ` : `
+            <div class="tool-group" style="margin-top:6px;">
+              <label class="btn-action btn-action-ghost" style="width:100%; justify-content:center; cursor:pointer; font-size:12px; margin:0; padding:10px; border-color:#bae6fd; background:#f8fbff; color:#0369a1;">
+                <i class="fa-solid fa-arrow-up-from-bracket"></i> 내 사진 파일 선택 (PNG/JPG)
                 <input type="file" id="inpPhotoUpload" accept="image/*" style="display:none;" onchange="handlePhotoUpload(this)">
               </label>
-              <button type="button" class="btn-action" style="width:100%; justify-content:center; margin-top:8px; background:linear-gradient(135deg, #0284c7, #10b981); color:#fff; font-size:12px; font-weight:800; padding:10px;" onclick="openCutoutStudioModal()">
+              <button type="button" class="btn-action" style="width:100%; justify-content:center; margin-top:7px; background:linear-gradient(135deg, #0284c7, #10b981); color:#fff; font-size:12px; font-weight:800; padding:9px;" onclick="openCutoutStudioModal()">
                 <i class="fa-solid fa-scissors"></i> AI 누끼 편집실 열기 (배경 제거)
               </button>
-              <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:#f0f9ff; border:1px solid #bae6fd; font-size:11px; color:#0369a1; line-height:1.4;">
-                <i class="fa-solid fa-circle-info"></i> 일반 사진(JPG) 업로드 시 <b>원본 가로·세로 비율 그대로 여백 없이</b> 적용되며, 아래에서 누끼/원형/사각 틀로 자유롭게 전환할 수 있습니다.
-              </div>
-            </div>
-            <!-- 사진 프레임 모양 선택 (원본 비율 / 누끼 / 원형 / 사각) -->
-            <div class="tool-group">
-              <label class="tool-label" style="margin-bottom:5px;">사진 형태 (원본 비율 · 누끼 · 원형 · 사각)</label>
-              <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px;">
-                <button type="button" class="el-seg-btn ${s.photoShape==='original' ? 'active' : ''}" onclick="setPhotoShape('original')" style="padding:7px 2px; font-size:11px;">
-                  <i class="fa-solid fa-expand"></i> 원본비율
-                </button>
-                <button type="button" class="el-seg-btn ${(!s.photoShape || s.photoShape==='cutout') ? 'active' : ''}" onclick="setPhotoShape('cutout')" style="padding:7px 2px; font-size:11px;">
-                  <i class="fa-solid fa-user"></i> 누끼
-                </button>
-                <button type="button" class="el-seg-btn ${s.photoShape==='circle' ? 'active' : ''}" onclick="setPhotoShape('circle')" style="padding:7px 2px; font-size:11px;">
-                  <i class="fa-regular fa-circle-user"></i> 원형
-                </button>
-                <button type="button" class="el-seg-btn ${s.photoShape==='square' ? 'active' : ''}" onclick="setPhotoShape('square')" style="padding:7px 2px; font-size:11px;">
-                  <i class="fa-regular fa-square"></i> 사각액자
-                </button>
-              </div>
-            </div>
-            <div class="tool-group">
-              <label class="tool-label">
-                <span>${(!s.photoShape || s.photoShape==='cutout') ? '사진 전체 크기' : '사진 틀 크기'}</span>
-                <span class="value-badge" id="lblPhotoSize">${s.photoSize}%</span>
-              </label>
-              <input type="range" class="tool-range" min="40" max="240" value="${s.photoSize}" oninput="updateRange('photoSize', this.value, 'lblPhotoSize', '%')">
             </div>
 
-            <!-- 틀 안 사진 자유 이동 & 확대/축소 (디지털명함 스타일) -->
-            <div class="slot-card" style="padding:13px; margin:10px 0 12px; background:#f0f9ff; border:1.5px solid #bae6fd;">
+            <!-- 액자 안 사진 자유 이동 & 확대/축소 -->
+            <div class="slot-card" style="padding:13px; margin:12px 0; background:#f0f9ff; border:1.5px solid #bae6fd;">
               <div class="form-section-title" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
                 <span style="color:#0369a1; font-size:12px;">
-                  <i class="fa-solid fa-arrows-up-down-left-right"></i>
-                  ${(!s.photoShape || s.photoShape==='cutout') ? '사진 미세 위치 이동' : '틀 안 사진 이동 & 크기 조절'}
-                </span>
-                <span class="value-badge" style="background:#0284c7; color:#ffffff; font-size:10px; font-weight:800;">자유 조절</span>
-              </div>
-
-              ${(s.photoShape && s.photoShape !== 'cutout') ? `
-                <button type="button" id="btnToggleCoverPhotoPan" onclick="toggleCoverPhotoPanMode()" style="width:100%; margin-bottom:10px; padding:9px 10px; border-radius:9px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:0.15s; ${isCoverPhotoPanMode ? 'background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:1.5px solid #0284c7; box-shadow:0 4px 12px rgba(2,132,199,0.28);' : 'background:#ffffff; color:#0369a1; border:1.5px solid #7dd3fc;'}">
                   <i class="fa-solid fa-hand"></i>
-                  ${isCoverPhotoPanMode ? '틀 안 사진 이동 모드 ON (드래그·휠 사용 가능)' : '마우스로 틀 안 사진 직접 이동하기'}
-                </button>
-                <div style="background:#ffffff; border:1px solid #bae6fd; border-radius:7px; padding:6px 9px; font-size:10.5px; color:#0369a1; line-height:1.4; margin-bottom:10px;">
-                  <i class="fa-solid fa-circle-info"></i> 캔버스 사진을 <b>더블클릭</b>하거나 위 버튼을 켜면 <b>틀 안에서 드래그 이동 · 휠 확대/축소</b>가 바로 됩니다.
-                </div>
-              ` : `
-                <div style="background:#ffffff; border:1px solid #bae6fd; border-radius:7px; padding:6px 9px; font-size:10.5px; color:#0369a1; line-height:1.4; margin-bottom:10px;">
-                  <i class="fa-solid fa-hand-pointer"></i> 캔버스에서 사진을 마우스로 끌거나 아래 방향키로 원하는 위치에 배치하세요.
-                </div>
-              `}
+                  ${isFramed ? '액자 안 사진 위치 & 크기' : '누끼 사진 위치 & 크기'}
+                </span>
+                <span class="value-badge" style="background:#0284c7; color:#ffffff; font-size:10px; font-weight:800;">드래그 가능</span>
+              </div>
 
-              <!-- 4방향 원클릭 이동 패드 -->
+              <div style="background:#ffffff; border:1px solid #bae6fd; border-radius:7px; padding:7px 9px; font-size:10.8px; color:#0369a1; line-height:1.42; margin-bottom:10px;">
+                ${isFramed
+                  ? '<i class="fa-solid fa-hand-pointer"></i> <b>바로 조작 중:</b> 캔버스 사진을 <b>드래그</b>하면 액자 안에서 이동하고, <b>마우스 휠</b>로 확대·축소됩니다.'
+                  : '<i class="fa-solid fa-hand-pointer"></i> 캔버스에서 누끼 사진을 드래그하거나 아래 버튼·슬라이더로 위치와 크기를 조절하세요.'}
+              </div>
+
+              <!-- 4방향 미세 이동 패드 -->
               <div style="display:flex; flex-direction:column; align-items:center; margin-bottom:10px;">
-                <div style="display:grid; grid-template-columns:repeat(3, 38px); gap:4px; justify-content:center;">
+                <div style="display:grid; grid-template-columns:repeat(3, 40px); gap:4px; justify-content:center;">
                   <div></div>
-                  <button type="button" onclick="panCoverPhoto(0, -10)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="위로 이동">▲</button>
+                  <button type="button" onclick="panCoverPhoto(0, -10)" style="cursor:pointer; width:40px; height:31px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 위로">▲</button>
                   <div></div>
-                  <button type="button" onclick="panCoverPhoto(-10, 0)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="왼쪽 이동">◀</button>
-                  <button type="button" onclick="resetCoverPhotoInner()" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
-                  <button type="button" onclick="panCoverPhoto(10, 0)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="오른쪽 이동">▶</button>
+                  <button type="button" onclick="panCoverPhoto(-10, 0)" style="cursor:pointer; width:40px; height:31px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 왼쪽">◀</button>
+                  <button type="button" onclick="resetCoverPhotoInner()" style="cursor:pointer; width:40px; height:31px; border-radius:7px; border:1px solid #cbd5e1; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:850; display:flex; align-items:center; justify-content:center;" title="중앙 초기화">중앙</button>
+                  <button type="button" onclick="panCoverPhoto(10, 0)" style="cursor:pointer; width:40px; height:31px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 오른쪽">▶</button>
                   <div></div>
-                  <button type="button" onclick="panCoverPhoto(0, 10)" style="cursor:pointer; width:38px; height:30px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="아래로 이동">▼</button>
+                  <button type="button" onclick="panCoverPhoto(0, 10)" style="cursor:pointer; width:40px; height:31px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#0284c7; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;" title="사진 아래로">▼</button>
                   <div></div>
                 </div>
               </div>
 
-              ${(s.photoShape && s.photoShape !== 'cutout') ? `
+              ${isFramed ? `
                 <div style="margin-bottom:7px;">
                   <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:2px;">
                     <span>가로 이동 (좌 ↔ 우)</span>
@@ -5259,29 +5328,42 @@ function renderToolDrawer() {
                 </div>
                 <div>
                   <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:2px;">
-                    <span>틀 안 사진 확대 / 축소</span>
+                    <span>사진 크기 (확대 / 축소)</span>
                     <span id="lblCoverPhotoZoom" style="color:#0284c7; font-weight:800;">${Math.round(s.photoZoom || 100)}%</span>
                   </div>
                   <input type="range" id="rangeCoverPhotoZoom" min="50" max="260" step="2" value="${Math.round(s.photoZoom || 100)}" oninput="updateCoverPhotoZoom(this.value)" style="width:100%; accent-color:#0284c7; cursor:pointer;">
                 </div>
-              ` : ''}
+              ` : `
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#475569; font-weight:750; margin-bottom:2px;">
+                    <span>누끼 사진 크기</span>
+                    <span id="lblPhotoSize" style="color:#0284c7; font-weight:800;">${s.photoSize}%</span>
+                  </div>
+                  <input type="range" class="tool-range" min="40" max="240" value="${s.photoSize}" oninput="updateRange('photoSize', this.value, 'lblPhotoSize', '%')">
+                </div>
+              `}
             </div>
 
             <div class="tool-group" style="display:flex; justify-content:space-between; align-items:center;">
               <label class="tool-label" style="margin:0;">좌우 반전</label>
               <input type="checkbox" ${s.photoFlip ? 'checked' : ''} onchange="updateToggle('photoFlip', this.checked)">
             </div>
-            <div style="margin-top:12px; display:flex; flex-direction:column; gap:6px;">
+
+            <button type="button" class="btn-action btn-action-ghost" onclick="setStudioTool('frame')" style="width:100%; justify-content:center; margin-top:8px; font-size:12px; font-weight:800; color:#0369a1; border-color:#bae6fd; background:#f8fbff;">
+              <i class="fa-regular fa-square"></i> 액자 모양 · 액자 크기 바꾸기 →
+            </button>
+
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
               ${hasMyPageAvatar ? `
-                <button type="button" class="btn-action btn-action-ghost" style="width:100%; justify-content:center; font-size:12px; color:#38bdf8; border-color:rgba(56,189,248,0.3);" onclick="restoreToMyPageAvatar()">
+                <button type="button" class="btn-action btn-action-ghost" style="width:100%; justify-content:center; font-size:11.5px; color:#0284c7; border-color:rgba(2,132,199,0.28);" onclick="restoreToMyPageAvatar()">
                   <i class="fa-solid fa-cloud-arrow-down"></i> 마이페이지 등록 사진으로 복원
                 </button>
               ` : ''}
-              <button type="button" class="btn-action btn-action-ghost" style="width:100%; justify-content:center; font-size:12px;" onclick="resetToSuitCharacter()">
+              <button type="button" class="btn-action btn-action-ghost" style="width:100%; justify-content:center; font-size:11.5px;" onclick="resetToSuitCharacter()">
                 <i class="fa-solid fa-rotate-left"></i> 기본 정장 캐릭터로 복원
               </button>
             </div>
-          ` : ''}
+          `}
         </div>
       </div>
       <div class="drawer-footer">
@@ -6341,10 +6423,17 @@ function selectCanvasElement(elementId, event) {
 
   const linked = linkMap[elementId];
   if (linked) {
-    if (currentTool !== linked.tool) {
-      setStudioTool(linked.tool);
+    // 사진 요소 클릭 시 이미 '액자(frame)' 또는 '사진(photo)' 탭에 있으면 현재 모드를 유지!
+    if (elementId === 'photo' && (currentTool === 'frame' || currentTool === 'photo')) {
+      highlightLeftDrawerCard(currentTool === 'frame' ? 'cardSecFrame' : 'cardSecPhoto');
+    } else {
+      const targetTool = (elementId === 'photo') ? 'frame' : linked.tool;
+      const targetCard = (elementId === 'photo') ? 'cardSecFrame' : linked.cardId;
+      if (currentTool !== targetTool) {
+        setStudioTool(targetTool);
+      }
+      highlightLeftDrawerCard(targetCard);
     }
-    highlightLeftDrawerCard(linked.cardId);
   }
 
   updateSelectionOverlay();
@@ -6357,25 +6446,30 @@ let panStartClientY = 0;
 let panInitialOffX = 0;
 let panInitialOffY = 0;
 
+function nudgeCoverFramePos(dx, dy) {
+  const pos = getElementPos('photo');
+  pos.x = Math.round((pos.x || 0) + dx);
+  pos.y = Math.round((pos.y || 0) + dy);
+  const el = document.getElementById('canvasEl_photo');
+  if (el) el.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+  const lbl = document.getElementById('lblFramePosXY');
+  if (lbl) lbl.innerText = `X ${pos.x} · Y ${pos.y}`;
+  if (selectedElementId === 'photo') updateSelectionOverlay();
+}
+
 function toggleCoverPhotoPanMode(forceVal) {
   const shape = coverState.photoShape || 'cutout';
   if (shape === 'cutout') {
     isCoverPhotoPanMode = false;
-    showToast('누끼 모드에서는 캔버스에서 사진을 바로 드래그하여 자유롭게 이동할 수 있습니다.');
+    setStudioTool('photo');
     return;
   }
-  isCoverPhotoPanMode = (typeof forceVal === 'boolean') ? forceVal : !isCoverPhotoPanMode;
-  const el = document.getElementById('canvasEl_photo');
-  if (el) {
-    el.style.cursor = isCoverPhotoPanMode ? 'grab' : 'move';
-    el.style.outline = isCoverPhotoPanMode ? '2.5px dashed #0284c7' : '';
-  }
-  if (selectedElementId === 'photo') {
-    updateSelectionOverlay();
-  }
-  if (currentTool === 'photo') renderToolDrawer();
-  if (isCoverPhotoPanMode) {
-    showToast('틀 안 사진 이동 모드 ON — 사진을 드래그하거나 마우스 휠로 확대/축소하세요.');
+  const nextPan = (typeof forceVal === 'boolean') ? forceVal : !isCoverPhotoPanMode;
+  setStudioTool(nextPan ? 'photo' : 'frame');
+  if (nextPan) {
+    showToast('사진 편집 모드 — 드래그로 액자 안 사진 이동 · 휠로 확대/축소하세요.');
+  } else {
+    showToast('액자 편집 모드 — 드래그로 액자 위치 이동 · 모서리로 액자 크기를 조절하세요.');
   }
 }
 
@@ -6638,8 +6732,11 @@ function renderFloatingToolbar(elementId, topPos) {
     ` : ''}
     ${elementId === 'photo' ? `
       ${(coverState.photoShape && coverState.photoShape !== 'cutout') ? `
-        <button type="button" class="quick-tb-btn" onclick="toggleCoverPhotoPanMode()" style="${isCoverPhotoPanMode ? 'background:#0284c7; color:#ffffff; border-color:#0284c7;' : ''}" title="틀 안에서 사진 위치 드래그 및 휠 확대/축소">
-          <i class="fa-solid fa-hand"></i> ${isCoverPhotoPanMode ? '틀 안 이동중' : '틀 안 이동'}
+        <button type="button" class="quick-tb-btn" onclick="setStudioTool('frame')" style="${currentTool==='frame' ? 'background:#0284c7; color:#ffffff; border-color:#0284c7;' : ''}" title="액자 모양·크기·위치 수정">
+          <i class="fa-regular fa-square"></i> 액자
+        </button>
+        <button type="button" class="quick-tb-btn" onclick="setStudioTool('photo')" style="${currentTool==='photo' ? 'background:#0284c7; color:#ffffff; border-color:#0284c7;' : ''}" title="액자 안 사진 위치·크기 수정">
+          <i class="fa-solid fa-camera"></i> 사진안
         </button>
       ` : ''}
       <button type="button" class="quick-tb-btn" onclick="togglePhotoFlip()" title="좌우 반전">
@@ -6814,6 +6911,9 @@ function onCanvasDragMouseMove(e) {
     if (selectedElementId === 'planner') {
       const lbl = document.getElementById('lblPlannerPosY');
       if (lbl) lbl.innerText = pos.y + 'px';
+    } else if (selectedElementId === 'photo') {
+      const lblF = document.getElementById('lblFramePosXY');
+      if (lblF) lblF.innerText = `X ${pos.x} · Y ${pos.y}`;
     }
     updateSelectionOverlay();
   } else if (isResizing && selectedElementId) {

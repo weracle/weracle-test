@@ -340,33 +340,58 @@ async function handleGemini(req, res) {
     return res.status(400).json({ error: '분석할 콘텐츠(parts)가 비어 있습니다.' });
   }
 
+  // 속도 최우선 + 504 타임아웃 방지용 검증 모델 순서
   const defaultModels = [
-    'gemini-flash-latest',
+    'gemini-3.5-flash',
     'gemini-3-flash-preview',
-    'gemini-3.5-flash-lite',
-    'gemini-3.5-flash'
+    'gemini-flash-latest',
+    'gemini-3.5-flash-lite'
   ];
   const models = Array.isArray(body.preferredModels) && body.preferredModels.length
     ? [...new Set([...body.preferredModels, ...defaultModels])]
     : defaultModels;
 
-  const genConfig = Object.assign(
-    { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 32768 },
-    body.generationConfig || {}
-  );
+  function buildGenConfigForModel(modelName) {
+    const base = Object.assign(
+      { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 16384 },
+      body.generationConfig || {}
+    );
+    // 느린 내부 사고(Thinking)로 인한 504 타임아웃 원천 차단
+    if (modelName === 'gemini-3-flash-preview') {
+      base.thinkingConfig = { thinkingLevel: 'minimal' };
+    } else if (modelName === 'gemini-3.5-flash' || modelName === 'gemini-flash-latest') {
+      base.thinkingConfig = { thinkingBudget: 0 };
+    } else {
+      delete base.thinkingConfig;
+    }
+    return base;
+  }
 
+  const startTs = Date.now();
+  const HARD_DEADLINE_MS = 53000;
   const errs = [];
+
   for (const m of models) {
+    const elapsed = Date.now() - startTs;
+    const remain = HARD_DEADLINE_MS - elapsed;
+    if (remain < 8000) break;
+
+    const controller = new AbortController();
+    const perAttemptMs = Math.min(42000, remain);
+    const timer = setTimeout(() => controller.abort(), perAttemptMs);
+
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const upstream = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts }],
-          generationConfig: genConfig
+          generationConfig: buildGenConfigForModel(m)
         })
       });
+      clearTimeout(timer);
       const json = await upstream.json().catch(() => ({}));
       if (!upstream.ok || json.error) {
         errs.push(`[${m}] ${json.error?.message || upstream.status}`);
@@ -379,12 +404,13 @@ async function handleGemini(req, res) {
       }
       return res.status(200).json({ success: true, model: m, text });
     } catch (e) {
-      errs.push(`[${m}] ${e.message || String(e)}`);
+      clearTimeout(timer);
+      errs.push(`[${m}] ${e.name === 'AbortError' ? '응답 시간 초과' : (e.message || String(e))}`);
     }
   }
 
   return res.status(502).json({
-    error: 'Gemini API 호출 실패',
+    error: 'AI 분석 응답이 지연되었습니다. 잠시 후 다시 시도하거나 파일 용량/페이지 수를 확인해 주세요.',
     details: errs.slice(0, 3)
   });
 }

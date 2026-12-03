@@ -239,9 +239,13 @@ function renderUwQueueList() {
             `;
         } else {
             statusBadge = `<span class="st-badge st-pending"><i class="fa-regular fa-clock"></i> 고객 인증대기</span>`;
+            
             actionBtns = `
-                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
-                    <i class="fa-regular fa-copy"></i> 인증링크 복사
+                <button type="button" class="btn-sgez btn-primary" style="padding:5px 10px; font-size:11.5px;" onclick="resendUwInvite('${item.id}', '${safeName}')">
+                    <i class="fa-solid fa-paper-plane"></i> 톡·문자 발송
+                </button>
+                <button type="button" class="btn-sgez" style="padding:5px 9px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
+                    <i class="fa-regular fa-copy"></i> 복사
                 </button>
             `;
         }
@@ -324,8 +328,12 @@ function openLinkSendModal() {
     document.getElementById('linkCustPhone').value = '';
     document.getElementById('linkCreateInputWrap').style.display = 'block';
     document.getElementById('linkResultWrap').style.display = 'none';
-    document.getElementById('btnCreateAuthLink').style.display = 'inline-flex';
-    document.getElementById('btnCopyKakaoLinkMsg').style.display = 'none';
+    const btnSend = document.getElementById('btnSendAuthNow');
+    const btnOnly = document.getElementById('btnCreateLinkOnly');
+    const btnCopy = document.getElementById('btnCopyKakaoLinkMsg');
+    if (btnSend) btnSend.style.display = 'inline-flex';
+    if (btnOnly) btnOnly.style.display = 'inline-flex';
+    if (btnCopy) btnCopy.style.display = 'none';
     const modal = document.getElementById('uLinkSendModal');
     if (modal) modal.style.display = 'flex';
 }
@@ -337,37 +345,53 @@ function closeLinkSendModal() {
 
 function buildKakaoInviteMessage(custName, authUrl) {
     const planner = window._uwPlanner || {};
-    const pTitle = [planner.company, planner.name ? `${planner.name} 설계사` : '담당 설계사'].filter(Boolean).join(' ');
+    const pName = planner.name || '담당 설계사';
+    const pTitle = [planner.company, pName.endsWith('설계사') ? pName : `${pName} 설계사`].filter(Boolean).join(' ');
+    const pPhone = planner.phone || '031-875-5188';
     return [
-        `[${custName} 고객님 보험 가입 사전심사 간편인증 안내]`,
-        `안녕하세요, ${pTitle}입니다.`,
-        `정확한 가입 가능 플랜 추천 및 알릴의무 점검을 위해 아래 보안 링크에서 건보공단 간편인증을 진행해 주세요.`,
+        `[위라클] 보험 가입 사전심사 간편인증 안내`,
+        `안녕하세요 ${custName}님,`,
+        `요청하신 보험 가입 가능 여부 및 알릴의무 사전점검을 위해 본인인증 링크를 안내해 드립니다.`,
         ``,
-        `▶ 안심 간편인증 링크:`,
-        authUrl,
+        `■ 요청 담당자: ${pTitle}`,
+        `■ 본인인증 링크:`,
+        `${authUrl}`,
         ``,
-        `※ 주민등록번호는 본인확인 즉시 폐기되어 절대 저장되지 않으며, 심사 데이터는 7일 후 자동 파기됩니다.`
+        `위 보안 링크에 접속하여 간편인증을 완료해 주시면 담당자에게 분석 리포트가 안전하게 전달됩니다.`,
+        `(입력하시는 본인확인 정보는 조회 직후 즉시 폐기되며, 분석 데이터는 7일 후 자동 파기됩니다.)`,
+        ``,
+        `※ 문의: ${pTitle} (${pPhone})`
     ].join('\n');
 }
 
-async function createCustomerAuthLink() {
+async function createCustomerAuthLink(sendNow = true) {
     const custName = document.getElementById('linkCustName')?.value?.trim();
-    const custPhone = document.getElementById('linkCustPhone')?.value?.trim();
+    const custPhone = document.getElementById('linkCustPhone')?.value?.trim().replace(/[^0-9]/g, '');
 
     if (!custName) {
         notifyUser('고객 성명을 입력해 주세요.', 'warning');
         return;
     }
+    if (sendNow && custPhone.length < 10) {
+        notifyUser('고객 휴대폰 번호를 숫자 10~11자리로 정확히 입력해 주세요.', 'warning');
+        return;
+    }
 
     if (!window._uwPlanner.id) resolvePlannerSessionFromStorage();
 
-    const btn = document.getElementById('btnCreateAuthLink');
-    if (btn) { btn.disabled = true; btn.innerText = '링크 생성 중...'; }
+    const btnSend = document.getElementById('btnSendAuthNow');
+    const btnOnly = document.getElementById('btnCreateLinkOnly');
+    if (btnSend) { btnSend.disabled = true; btnSend.innerText = sendNow ? '발송 처리 중...' : '생성 중...'; }
+    if (btnOnly) btnOnly.disabled = true;
+
+    const authBaseUrl = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/auth.html');
 
     try {
         const res = await callUnderwritingApi({
             action: 'uw_create_request',
             requestType: 'link',
+            sendNow,
+            authBaseUrl,
             plannerId: window._uwPlanner.id,
             plannerName: window._uwPlanner.name,
             plannerCompany: window._uwPlanner.company,
@@ -377,24 +401,58 @@ async function createCustomerAuthLink() {
         });
 
         const row = res.request;
+        const sendRes = res.sendResult;
         const authUrl = buildCustomerAuthLinkUrl(row.token);
-        const kakaoMsg = buildKakaoInviteMessage(custName, authUrl);
+        const finalMsg = (sendRes && sendRes.content) ? sendRes.content : buildKakaoInviteMessage(custName, authUrl);
 
         document.getElementById('generatedAuthUrl').value = authUrl;
-        document.getElementById('generatedKakaoMsg').value = kakaoMsg;
+        document.getElementById('generatedKakaoMsg').value = finalMsg;
         document.getElementById('linkCreateInputWrap').style.display = 'none';
         document.getElementById('linkResultWrap').style.display = 'block';
-        document.getElementById('btnCreateAuthLink').style.display = 'none';
+        if (btnSend) btnSend.style.display = 'none';
+        if (btnOnly) btnOnly.style.display = 'none';
         document.getElementById('btnCopyKakaoLinkMsg').style.display = 'inline-flex';
+
+        const bannerEl = document.getElementById('linkSendStatusBanner');
+        if (sendNow) {
+            if (sendRes && sendRes.success) {
+                const chLabel = sendRes.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
+                if (bannerEl) {
+                    bannerEl.style.background = '#ecfdf5';
+                    bannerEl.style.borderColor = '#a7f3d0';
+                    bannerEl.style.color = '#059669';
+                    bannerEl.innerText = `✓ ${custName} 님 휴대폰으로 ${chLabel} 실발송이 완료되었습니다!`;
+                }
+                notifyUser(`${custName} 님께 인증링크 ${chLabel} 발송이 완료되었습니다!`, 'success');
+            } else {
+                const errReason = (sendRes && sendRes.error) || '발신번호 설정 확인 필요';
+                if (bannerEl) {
+                    bannerEl.style.background = '#fffbeb';
+                    bannerEl.style.borderColor = '#fde68a';
+                    bannerEl.style.color = '#b45309';
+                    bannerEl.innerText = `⚠️ 링크는 생성되었으나 자동 발송이 지연되었습니다 (${errReason}). 아래 [안내문 복사]를 이용해 주세요.`;
+                }
+            }
+        } else {
+            if (bannerEl) {
+                bannerEl.style.background = '#eff6ff';
+                bannerEl.style.borderColor = '#bfdbfe';
+                bannerEl.style.color = '#113f67';
+                bannerEl.innerText = '✓ 전용 보안 링크가 생성되었습니다. 우측 하단 [안내문 복사]를 눌러 전달하세요.';
+            }
+            navigator.clipboard.writeText(finalMsg).catch(() => {});
+            notifyUser('전용 인증 링크와 안내문이 클립보드에 자동 복사되었습니다!', 'success');
+        }
 
         await loadUwRequestList(false);
     } catch (err) {
-        notifyUser('링크 생성 실패: ' + err.message, 'error');
+        notifyUser('처리 실패: ' + err.message, 'error');
     } finally {
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-link"></i> 인증 링크 생성하기';
+        if (btnSend) {
+            btnSend.disabled = false;
+            btnSend.innerHTML = '<i class="fa-solid fa-paper-plane"></i> 고객에게 즉시 발송';
         }
+        if (btnOnly) btnOnly.disabled = false;
     }
 }
 
@@ -402,7 +460,7 @@ function copyGeneratedLinkMessage() {
     const msg = document.getElementById('generatedKakaoMsg')?.value || '';
     if (!msg) return;
     navigator.clipboard.writeText(msg).then(() => {
-        notifyUser('카톡 안내문과 전용 인증 링크가 복사되었습니다! 고객 카톡창에 붙여넣기 하세요.', 'success');
+        notifyUser('안내문과 전용 인증 링크가 복사되었습니다!', 'success');
         closeLinkSendModal();
     });
 }
@@ -411,9 +469,51 @@ function copyExistingAuthLink(token, custName) {
     const authUrl = buildCustomerAuthLinkUrl(token);
     const msg = buildKakaoInviteMessage(custName, authUrl);
     navigator.clipboard.writeText(msg).then(() => {
-        notifyUser(`${custName} 님 전용 카톡 안내문과 인증 링크가 복사되었습니다!`, 'success');
+        notifyUser(`${custName} 님 전용 안내문과 인증 링크가 복사되었습니다!`, 'success');
     });
 }
+
+// 현황 리스트에서 1초 만에 다시 문자/알림톡 쏘기
+async function resendUwInvite(requestId, custName) {
+    const authBaseUrl = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/auth.html');
+    try {
+        const res = await callUnderwritingApi({
+            action: 'uw_resend_invite',
+            requestId,
+            authBaseUrl,
+            plannerName: window._uwPlanner.name,
+            plannerCompany: window._uwPlanner.company,
+            plannerPhone: window._uwPlanner.phone
+        });
+        const chLabel = res.sendResult?.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
+        notifyUser(`${custName} 님께 ${chLabel} 재발송이 완료되었습니다!`, 'success');
+    } catch (err) {
+        // 만약 번호 없이 생성했던 건이면 번호를 물어보고 즉시 발송!
+        const inputPhone = prompt(`${custName} 님의 수신 휴대폰 번호를 입력해 주세요 (- 없이 숫자만):`);
+        if (!inputPhone) return;
+        const clean = inputPhone.replace(/[^0-9]/g, '');
+        if (clean.length < 10) {
+            notifyUser('올바른 휴대폰 번호를 입력해 주세요.', 'warning');
+            return;
+        }
+        try {
+            const retryRes = await callUnderwritingApi({
+                action: 'uw_resend_invite',
+                requestId,
+                customerPhone: clean,
+                authBaseUrl,
+                plannerName: window._uwPlanner.name,
+                plannerCompany: window._uwPlanner.company,
+                plannerPhone: window._uwPlanner.phone
+            });
+            const chLabel = retryRes.sendResult?.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
+            notifyUser(`${custName} 님께 ${chLabel} 발송이 완료되었습니다!`, 'success');
+        } catch (retryErr) {
+            notifyUser('발송 실패: ' + retryErr.message, 'error');
+        }
+    }
+}
+window.resendUwInvite = resendUwInvite;
 
 // ========================================================
 // 2. 메인 6대 탭 전환 및 날짜/문자열 헬퍼

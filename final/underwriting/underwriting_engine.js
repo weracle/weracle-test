@@ -1,9 +1,9 @@
 /**
- * 위라클랩(WERACLE LAB) AI 언더라이팅 상용 심사 엔진 (v2.2)
- * - 최근 1~3개월 심평원·건보공단 청구 반영 지연(미반영 병력) 안내 전 구간 탑재
- * - 건강체·유병자 탭 최상단 [핵심 브리핑] 고가독성 히어로 카드(큰 폰트 + 숫자 요약 배지) 적용
- * - 전 투약 내역 상병코드(진단명) 정밀 교차 매칭 및 실전 카톡 고지문 복사
- * - A4(794×1123px) 실시간 페이지 분할 미리보기 모달 + 버튼 클릭 시 백지 없는 100% 정사이즈 PDF 저장
+ * 위라클랩(WERACLE LAB) AI 언더라이팅 상용 심사 엔진 (v3.0 Final)
+ * - 비동기 워크플로우: [고객 인증링크 발송] + [설계사 직접 조회(대기 0초 백그라운드)] + [심사 현황 리스트(Supabase 7일 보관·자동파기)]
+ * - 최근 1~3개월 심평원·건보공단 청구 반영 지연 안내 전 구간 탑재
+ * - 전 투약 내역 상병코드(진단명) 정밀 교차 매칭 & 병원명 제외 실전 카톡 고지문 복사
+ * - A4(794×1123px) 비율 고정 실시간 미리보기 및 백지·잘림 없는 PDF 다운로드
  */
 
 function notifyUser(message, alertType = 'info') {
@@ -16,7 +16,408 @@ function notifyUser(message, alertType = 'info') {
     alert(message);
 }
 
-// 1. 메인 6대 탭 전환
+// ========================================================
+// 0. 로그인 설계사 세션 동기화 & 현황 리스트 폴링 상태 관리
+// ========================================================
+window._uwPlanner = {
+    id: '',
+    name: '담당 설계사',
+    company: '위라클랩',
+    phone: ''
+};
+window._uwQueueList = [];
+window._activeRequestId = null;
+window._uwPollTimer = null;
+
+function resolvePlannerSessionFromStorage() {
+    try {
+        // 1순위: 부모 대시보드 직접 접근 (동일 도메인인 경우)
+        if (window.parent && window.parent !== window && window.parent.currentUser) {
+            const u = window.parent.currentUser;
+            const p = window.parent.currentProfile || {};
+            window._uwPlanner = {
+                id: u.id || u.email || 'planner',
+                name: p.name || p.full_name || p.nickname || (u.email ? u.email.split('@')[0] : '담당 설계사'),
+                company: p.company || '',
+                phone: p.phone || ''
+            };
+            return true;
+        }
+
+        // 2순위: localStorage의 Supabase 토큰 및 cached_profile 확인
+        let foundUser = null;
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+                const raw = JSON.parse(localStorage.getItem(k) || '{}');
+                foundUser = raw.user || (raw.currentSession && raw.currentSession.user) || null;
+                if (foundUser) break;
+            }
+        }
+        const cachedProf = JSON.parse(localStorage.getItem('cached_profile') || '{}');
+        if (foundUser || cachedProf.id) {
+            const uid = (foundUser && foundUser.id) || cachedProf.id || cachedProf.email || '';
+            const uEmail = (foundUser && foundUser.email) || cachedProf.email || '';
+            window._uwPlanner = {
+                id: uid,
+                name: cachedProf.name || cachedProf.full_name || cachedProf.nickname || (uEmail ? uEmail.split('@')[0] : '담당 설계사'),
+                company: cachedProf.company || '',
+                phone: cachedProf.phone || ''
+            };
+            return Boolean(uid);
+        }
+
+        // 3순위: 비로그인 테스트 폴백 고유 키
+        let guestId = localStorage.getItem('weracle_uw_guest_id');
+        if (!guestId) {
+            guestId = 'planner_' + Math.random().toString(36).substring(2, 10);
+            localStorage.setItem('weracle_uw_guest_id', guestId);
+        }
+        window._uwPlanner.id = guestId;
+        return false;
+    } catch (e) {
+        if (!window._uwPlanner.id) window._uwPlanner.id = 'planner_default';
+        return false;
+    }
+}
+
+// 부모 대시보드의 SB_SESSION_SYNC 메시지 수신
+window.addEventListener('message', (event) => {
+    if (!event.data) return;
+    if (event.data.type === 'SB_SESSION_SYNC' && event.data.user) {
+        const u = event.data.user;
+        const p = event.data.profile || {};
+        const prevId = window._uwPlanner.id;
+        window._uwPlanner = {
+            id: u.id || u.email || 'planner',
+            name: p.name || p.full_name || p.nickname || (u.email ? u.email.split('@')[0] : '담당 설계사'),
+            company: p.company || '',
+            phone: p.phone || ''
+        };
+        if (prevId !== window._uwPlanner.id) {
+            loadUwRequestList(false);
+        }
+    }
+});
+
+// ========================================================
+// 1. 심사 진행 현황 리스트 & 고객 인증링크 발송 시스템
+// ========================================================
+function toggleUwQueuePanel() {
+    const panel = document.getElementById('uwQueuePanel');
+    if (!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function calcRemainingDaysLabel(expiresAtIso) {
+    if (!expiresAtIso) return 'D-7';
+    const diffMs = new Date(expiresAtIso).getTime() - Date.now();
+    if (diffMs <= 0) return '만료';
+    const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    return `D-${days}`;
+}
+
+function formatShortDateTime(isoStr) {
+    if (!isoStr) return '-';
+    const d = new Date(isoStr);
+    if (isNaN(d)) return '-';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}.${dd} ${hh}:${mi}`;
+}
+
+function escapeSafeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+}
+
+function buildCustomerAuthLinkUrl(token) {
+    const base = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/auth.html');
+    return `${base}?t=${encodeURIComponent(token)}`;
+}
+
+async function loadUwRequestList(isManual = false) {
+    if (!window._uwPlanner.id) resolvePlannerSessionFromStorage();
+
+    try {
+        const res = await callUnderwritingApi({
+            action: 'uw_list_requests',
+            plannerId: window._uwPlanner.id
+        });
+        const list = Array.isArray(res.list) ? res.list : [];
+        window._uwQueueList = list;
+        renderUwQueueList();
+
+        // 진행중(pending_auth / analyzing) 건이 있으면 8초 주기로 자동 폴링 유지
+        const hasActivePending = list.some(item => item.status === 'pending_auth' || item.status === 'analyzing');
+        const syncTxt = document.getElementById('uwQueueAutoSyncText');
+        if (hasActivePending) {
+            if (syncTxt) syncTxt.innerText = '실시간 대기·분석 감지 중 (8초 자동갱신)';
+            startUwPolling();
+        } else {
+            if (syncTxt) syncTxt.innerText = '최신 상태 동기화됨';
+            stopUwPolling();
+        }
+
+        if (isManual) notifyUser('심사 현황 리스트를 최신 상태로 갱신했습니다.', 'info');
+    } catch (err) {
+        console.warn('[UW Queue Load Warning]', err.message);
+        const bodyEl = document.getElementById('uwQueueListBody');
+        if (bodyEl && window._uwQueueList.length === 0) {
+            bodyEl.innerHTML = `<div style="text-align:center; padding:20px; font-size:12.5px; color:#64748b;">아직 등록된 심사 요청 내역이 없습니다. 우측 상단 버튼으로 새 심사를 요청해 보세요.</div>`;
+        }
+    }
+}
+
+function startUwPolling() {
+    if (window._uwPollTimer) return;
+    window._uwPollTimer = setInterval(() => {
+        if (!document.hidden) loadUwRequestList(false);
+    }, 8000);
+}
+
+function stopUwPolling() {
+    if (window._uwPollTimer) {
+        clearInterval(window._uwPollTimer);
+        window._uwPollTimer = null;
+    }
+}
+
+function renderUwQueueList() {
+    const badgeEl = document.getElementById('uwQueueCountBadge');
+    const bodyEl = document.getElementById('uwQueueListBody');
+    const list = window._uwQueueList || [];
+
+    if (badgeEl) badgeEl.innerText = String(list.length);
+    if (!bodyEl) return;
+
+    if (list.length === 0) {
+        bodyEl.innerHTML = `
+            <div style="text-align:center; padding:24px 16px; font-size:12.5px; color:#64748b;">
+                현재 보관 중인 심사 내역이 없습니다. <b>[고객 인증링크 발송]</b> 또는 <b>[직접 조회]</b>를 눌러 심사를 시작하세요.
+            </div>
+        `;
+        return;
+    }
+
+    bodyEl.innerHTML = list.map(item => {
+        const dday = calcRemainingDaysLabel(item.expires_at);
+        const isSelected = window._activeRequestId === item.id;
+        const safeName = escapeSafeHtml(item.customer_name || '고객');
+        const safeBirth = item.birth_info ? ` · ${escapeSafeHtml(item.birth_info)}` : '';
+        const safePhone = item.customer_phone ? ` · ${escapeSafeHtml(item.customer_phone)}` : '';
+        const metaInfo = item.summary_meta || {};
+
+        let statusBadge = '';
+        let actionBtns = '';
+
+        if (item.status === 'completed') {
+            const subCnt = metaInfo.visitCount !== undefined ? ` (진료 ${metaInfo.visitCount}·투약 ${metaInfo.drugCount || 0})` : '';
+            statusBadge = `<span class="st-badge st-completed"><i class="fa-solid fa-check"></i> 심사완료${subCnt}</span>`;
+            actionBtns = `
+                <button type="button" class="btn-sgez btn-navy" style="padding:5px 11px; font-size:12px;" onclick="openSavedUwReport('${item.id}')">
+                    <i class="fa-regular fa-folder-open"></i> 리포트 열기
+                </button>
+            `;
+        } else if (item.status === 'analyzing') {
+            statusBadge = `<span class="st-badge st-analyzing"><i class="fa-solid fa-spinner fa-spin"></i> 인증·분석 진행중...</span>`;
+            actionBtns = `
+                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
+                    <i class="fa-solid fa-link"></i> 링크복사
+                </button>
+            `;
+        } else if (item.status === 'failed') {
+            const errTip = escapeSafeHtml(item.error_msg || '인증 시간 초과 또는 정보 불일치');
+            statusBadge = `<span class="st-badge st-failed" title="${errTip}"><i class="fa-solid fa-triangle-exclamation"></i> 재인증 필요</span>`;
+            actionBtns = `
+                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
+                    <i class="fa-solid fa-paper-plane"></i> 재발송 링크복사
+                </button>
+            `;
+        } else {
+            statusBadge = `<span class="st-badge st-pending"><i class="fa-regular fa-clock"></i> 고객 인증대기</span>`;
+            actionBtns = `
+                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
+                    <i class="fa-regular fa-copy"></i> 인증링크 복사
+                </button>
+            `;
+        }
+
+        return `
+            <div class="uw-req-row ${isSelected ? 'active-selected' : ''}">
+                <div class="uw-req-left">
+                    ${statusBadge}
+                    <span class="uw-req-name">${safeName} 님</span>
+                    <span class="uw-req-meta">${formatShortDateTime(item.created_at)}${safeBirth}${safePhone}</span>
+                    <span class="uw-dday-pill" title="수집일로부터 7일 보관 후 자동 영구 파기됩니다.">보관 ${dday}</span>
+                    ${item.status === 'failed' && item.error_msg ? `<span style="font-size:11.5px; color:#dc2626; font-weight:600;">(${escapeSafeHtml(item.error_msg.substring(0, 42))})</span>` : ''}
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    ${actionBtns}
+                    <button type="button" class="btn-sgez" style="padding:5px 9px; font-size:11.5px; color:#dc2626;" title="즉시 영구 파기" onclick="deleteUwRequestItem('${item.id}', '${safeName}')">
+                        <i class="fa-regular fa-trash-can"></i> 파기
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// 완료된 건 클릭 시 재인증 없이 0.1초 즉시 리포트 열람!
+async function openSavedUwReport(requestId) {
+    try {
+        const res = await callUnderwritingApi({
+            action: 'uw_get_detail',
+            requestId
+        });
+        const item = res.item;
+        if (!item || !item.nhis_data) {
+            notifyUser('아직 병력 데이터가 수집되지 않았거나 만료된 건입니다.', 'warning');
+            return;
+        }
+
+        window._activeRequestId = item.id;
+        renderUwQueueList();
+
+        // 공단 부분 누락(투약 0건 지연) 경고 감지 시 상단 알림 표시
+        if (item.nhis_data._collectionMeta && item.nhis_data._collectionMeta.partialDrugWarning) {
+            notifyUser('주의: 조회 당시 건보공단 투약 서버 지연으로 처방약 목록이 0건으로 수신된 기록이 있습니다. 투약 이력이 있는 고객이라면 재조회를 권장합니다.', 'warning');
+        }
+
+        renderUnderwritingData(item.nhis_data, item.customer_name, {
+            requestId: item.id,
+            cachedAiResult: item.ai_result || null,
+            expiresAt: item.expires_at
+        });
+
+        const metaEl = document.getElementById('uCustMeta');
+        if (metaEl && item.expires_at) {
+            metaEl.innerText = `7일 안전 보관 리포트 (${calcRemainingDaysLabel(item.expires_at)} 후 자동 파기) · 클릭 즉시 열람됨`;
+        }
+    } catch (err) {
+        notifyUser('리포트 불러오기 실패: ' + err.message, 'error');
+    }
+}
+
+async function deleteUwRequestItem(requestId, custName) {
+    if (!confirm(`${custName} 님의 심사 요청 및 보관된 병력 데이터를 즉시 영구 파기하시겠습니까?`)) return;
+    try {
+        await callUnderwritingApi({
+            action: 'uw_delete_request',
+            requestId
+        });
+        window._uwQueueList = (window._uwQueueList || []).filter(r => r.id !== requestId);
+        if (window._activeRequestId === requestId) window._activeRequestId = null;
+        renderUwQueueList();
+        notifyUser(`${custName} 님의 데이터가 영구 파기되었습니다.`, 'success');
+    } catch (err) {
+        notifyUser('삭제 중 오류 발생: ' + err.message, 'error');
+    }
+}
+
+// 고객 전송용 링크 모달 제어
+function openLinkSendModal() {
+    document.getElementById('linkCustName').value = '';
+    document.getElementById('linkCustPhone').value = '';
+    document.getElementById('linkCreateInputWrap').style.display = 'block';
+    document.getElementById('linkResultWrap').style.display = 'none';
+    document.getElementById('btnCreateAuthLink').style.display = 'inline-flex';
+    document.getElementById('btnCopyKakaoLinkMsg').style.display = 'none';
+    const modal = document.getElementById('uLinkSendModal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeLinkSendModal() {
+    const modal = document.getElementById('uLinkSendModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function buildKakaoInviteMessage(custName, authUrl) {
+    const planner = window._uwPlanner || {};
+    const pTitle = [planner.company, planner.name ? `${planner.name} 설계사` : '담당 설계사'].filter(Boolean).join(' ');
+    return [
+        `[${custName} 고객님 보험 가입 사전심사 간편인증 안내]`,
+        `안녕하세요, ${pTitle}입니다.`,
+        `정확한 가입 가능 플랜 추천 및 알릴의무 점검을 위해 아래 보안 링크에서 건보공단 간편인증을 진행해 주세요.`,
+        ``,
+        `▶ 안심 간편인증 링크:`,
+        authUrl,
+        ``,
+        `※ 주민등록번호는 본인확인 즉시 폐기되어 절대 저장되지 않으며, 심사 데이터는 7일 후 자동 파기됩니다.`
+    ].join('\n');
+}
+
+async function createCustomerAuthLink() {
+    const custName = document.getElementById('linkCustName')?.value?.trim();
+    const custPhone = document.getElementById('linkCustPhone')?.value?.trim();
+
+    if (!custName) {
+        notifyUser('고객 성명을 입력해 주세요.', 'warning');
+        return;
+    }
+
+    if (!window._uwPlanner.id) resolvePlannerSessionFromStorage();
+
+    const btn = document.getElementById('btnCreateAuthLink');
+    if (btn) { btn.disabled = true; btn.innerText = '링크 생성 중...'; }
+
+    try {
+        const res = await callUnderwritingApi({
+            action: 'uw_create_request',
+            requestType: 'link',
+            plannerId: window._uwPlanner.id,
+            plannerName: window._uwPlanner.name,
+            plannerCompany: window._uwPlanner.company,
+            plannerPhone: window._uwPlanner.phone,
+            customerName: custName,
+            customerPhone: custPhone
+        });
+
+        const row = res.request;
+        const authUrl = buildCustomerAuthLinkUrl(row.token);
+        const kakaoMsg = buildKakaoInviteMessage(custName, authUrl);
+
+        document.getElementById('generatedAuthUrl').value = authUrl;
+        document.getElementById('generatedKakaoMsg').value = kakaoMsg;
+        document.getElementById('linkCreateInputWrap').style.display = 'none';
+        document.getElementById('linkResultWrap').style.display = 'block';
+        document.getElementById('btnCreateAuthLink').style.display = 'none';
+        document.getElementById('btnCopyKakaoLinkMsg').style.display = 'inline-flex';
+
+        await loadUwRequestList(false);
+    } catch (err) {
+        notifyUser('링크 생성 실패: ' + err.message, 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-link"></i> 인증 링크 생성하기';
+        }
+    }
+}
+
+function copyGeneratedLinkMessage() {
+    const msg = document.getElementById('generatedKakaoMsg')?.value || '';
+    if (!msg) return;
+    navigator.clipboard.writeText(msg).then(() => {
+        notifyUser('카톡 안내문과 전용 인증 링크가 복사되었습니다! 고객 카톡창에 붙여넣기 하세요.', 'success');
+        closeLinkSendModal();
+    });
+}
+
+function copyExistingAuthLink(token, custName) {
+    const authUrl = buildCustomerAuthLinkUrl(token);
+    const msg = buildKakaoInviteMessage(custName, authUrl);
+    navigator.clipboard.writeText(msg).then(() => {
+        notifyUser(`${custName} 님 전용 카톡 안내문과 인증 링크가 복사되었습니다!`, 'success');
+    });
+}
+
+// ========================================================
+// 2. 메인 6대 탭 전환 및 날짜/문자열 헬퍼
+// ========================================================
 function switchMainTab(paneId) {
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.sgez-tab-btn').forEach(b => b.classList.remove('active'));
@@ -45,7 +446,6 @@ function switchMainTab(paneId) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// 날짜 및 문자열 정제 헬퍼
 function parseUwDate(dateStr) {
     const digits = String(dateStr || '').replace(/[^0-9]/g, '');
     if (digits.length < 8) return null;
@@ -519,7 +919,7 @@ function filterAllMedical(key, btn) {
 }
 
 // ========================================================
-// 건보공단 간편인증 및 API 통신
+// 3. 설계사 직접 조회 (대기시간 0초! 백그라운드 비동기 전송)
 // ========================================================
 function openAuthModal() {
     const modal = document.getElementById('uAuthModal');
@@ -547,6 +947,8 @@ async function callUnderwritingApi(payload) {
     return resData;
 }
 
+// ★ 핵심: 요청 버튼을 누르면 즉시 DB 행을 만들고 모달을 닫아 대기시간을 0초로 만듦!
+// 백그라운드에서 공단 응답이 오면 리스트 갱신 및 현재 화면 자동 오픈까지 완벽 처리!
 async function requestNhisAuth() {
     const name = document.getElementById('uAuthName')?.value?.trim();
     const ssn1 = document.getElementById('uAuthSsn1')?.value?.trim();
@@ -559,86 +961,94 @@ async function requestNhisAuth() {
     if (!ssn2 || !/^\d{7}$/.test(ssn2)) { notifyUser('주민등록번호 뒤 7자리를 올바르게 입력해주세요.', 'warning'); return; }
     if (!phone || phone.length < 10) { notifyUser('휴대폰 번호를 숫자만 올바르게 입력해주세요.', 'warning'); return; }
 
-    const statusBox = document.getElementById('uAuthStatusBox');
-    const statusTitle = document.getElementById('uAuthStatusTitle');
-    const statusDesc = document.getElementById('uAuthStatusDesc');
+    if (!window._uwPlanner.id) resolvePlannerSessionFromStorage();
+
     const btnReq = document.getElementById('btnRequestAuth');
-
-    if (statusBox) statusBox.style.display = 'block';
-    if (btnReq) { btnReq.disabled = true; btnReq.innerText = '인증 및 분석 진행 중...'; }
-
-    let sec = 0;
-    if (statusTitle) statusTitle.innerText = `스마트폰 ${orgCd.toUpperCase()} 앱에서 즉시 인증을 완료해주세요 (0초)`;
-    if (statusDesc) statusDesc.innerText = '인증 완료 시 다른 버튼을 누르지 않아도 최근 5년 병력과 상병코드를 자동으로 매칭 분석합니다.';
-
-    const uiTimer = setInterval(() => {
-        sec += 1;
-        if (statusTitle) {
-            statusTitle.innerText = sec < 15
-                ? `스마트폰 ${orgCd.toUpperCase()} 앱에서 즉시 인증을 완료해주세요 (${sec}초)`
-                : `최근 5년 진료·검사·입원·수술·투약 상병매칭 분석 중... (${sec}초 경과)`;
-        }
-    }, 1000);
+    if (btnReq) { btnReq.disabled = true; btnReq.innerText = '요청 등록 중...'; }
 
     try {
-        const resp = await fetch(getUnderwritingApiUrl(), {
+        // 1) 먼저 현황판 DB에 'analyzing' 상태로 즉시 등록
+        const createdRes = await callUnderwritingApi({
+            action: 'uw_create_request',
+            requestType: 'direct',
+            plannerId: window._uwPlanner.id,
+            plannerName: window._uwPlanner.name,
+            plannerCompany: window._uwPlanner.company,
+            plannerPhone: window._uwPlanner.phone,
+            customerName: name,
+            customerPhone: phone
+        });
+        const reqRow = createdRes.request;
+
+        // 민감 입력 필드 즉시 비우기 & 모달 즉시 닫기 (설계사 대기시간 0초!)
+        document.getElementById('uAuthSsn2').value = '';
+        closeAuthModal();
+
+        const panel = document.getElementById('uwQueuePanel');
+        if (panel) panel.style.display = 'block';
+        await loadUwRequestList(false);
+
+        notifyUser(
+            `${name} 님 스마트폰(${orgCd.toUpperCase()})으로 인증 요청을 발송했습니다!\n기다리실 필요 없이 다른 업무를 보셔도 고객 인증 즉시 리스트에 자동 저장됩니다.`,
+            'success'
+        );
+
+        // 2) 백그라운드 비동기 호출 (설계사가 다른 탭으로 가더라도 서버가 끝까지 Supabase에 저장!)
+        fetch(getUnderwritingApiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 serviceType: 'nhis',
+                requestId: reqRow.id,
                 name,
                 ssn1,
                 ssn2,
                 mobileNo: phone,
                 loginOrgCd: orgCd
             })
-        });
-
-        const rawText = await resp.text();
-        if (!resp.ok) throw new Error(`서버 응답 오류 (HTTP ${resp.status})`);
-
-        let resData;
-        try {
-            resData = JSON.parse(rawText.trim());
-        } catch (e) {
-            throw new Error(`응답 시간 초과로 연결이 종료되었습니다 (${sec}초). 다시 시도해주세요.`);
-        }
-
-        const common = resData.data?.common || resData.common || {};
-        if (resData.success === false || common.errYn === 'Y') {
-            throw new Error((common.errMsg || '인증이 지연되었거나 조회에 실패했습니다. 잠시 후 다시 시도해주세요.').replace(/<\/?br\s*\/?>/gi, '\n'));
-        }
-
-        let dataObj = resData.data || resData;
-        while (
-            dataObj &&
-            dataObj.data &&
-            typeof dataObj.data === 'object' &&
-            !dataObj.personalCareInfoList &&
-            !dataObj.basicMedicalTreatmentInfoList &&
-            !dataObj.resBasicTreatList
-        ) {
-            dataObj = dataObj.data;
-        }
-
-        renderUnderwritingData(dataObj, name);
-        closeAuthModal();
-        notifyUser(`${name} 님의 AI 언더라이팅 심사 분석이 완료되었습니다.`, 'success');
+        })
+            .then(r => r.text())
+            .then(raw => {
+                loadUwRequestList(false);
+                try {
+                    const resData = JSON.parse(raw.trim());
+                    const common = resData.data?.common || resData.common || {};
+                    if (resData.success !== false && common.errYn !== 'Y') {
+                        let dataObj = resData.data || resData;
+                        while (
+                            dataObj &&
+                            dataObj.data &&
+                            typeof dataObj.data === 'object' &&
+                            !dataObj.personalCareInfoList &&
+                            !dataObj.basicMedicalTreatmentInfoList &&
+                            !dataObj.resBasicTreatList
+                        ) {
+                            dataObj = dataObj.data;
+                        }
+                        // 현재 다른 고객 리포트를 보고 있지 않다면 방금 완료된 리포트를 자동으로 펼쳐줌
+                        if (!window._lastFullEval || window._activeRequestId === reqRow.id) {
+                            window._activeRequestId = reqRow.id;
+                            renderUnderwritingData(dataObj, name, { requestId: reqRow.id });
+                        }
+                        notifyUser(`${name} 님의 AI 언더라이팅 분석이 완료되어 리스트에 저장되었습니다!`, 'success');
+                    }
+                } catch (e) {}
+            })
+            .catch(() => {
+                loadUwRequestList(false);
+            });
     } catch (err) {
-        if (statusTitle) statusTitle.innerText = '조회 안내';
-        if (statusDesc) statusDesc.innerText = err.message;
-        notifyUser(err.message, 'error');
+        notifyUser('요청 발송 실패: ' + err.message, 'error');
     } finally {
-        clearInterval(uiTimer);
         if (btnReq) {
             btnReq.disabled = false;
-            btnReq.innerText = '간편인증 요청 및 심사 시작';
+            btnReq.innerHTML = '<i class="fa-solid fa-bolt"></i> 인증 발송 후 백그라운드 진행';
         }
     }
 }
 
 // ========================================================
-// 핵심 심사 규칙 정밀 판정 엔진
+// 4. 핵심 심사 규칙 정밀 판정 엔진
 // ========================================================
 function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugList) {
     const now = new Date();
@@ -1192,7 +1602,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             ? `간편심사 [${simGrade}] 유리 (3.5.5 고지심사 후 플랜 조율 가능)`
             : `건강체 고지심사 vs 간편심사 [${simGrade}] 비교 추천`;
 
-    // [7] 카톡 전송용 실전 고지문 생성 (최근 3개월 미반영 주의 문구 포함 + 병원명 제외!)
+    // [7] 카톡 전송용 실전 고지문 생성 (병원명 제외 + 상병코드 포함)
     const calcYrsElapsed = (dStr) => {
         const dt = parseUwDate(dStr);
         if (!dt) return '';
@@ -1272,7 +1682,6 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         }
         stdLines.push('※ 심평원 반영 시차로 최근 1~3개월 내 미반영 병원·비급여 이력은 별도 확인 필요');
 
-        // 2) 간편심사(3/N/5) 실전 고지문
         const simLines = [`[${custName}님 간편심사(3/N/5) 고지사항]`];
         if (findings3m === 0) {
             if (episodes3m.length > 0) {
@@ -1322,7 +1731,6 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         };
     };
 
-    // 치아보험 3대 항목
     const dentureItems = [];
     const cavityItems = [];
     const perioItems = [];
@@ -1386,7 +1794,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
 function copyUwText(mode) {
     const text = mode === 'simple' ? (window._copyTextSimple || '') : (window._copyTextStandard || '');
     if (!text) {
-        notifyUser('먼저 고객 간편인증 조회를 완료해주세요.', 'warning');
+        notifyUser('먼저 심사 완료된 고객 리포트를 열어주세요.', 'warning');
         return;
     }
     navigator.clipboard.writeText(text).then(() => {
@@ -1395,7 +1803,7 @@ function copyUwText(mode) {
 }
 
 // ========================================================
-// 요약 브리핑 보드 렌더링 (3개월 심평원 시차 체크 안내 포함)
+// 5. 요약 브리핑 보드 및 AI 캐시 연동
 // ========================================================
 function renderExecutiveActionBoard(fullEval, aiData = null) {
     const board = document.getElementById('uwExecutiveBoard');
@@ -1513,10 +1921,7 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
     `;
 }
 
-// ========================================================
-// Gemini AI 보조 코멘트 연동 (큰 가독성 히어로 카드 업데이트)
-// ========================================================
-async function requestAiUnderwritingBriefing(payload) {
+function applyAiBriefingToHero(ai, payload) {
     const stdStatus = document.getElementById('aiStdStatus');
     const stdSummary = document.getElementById('aiStdSummary');
     const stdDetails = document.getElementById('aiStdDetails');
@@ -1524,47 +1929,60 @@ async function requestAiUnderwritingBriefing(payload) {
     const simSummary = document.getElementById('aiSimSummary');
     const simDetails = document.getElementById('aiSimDetails');
 
+    if (stdStatus) {
+        stdStatus.className = payload.standard.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
+        stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '일반심사 고지 필요';
+    }
+    if (simStatus) {
+        simStatus.className = payload.simple.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
+        simStatus.innerText = payload.simple.grade;
+    }
+    if (stdSummary && ai.standardSummary) stdSummary.innerText = ai.standardSummary;
+    if (stdDetails) {
+        const detailLines = [
+            ai.threeMonthsNote ? `<div>• <b>[최근 3개월]:</b> ${ai.threeMonthsNote}</div>` : '',
+            ai.oneYearNote ? `<div>• <b>[최근 1년]:</b> ${ai.oneYearNote}</div>` : '',
+            ai.fiveYearsNote ? `<div>• <b>[최근 5년]:</b> ${ai.fiveYearsNote}</div>` : ''
+        ].filter(Boolean).join('');
+        if (detailLines) {
+            stdDetails.style.display = 'block';
+            stdDetails.innerHTML = detailLines;
+        }
+    }
+    if (simSummary && ai.simpleSummary) simSummary.innerText = ai.simpleSummary;
+    if (simDetails) {
+        const plans = Array.isArray(ai.simpleCandidatePlans) && ai.simpleCandidatePlans.length > 0
+            ? ai.simpleCandidatePlans.join(' / ')
+            : payload.simple.grade;
+        const disTxt = Array.isArray(ai.simpleDisclosureDiseases) && ai.simpleDisclosureDiseases.length > 0
+            ? ai.simpleDisclosureDiseases.join(', ')
+            : '선택 플랜 기준 별도 고지 질환 없음';
+        simDetails.style.display = 'block';
+        simDetails.innerHTML = `
+            <div>• <b>검토 가능 상품군:</b> <span style="color:#059669; font-weight:800;">${plans}</span></div>
+            <div>• <b>청약 고지 포인트:</b> <span style="color:#dc2626; font-weight:700;">${disTxt}</span></div>
+        `;
+    }
+}
+
+async function requestAiUnderwritingBriefing(payload, options = {}) {
+    if (options.cachedAiResult) {
+        applyAiBriefingToHero(options.cachedAiResult, payload);
+        return;
+    }
+
+    const stdStatus = document.getElementById('aiStdStatus');
+    const simStatus = document.getElementById('aiSimStatus');
     if (stdStatus) { stdStatus.className = 'point-tag tag-pass'; stdStatus.innerText = 'AI 정밀 요약 중...'; }
     if (simStatus) { simStatus.className = 'point-tag tag-pass'; simStatus.innerText = 'AI 플랜 매칭 중...'; }
 
     try {
-        const res = await callUnderwritingApi({ action: 'ai_analyze', analysisPayload: payload });
-        const ai = res.aiResult || {};
-
-        if (stdStatus) {
-            stdStatus.className = payload.standard.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
-            stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '일반심사 고지 필요';
-        }
-        if (simStatus) {
-            simStatus.className = payload.simple.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
-            simStatus.innerText = payload.simple.grade;
-        }
-        if (stdSummary && ai.standardSummary) stdSummary.innerText = ai.standardSummary;
-        if (stdDetails) {
-            const detailLines = [
-                ai.threeMonthsNote ? `<div>• <b>[최근 3개월]:</b> ${ai.threeMonthsNote}</div>` : '',
-                ai.oneYearNote ? `<div>• <b>[최근 1년]:</b> ${ai.oneYearNote}</div>` : '',
-                ai.fiveYearsNote ? `<div>• <b>[최근 5년]:</b> ${ai.fiveYearsNote}</div>` : ''
-            ].filter(Boolean).join('');
-            if (detailLines) {
-                stdDetails.style.display = 'block';
-                stdDetails.innerHTML = detailLines;
-            }
-        }
-        if (simSummary && ai.simpleSummary) simSummary.innerText = ai.simpleSummary;
-        if (simDetails) {
-            const plans = Array.isArray(ai.simpleCandidatePlans) && ai.simpleCandidatePlans.length > 0
-                ? ai.simpleCandidatePlans.join(' / ')
-                : payload.simple.grade;
-            const disTxt = Array.isArray(ai.simpleDisclosureDiseases) && ai.simpleDisclosureDiseases.length > 0
-                ? ai.simpleDisclosureDiseases.join(', ')
-                : '선택 플랜 기준 별도 고지 질환 없음';
-            simDetails.style.display = 'block';
-            simDetails.innerHTML = `
-                <div>• <b>검토 가능 상품군:</b> <span style="color:#059669; font-weight:800;">${plans}</span></div>
-                <div>• <b>청약 고지 포인트:</b> <span style="color:#dc2626; font-weight:700;">${disTxt}</span></div>
-            `;
-        }
+        const res = await callUnderwritingApi({
+            action: 'ai_analyze',
+            requestId: options.requestId || null,
+            analysisPayload: payload
+        });
+        applyAiBriefingToHero(res.aiResult || {}, payload);
     } catch (err) {
         if (stdStatus) {
             stdStatus.className = payload.standard.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
@@ -1575,9 +1993,9 @@ async function requestAiUnderwritingBriefing(payload) {
 }
 
 // ========================================================
-// 전체 화면 렌더링
+// 6. 전체 화면 렌더링
 // ========================================================
-function renderUnderwritingData(data, patientName) {
+function renderUnderwritingData(data, patientName, options = {}) {
     if (!data) return;
 
     const cleanName = patientName || '고객';
@@ -1618,7 +2036,8 @@ function renderUnderwritingData(data, patientName) {
 
     const hospMap = new Map();
     allNormalizedBasic.filter(b => !isPharmacyRecord(b)).forEach(b => {
-        const key = `${b.treatmentStartDate}|${hospitalMatchKey(b.medicalCenter)}|${b.cleanCode}|${b.inOutpatient}`;
+        const dxDistinction = b.cleanCode !== '-' ? b.cleanCode : `${b.cleanDxName}_${b.diagDept}`;
+        const key = `${b.treatmentStartDate}|${hospitalMatchKey(b.medicalCenter)}|${dxDistinction}|${b.inOutpatient}`;
         if (!hospMap.has(key)) {
             hospMap.set(key, { ...b, medicalCenter: cleanHospitalDisplay(b.medicalCenter) });
         } else {
@@ -1668,8 +2087,7 @@ function renderUnderwritingData(data, patientName) {
         const days = Number(item.totalDosingDays || item.resTotalDosingdays || 1);
         const filled = String(item.prescriptionFilled || '').trim();
 
-        const normComp = (compName && compName !== '-') ? compName.toLowerCase().split('(')[0].trim() : shortMed;
-        const dKey = `${dt}|${normComp}`;
+        const dKey = `${dt}|${shortMed}`;
         const purpose = inferDrugPurpose(medName, compName, item.efficacy || item.resTreatType);
         const dxMatch = matchDiagnosisForDrug(dt, center, medName, compName, purpose, hospitalBasicList, pharmacyDxMap);
 
@@ -1738,9 +2156,9 @@ function renderUnderwritingData(data, patientName) {
     setElText('sumFact5MajorDrug', stdEval.specialDrugs3m.length > 0 ? `${stdEval.specialDrugs3m.length}건 강조` : '없음', stdEval.specialDrugs3m.length > 0 ? '#dc2626' : '#059669');
     setElText('sumFact30dDrug', fullEval.groupedDrug30ByDx.length > 0 ? `${fullEval.groupedDrug30ByDx.length}건(상병매칭)` : '없음');
 
-    renderExecutiveActionBoard(fullEval, null);
+    renderExecutiveActionBoard(fullEval, options.cachedAiResult || null);
 
-    // [TAB 2 건강체] 크게 잘 보이는 히어로 브리핑 숫자 배지 렌더링
+    // [TAB 2 건강체] 히어로 브리핑 렌더링
     setElText(
         'aiStdSummary',
         stdEval.pass
@@ -1992,7 +2410,7 @@ function renderUnderwritingData(data, patientName) {
         stdTableTbody.innerHTML = html;
     }
 
-    // [TAB 3 유병자(간편심사)] 크게 잘 보이는 히어로 브리핑 업데이트
+    // [TAB 3 유병자(간편심사)] 히어로 브리핑 업데이트
     setElText('aiSimSummary', `[추천: ${simEval.grade}] — ${simEval.desc}`, simEval.pass ? '#047857' : '#dc2626');
     const simHeroStats = document.getElementById('simHeroStats');
     if (simHeroStats) {
@@ -2232,35 +2650,13 @@ function renderUnderwritingData(data, patientName) {
             findings3m: simEval.findings3m,
             dis6Items: simEval.dis6Items
         }
-    });
+    }, options);
 }
 
 // =========================================================================
-// [완성형 PDF 엔진 v2.4] A4 폭 100% 비율 고정(세로 찌그러짐·우측 잘림 완벽 해결)
+// 7. A4 정사이즈 미리보기 & 백지·잘림 없는 PDF 다운로드 엔진
 // =========================================================================
 function ensurePdfModalsExist() {
-    if (!document.getElementById('uPdfPreviewModal')) {
-        const modal = document.createElement('div');
-        modal.id = 'uPdfPreviewModal';
-        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:100000; background:rgba(15,23,42,0.85); flex-direction:column;';
-        modal.innerHTML = `
-            <div class="pdf-prev-topbar" style="height:62px; background:#0f172a; color:#fff; padding:0 24px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #334155; flex-shrink:0;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <span style="background:#113f67; color:#00e6f6; font-size:12px; font-weight:800; padding:4px 10px; border-radius:6px;">A4 정사이즈 미리보기</span>
-                    <span id="pdfPrevPageCount" style="font-size:13.5px; font-weight:700; color:#e2e8f0;">총 0 페이지</span>
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <button type="button" class="btn-sgez" style="background:#1e293b; color:#e2e8f0; border-color:#475569;" onclick="backToPdfOptions()">항목 다시 선택</button>
-                    <button type="button" id="btnSaveFinalPdf" class="btn-sgez btn-primary" style="padding:9px 18px; font-size:13px;" onclick="savePreviewedPdfFile()">A4 PDF 파일 다운로드</button>
-                    <button type="button" class="btn-sgez" style="background:#334155; color:#fff; border:none;" onclick="closePdfPreviewModal()">닫기 &times;</button>
-                </div>
-            </div>
-            <div class="pdf-prev-scroll-area" id="pdfPreviewPagesContainer" style="flex:1; overflow-y:auto; padding:28px 16px 60px; display:flex; flex-direction:column; align-items:center; gap:24px;"></div>
-        `;
-        document.body.appendChild(modal);
-    }
-
-    // 기존 스타일 충돌 방지를 위해 최신 A4 테이블 비율 고정 스타일 강제 주입
     let st = document.getElementById('uwA4PreviewFixStyle');
     if (!st) {
         st = document.createElement('style');
@@ -2285,6 +2681,13 @@ function ensurePdfModalsExist() {
             overflow: hidden !important;
             box-sizing: border-box !important;
         }
+        .a4-preview-page .exec-board-card { padding: 14px 16px; border-radius: 10px; box-shadow: none; }
+        .a4-preview-page .exec-verdict-line { font-size: 15px; }
+        .a4-preview-page .exec-reason-line { font-size: 11px; }
+        .a4-preview-page .exec-grid-checklist { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; margin-top: 10px !important; }
+        .a4-preview-page .exec-check-item { padding: 9px 11px; }
+        .a4-preview-page .exec-check-title { font-size: 11.5px; }
+        .a4-preview-page .exec-chip { font-size: 10px; padding: 3px 7px; }
         .a4-preview-page .tbl-box {
             width: 100% !important;
             max-width: 100% !important;
@@ -2334,7 +2737,7 @@ function loadPdfLibIfNeeded(src) {
 
 function openPdfSelectModal() {
     if (!window._lastFullEval) {
-        notifyUser('먼저 고객 간편인증 조회를 완료한 뒤 PDF 미리보기를 열어주세요.', 'warning');
+        notifyUser('먼저 심사 완료된 고객 리포트를 열어주세요.', 'warning');
         return;
     }
     const modal = document.getElementById('uPdfSelectModal');
@@ -2403,7 +2806,7 @@ function openPdfPreviewModal() {
 
         const custName = window._currentPatientName || '고객';
         const todayStr = formatLocalDate(new Date());
-        const MAX_CONTENT_H = 985; // 하단 푸터 침범 방지를 위한 안전 본문 높이
+        const MAX_CONTENT_H = 985;
 
         const pages = [];
         let curContent = null;
@@ -2461,7 +2864,6 @@ function openPdfPreviewModal() {
             }
         }
 
-        // 각 테이블의 열 개수에 맞춘 A4 100% 비율(<colgroup>) 주입으로 우측 잘림·세로 찌그러짐 원천 차단!
         const paginateTableIntoA4 = (title, color, tableSelector, colPercents = []) => {
             const srcTbl = document.querySelector(tableSelector);
             if (!srcTbl) return;
@@ -2550,17 +2952,10 @@ function openPdfPreviewModal() {
             }
         };
 
-        if (incStd) {
-            paginateTableIntoA4('■ 일반심사(건강체) 계약전 알릴의무 정밀 분류표', '#113f67', '#stdTable', ['14%', '35%', '17%', '9%', '15%', '10%']);
-        }
-        if (incSim) {
-            paginateTableIntoA4('■ 유병자(간편심사 3/N/5) 경과기간 및 고지 분석표', '#059669', '#simTable', ['14%', '34%', '16%', '9%', '15%', '12%']);
-        }
-        if (incDen) {
-            paginateTableIntoA4('■ 치아보험 3대 고지 점검표', '#113f67', '#denTable', ['14%', '34%', '16%', '9%', '16%', '11%']);
-        }
+        if (incStd) paginateTableIntoA4('■ 일반심사(건강체) 계약전 알릴의무 정밀 분류표', '#113f67', '#stdTable', ['14%', '35%', '17%', '9%', '15%', '10%']);
+        if (incSim) paginateTableIntoA4('■ 유병자(간편심사 3/N/5) 경과기간 및 고지 분석표', '#059669', '#simTable', ['14%', '34%', '16%', '9%', '15%', '12%']);
+        if (incDen) paginateTableIntoA4('■ 치아보험 3대 고지 점검표', '#113f67', '#denTable', ['14%', '34%', '16%', '9%', '16%', '11%']);
         if (incMed) {
-            // 9열 기본 진료내역: 주상병명에 22.5% 폭을 확보하고 우측 3개 금액열을 각 9%로 안착!
             paginateTableIntoA4('■ 최근 5년 전체 병·의원 기본 진료내역', '#113f67', '#medBasic table', ['10%', '16%', '11%', '8%', '22.5%', '5.5%', '9%', '9%', '9%']);
             paginateTableIntoA4('■ 최근 5년 세부 처치 · 수술 · 검사 내역', '#113f67', '#medDetail table', ['10%', '18%', '10%', '41%', '7%', '7%', '7%']);
             paginateTableIntoA4('■ 방문 병·의원 요약', '#113f67', '#medOrgs table', ['34%', '21%', '15%', '15%', '15%']);
@@ -2665,6 +3060,21 @@ async function savePreviewedPdfFile() {
     }
 }
 
+// ========================================================
+// 8. 페이지 초기 진입 시 세션 요청 및 심사 현황 리스트 자동 로드
+// ========================================================
+document.addEventListener('DOMContentLoaded', () => {
+    resolvePlannerSessionFromStorage();
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'REQUEST_SESSION' }, '*');
+        }
+    } catch (e) {}
+    setTimeout(() => {
+        loadUwRequestList(false);
+    }, 150);
+});
+
 // 전역 바인딩
 window.switchMainTab = switchMainTab;
 window.filterStandard = filterStandard;
@@ -2688,3 +3098,12 @@ window.closePdfPreviewModal = closePdfPreviewModal;
 window.backToPdfOptions = backToPdfOptions;
 window.savePreviewedPdfFile = savePreviewedPdfFile;
 window.downloadUnderwritingPdf = openPdfSelectModal;
+window.toggleUwQueuePanel = toggleUwQueuePanel;
+window.loadUwRequestList = loadUwRequestList;
+window.openSavedUwReport = openSavedUwReport;
+window.deleteUwRequestItem = deleteUwRequestItem;
+window.openLinkSendModal = openLinkSendModal;
+window.closeLinkSendModal = closeLinkSendModal;
+window.createCustomerAuthLink = createCustomerAuthLink;
+window.copyGeneratedLinkMessage = copyGeneratedLinkMessage;
+window.copyExistingAuthLink = copyExistingAuthLink;

@@ -78,8 +78,75 @@ function getBirthYear8(ssn1, ssn2) {
     }
     return prefix + cleanSsn1;
 }
+async function runGeminiUnderwriting(analysisPayload) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+        throw new Error('서버 환경변수 GEMINI_API_KEY가 설정되지 않았습니다.');
+    }
 
-module.exports = async (req, res) => {
+    const endpoint =
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' +
+        encodeURIComponent(apiKey);
+
+    const prompt = `
+당신은 대한민국 보험 설계사 업무를 지원하는 언더라이팅(계약전 알릴의무) 분석 AI입니다.
+제공된 '1차 분석 데이터'에 있는 사실만 바탕으로 아래 JSON 스키마로만 응답하세요. 데이터에 없는 사실을 추측하거나 만들어내지 마세요.
+
+[일반심사(건강체/표준체) 기준]
+1. 최근 3개월 이내: 진찰·검사(건강검진 포함)를 통한 1) 질병확정진단 2) 질병의심소견 3) 치료 4) 입원 5) 수술(제왕절개 포함) 6) 투약 기록 일체.
+   - 투약 중 혈압강하제, 신경안정제, 수면제, 각성제(흥분제), 진통제는 '특별고지주의약물'로 별도 강조·분류하세요.
+2. 최근 1년 이내: 추가검사 및 재검사 내역.
+   - 이상 소견 확인 후 정밀 진단을 위한 추가·재검사를 우선 분류하고, 병증 치료 없이 유지되는 정기검사·단순 추적관찰은 별도로 구분 안내하세요.
+3. 최근 5년 이내: 1) 입원 2) 수술(제왕절개 포함) 3) 동일 원인으로 계속하여 7일 이상 치료 4) 동일 원인으로 계속하여 30일 이상 투약.
+   - '계속하여'는 같은 원인으로 치료 시작~완료 흐름 내 실제 치료·투약 일수 기준입니다.
+4. 최근 5년 이내 11대 중대질병: 암, 백혈병, 고혈압, 협심증, 심근경색, 심장판막증, 간경화증, 뇌졸중증(뇌출혈·뇌경색), 당뇨병, 에이즈 및 HIV보균, 직장 또는 항문 관련질환(치질, 치루/누공, 치열, 항문농양, 직장·항문 탈출, 항문출혈, 항문궤양).
+   - 직장 또는 항문 관련질환은 '실손의료비 가입 시 해당'임을 명확히 구분해 안내하세요.
+
+[유병자(간편심사) 기준]
+- 간편고지 관점에서 검토 가능한 상품군과 청약 시 고지해야 할 질환·항목을 알기 쉽게 정리하세요.
+
+응답 JSON 스키마:
+{
+  "standardSummary": "건강체(일반심사) 핵심 요약 2~3문장",
+  "threeMonthsNote": "3개월 의료행위 및 5대 약물(혈압강하제·신경안정제·수면제·각성제·진통제) 고지 포인트",
+  "oneYearNote": "1년 추가검사·재검사 vs 정기검사·추적관찰 구분 안내",
+  "fiveYearsNote": "5년 입원·수술·동일원인 7일치료·30일투약 및 11대질병(실손 항문질환 포함) 안내",
+  "simpleCandidatePlans": ["검토 가능 상품군 1", "검토 가능 상품군 2"],
+  "simpleDisclosureDiseases": ["고지할 질환/항목 1", "고지할 질환/항목 2"],
+  "simpleSummary": "유병자 간편심사 상담 브리핑 요약"
+}
+
+1차 분석 데이터:
+${JSON.stringify(analysisPayload, null, 2)}
+`;
+
+    const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2
+            }
+        })
+    });
+
+    if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Gemini API 호출 실패 (${response.status}): ${errText}`);
+    }
+
+    const resultJson = await response.json();
+    let rawText = resultJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+
+    try {
+        return JSON.parse(rawText);
+    } catch (parseErr) {
+        throw new Error('AI 응답 JSON 파싱 실패: ' + parseErr.message);
+    }
+}
     // CORS 헤더 설정
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -92,7 +159,15 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'POST 메서드만 지원합니다.' });
     }
-
+const reqBody = req.body || {};
+if (reqBody.action === 'ai_analyze') {
+    try {
+        const aiResult = await runGeminiUnderwriting(reqBody.analysisPayload || {});
+        return res.status(200).json({ success: true, aiResult });
+    } catch (aiErr) {
+        return res.status(500).json({ success: false, error: aiErr.message });
+    }
+}
     try {
         const body = req.body || {};
         const { serviceType = 'hometax', action, name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd } = body;

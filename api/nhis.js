@@ -404,8 +404,8 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [2] 심사 요청 건 생성 (고객 전송용 링크 발송 or 설계사 직접 백그라운드 요청)
+// =========================================================================
+    // [2] 심사 요청 건 생성 + 팝빌 알림톡/LMS 즉시 실발송 지원!
     // =========================================================================
     if (action === 'uw_create_request') {
         try {
@@ -413,19 +413,38 @@ const handler = async (req, res) => {
             const plannerId = String(reqBody.plannerId || 'guest').trim();
             const plannerName = String(reqBody.plannerName || '담당 설계사').trim();
             const plannerCompany = String(reqBody.plannerCompany || '').trim();
-            const plannerPhone = String(reqBody.plannerPhone || '').trim();
+            let plannerPhone = String(reqBody.plannerPhone || '').trim();
             const customerName = String(reqBody.customerName || '').trim();
-            const customerPhone = maskPhone(reqBody.customerPhone || '');
+            const rawCustomerPhone = String(reqBody.customerPhone || '').replace(/[^0-9]/g, '');
+            const customerPhoneMasked = maskPhone(rawCustomerPhone);
             const reqType = reqBody.requestType === 'direct' ? 'direct' : 'link';
+            const sendNow = Boolean(reqBody.sendNow);
 
             if (!customerName) {
                 return res.status(400).json({ success: false, error: '고객 성명을 입력해주세요.' });
+            }
+            if (sendNow && rawCustomerPhone.length < 10) {
+                return res.status(400).json({ success: false, error: '알림톡/문자를 발송할 고객 휴대폰 번호를 정확히 입력해주세요.' });
+            }
+
+            // 프론트에서 설계사 전화번호가 비어 넘어왔더라도 Supabase profiles에서 한 번 더 조회해 보강!
+            if (!plannerPhone && plannerId && !plannerId.startsWith('planner_')) {
+                try {
+                    const pResp = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(plannerId)}&select=phone,name,company&limit=1`, {
+                        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+                    });
+                    const pRows = await pResp.json();
+                    if (Array.isArray(pRows) && pRows[0]?.phone) {
+                        plannerPhone = pRows[0].phone;
+                    }
+                } catch (e) {}
             }
 
             const token = generateShortToken();
             const now = new Date();
             const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
+            // 재발송 시에도 사용할 수 있도록 summary_meta에 수신 번호 보관(7일 후 함께 자동 영구 파기됨)
             const insertPayload = {
                 token,
                 planner_id: plannerId,
@@ -433,14 +452,69 @@ const handler = async (req, res) => {
                 planner_company: plannerCompany,
                 planner_phone: plannerPhone,
                 customer_name: customerName,
-                customer_phone: customerPhone,
+                customer_phone: customerPhoneMasked,
                 status: reqType === 'direct' ? 'analyzing' : 'pending_auth',
+                summary_meta: rawCustomerPhone ? { rawPhone: rawCustomerPhone } : {},
                 expires_at: expiresAt
             };
 
             const created = await sbRequest('POST', '', insertPayload);
             const row = Array.isArray(created) ? created[0] : created;
-            return res.status(200).json({ success: true, request: row });
+
+            let sendResult = null;
+            if (sendNow && rawCustomerPhone) {
+                const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/underwriting/auth.html').split('?')[0];
+                const authUrl = `${originUrl}?t=${encodeURIComponent(token)}`;
+                sendResult = await sendPopbillUwInvite({
+                    receiverPhone: rawCustomerPhone,
+                    customerName,
+                    plannerName,
+                    plannerCompany,
+                    plannerPhone,
+                    authUrl
+                });
+            }
+
+            return res.status(200).json({ success: true, request: row, sendResult });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // =========================================================================
+    // [2-2] 현황 리스트에서 기존 대기 고객에게 알림톡/문자 1초 재발송
+    // =========================================================================
+    if (action === 'uw_resend_invite') {
+        try {
+            const reqId = String(reqBody.requestId || '').trim();
+            const overridePhone = String(reqBody.customerPhone || '').replace(/[^0-9]/g, '');
+            if (!reqId) return res.status(400).json({ success: false, error: '요청 ID가 없습니다.' });
+
+            const rows = await sbRequest('GET', `?id=eq.${encodeURIComponent(reqId)}&select=*&limit=1`);
+            const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!item) return res.status(404).json({ success: false, error: '내역을 찾을 수 없습니다.' });
+
+            const targetPhone = overridePhone || (item.summary_meta && item.summary_meta.rawPhone) || '';
+            if (!targetPhone || targetPhone.length < 10) {
+                return res.status(400).json({ success: false, needPhone: true, error: '저장된 휴대폰 번호가 없습니다. 번호를 입력해 발송해주세요.' });
+            }
+
+            const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/underwriting/auth.html').split('?')[0];
+            const authUrl = `${originUrl}?t=${encodeURIComponent(item.token)}`;
+
+            const sendResult = await sendPopbillUwInvite({
+                receiverPhone: targetPhone,
+                customerName: item.customer_name,
+                plannerName: item.planner_name || reqBody.plannerName,
+                plannerCompany: item.planner_company || reqBody.plannerCompany,
+                plannerPhone: item.planner_phone || reqBody.plannerPhone,
+                authUrl
+            });
+
+            if (!sendResult.success) {
+                return res.status(400).json({ success: false, error: sendResult.error || '발송에 실패했습니다.' });
+            }
+            return res.status(200).json({ success: true, sendResult });
         } catch (err) {
             return res.status(500).json({ success: false, error: err.message });
         }

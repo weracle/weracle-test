@@ -8,7 +8,7 @@ const EP_HOMETAX = '/in0076001151';
 const EP_NHIS = '/in0165001213';
 const EP_KCIS_PAYOUT = '/in0017000052';
 
-function callHyphen(endpoint, payloadObj, timeoutMs = 120000) {
+function callHyphen(endpoint, payloadObj, timeoutMs = 180000) {
     return new Promise((resolve) => {
         const started = Date.now();
         const payloadStr = JSON.stringify(payloadObj);
@@ -48,7 +48,6 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 120000) {
                         data: parsed
                     });
                 } catch (e) {
-                    // 하이픈 자체 게이트웨이가 60초 초과로 HTML 504 페이지를 반환한 경우 구분
                     const isHyphenGateway504 = res.statusCode === 504 || String(data).includes('504');
                     finish({
                         statusCode: res.statusCode || 502,
@@ -56,7 +55,7 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 120000) {
                         hyphenGatewayTimeout: isHyphenGateway504,
                         raw: String(data || '').substring(0, 300),
                         error: isHyphenGateway504
-                            ? `하이픈(HYPHEN) 서버 자체 60초 응답제한 초과 (${Math.round((Date.now() - started) / 1000)}초 소요)`
+                            ? `진료 건수가 많아 하이픈 60초 제한을 초과했습니다 (${Math.round((Date.now() - started) / 1000)}초 소요). 카톡 앱을 미리 열어둔 상태에서 요청 직후 바로 인증해 주세요.`
                             : `하이픈 응답 파싱 실패 (HTTP ${res.statusCode})`
                     });
                 }
@@ -68,7 +67,7 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 120000) {
             finish({
                 statusCode: 408,
                 success: false,
-                error: `하이픈 응답 대기 시간 초과 (${Math.round(timeoutMs / 1000)}초)`
+                error: `응답 대기 시간 초과 (${Math.round(timeoutMs / 1000)}초)`
             });
         }, timeoutMs);
 
@@ -90,27 +89,6 @@ function formatYmd(dt) {
     const mm = String(dt.getMonth() + 1).padStart(2, '0');
     const dd = String(dt.getDate()).padStart(2, '0');
     return `${yyyy}${mm}${dd}`;
-}
-
-// 건보공단 배열 병합 헬퍼
-function mergeNhisData(target, older) {
-    if (!older || typeof older !== 'object') return target;
-    const listKeys = [
-        'personalCareInfoList',
-        'basicMedicalTreatmentInfoList',
-        'resBasicTreatList',
-        'detailedMedicalTreatmentInfoList',
-        'resDetailTreatList',
-        'prescriptionFormulationInfoList',
-        'resPrescribeDrugList'
-    ];
-    for (const k of listKeys) {
-        if (Array.isArray(older[k]) && older[k].length > 0) {
-            if (!Array.isArray(target[k])) target[k] = [];
-            target[k].push(...older[k]);
-        }
-    }
-    return target;
 }
 
 async function runGeminiUnderwriting(analysisPayload) {
@@ -198,7 +176,7 @@ const handler = async (req, res) => {
 
     try {
         const body = req.body || {};
-        const { serviceType = 'hometax', name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd } = body;
+        const { serviceType = 'hometax', name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd, fastMode } = body;
         const isStep2 = step === '2' || step === 'sign';
         const isQuery = step === 'query' || step === 'data';
 
@@ -209,84 +187,53 @@ const handler = async (req, res) => {
         const selectedOrgCd = loginOrgCd || 'kakao';
 
         // =========================================================================
-        // [건보공단 진료/투약내역 전용 고속 파이프라인]
-        // 하이픈 자체 게이트웨이(60초 제한) 504 방지를 위해:
-        // 1차로 최근 18개월 + 세션쿠키(showCookie:'Y')를 빠르게 수집(20~30초 내 완료)하고,
-        // 발급된 쿠키로 나머지 과거 구간(18개월~5년 전)을 추가 수집해 5년치를 병합합니다.
+        // [건보공단 최근 5년 전체 진료·처치·투약 + 민감상병 전수 조회]
         // =========================================================================
         if (serviceType === 'nhis') {
             const today = new Date();
-            const splitDt = new Date(today.getFullYear() - 1, today.getMonth() - 6, today.getDate()); // 최근 1년 6개월
-            const prevEndDt = new Date(splitDt.getFullYear(), splitDt.getMonth(), splitDt.getDate() - 1);
-            const start5yDt = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 7);
+            // 공단 '5년 초과 불가' 경계값만 안전하게 피하면서 만 5년치 전체 수집 (5년 전 내일 ~ 오늘)
+            const start5yDt = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 2);
             const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-            // 1차 호출: 카톡 인증 + 최근 18개월 상병포함 조회 (하이픈 60초 타임아웃 내 무조건 통과)
-            const firstPayload = {
+            const nhisPayload = {
                 loginMethod: 'EASY',
                 step: targetOrg,
                 name: String(name || '').trim(),
                 mobileNo: cleanPhone,
                 ssn1: cleanSsn1.substring(0, 6),
                 ssn2: cleanSsn2.substring(0, 7),
-                sdate: formatYmd(splitDt),
+                sdate: formatYmd(start5yDt),
                 edate: formatYmd(today),
-                diseaseItemYn: 'Y',
-                showCookie: 'Y'
+                diseaseItemYn: fastMode === 'Y' ? 'N' : 'Y', // 기본값 'Y': 주상병코드/상병명 전체 매핑
+                sensitiveCondYn: 'Y'                         // 법정 민감상병(산부인과·정신과·비뇨기과 등) 누락 없이 전체 포함
             };
 
-            console.log(`[NHIS Phase 1] Auth + Recent 18M (${firstPayload.sdate}~${firstPayload.edate})`);
-            let firstRes = await callHyphen(EP_NHIS, firstPayload, 90000);
+            console.log(`[NHIS Full 5Y] Range: ${nhisPayload.sdate}~${nhisPayload.edate}, Org: ${targetOrg}`);
+            const nhisRes = await callHyphen(EP_NHIS, nhisPayload, 180000);
 
-            if (!firstRes.success) {
+            if (!nhisRes.success) {
                 return res.status(200).json({
                     success: false,
+                    hyphenGatewayTimeout: Boolean(nhisRes.hyphenGatewayTimeout),
                     data: {
                         common: {
                             errYn: 'Y',
-                            errMsg: firstRes.error || `건보공단 조회 실패 (HTTP ${firstRes.statusCode})`
+                            errMsg: nhisRes.error || `건보공단 조회 실패 (HTTP ${nhisRes.statusCode})`
                         }
                     }
                 });
             }
 
-            const common1 = firstRes.data?.common || {};
-            if (common1.errYn === 'Y') {
-                return res.status(200).json(firstRes);
-            }
-
-            if (!firstRes.data.data || typeof firstRes.data.data !== 'object') {
-                firstRes.data.data = {};
-            }
-
-            // 세션 쿠키가 내려왔다면 추가 인증 없이 과거(18개월~5년 전) 데이터를 이어서 조회 후 자동 병합
-            const sessionCookie = firstRes.data.data.cookie || firstRes.data.cookie || '';
-            if (sessionCookie) {
-                console.log(`[NHIS Phase 2] Merging remaining 5Y history with session cookie (${formatYmd(start5yDt)}~${formatYmd(prevEndDt)})`);
-                const olderPayload = {
-                    loginMethod: 'COOKIE',
-                    cookie: sessionCookie,
-                    cookieData: sessionCookie,
-                    step: 'query',
-                    name: String(name || '').trim(),
-                    mobileNo: cleanPhone,
-                    ssn1: cleanSsn1.substring(0, 6),
-                    ssn2: cleanSsn2.substring(0, 7),
-                    sdate: formatYmd(start5yDt),
-                    edate: formatYmd(prevEndDt),
-                    diseaseItemYn: 'Y'
-                };
-                const olderRes = await callHyphen(EP_NHIS, olderPayload, 55000);
-                if (olderRes.success && olderRes.data?.common?.errYn !== 'Y' && olderRes.data?.data) {
-                    mergeNhisData(firstRes.data.data, olderRes.data.data);
+            if (!nhisRes.data?.common?.errYn || nhisRes.data.common.errYn === 'N') {
+                if (!nhisRes.data.data || typeof nhisRes.data.data !== 'object') {
+                    nhisRes.data.data = {};
+                }
+                if (!nhisRes.data.data.basicMedicalTreatmentInfoList && !nhisRes.data.data.resBasicTreatList) {
+                    nhisRes.data.data.basicMedicalTreatmentInfoList = [];
                 }
             }
 
-            if (!firstRes.data.data.basicMedicalTreatmentInfoList && !firstRes.data.data.resBasicTreatList) {
-                firstRes.data.data.basicMedicalTreatmentInfoList = [];
-            }
-
-            return res.status(200).json(firstRes);
+            return res.status(200).json(nhisRes);
         }
 
         // [한국신용정보원 & 국세청 홈택스 처리]

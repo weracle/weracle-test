@@ -6,8 +6,8 @@ const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
 const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
 
 // 엔드포인트: 국세청 홈택스(숨은보험금) & 건보공단(언더라이팅) & 한국신용정보원(기지급실손)
-const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화 (G0001 보장성보험, G0003 의료비, anulAmt2 기수령액)
-const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역 (언더라이팅 질병심사 및 병원비 본인부담금)
+const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
+const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역
 const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 내보험다보여 실손형 보장 지급내역
 
 function callHyphen(endpoint, payloadObj) {
@@ -182,7 +182,6 @@ module.exports = async (req, res) => {
         const cleanPhone = mobileNo ? String(mobileNo).replace(/[^0-9]/g, '') : '';
         const cleanSsn1 = ssn1 ? String(ssn1).replace(/[^0-9]/g, '') : '';
         const cleanSsn2 = ssn2 ? String(ssn2 || '').replace(/[^0-9]/g, '') : '';
-        const birth8 = getBirthYear8(cleanSsn1, cleanSsn2);
         const fullSsn = cleanSsn1 + cleanSsn2;
         const selectedOrgCd = loginOrgCd || 'kakao';
 
@@ -190,15 +189,13 @@ module.exports = async (req, res) => {
         let hyphenPayload = {};
 
         if (serviceType === 'kcis_payout') {
-            // [한국신용정보원 내보험다보여 실손형 보장 지급내역 엔드포인트 /in0017000052]
             endpoint = EP_KCIS_PAYOUT;
             hyphenPayload = {
                 userId: String(body.userId || '').trim(),
                 userPw: String(body.userPw || '').trim()
             };
         } else if (serviceType === 'nhis') {
-            // [건보공단 진료내역 엔드포인트 /in0165001213]
-            // 하이픈 건보공단 규격: step에 인증사업자명(kakao, pass, toss, naver) 지정 + stepMode:'step'으로 1/2단계 분리
+            // [건보공단 진료내역 엔드포인트 /in0165001213 - 하이픈 공식 순정 단일 호출 규격]
             endpoint = EP_NHIS;
             const today = new Date();
             const yyyy = today.getFullYear();
@@ -206,61 +203,21 @@ module.exports = async (req, res) => {
             const dd = String(today.getDate()).padStart(2, '0');
             const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-            if (!isStep2) {
-                // [1단계: 간편인증 발송 요청]
-                // step에 targetOrg('kakao' 등)를 넣고 stepMode:'step'을 함께 전달하여 504 대기 없이 즉시 stepData 수신
-                hyphenPayload = {
-                    loginMethod: 'EASY',
-                    loginOrgCd: targetOrg,
-                    resLoginOrgCd: targetOrg,
-                    certOrg: targetOrg,
-                    stepMode: 'step',
-                    step: targetOrg,
-                    name: name,
-                    resNm: name,
-                    mobileNo: cleanPhone,
-                    ssn1: cleanSsn1.substring(0, 6),
-                    ssn2: cleanSsn2,
-                    resNo: fullSsn,
-                    sdate: `${yyyy - 5}${mm}${dd}`,
-                    edate: `${yyyy}${mm}${dd}`,
-                    diseaseItemYn: 'Y',
-                    sensitiveCondYn: 'Y',
-                    showCookie: 'Y'
-                };
-            } else {
-                // [2단계: 스마트폰 인증 완료 후 진료·투약 데이터 수신]
-                const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
-                const effectiveStep = stepData || body.stepData || '';
-
-                hyphenPayload = {
-                    loginMethod: 'EASY',
-                    loginOrgCd: targetOrg,
-                    resLoginOrgCd: targetOrg,
-                    certOrg: targetOrg,
-                    stepMode: 'step',
-                    step: 'sign',
-                    stepData: effectiveStep,
-                    cookie: effectiveCookie,
-                    cookieData: effectiveCookie,
-                    name: name,
-                    resNm: name,
-                    mobileNo: cleanPhone,
-                    ssn1: cleanSsn1.substring(0, 6),
-                    ssn2: cleanSsn2,
-                    resNo: fullSsn,
-                    sdate: `${yyyy - 5}${mm}${dd}`,
-                    edate: `${yyyy}${mm}${dd}`,
-                    diseaseItemYn: 'Y',
-                    sensitiveCondYn: 'Y',
-                    showCookie: 'Y'
-                };
-            }
+            hyphenPayload = {
+                loginMethod: 'EASY',
+                step: targetOrg,
+                name: String(name || '').trim(),
+                mobileNo: cleanPhone,
+                ssn1: cleanSsn1.substring(0, 6),
+                ssn2: cleanSsn2.substring(0, 7),
+                sdate: `${yyyy - 5}${mm}${dd}`,
+                edate: `${yyyy}${mm}${dd}`,
+                diseaseItemYn: 'Y',
+                sensitiveCondYn: 'Y'
+            };
         } else {
             // [국세청 홈택스 연말정산간소화 엔드포인트 /in0076001151]
             endpoint = EP_HOMETAX;
-
-            // 국세청 귀속연도 설정 (국세청 공시 최신 완료 귀속년도 2024년 기준)
             const targetYear = (attrYr && String(attrYr).length === 4) ? String(attrYr) : '2024';
 
             hyphenPayload = {
@@ -303,22 +260,8 @@ module.exports = async (req, res) => {
         }
 
         console.log(`[Hyphen Call] Service: ${serviceType}, Endpoint: ${endpoint}, Step: ${hyphenPayload.step || 'query'}, Name: ${name}`);
-        if (isStep2) {
-            console.log(`[Hyphen Call] Step2 Data Check - StepData: ${!!hyphenPayload.stepData}, Cookie length: ${(hyphenPayload.cookie || '').length}`);
-        }
 
         let result = await callHyphen(endpoint, hyphenPayload);
-
-        // [건보공단 2단계 예외 자동 폴백]
-        // 만약 2단계에서 step:'sign' 대신 step:targetOrg + stepData 조합을 요구하여 LOGIN-004가 반환되면 즉시 재호출
-        if (serviceType === 'nhis' && isStep2) {
-            const errMsg = result?.data?.common?.errMsg || '';
-            if (errMsg.includes('LOGIN-004')) {
-                console.log('[Hyphen Call] NHIS Step2 fallback: retrying with step = targetOrg + stepData');
-                hyphenPayload.step = String(loginOrgCd || 'kakao').toLowerCase();
-                result = await callHyphen(endpoint, hyphenPayload);
-            }
-        }
 
         // [국세청 홈택스 2단계 서명 완료 후 데이터 처리 및 3개년(2024, 2023, 2022) 통합 수집]
         if (serviceType === 'hometax' && isStep2 && result.success) {
@@ -327,7 +270,6 @@ module.exports = async (req, res) => {
             const isCommonOk = !result.data?.common?.errYn || result.data?.common?.errYn === 'N';
 
             if (!resData.info && !resData.G0003 && authCookie && isCommonOk) {
-                console.log('[Hyphen Call] Step 2 sign completed. Querying 2024 Hometax records with session cookie...');
                 const queryPayload = {
                     loginMethod: 'EASY',
                     loginOrgCd: selectedOrgCd,
@@ -355,7 +297,6 @@ module.exports = async (req, res) => {
             }
 
             if (authCookie && isCommonOk && result.data?.data) {
-                console.log('[Hyphen Call] Fetching 2023 and 2022 Hometax records to merge 3-year data...');
                 const fetchYears = ['2023', '2022'];
                 for (const yr of fetchYears) {
                     try {

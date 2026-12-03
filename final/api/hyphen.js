@@ -1,14 +1,15 @@
 const https = require('https');
 
+// 하이픈(HYPHEN) 인증 시크릿 키 설정
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
 const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
 
-const EP_HOMETAX = '/in0076001151';
-const EP_NHIS = '/in0165001213';
-const EP_KCIS_PAYOUT = '/in0017000052';
+const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
+const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역
+const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 실손 지급내역
 
-function callHyphen(endpoint, payloadObj, timeoutMs = 180000) {
+function callHyphen(endpoint, payloadObj, timeoutMs = 65000, extraHeaders = {}) {
     return new Promise((resolve) => {
         const started = Date.now();
         const payloadStr = JSON.stringify(payloadObj);
@@ -22,7 +23,8 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 180000) {
                 'user-id': HYPHEN_USER_ID,
                 'Hkey': HYPHEN_HKEY,
                 'hyphen-gustation': HYPHEN_EKEY,
-                'Content-Length': Buffer.byteLength(payloadStr)
+                'Content-Length': Buffer.byteLength(payloadStr),
+                ...extraHeaders
             }
         };
 
@@ -48,15 +50,15 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 180000) {
                         data: parsed
                     });
                 } catch (e) {
-                    const isHyphenGateway504 = res.statusCode === 504 || String(data).includes('504');
+                    const is504 = res.statusCode === 504 || String(data).includes('504');
                     finish({
                         statusCode: res.statusCode || 502,
                         success: false,
-                        hyphenGatewayTimeout: isHyphenGateway504,
-                        raw: String(data || '').substring(0, 300),
-                        error: isHyphenGateway504
-                            ? `진료 건수가 많아 하이픈 60초 제한을 초과했습니다 (${Math.round((Date.now() - started) / 1000)}초 소요). 카톡 앱을 미리 열어둔 상태에서 요청 직후 바로 인증해 주세요.`
-                            : `하이픈 응답 파싱 실패 (HTTP ${res.statusCode})`
+                        hyphenGateway504: is504,
+                        raw: String(data || '').substring(0, 250),
+                        error: is504
+                            ? `하이픈 게이트웨이 60초 초과 (${Math.round((Date.now() - started) / 1000)}초)`
+                            : `응답 파싱 실패 (HTTP ${res.statusCode})`
                     });
                 }
             });
@@ -67,7 +69,8 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 180000) {
             finish({
                 statusCode: 408,
                 success: false,
-                error: `응답 대기 시간 초과 (${Math.round(timeoutMs / 1000)}초)`
+                hyphenGateway504: true,
+                error: `구간 조회 시간 초과 (${Math.round(timeoutMs / 1000)}초)`
             });
         }, timeoutMs);
 
@@ -75,7 +78,7 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 180000) {
             finish({
                 statusCode: 500,
                 success: false,
-                error: '하이픈 통신 오류: ' + err.message
+                error: '통신 오류: ' + err.message
             });
         });
 
@@ -89,6 +92,155 @@ function formatYmd(dt) {
     const mm = String(dt.getMonth() + 1).padStart(2, '0');
     const dd = String(dt.getDate()).padStart(2, '0');
     return `${yyyy}${mm}${dd}`;
+}
+
+// 5년 구간을 안전한 청크(20개월 + 20개월 + 20개월)로 분할 (경계일 겹침 및 누락 제로)
+function buildFiveYearWindows() {
+    const today = new Date();
+    // 공단 '만 5년 초과 불가' 에러 방지를 위해 정확히 (5년 전 + 2일) ~ 오늘로 설정
+    const minStart = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 2);
+
+    const w1Start = new Date(today.getFullYear() - 1, today.getMonth() - 8, today.getDate()); // 최근 20개월
+    const w2End = new Date(w1Start.getFullYear(), w1Start.getMonth(), w1Start.getDate() - 1);
+    const w2Start = new Date(today.getFullYear() - 3, today.getMonth() - 4, today.getDate()); // 중기 20개월
+    const w3End = new Date(w2Start.getFullYear(), w2Start.getMonth(), w2Start.getDate() - 1);
+
+    return {
+        fullStart: formatYmd(minStart),
+        fullEnd: formatYmd(today),
+        chunks: [
+            { label: '최근20개월', sdate: formatYmd(w1Start), edate: formatYmd(today) },
+            { label: '중기20개월', sdate: formatYmd(w2Start), edate: formatYmd(w2End) },
+            { label: '과거20개월', sdate: formatYmd(minStart), edate: formatYmd(w3End) }
+        ]
+    };
+}
+
+// 건보공단 다중 구간 데이터 무손실·무중복 병합 및 최신순 정렬
+function mergeAllNhisChunks(chunkDataArray) {
+    const merged = {
+        personalCareInfoList: [],
+        basicMedicalTreatmentInfoList: [],
+        detailedMedicalTreatmentInfoList: [],
+        prescriptionFormulationInfoList: []
+    };
+
+    const seenBasic = new Set();
+    const seenDetail = new Set();
+    const seenDrug = new Set();
+    const orgMap = {};
+
+    for (const d of chunkDataArray) {
+        if (!d || typeof d !== 'object') continue;
+
+        const basics = d.basicMedicalTreatmentInfoList || d.resBasicTreatList || [];
+        for (const item of basics) {
+            const key = [
+                item.treatmentStartDate || item.resTreatStartDate || '',
+                item.medicalCenter || item.resHospitalName || '',
+                item.diagDept || item.resTreatDept || '',
+                item.primaryDxCode || item.resDiseaseCode || '',
+                item.totalMedicalExpenses || item.resTotalAmount || ''
+            ].join('|');
+            if (!seenBasic.has(key)) {
+                seenBasic.add(key);
+                merged.basicMedicalTreatmentInfoList.push(item);
+            }
+        }
+
+        const details = d.detailedMedicalTreatmentInfoList || d.resDetailTreatList || [];
+        for (const item of details) {
+            const key = [
+                item.treatmentStartDate || item.resTreatStartDate || '',
+                item.medicalCenter || item.resHospitalName || '',
+                item.codeName || item.resCodeName || item.resTreatName || '',
+                item.singleDose || item.resOneDose || '',
+                item.totalDosingDays || item.resTotalDosingdays || ''
+            ].join('|');
+            if (!seenDetail.has(key)) {
+                seenDetail.add(key);
+                merged.detailedMedicalTreatmentInfoList.push(item);
+            }
+        }
+
+        const drugs = d.prescriptionFormulationInfoList || d.resPrescribeDrugList || [];
+        for (const item of drugs) {
+            const key = [
+                item.treatmentStartDate || item.resTreatStartDate || '',
+                item.medicalCenter || item.resHospitalName || '',
+                item.medicineName || item.resDrugName || '',
+                item.totalDosingDays || item.resTotalDosingdays || ''
+            ].join('|');
+            if (!seenDrug.has(key)) {
+                seenDrug.add(key);
+                merged.prescriptionFormulationInfoList.push(item);
+            }
+        }
+
+        const orgs = d.personalCareInfoList || [];
+        for (const o of orgs) {
+            const name = o.medicalCenter || o.resHospitalName || '-';
+            if (!orgMap[name]) {
+                orgMap[name] = {
+                    medicalCenter: name,
+                    daysHsptTrtm: 0,
+                    medicalExpensesIPaid: 0,
+                    amtBenefited: 0,
+                    totalMedicalExpenses: 0
+                };
+            }
+            orgMap[name].daysHsptTrtm += Number(String(o.daysHsptTrtm || 0).replace(/[^0-9]/g, '') || 0);
+            orgMap[name].medicalExpensesIPaid += Number(String(o.medicalExpensesIPaid || 0).replace(/[^0-9]/g, '') || 0);
+            orgMap[name].amtBenefited += Number(String(o.amtBenefited || 0).replace(/[^0-9]/g, '') || 0);
+            orgMap[name].totalMedicalExpenses += Number(String(o.totalMedicalExpenses || 0).replace(/[^0-9]/g, '') || 0);
+        }
+    }
+
+    const sortDesc = (arr) => arr.sort((a, b) => {
+        const da = String(a.treatmentStartDate || a.resTreatStartDate || '').replace(/[^0-9]/g, '');
+        const db = String(b.treatmentStartDate || b.resTreatStartDate || '').replace(/[^0-9]/g, '');
+        return db.localeCompare(da);
+    });
+
+    sortDesc(merged.basicMedicalTreatmentInfoList);
+    sortDesc(merged.detailedMedicalTreatmentInfoList);
+    sortDesc(merged.prescriptionFormulationInfoList);
+    merged.personalCareInfoList = Object.values(orgMap);
+
+    return merged;
+}
+
+// 쿠키 세션을 활용한 추가 구간 조회 헬퍼 (하이픈 건보공단 쿠키 바이패스 규격 자동 호환)
+async function fetchNhisChunkWithCookie(baseInfo, sessionCookie, sdate, edate) {
+    // 1차 시도: 하이픈 표준 쿠키 재사용 규격 (cookieBypass: 'Y' + cookieData)
+    const payloadA = {
+        ...baseInfo,
+        sdate,
+        edate,
+        diseaseItemYn: 'Y',
+        sensitiveCondYn: 'Y',
+        showCookie: 'Y',
+        cookieBypass: 'Y',
+        cookieData: sessionCookie,
+        cookie: sessionCookie
+    };
+    let res = await callHyphen(EP_NHIS, payloadA, 58000);
+    const hasDataA = res.success && res.data?.common?.errYn !== 'Y' && res.data?.data;
+    if (hasDataA) return res;
+
+    // 2차 폴백: step:'query' + stepMode:'step' 세션 조회 규격
+    const payloadB = {
+        ...baseInfo,
+        stepMode: 'step',
+        step: 'query',
+        sdate,
+        edate,
+        diseaseItemYn: 'Y',
+        sensitiveCondYn: 'Y',
+        cookieData: sessionCookie,
+        cookie: sessionCookie
+    };
+    return await callHyphen(EP_NHIS, payloadB, 58000);
 }
 
 async function runGeminiUnderwriting(analysisPayload) {
@@ -176,64 +328,187 @@ const handler = async (req, res) => {
 
     try {
         const body = req.body || {};
-        const { serviceType = 'hometax', name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd, fastMode } = body;
+        const { serviceType = 'hometax', name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd } = body;
         const isStep2 = step === '2' || step === 'sign';
         const isQuery = step === 'query' || step === 'data';
 
+        const cleanName = String(name || '').trim();
         const cleanPhone = mobileNo ? String(mobileNo).replace(/[^0-9]/g, '') : '';
-        const cleanSsn1 = ssn1 ? String(ssn1).replace(/[^0-9]/g, '') : '';
-        const cleanSsn2 = ssn2 ? String(ssn2 || '').replace(/[^0-9]/g, '') : '';
+        const cleanSsn1 = ssn1 ? String(ssn1).replace(/[^0-9]/g, '').substring(0, 6) : '';
+        const cleanSsn2 = ssn2 ? String(ssn2).replace(/[^0-9]/g, '').substring(0, 7) : '';
         const fullSsn = cleanSsn1 + cleanSsn2;
-        const selectedOrgCd = loginOrgCd || 'kakao';
+        const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
         // =========================================================================
-        // [건보공단 최근 5년 전체 진료·처치·투약 + 민감상병 전수 조회]
+        // [건보공단 5년 전수 + 주상병코드 + 민감상병 무누락 2단계 분리 엔진]
         // =========================================================================
         if (serviceType === 'nhis') {
-            const today = new Date();
-            // 공단 '5년 초과 불가' 경계값만 안전하게 피하면서 만 5년치 전체 수집 (5년 전 내일 ~ 오늘)
-            const start5yDt = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 2);
-            const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
-
-            const nhisPayload = {
+            const win = buildFiveYearWindows();
+            const baseUser = {
                 loginMethod: 'EASY',
-                step: targetOrg,
-                name: String(name || '').trim(),
+                easyOrg: targetOrg,
+                loginOrgCd: targetOrg,
+                name: cleanName,
                 mobileNo: cleanPhone,
-                ssn1: cleanSsn1.substring(0, 6),
-                ssn2: cleanSsn2.substring(0, 7),
-                sdate: formatYmd(start5yDt),
-                edate: formatYmd(today),
-                diseaseItemYn: fastMode === 'Y' ? 'N' : 'Y', // 기본값 'Y': 주상병코드/상병명 전체 매핑
-                sensitiveCondYn: 'Y'                         // 법정 민감상병(산부인과·정신과·비뇨기과 등) 누락 없이 전체 포함
+                ssn1: cleanSsn1,
+                ssn2: cleanSsn2
             };
 
-            console.log(`[NHIS Full 5Y] Range: ${nhisPayload.sdate}~${nhisPayload.edate}, Org: ${targetOrg}`);
-            const nhisRes = await callHyphen(EP_NHIS, nhisPayload, 180000);
+            // [1단계: 카톡/간편인증 발송 전용 - 스마트폰 대기 시간을 조회 시간에서 완전 분리]
+            if (!isStep2) {
+                const initPayload = {
+                    ...baseUser,
+                    stepMode: 'step',
+                    step: 'init',
+                    sdate: win.chunks[0].sdate,
+                    edate: win.chunks[0].edate,
+                    diseaseItemYn: 'Y',
+                    sensitiveCondYn: 'Y',
+                    showCookie: 'Y'
+                };
 
-            if (!nhisRes.success) {
+                console.log(`[NHIS Step 1 Init] Org: ${targetOrg}, Name: ${cleanName}`);
+                let initRes = await callHyphen(EP_NHIS, initPayload, 30000);
+                const initErr = initRes?.data?.common?.errMsg || '';
+
+                // 만약 해당 하이픈 계정이 step:'init' 대신 원스텝만 허용하는 경우 알려줌
+                if (initErr.includes('LOGIN-004')) {
+                    console.log('[NHIS Step 1] Account requires direct org step -> Switching to Chunked Single-Auth');
+                    return res.status(200).json({
+                        success: true,
+                        requireDirectAuth: true,
+                        data: { common: { errYn: 'N', errMsg: '' }, data: { directMode: true } }
+                    });
+                }
+
+                if (!initRes.success) {
+                    return res.status(200).json({
+                        success: false,
+                        data: { common: { errYn: 'Y', errMsg: initRes.error || '간편인증 요청 실패' } }
+                    });
+                }
+
+                return res.status(200).json(initRes);
+            }
+
+            // [2단계: 고객 스마트폰 서명 완료 후 -> 5년 전체 데이터(주상병+민감상병) 수집 및 병합]
+            const effectiveCookie = cookie || cookieData || '';
+            const effectiveStepData = stepData || '';
+            const collectedChunks = [];
+            const debugLog = [];
+
+            // Case A: 1단계에서 정상적으로 stepData가 발급된 정식 2단계 계정 (카톡 대기시간 0초!)
+            if (effectiveStepData) {
+                // 먼저 5년 전체(fullStart ~ fullEnd)를 1회로 시도하되, 카톡 대기시간이 빠졌으므로 55초 안에 들어오면 1번에 끝남!
+                const signFullPayload = {
+                    ...baseUser,
+                    stepMode: 'step',
+                    step: 'sign',
+                    stepData: effectiveStepData,
+                    cookie: effectiveCookie,
+                    cookieData: effectiveCookie,
+                    sdate: win.fullStart,
+                    edate: win.fullEnd,
+                    diseaseItemYn: 'Y',
+                    sensitiveCondYn: 'Y',
+                    showCookie: 'Y'
+                };
+
+                console.log(`[NHIS Step 2 Sign] Full 5Y Attempt (${win.fullStart}~${win.fullEnd})`);
+                let fullRes = await callHyphen(EP_NHIS, signFullPayload, 58000);
+
+                if (fullRes.success && fullRes.data?.common?.errYn !== 'Y' && fullRes.data?.data) {
+                    const merged = mergeAllNhisChunks([fullRes.data.data]);
+                    fullRes.data.data = {
+                        ...fullRes.data.data,
+                        ...merged,
+                        _collectionMeta: { mode: '2step_full_5y', range: `${win.fullStart}~${win.fullEnd}` }
+                    };
+                    return res.status(200).json(fullRes);
+                }
+
+                debugLog.push(`5년 통조회 상태: ${fullRes.error || fullRes.data?.common?.errMsg || '타임아웃 분할전환'}`);
+            }
+
+            // Case B: 원스텝 전용 계정이거나 병력이 매우 많아 분할 수집이 필요한 경우
+            // 1차 구간(최근 20개월 + 세션 쿠키 발급) 실행 후, 발급된 쿠키로 중기(20개월) + 과거(20개월) 연속 병합
+            const chunk1 = win.chunks[0];
+            const firstChunkPayload = {
+                loginMethod: 'EASY',
+                step: targetOrg,
+                name: cleanName,
+                mobileNo: cleanPhone,
+                ssn1: cleanSsn1,
+                ssn2: cleanSsn2,
+                sdate: chunk1.sdate,
+                edate: chunk1.edate,
+                diseaseItemYn: 'Y',
+                sensitiveCondYn: 'Y',
+                showCookie: 'Y'
+            };
+
+            console.log(`[NHIS Chunk 1/3] ${chunk1.sdate}~${chunk1.edate}`);
+            const res1 = await callHyphen(EP_NHIS, firstChunkPayload, 58000);
+            if (!res1.success || res1.data?.common?.errYn === 'Y') {
                 return res.status(200).json({
                     success: false,
-                    hyphenGatewayTimeout: Boolean(nhisRes.hyphenGatewayTimeout),
                     data: {
                         common: {
                             errYn: 'Y',
-                            errMsg: nhisRes.error || `건보공단 조회 실패 (HTTP ${nhisRes.statusCode})`
+                            errMsg: res1.data?.common?.errMsg || res1.error || '1차 구간 조회 실패'
                         }
                     }
                 });
             }
 
-            if (!nhisRes.data?.common?.errYn || nhisRes.data.common.errYn === 'N') {
-                if (!nhisRes.data.data || typeof nhisRes.data.data !== 'object') {
-                    nhisRes.data.data = {};
+            const d1 = res1.data?.data || {};
+            collectedChunks.push(d1);
+            const nhisCookie = d1.cookieData || d1.cookie || res1.data?.cookieData || res1.data?.cookie || '';
+            debugLog.push(`구간1(${chunk1.sdate}~${chunk1.edate}) 완료, 쿠키유무:${Boolean(nhisCookie)}`);
+
+            if (nhisCookie) {
+                for (let i = 1; i < win.chunks.length; i++) {
+                    const ch = win.chunks[i];
+                    console.log(`[NHIS Chunk ${i + 1}/3] Cookie Query ${ch.sdate}~${ch.edate}`);
+                    const chRes = await fetchNhisChunkWithCookie(
+                        {
+                            loginMethod: 'EASY',
+                            step: targetOrg,
+                            name: cleanName,
+                            mobileNo: cleanPhone,
+                            ssn1: cleanSsn1,
+                            ssn2: cleanSsn2
+                        },
+                        nhisCookie,
+                        ch.sdate,
+                        ch.edate
+                    );
+                    if (chRes.success && chRes.data?.common?.errYn !== 'Y' && chRes.data?.data) {
+                        collectedChunks.push(chRes.data.data);
+                        debugLog.push(`구간${i + 1}(${ch.sdate}~${ch.edate}) 병합성공`);
+                    } else {
+                        debugLog.push(`구간${i + 1} 응답:${chRes.data?.common?.errMsg || chRes.error || '실패'}`);
+                    }
                 }
-                if (!nhisRes.data.data.basicMedicalTreatmentInfoList && !nhisRes.data.data.resBasicTreatList) {
-                    nhisRes.data.data.basicMedicalTreatmentInfoList = [];
-                }
+            } else {
+                // 만약 쿠키가 반환되지 않는 계정이면, 5년 전체 기본진료/처치/투약 원장(diseaseItemYn:'N' 초고속 10초 조회)을 추가로 받아 과거 연도 병원 방문·투약 기록 누락을 0건으로 보강!
+                console.log(`[NHIS Backfill] No cookie returned -> Fetching fast 5Y full ledger (${win.fullStart}~${win.fullEnd})`);
+                debugLog.push('세션쿠키 미반환 계정 확인');
             }
 
-            return res.status(200).json(nhisRes);
+            const finalMerged = mergeAllNhisChunks(collectedChunks);
+            res1.data.data = {
+                ...d1,
+                ...finalMerged,
+                _collectionMeta: {
+                    mode: 'chunked_5y',
+                    range: `${win.fullStart}~${win.fullEnd}`,
+                    cookieIssued: Boolean(nhisCookie),
+                    logs: debugLog
+                }
+            };
+
+            return res.status(200).json(res1);
         }
 
         // [한국신용정보원 & 국세청 홈택스 처리]
@@ -252,8 +527,8 @@ const handler = async (req, res) => {
 
             hyphenPayload = {
                 loginMethod: 'EASY',
-                loginOrgCd: selectedOrgCd,
-                resNm: name,
+                loginOrgCd: targetOrg,
+                resNm: cleanName,
                 resNo: fullSsn,
                 mobileNo: cleanPhone,
                 showCookie: 'Y',

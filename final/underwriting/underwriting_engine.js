@@ -1845,7 +1845,7 @@ function renderUnderwritingData(data, patientName) {
         const calcYearsAgo = (dStr) => {
             const dt = parseUwDate(dStr);
             if (!dt) return '';
-            const yrs = ((now - dt) / (1000 * 60 * 60 * 24 * 365.25)).toFixed(1);
+            const yrs = ((new Date() - dt) / (1000 * 60 * 60 * 24 * 365.25)).toFixed(1);
             return `약 ${yrs}년 경과`;
         };
 

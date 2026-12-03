@@ -10,6 +10,11 @@ const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
 const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역
 const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 내보험다보여 실손형 보장 지급내역
 
+// Vercel 서버리스 함수 최대 실행 시간 60초 명시 (Node 런타임 직접 적용)
+module.exports.config = {
+    maxDuration: 60
+};
+
 function callHyphen(endpoint, payloadObj) {
     return new Promise((resolve) => {
         const payloadStr = JSON.stringify(payloadObj);
@@ -60,23 +65,6 @@ function callHyphen(endpoint, payloadObj) {
         req.write(payloadStr);
         req.end();
     });
-}
-
-// 생년월일 8자리(YYYYMMDD) 계산 헬퍼
-function getBirthYear8(ssn1, ssn2) {
-    const cleanSsn1 = String(ssn1 || '').replace(/[^0-9]/g, '');
-    const cleanSsn2 = String(ssn2 || '').replace(/[^0-9]/g, '');
-    if (cleanSsn1.length === 8) return cleanSsn1;
-    if (cleanSsn1.length !== 6) return cleanSsn1;
-
-    const firstChar = cleanSsn2.charAt(0);
-    let prefix = '19';
-    if (firstChar === '3' || firstChar === '4' || firstChar === '7' || firstChar === '8') {
-        prefix = '20';
-    } else if (firstChar === '9' || firstChar === '0') {
-        prefix = '18';
-    }
-    return prefix + cleanSsn1;
 }
 
 async function runGeminiUnderwriting(analysisPayload) {
@@ -149,8 +137,7 @@ ${JSON.stringify(analysisPayload, null, 2)}
     }
 }
 
-module.exports = async (req, res) => {
-    // CORS 헤더 설정
+const handler = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -175,7 +162,7 @@ module.exports = async (req, res) => {
 
     try {
         const body = req.body || {};
-        const { serviceType = 'hometax', action, name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd } = body;
+        const { serviceType = 'hometax', name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd } = body;
         const isStep2 = step === '2' || step === 'sign';
         const isQuery = step === 'query' || step === 'data';
 
@@ -195,7 +182,7 @@ module.exports = async (req, res) => {
                 userPw: String(body.userPw || '').trim()
             };
         } else if (serviceType === 'nhis') {
-            // [건보공단 진료내역 엔드포인트 /in0165001213 - 하이픈 공식 순정 단일 호출 규격]
+            // [건보공단 진료내역 /in0165001213 - 충돌 필드 제거한 순정 2단계 분리 규격]
             endpoint = EP_NHIS;
             const today = new Date();
             const yyyy = today.getFullYear();
@@ -205,7 +192,7 @@ module.exports = async (req, res) => {
 
             hyphenPayload = {
                 loginMethod: 'EASY',
-                step: targetOrg,
+                loginOrgCd: targetOrg,
                 name: String(name || '').trim(),
                 mobileNo: cleanPhone,
                 ssn1: cleanSsn1.substring(0, 6),
@@ -213,10 +200,21 @@ module.exports = async (req, res) => {
                 sdate: `${yyyy - 5}${mm}${dd}`,
                 edate: `${yyyy}${mm}${dd}`,
                 diseaseItemYn: 'Y',
-                sensitiveCondYn: 'Y'
+                sensitiveCondYn: 'Y',
+                showCookie: 'Y',
+                stepMode: 'step',
+                step: isStep2 ? 'sign' : targetOrg
             };
+
+            if (isStep2) {
+                const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
+                const effectiveStep = stepData || body.stepData || '';
+                hyphenPayload.stepData = effectiveStep;
+                hyphenPayload.cookie = effectiveCookie;
+                hyphenPayload.cookieData = effectiveCookie;
+            }
         } else {
-            // [국세청 홈택스 연말정산간소화 엔드포인트 /in0076001151]
+            // [국세청 홈택스 연말정산간소화 /in0076001151]
             endpoint = EP_HOMETAX;
             const targetYear = (attrYr && String(attrYr).length === 4) ? String(attrYr) : '2024';
 
@@ -241,29 +239,33 @@ module.exports = async (req, res) => {
                 hyphenPayload.stepData = effectiveStep;
                 hyphenPayload.cookie = effectiveCookie;
                 hyphenPayload.cookieData = effectiveCookie;
-                hyphenPayload.attrYr = targetYear;
-                hyphenPayload.resNo = fullSsn;
             } else if (isQuery) {
                 const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
                 hyphenPayload.stepMode = 'step';
                 hyphenPayload.step = 'query';
                 hyphenPayload.cookie = effectiveCookie;
                 hyphenPayload.cookieData = effectiveCookie;
-                hyphenPayload.attrYr = targetYear;
-                hyphenPayload.resNo = fullSsn;
             } else {
                 hyphenPayload.stepMode = 'step';
                 hyphenPayload.step = 'init';
-                hyphenPayload.attrYr = targetYear;
-                hyphenPayload.resNo = fullSsn;
             }
         }
 
-        console.log(`[Hyphen Call] Service: ${serviceType}, Endpoint: ${endpoint}, Step: ${hyphenPayload.step || 'query'}, Name: ${name}`);
+        console.log(`[Hyphen Call] Service: ${serviceType}, Step: ${hyphenPayload.step}, Name: ${name}`);
 
         let result = await callHyphen(endpoint, hyphenPayload);
 
-        // [국세청 홈택스 2단계 서명 완료 후 데이터 처리 및 3개년(2024, 2023, 2022) 통합 수집]
+        // 건보공단 2단계 호출 시 만약 step:'sign' 대신 step:targetOrg를 요구하면 자동 재시도
+        if (serviceType === 'nhis' && isStep2) {
+            const errMsg = result?.data?.common?.errMsg || '';
+            if (errMsg.includes('LOGIN-004') || errMsg.includes('LOGIN-999')) {
+                console.log('[Hyphen Call] NHIS Step2 retry with targetOrg');
+                hyphenPayload.step = String(loginOrgCd || 'kakao').toLowerCase();
+                result = await callHyphen(endpoint, hyphenPayload);
+            }
+        }
+
+        // [국세청 홈택스 2단계 서명 완료 후 3개년 통합 수집]
         if (serviceType === 'hometax' && isStep2 && result.success) {
             const resData = result.data?.data || {};
             const authCookie = resData.cookie || hyphenPayload.cookie || '';
@@ -285,20 +287,16 @@ module.exports = async (req, res) => {
                     cookie: authCookie,
                     cookieData: authCookie
                 };
-
                 try {
                     const queryResult = await callHyphen(endpoint, queryPayload);
                     if (queryResult.data?.data?.info || queryResult.data?.data?.G0003 || queryResult.data?.G0003) {
                         result = queryResult;
                     }
-                } catch (e) {
-                    console.error('[Hyphen Call] 2024 Query error:', e.message);
-                }
+                } catch (e) {}
             }
 
             if (authCookie && isCommonOk && result.data?.data) {
-                const fetchYears = ['2023', '2022'];
-                for (const yr of fetchYears) {
+                for (const yr of ['2023', '2022']) {
                     try {
                         const queryYr = {
                             loginMethod: 'EASY',
@@ -319,27 +317,22 @@ module.exports = async (req, res) => {
                             callHyphen(endpoint, queryYr),
                             new Promise((_, reject) => setTimeout(() => reject(new Error(`${yr} Timeout`)), 3500))
                         ]);
-
                         if (resYr?.data?.data) {
                             const dYr = resYr.data.data;
                             if (!result.data.data.yearList) result.data.data.yearList = [];
                             result.data.data.yearList.push(dYr);
-
                             if (dYr.G0003?.outB6001 && result.data.data.G0003?.outB6001) {
                                 result.data.data.G0003.outB6001.push(...dYr.G0003.outB6001);
                             } else if (dYr.G0003?.outB6001 && !result.data.data.G0003) {
                                 result.data.data.G0003 = dYr.G0003;
                             }
-
                             if (dYr.G0001?.outB6001 && result.data.data.G0001?.outB6001) {
                                 result.data.data.G0001.outB6001.push(...dYr.G0001.outB6001);
                             } else if (dYr.G0001?.outB6001 && !result.data.data.G0001) {
                                 result.data.data.G0001 = dYr.G0001;
                             }
                         }
-                    } catch (e) {
-                        console.log(`[Hyphen Call] ${yr} query skipped:`, e.message);
-                    }
+                    } catch (e) {}
                 }
             }
         }
@@ -350,3 +343,6 @@ module.exports = async (req, res) => {
         return res.status(500).json({ error: '서버 내부 오류: ' + err.message });
     }
 };
+
+handler.config = { maxDuration: 60 };
+module.exports = handler;

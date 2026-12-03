@@ -1,6 +1,7 @@
 const https = require('https');
+const crypto = require('crypto');
 
-// 하이픈(HYPHEN) 인증 시크릿 키 설정
+// 하이픈(HYPHEN) 인증 설정
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
 const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
@@ -8,6 +9,52 @@ const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
 const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
 const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역 + 주상병코드
 const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 실손 지급내역
+
+// Supabase REST 설정 (환경변수 우선, 없으면 프로젝트 기본값 사용)
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://tjohrovsvgnkrlqhjkwt.supabase.co').replace(/\/$/, '');
+const SUPABASE_KEY =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_KEY ||
+    'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+const UW_TABLE = 'underwriting_requests';
+
+// Supabase 공통 REST 호출 헬퍼
+async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'return=representation') {
+    const url = `${SUPABASE_URL}/rest/v1/${UW_TABLE}${queryPath}`;
+    const headers = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': preferHeader
+    };
+    const opts = { method, headers };
+    if (bodyObj !== null) opts.body = JSON.stringify(bodyObj);
+
+    const resp = await fetch(url, opts);
+    const txt = await resp.text();
+    let parsed = null;
+    try { parsed = txt ? JSON.parse(txt) : null; } catch (e) { parsed = txt; }
+    if (!resp.ok) {
+        const msg = (parsed && (parsed.message || parsed.error || parsed.details)) || `Supabase 오류 (${resp.status})`;
+        throw new Error(msg);
+    }
+    return parsed;
+}
+
+// 7일 만료 경과 데이터 자동 영구 파기 (호출될 때마다 만료 건 즉시 삭제)
+async function purgeExpiredRecords() {
+    try {
+        const nowIso = encodeURIComponent(new Date().toISOString());
+        await sbRequest('DELETE', `?expires_at=lt.${nowIso}`, null, 'return=minimal');
+    } catch (e) {
+        console.warn('[UW Purge Warning]', e.message);
+    }
+}
+
+function generateShortToken() {
+    return crypto.randomBytes(12).toString('hex');
+}
 
 function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
     return new Promise((resolve) => {
@@ -91,6 +138,13 @@ function formatYmd(dt) {
     return `${yyyy}${mm}${dd}`;
 }
 
+function maskPhone(phoneStr) {
+    const p = String(phoneStr || '').replace(/[^0-9]/g, '');
+    if (p.length === 11) return `${p.slice(0, 3)}-****-${p.slice(7)}`;
+    if (p.length === 10) return `${p.slice(0, 3)}-***-${p.slice(6)}`;
+    return p ? `${p.slice(0, 3)}-****` : '';
+}
+
 function enrichNhisDiseaseCodes(dataObj) {
     if (!dataObj || typeof dataObj !== 'object') return dataObj;
 
@@ -148,34 +202,22 @@ async function runGeminiUnderwriting(analysisPayload) {
 
     const prompt = `
 당신은 대한민국 보험 설계사(GA)의 실전 청약 전략을 책임지는 수석 언더라이팅 AI입니다.
-설계사가 데이터를 보고 혼란스러워하지 않도록, 제공된 '사건 단위 통합 분석 데이터'에 있는 사실만을 바탕으로 **어떤 플랜으로 청약해야 하는지, 왜 그렇게 해야 하는지, 청약서에 무엇을 적어야 하는지** 아주 명쾌하고 간결하게 결론 내려주세요.
+제공된 '사건 단위 통합 분석 데이터'에 있는 사실만을 바탕으로 어떤 플랜으로 청약해야 하는지, 왜 그렇게 해야 하는지 명쾌하고 간결하게 결론 내려주세요.
 데이터에 없는 사실을 절대 추측하거나 지어내지 마세요.
-
-[핵심 판단 지침]
-1. 장황한 나열 금지: 파편화된 병원 방문을 읊지 말고, '질환/사건 단위(언제, 무슨 병명/코드로, 며칠 입원·수술·통원·투약했는지)'로 핵심만 딱 짚으세요.
-2. 추천 트랙 결정:
-   - 일반심사(표준체)가 깔끔하게 가능한지, 아니면 서류보완·부담보·거절 위험(예: 항우울제·신경안정제 장기투약, 흉통 응급실·심초음파·내시경 조직검사, 다수 근골격/소화기 30일 이상 투약 등) 때문에 간편심사(3.5.5 / 3.4.5 / 3.3.5 / 3.2.5 / 3.1.5)로 우회하는 것이 유리한지 명확히 비교해 결론 내리세요.
-   - 특히 최근 입원·수술의 경과 연수를 정확히 반영해 무고지 통과가 가능한 간편플랜(예: 4년 전 입원·수술이면 3.3.5 또는 3.4.5 무고지 통과 가능)을 콕 집어 추천하세요.
-3. 청약서 복사용 고지문구(copyReadyText):
-   - 설계사가 보험사 청약서 고지란에 그대로 복사·붙여넣기 할 수 있도록 날짜, 진단명(코드), 병원명, 치료내용(입원 N일/수술명/통원 N회/투약 N일), 완치여부 확인 포인트를 한눈에 정리하세요.
 
 반드시 아래 JSON 스키마로만 응답하세요:
 {
-  "finalHeadline": "한 줄 최종 결론 (예: '일반심사 시 약물·검사 보완 주의 → 3.3.5 / 3.4.5 간편심사 무고지 청약 강력 추천')",
-  "recommendedTrack": "추천 트랙명 (예: '3.3.5 간편심사' 또는 '건강체(표준체)')",
-  "whyThisTrack": "이 트랙을 추천하는 핵심 실무 근거 2~3문장 (입원·수술 경과기간 및 일반심사 대비 유불리 명확 비교)",
-  "hiddenRisks": [
-    "일반심사 진행 시 주의해야 할 숨은 지뢰 1 (정신과/신경계 약물, 응급실/정밀검사, 장기투약 등 없으면 빈 배열)"
-  ],
-  "standardSummary": "일반심사(건강체) 진행 시 핵심 판단 요약 2문장",
-  "threeMonthsNote": "최근 3개월 고지 요약 (사건 단위로 간결하게, 5대 특별약물 여부 포함)",
-  "oneYearNote": "최근 1년 추가검사·재검사 요약 (1년 경과 검사 제외 안내 포함)",
-  "fiveYearsNote": "최근 5년 입원·수술·7일치료·30일투약·11대질병(실손 항문질환 구분) 핵심 요약",
-  "simpleCandidatePlans": ["무고지 또는 유리고지 가능 간편플랜 1", "간편플랜 2"],
-  "simpleDisclosureDiseases": ["추천 간편플랜 청약 시 실제 고지해야 할 항목 (없으면 '해당 플랜 기준 고지할 입원·수술·중대질병 없음')"],
-  "simpleSummary": "유병자 간편심사 전략 브리핑 2문장",
-  "copyReadyStandard": "일반심사(건강체) 청약서 입력용 고지 요약 텍스트 (줄바꿈 \\n 활용)",
-  "copyReadySimple": "추천 간편심사 청약서 입력용 고지 요약 텍스트 (줄바꿈 \\n 활용)"
+  "finalHeadline": "한 줄 최종 결론",
+  "recommendedTrack": "추천 트랙명",
+  "whyThisTrack": "핵심 실무 근거 2문장",
+  "hiddenRisks": [],
+  "standardSummary": "일반심사(건강체) 진행 시 핵심 판단 요약 1~2문장",
+  "threeMonthsNote": "최근 3개월 고지 요약",
+  "oneYearNote": "최근 1년 추가검사·재검사 요약",
+  "fiveYearsNote": "최근 5년 입원·수술·7일치료·30일투약·11대질병 핵심 요약",
+  "simpleCandidatePlans": ["가능 간편플랜 1", "간편플랜 2"],
+  "simpleDisclosureDiseases": ["추천 간편플랜 청약 시 실제 고지 항목"],
+  "simpleSummary": "유병자 간편심사 전략 브리핑 1~2문장"
 }
 
 사건 단위 통합 분석 데이터:
@@ -215,18 +257,162 @@ const handler = async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST 메서드만 지원합니다.' });
 
     const reqBody = req.body || {};
-    if (reqBody.action === 'ai_analyze') {
+    const action = reqBody.action || '';
+
+    // =========================================================================
+    // [1] AI 브리핑 생성 액션 (완료된 리포트 열람 시 DB에 캐싱 저장 지원)
+    // =========================================================================
+    if (action === 'ai_analyze') {
         try {
             const aiResult = await runGeminiUnderwriting(reqBody.analysisPayload || {});
+            if (reqBody.requestId) {
+                sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqBody.requestId)}`, { ai_result: aiResult }, 'return=minimal').catch(() => {});
+            }
             return res.status(200).json({ success: true, aiResult });
         } catch (aiErr) {
             return res.status(500).json({ success: false, error: aiErr.message });
         }
     }
 
+    // =========================================================================
+    // [2] 심사 요청 건 생성 (고객 전송용 링크 발송 or 설계사 직접 백그라운드 요청)
+    // =========================================================================
+    if (action === 'uw_create_request') {
+        try {
+            await purgeExpiredRecords();
+            const plannerId = String(reqBody.plannerId || 'guest').trim();
+            const plannerName = String(reqBody.plannerName || '담당 설계사').trim();
+            const plannerCompany = String(reqBody.plannerCompany || '').trim();
+            const plannerPhone = String(reqBody.plannerPhone || '').trim();
+            const customerName = String(reqBody.customerName || '').trim();
+            const customerPhone = maskPhone(reqBody.customerPhone || '');
+            const reqType = reqBody.requestType === 'direct' ? 'direct' : 'link';
+
+            if (!customerName) {
+                return res.status(400).json({ success: false, error: '고객 성명을 입력해주세요.' });
+            }
+
+            const token = generateShortToken();
+            const now = new Date();
+            const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+            const insertPayload = {
+                token,
+                planner_id: plannerId,
+                planner_name: plannerName,
+                planner_company: plannerCompany,
+                planner_phone: plannerPhone,
+                customer_name: customerName,
+                customer_phone: customerPhone,
+                status: reqType === 'direct' ? 'analyzing' : 'pending_auth',
+                expires_at: expiresAt
+            };
+
+            const created = await sbRequest('POST', '', insertPayload);
+            const row = Array.isArray(created) ? created[0] : created;
+            return res.status(200).json({ success: true, request: row });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // =========================================================================
+    // [3] 설계사별 심사 진행 현황 리스트 조회 (7일 이내 유효 건만 반환, 무거운 원본 JSON 제외)
+    // =========================================================================
+    if (action === 'uw_list_requests') {
+        try {
+            await purgeExpiredRecords();
+            const plannerId = String(reqBody.plannerId || '').trim();
+            if (!plannerId) {
+                return res.status(200).json({ success: true, list: [] });
+            }
+            const nowIso = encodeURIComponent(new Date().toISOString());
+            const selectCols = 'id,token,planner_id,planner_name,customer_name,customer_phone,birth_info,status,error_msg,summary_meta,created_at,completed_at,expires_at';
+            const rows = await sbRequest(
+                'GET',
+                `?planner_id=eq.${encodeURIComponent(plannerId)}&expires_at=gt.${nowIso}&select=${selectCols}&order=created_at.desc&limit=50`
+            );
+            return res.status(200).json({ success: true, list: Array.isArray(rows) ? rows : [] });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // =========================================================================
+    // [4] 특정 완료 건 리포트 상세 데이터 불러오기 (0.1초 즉시 열람)
+    // =========================================================================
+    if (action === 'uw_get_detail') {
+        try {
+            const reqId = String(reqBody.requestId || '').trim();
+            if (!reqId) return res.status(400).json({ success: false, error: '요청 ID가 없습니다.' });
+            const rows = await sbRequest('GET', `?id=eq.${encodeURIComponent(reqId)}&select=*&limit=1`);
+            const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            if (!item) return res.status(404).json({ success: false, error: '보관 기간(7일)이 만료되었거나 삭제된 리포트입니다.' });
+            return res.status(200).json({ success: true, item });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // =========================================================================
+    // [5] 심사 건 즉시 수동 파기 (개인정보 즉시 삭제)
+    // =========================================================================
+    if (action === 'uw_delete_request') {
+        try {
+            const reqId = String(reqBody.requestId || '').trim();
+            if (!reqId) return res.status(400).json({ success: false, error: '삭제할 ID가 없습니다.' });
+            await sbRequest('DELETE', `?id=eq.${encodeURIComponent(reqId)}`, null, 'return=minimal');
+            return res.status(200).json({ success: true });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // =========================================================================
+    // [6] 고객 전용 모바일 링크 접속 시 토큰 유효성 및 담당 설계사 정보 조회
+    // =========================================================================
+    if (action === 'uw_get_public_token') {
+        try {
+            await purgeExpiredRecords();
+            const token = String(reqBody.token || '').trim();
+            if (!token) return res.status(400).json({ success: false, error: '유효하지 않은 링크입니다.' });
+
+            const selectCols = 'id,token,planner_name,planner_company,planner_phone,customer_name,status,expires_at';
+            const rows = await sbRequest('GET', `?token=eq.${encodeURIComponent(token)}&select=${selectCols}&limit=1`);
+            const info = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+
+            if (!info) {
+                return res.status(404).json({ success: false, error: '만료되었거나 존재하지 않는 심사 요청 링크입니다.' });
+            }
+            if (new Date(info.expires_at) < new Date()) {
+                return res.status(410).json({ success: false, error: '유효기간(7일)이 만료된 링크입니다. 담당 설계사님께 새 링크를 요청해주세요.' });
+            }
+            return res.status(200).json({ success: true, info });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
+    // =========================================================================
+    // [7] 건보공단 / 홈택스 / 신정원 본 조회 (백그라운드 DB 자동 저장 통합!)
+    // =========================================================================
     try {
         const body = req.body || {};
-        const { serviceType = 'hometax', name, mobileNo, ssn1, ssn2, step, stepData, cookieData, cookie, attrYr, loginOrgCd } = body;
+        const {
+            serviceType = 'hometax',
+            name,
+            mobileNo,
+            ssn1,
+            ssn2,
+            step,
+            stepData,
+            cookieData,
+            cookie,
+            attrYr,
+            loginOrgCd,
+            requestId,
+            token
+        } = body;
         const isStep2 = step === '2' || step === 'sign';
         const isQuery = step === 'query' || step === 'data';
 
@@ -237,8 +423,29 @@ const handler = async (req, res) => {
         const fullSsn = cleanSsn1 + cleanSsn2;
         const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-        // [건보공단 최근 5년 전체 진료·투약 + 주상병코드 조회]
+        // [건보공단 최근 5년 전체 진료·투약 + 주상병코드 조회 및 Supabase 비동기 저장]
         if (serviceType === 'nhis') {
+            const dbFilter = requestId
+                ? `?id=eq.${encodeURIComponent(requestId)}`
+                : (token ? `?token=eq.${encodeURIComponent(token)}` : '');
+
+            // DB 연결 건이면 상태를 즉시 'analyzing(인증·분석 진행중)'으로 전환 (주민번호 뒷자리는 절대 저장 안 함!)
+            if (dbFilter) {
+                const genderDigit = cleanSsn2 ? cleanSsn2.charAt(0) : '';
+                const genderLabel = (genderDigit === '1' || genderDigit === '3' || genderDigit === '5')
+                    ? '남'
+                    : ((genderDigit === '2' || genderDigit === '4' || genderDigit === '6') ? '여' : '');
+                const birthSummary = cleanSsn1 ? `${cleanSsn1}${genderLabel ? ` (${genderLabel})` : ''}` : '';
+
+                await sbRequest('PATCH', dbFilter, {
+                    customer_name: cleanName,
+                    customer_phone: maskPhone(cleanPhone),
+                    birth_info: birthSummary,
+                    status: 'analyzing',
+                    error_msg: null
+                }, 'return=minimal').catch(() => {});
+            }
+
             const today = new Date();
             const start5yDt = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 2);
 
@@ -265,7 +472,6 @@ const handler = async (req, res) => {
                 try { res.write(' '); } catch (e) {}
             }, 5000);
 
-            console.log(`[NHIS 5Y Stream] Range: ${nhisPayload.sdate}~${nhisPayload.edate}, Org: ${targetOrg}`);
             let nhisRes;
             try {
                 nhisRes = await callHyphen(EP_NHIS, nhisPayload, 240000);
@@ -273,34 +479,70 @@ const handler = async (req, res) => {
                 clearInterval(keepAliveTimer);
             }
 
-            if (!nhisRes.success) {
+            const common = nhisRes?.data?.common || {};
+            const isHyphenErr = !nhisRes.success || common.errYn === 'Y';
+
+            if (isHyphenErr) {
+                const errMsg = (common.errMsg || nhisRes.error || `건보공단 조회 실패 (HTTP ${nhisRes.statusCode})`).replace(/<\/?br\s*\/?>/gi, ' ');
+                if (dbFilter) {
+                    // 고객 링크 방식이면 다시 시도할 수 있게 실패 사유 기록
+                    await sbRequest('PATCH', dbFilter, {
+                        status: 'failed',
+                        error_msg: errMsg.substring(0, 250)
+                    }, 'return=minimal').catch(() => {});
+                }
                 return res.end(JSON.stringify({
                     success: false,
-                    data: {
-                        common: {
-                            errYn: 'Y',
-                            errMsg: nhisRes.error || `건보공단 조회 실패 (HTTP ${nhisRes.statusCode})`
-                        }
-                    }
+                    data: { common: { errYn: 'Y', errMsg } }
                 }));
             }
 
-            const common = nhisRes.data?.common || {};
-            if (!common.errYn || common.errYn === 'N') {
-                if (!nhisRes.data.data || typeof nhisRes.data.data !== 'object') {
-                    nhisRes.data.data = {};
-                }
-                enrichNhisDiseaseCodes(nhisRes.data.data);
-                nhisRes.data.data._collectionMeta = {
-                    range: `${nhisPayload.sdate}~${nhisPayload.edate}`,
-                    elapsedMs: nhisRes.elapsedMs
-                };
+            if (!nhisRes.data.data || typeof nhisRes.data.data !== 'object') {
+                nhisRes.data.data = {};
+            }
+            enrichNhisDiseaseCodes(nhisRes.data.data);
+
+            const basicArr = nhisRes.data.data.basicMedicalTreatmentInfoList || nhisRes.data.data.resBasicTreatList || [];
+            const drugArr = nhisRes.data.data.prescriptionFormulationInfoList || nhisRes.data.data.resPrescribeDrugList || [];
+
+            // 공단 부분 누락(외래 기록은 많은데 처방약 배열만 0건으로 빠진 경우) 자동 감지 메타 기록
+            const partialDrugWarning = basicArr.length >= 5 && drugArr.length === 0;
+            nhisRes.data.data._collectionMeta = {
+                range: `${nhisPayload.sdate}~${nhisPayload.edate}`,
+                elapsedMs: nhisRes.elapsedMs,
+                partialDrugWarning
+            };
+
+            // ★ 핵심: 설계사가 창을 닫았더라도 서버가 Supabase에 결과 데이터 자동 저장 (7일 보관 시작!)
+            if (dbFilter) {
+                const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+                await sbRequest('PATCH', dbFilter, {
+                    status: 'completed',
+                    nhis_data: nhisRes.data.data,
+                    summary_meta: {
+                        visitCount: basicArr.length,
+                        drugCount: drugArr.length,
+                        partialDrugWarning
+                    },
+                    error_msg: null,
+                    completed_at: new Date().toISOString(),
+                    expires_at: expiresAt
+                }, 'return=minimal').catch((e) => console.error('[UW Save Error]', e.message));
+            }
+
+            // 만약 고객 모바일 인증 링크에서 호출된 경우, 고객 폰으로 민감 병력 원본 전체를 내려보내지 않고 성공 신호만 안전하게 반환!
+            if (body.clientMode === 'customer_link') {
+                return res.end(JSON.stringify({
+                    success: true,
+                    completed: true,
+                    message: '인증 및 병력 전송이 안전하게 완료되었습니다.'
+                }));
             }
 
             return res.end(JSON.stringify(nhisRes));
         }
 
-        // [한국신용정보원 & 국세청 홈택스 처리]
+        // [한국신용정보원 & 국세청 홈택스 처리 (기존 로직 100% 보존)]
         let endpoint = EP_HOMETAX;
         let hyphenPayload = {};
 
@@ -337,7 +579,7 @@ const handler = async (req, res) => {
                 hyphenPayload.cookieData = effectiveCookie;
             } else if (isQuery) {
                 const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
-                hyphenPayload.stepMode = 'step',
+                hyphenPayload.stepMode = 'step';
                 hyphenPayload.step = 'query';
                 hyphenPayload.cookie = effectiveCookie;
                 hyphenPayload.cookieData = effectiveCookie;
@@ -347,7 +589,7 @@ const handler = async (req, res) => {
             }
         }
 
-        let result = await callHyphen(endpoint, hyphenPayload, 120000);
+        const result = await callHyphen(endpoint, hyphenPayload, 120000);
         return res.status(result.statusCode || 200).json(result);
     } catch (err) {
         console.error('[Hyphen API Error]', err);

@@ -1,6 +1,136 @@
 const https = require('https');
 const crypto = require('crypto');
+const popbill = require('popbill');
 
+// 팝빌 연동 설정 (기존 보험금 청구 팩스 설정과 100% 동일 규격)
+const POPBILL_IS_TEST = process.env.POPBILL_IS_TEST === 'true';
+popbill.config({
+    LinkID: process.env.POPBILL_LINK_ID || 'WERACLELAB',
+    SecretKey: process.env.POPBILL_SECRET_KEY || 'dJeTv/Yfc5xc8xfImnY2ypmt1aVfv/tG4LcPzP1FBec=',
+    IsTest: POPBILL_IS_TEST,
+    defaultErrorHandler: function (err) {
+        console.error('[Popbill Default Error]', err);
+    }
+});
+
+const popbillKakaoSvc = popbill.KakaoService();
+const popbillMsgSvc = popbill.MessageService();
+
+const POPBILL_CORP_NUM = process.env.POPBILL_CORP_NUM || '1168180481';
+const POPBILL_SENDER = process.env.POPBILL_SENDER || '0318755188';
+const POPBILL_UW_TEMPLATE_CODE = (process.env.POPBILL_UW_TEMPLATE_CODE || '').trim();
+
+function formatPhoneHyphen(numStr) {
+    const d = String(numStr || '').replace(/[^0-9]/g, '');
+    if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+    if (d.length === 10) {
+        return d.startsWith('02')
+            ? `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6)}`
+            : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+    }
+    return numStr || '031-875-5188';
+}
+
+function buildUwAuthMessage({ customerName, plannerDisplay, plannerContact, authUrl }) {
+    return [
+        `[위라클] 보험 가입 사전심사 간편인증 안내`,
+        `안녕하세요 ${customerName}님,`,
+        `요청하신 보험 가입 가능 여부 및 알릴의무 사전점검을 위해 본인인증 링크를 안내해 드립니다.`,
+        ``,
+        `■ 요청 담당자: ${plannerDisplay}`,
+        `■ 본인인증 링크:`,
+        `${authUrl}`,
+        ``,
+        `위 보안 링크에 접속하여 간편인증을 완료해 주시면 담당자에게 분석 리포트가 안전하게 전달됩니다.`,
+        `(입력하시는 본인확인 정보는 조회 직후 즉시 폐기되며, 분석 데이터는 7일 후 자동 파기됩니다.)`,
+        ``,
+        `※ 문의: ${plannerDisplay} (${plannerContact})`
+    ].join('\n');
+}
+
+// 팝빌 LMS 장문문자 즉시 발송
+function sendPopbillLms(receiverPhone, receiverName, subject, content) {
+    return new Promise((resolve) => {
+        const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
+        if (!cleanRcv || cleanRcv.length < 10) {
+            return resolve({ success: false, error: '유효하지 않은 수신자 휴대폰 번호입니다.' });
+        }
+        popbillMsgSvc.sendLMS_one(
+            POPBILL_CORP_NUM,
+            POPBILL_SENDER,
+            cleanRcv,
+            receiverName || '고객',
+            subject,
+            content,
+            '',
+            false,
+            '',
+            '',
+            (receiptNum) => resolve({ success: true, channel: 'LMS', receiptNum }),
+            (err) => resolve({ success: false, error: `[팝빌 문자 오류 ${err.code}] ${err.message}` })
+        );
+    });
+}
+
+// 팝빌 알림톡 우선 발송 -> 템플릿 미등록 또는 실패 시 즉시 LMS 문자로 자동 폴백!
+function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, plannerCompany, plannerPhone, authUrl }) {
+    return new Promise(async (resolve) => {
+        const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
+        if (!cleanRcv || cleanRcv.length < 10) {
+            return resolve({ success: false, error: '고객 휴대폰 번호를 정확히 입력해 주세요.' });
+        }
+
+        const pNameOnly = String(plannerName || '담당 설계사').trim();
+        const plannerDisplay = [
+            String(plannerCompany || '').trim(),
+            pNameOnly.endsWith('설계사') ? pNameOnly : `${pNameOnly} 설계사`
+        ].filter(Boolean).join(' ');
+
+        const cleanPlannerTel = String(plannerPhone || '').replace(/[^0-9]/g, '');
+        const plannerContact = cleanPlannerTel.length >= 9
+            ? formatPhoneHyphen(cleanPlannerTel)
+            : formatPhoneHyphen(POPBILL_SENDER);
+
+        const content = buildUwAuthMessage({
+            customerName,
+            plannerDisplay,
+            plannerContact,
+            authUrl
+        });
+        const subject = '[위라클] 사전심사 간편인증 안내';
+
+        // 1) 알림톡 템플릿 코드가 환경변수에 설정되어 있으면 카카오 알림톡 우선 발송
+        if (POPBILL_UW_TEMPLATE_CODE) {
+            const tryAlim = (altType) => {
+                popbillKakaoSvc.sendATS_one(
+                    POPBILL_CORP_NUM,
+                    POPBILL_UW_TEMPLATE_CODE,
+                    POPBILL_SENDER,
+                    content,
+                    content,
+                    altType,
+                    '',
+                    cleanRcv,
+                    customerName || '고객',
+                    (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
+                    async (err) => {
+                        if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(err.code)) {
+                            return tryAlim('');
+                        }
+                        console.warn('[UW Alimtalk Fallback -> LMS]', err.code, err.message);
+                        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+                        resolve({ ...lmsRes, content });
+                    }
+                );
+            };
+            return tryAlim('C');
+        }
+
+        // 2) 알림톡 템플릿 승인 전에는 대기 없이 즉시 LMS 장문문자 실발송!
+        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+        return resolve({ ...lmsRes, content });
+    });
+}
 // 하이픈(HYPHEN) 인증 설정
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';

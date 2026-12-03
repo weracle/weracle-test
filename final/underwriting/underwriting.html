@@ -6,8 +6,11 @@
     <title>AI 언더라이팅 심사 분석 리포트 - 위라클랩</title>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
         :root {
+            --brand-navy: #113f67;
+            --brand-mint: #00e6f6;
             --brand-primary: #2563eb;
             --brand-blue: #1d4ed8;
             --brand-dark: #0f172a;
@@ -49,7 +52,7 @@
             background: #ffffff;
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 12px 18px;
+            padding: 13px 20px;
             margin-bottom: 14px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.03);
             flex-wrap: wrap;
@@ -57,49 +60,51 @@
         }
         .meta-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
         .cust-avatar-badge {
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            background: #1e293b;
+            width: 38px;
+            height: 38px;
+            border-radius: 9px;
+            background: var(--brand-navy);
             color: #ffffff;
             font-weight: 800;
-            font-size: 14px;
+            font-size: 15px;
             display: flex;
             align-items: center;
             justify-content: center;
         }
         .cust-info-main { display: flex; flex-direction: column; gap: 2px; }
         .cust-name-row { display: flex; align-items: center; gap: 8px; }
-        .cust-name { font-size: 15px; font-weight: 900; color: var(--text-title); }
+        .cust-name { font-size: 15.5px; font-weight: 900; color: var(--text-title); }
         .cust-tag-verified {
             font-size: 11px;
             font-weight: 800;
             background: #ecfdf5;
             color: #059669;
             border: 1px solid #a7f3d0;
-            padding: 2px 7px;
+            padding: 2px 8px;
             border-radius: 4px;
         }
         .cust-meta-sub { font-size: 12px; color: var(--text-sub); }
-        .meta-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .meta-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
         .btn-sgez {
-            background: white;
+            background: #ffffff;
             border: 1px solid var(--border);
             color: var(--text-body);
-            padding: 7px 13px;
-            border-radius: 6px;
-            font-size: 12px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 12.5px;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.15s;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            gap: 6px;
         }
         .btn-sgez:hover { border-color: #94a3b8; background: #f8fafc; color: var(--text-title); }
         .btn-sgez:disabled { opacity: 0.6; cursor: not-allowed; }
-        .btn-sgez.btn-primary { background: #059669; border-color: #059669; color: white; }
+        .btn-sgez.btn-navy { background: var(--brand-navy); border-color: var(--brand-navy); color: #ffffff; }
+        .btn-sgez.btn-navy:hover { background: #0c2e4d; border-color: #0c2e4d; }
+        .btn-sgez.btn-primary { background: #059669; border-color: #059669; color: #ffffff; }
         .btn-sgez.btn-primary:hover { background: #047857; border-color: #047857; }
 
         /* 메인 6대 탭바 */
@@ -108,7 +113,7 @@
             padding: 5px;
             border-radius: 12px;
             border: 1px solid #e2e8f0;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .sgez-main-tabs {
             display: grid;
@@ -144,28 +149,29 @@
         .tab-pane { display: none; }
         .tab-pane.active { display: block; }
 
-        .sub-pill-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+        .sub-pill-bar { display: flex; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
         .sub-pill {
-            background: white;
+            background: #ffffff;
             border: 1px solid var(--border);
             border-radius: 20px;
-            padding: 6px 16px;
-            font-size: 12.5px;
+            padding: 6px 14px;
+            font-size: 12px;
             font-weight: 700;
             color: var(--text-body);
             cursor: pointer;
+            transition: all 0.15s;
         }
         .sub-pill.active {
-            background: #eff6ff;
-            border-color: var(--brand-primary);
-            color: var(--brand-primary);
+            background: var(--brand-navy);
+            border-color: var(--brand-navy);
+            color: #ffffff;
             font-weight: 800;
         }
 
         .white-card {
-            background: white;
+            background: #ffffff;
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 18px 20px;
             margin-bottom: 16px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.02);
@@ -181,12 +187,12 @@
             gap: 6px;
         }
 
-        /* 요약브리핑 4대 카드 */
+        /* 요약브리핑 상단 4대 카드 고정 */
         .summary-unified-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 14px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         @media(max-width: 1024px) { .summary-unified-grid { grid-template-columns: repeat(2, 1fr); } }
         @media(max-width: 540px) { .summary-unified-grid { grid-template-columns: 1fr; } }
@@ -199,39 +205,150 @@
             cursor: pointer;
             transition: all 0.2s ease;
         }
-        .sum-tile-card:hover { border-color: #0284c7; transform: translateY(-2px); }
+        .sum-tile-card:hover { border-color: var(--brand-navy); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(17,63,103,0.06); }
         .sum-tile-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; font-weight: 800; color: #475569; }
-        .sum-verdict-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 10px; text-align: center; margin-bottom: 14px; }
-        .sum-verdict-title { font-size: 21px; font-weight: 900; color: #1d4ed8; }
-        .sum-verdict-sub { font-size: 11.5px; color: #1e40af; margin-top: 4px; }
-        .sum-tile-fact-row { display: flex; justify-content: space-between; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed #f1f5f9; }
+        .sum-verdict-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 10px; text-align: center; margin-bottom: 14px; }
+        .sum-verdict-title { font-size: 20px; font-weight: 900; color: #1d4ed8; letter-spacing: -0.3px; }
+        .sum-verdict-sub { font-size: 11.5px; color: #64748b; margin-top: 4px; font-weight: 600; }
+        .sum-tile-fact-row { display: flex; justify-content: space-between; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed #f1f5f9; color: #475569; }
         .sum-tile-fact-row:last-child { border-bottom: none; }
+
+        /* 하단 요약 브리핑 보드 스타일 */
+        .exec-board-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-top: 4px solid var(--brand-navy);
+            border-radius: 14px;
+            padding: 22px 24px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .exec-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            flex-wrap: wrap;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .exec-verdict-line {
+            font-size: 18px;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.3px;
+            margin-top: 6px;
+        }
+        .exec-reason-line {
+            font-size: 13px;
+            color: #475569;
+            margin-top: 4px;
+        }
+        .exec-risk-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-top: 14px;
+            font-size: 12.5px;
+            color: #92400e;
+        }
+        .exec-grid-checklist {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 16px;
+        }
+        @media(max-width: 860px) { .exec-grid-checklist { grid-template-columns: 1fr; } }
+        .exec-check-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+            background: #ffffff;
+        }
+        .exec-check-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .exec-check-title { font-size: 13px; font-weight: 800; color: #1e293b; }
+        .exec-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .exec-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
 
         /* 결과 포커스 카드 & 테이블 */
         .result-focus-card {
-            background: white;
+            background: #ffffff;
             border: 1px solid var(--border);
-            border-radius: 8px;
+            border-radius: 10px;
             padding: 16px 20px;
             margin-bottom: 18px;
         }
         .result-focus-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
         .result-focus-title { font-size: 14.5px; font-weight: 800; color: var(--text-title); }
-        .result-focus-body { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; background: #f8fafc; border-radius: 6px; padding: 12px 16px; }
-        .res-metric-num { font-size: 19px; font-weight: 900; color: var(--brand-primary); }
-        .res-metric-unit { font-size: 11px; color: var(--text-sub); }
+        .result-focus-body { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; background: #f8fafc; border-radius: 8px; padding: 12px 16px; }
+        .res-metric-num { font-size: 19px; font-weight: 900; color: var(--brand-navy); }
+        .res-metric-unit { font-size: 11.5px; color: var(--text-sub); }
 
-        .tbl-box { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 16px; background: white; }
+        .tbl-box { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; background: #ffffff; }
         table.sgez-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
-        table.sgez-tbl th { background: #f8fafc; color: var(--text-sub); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
-        table.sgez-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--border-light); color: var(--text-title); vertical-align: middle; }
+        table.sgez-tbl th { background: #f8fafc; color: var(--text-sub); font-weight: 800; padding: 11px 13px; border-bottom: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
+        table.sgez-tbl td { padding: 11px 13px; border-bottom: 1px solid var(--border-light); color: var(--text-title); vertical-align: middle; background: #ffffff; }
 
-        .point-tag { font-size: 11.5px; font-weight: 800; padding: 2.5px 8px; border-radius: 4px; display: inline-block; white-space: nowrap; }
-        .point-tag.tag-pass { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-        .point-tag.tag-warn { background: #dc2626; color: #ffffff; border: 1px solid #b91c1c; }
+        /* 항목별 직관적 컬러 배지 시스템 (전체 분홍 배경 제거 + 좌측 컬러 포인트 바 적용) */
+        .point-tag { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 5px; display: inline-block; white-space: nowrap; }
+        .point-tag.tag-pass { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .point-tag.tag-warn { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
 
-        tr.row-check-needed { background-color: #fef2f2 !important; }
-        .clean-pass-td { text-align: center; padding: 24px 16px !important; color: #1d4ed8 !important; font-weight: 800 !important; background: #eff6ff !important; }
+        /* 세분화된 의료행위 전용 배지 */
+        .uw-badge { font-size: 11.5px; font-weight: 800; padding: 3.5px 9px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .b-hosp { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }        /* 입원 / 10대 중대질병: 레드 */
+        .b-surg { background: #f3e8ff; color: #7c3aed; border: 1px solid #ddd6fe; }        /* 수술(제왕절개 포함): 퍼플 */
+        .b-treat7 { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }      /* 7일이상 치료 / 추가·재검사: 앰버 */
+        .b-drug30 { background: #dbeafe; color: #2563eb; border: 1px solid #bfdbfe; }      /* 30일이상 투약: 블루 */
+        .b-special { background: #113f67; color: #00e6f6; border: 1px solid #113f67; }     /* 5대 특별약물 / 신경계 주의약물: 다크 네이비 */
+        .b-indem { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }       /* 실손 전용(항문질환): 청록 */
+        .b-Visit3m { background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; }     /* 3개월 외래·검사: 로즈 */
+        .b-muted { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }       /* 정기검사·추적관찰·일반참고: 슬레이트 */
+
+        /* 행 좌측 컬러 보더로 시선 피로 없이 한눈에 구분 */
+        tr.row-hosp td:first-child { border-left: 4px solid #dc2626; }
+        tr.row-surg td:first-child { border-left: 4px solid #7c3AED; }
+        tr.row-treat7 td:first-child { border-left: 4px solid #d97706; }
+        tr.row-drug30 td:first-child { border-left: 4px solid #2563eb; }
+        tr.row-special td:first-child { border-left: 4px solid #113f67; }
+        tr.row-indem td:first-child { border-left: 4px solid #0f766e; }
+
+        .group-header-row td {
+            background: #f8fafc !important;
+            color: #0f172a !important;
+            font-weight: 800 !important;
+            font-size: 13px !important;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0 !important;
+            padding: 10px 14px !important;
+        }
+        .clean-pass-td {
+            text-align: center;
+            padding: 18px 16px !important;
+            color: #047857 !important;
+            font-weight: 700 !important;
+            background: #f8fafc !important;
+        }
 
         /* 모달 */
         .u-modal-backdrop {
@@ -242,7 +359,7 @@
             z-index: 99999;
         }
         .u-modal-box {
-            background: #ffffff; border-radius: 14px; width: 92%; max-width: 480px;
+            background: #ffffff; border-radius: 14px; width: 92%; max-width: 460px;
             box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; overflow: hidden;
         }
         .u-modal-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px 14px; border-bottom: 1px solid #f1f5f9; }
@@ -255,16 +372,25 @@
         .u-form-input { width: 100%; padding: 9px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px; }
         .u-modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px; background: #f8fafc; border-top: 1px solid #f1f5f9; }
 
+        /* PDF 출력 전용 히든 컨테이너 */
+        #uwPdfPrintSheet {
+            display: none;
+            background: #ffffff;
+            color: #0f172a;
+            padding: 16px;
+            width: 760px;
+        }
+
         @media print {
-            body { background: white; padding: 0; }
-            .meta-actions, .sgez-main-tabs-wrap, .sub-pill-bar { display: none !important; }
-            .tab-pane { display: block !important; }
+            body { background: #ffffff; padding: 0; }
+            .meta-actions, .sgez-main-tabs-wrap, .sub-pill-bar, .no-print { display: none !important; }
+            #tabSummary, #tabStandard, #tabSimple { display: block !important; page-break-after: auto; margin-bottom: 20px; }
         }
     </style>
 </head>
 <body>
-<div class="container">
-    <!-- 상단 고객 정보 및 인증 액션 바 -->
+<div class="container" id="uwReportRoot">
+    <!-- 상단 고객 정보 및 상용 액션 바 -->
     <div class="top-meta-bar">
         <div class="meta-left">
             <div class="cust-avatar-badge" id="uCustAvatar">고</div>
@@ -274,20 +400,22 @@
                     <span class="cust-tag-verified" id="uCustStatus">AI 병력 심사 대기</span>
                 </div>
                 <div class="cust-meta-sub" id="uCustMeta">
-                    분석 기준: 일반심사(3개월·1년·5년·11대질병) 및 유병자 간편심사 매칭
+                    일반심사(3개월·1년·5년·11대질병) 및 유병자 간편심사 통합 리포트
                 </div>
             </div>
         </div>
-        <div class="meta-actions">
-            <button type="button" class="btn-sgez" onclick="loadSampleUnderwritingData()">샘플 데이터 테스트</button>
-            <button type="button" class="btn-sgez" onclick="showNhisDiagnostics()">원본 JSON</button>
-            <button type="button" class="btn-sgez" onclick="window.print()">인쇄 / PDF</button>
-            <button type="button" class="btn-sgez btn-primary" onclick="openAuthModal()">간편인증 심사 시작</button>
+        <div class="meta-actions no-print">
+            <button type="button" class="btn-sgez" id="btnDownloadPdf" onclick="downloadUnderwritingPdf()">
+                <i class="fa-regular fa-file-pdf" style="color:#dc2626;"></i> PDF 다운로드
+            </button>
+            <button type="button" class="btn-sgez btn-primary" onclick="openAuthModal()">
+                <i class="fa-solid fa-shield-halved"></i> 간편인증 심사 조회
+            </button>
         </div>
     </div>
 
     <!-- 상단 6대 탭 -->
-    <div class="sgez-main-tabs-wrap">
+    <div class="sgez-main-tabs-wrap no-print">
         <div class="sgez-main-tabs">
             <button type="button" class="sgez-tab-btn active" onclick="switchMainTab('tabSummary')">요약브리핑</button>
             <button type="button" class="sgez-tab-btn" onclick="switchMainTab('tabStandard')">건강체 (일반심사)</button>
@@ -298,8 +426,9 @@
         </div>
     </div>
 
-    <!-- TAB 1: 요약브리핑 -->
+    <!-- TAB 1: 요약브리핑 (1순위 상단 4카드 -> 2순위 하단 깔끔한 요약 브리핑 고정!) -->
     <div id="tabSummary" class="tab-pane active">
+        <!-- [상단 고정] 4개 핵심 요약 카드 -->
         <div class="summary-unified-grid">
             <div class="sum-tile-card" onclick="switchMainTab('tabStandard')">
                 <div class="sum-tile-head"><span>건강체 (일반심사)</span><span>상세 →</span></div>
@@ -307,95 +436,92 @@
                     <div class="sum-verdict-title" id="sumTileStdTitle">심사 대기</div>
                     <div class="sum-verdict-sub">3개월·1년·5년·11대질병</div>
                 </div>
-                <div class="sum-tile-fact-row"><span>3개월 진료/투약</span><span>자동 점검</span></div>
-                <div class="sum-tile-fact-row"><span>5년 입원/수술/치료/투약</span><span>자동 점검</span></div>
+                <div class="sum-tile-fact-row"><span>3개월 진료·검사·투약</span><span id="sumFact3m">대기</span></div>
+                <div class="sum-tile-fact-row"><span>5년 입원·수술·7일·30일</span><span id="sumFact5y">대기</span></div>
             </div>
 
             <div class="sum-tile-card" onclick="switchMainTab('tabSimple')">
                 <div class="sum-tile-head"><span>유병자 (간편심사)</span><span>상세 →</span></div>
                 <div class="sum-verdict-box">
-                    <div class="sum-verdict-title" id="sumTileSimTitle">플랜 검토</div>
+                    <div class="sum-verdict-title" id="sumTileSimTitle">플랜 대기</div>
                     <div class="sum-verdict-sub">가능 상품군 및 고지 질환</div>
                 </div>
-                <div class="sum-tile-fact-row"><span>적합 상품군</span><span>AI 추천</span></div>
-                <div class="sum-tile-fact-row"><span>고지할 질환</span><span>AI 안내</span></div>
+                <div class="sum-tile-fact-row"><span>최근 입원·수술 경과</span><span id="sumFactSimHosp">대기</span></div>
+                <div class="sum-tile-fact-row"><span>5년 내 6대 중대질병</span><span id="sumFactSim6Dis">대기</span></div>
             </div>
 
             <div class="sum-tile-card" onclick="switchMainTab('tabAllMedical')">
                 <div class="sum-tile-head"><span>모든진료내역</span><span>상세 →</span></div>
                 <div class="sum-verdict-box">
-                    <div class="sum-verdict-title" id="sumTileMedCount">총 0건 방문</div>
-                    <div class="sum-verdict-sub">진료 및 세부 처치·검사</div>
+                    <div class="sum-verdict-title" id="sumTileMedCount">0건</div>
+                    <div class="sum-verdict-sub">병·의원 실제 진료 기준</div>
                 </div>
-                <div class="sum-tile-fact-row"><span>1년 추가검사/추적관찰</span><span>구분 분석</span></div>
-                <div class="sum-tile-fact-row"><span>실손 항문질환</span><span>별도 구분</span></div>
+                <div class="sum-tile-fact-row"><span>1년 내 검사 내역</span><span id="sumFact1yExam">대기</span></div>
+                <div class="sum-tile-fact-row"><span>실손 직장·항문질환</span><span id="sumFactAnorectal">대기</span></div>
             </div>
 
             <div class="sum-tile-card" onclick="switchMainTab('tabAllDrugs')">
                 <div class="sum-tile-head"><span>모든투약내역</span><span>상세 →</span></div>
                 <div class="sum-verdict-box">
-                    <div class="sum-verdict-title" id="sumTileDrugCount">0종 처방</div>
+                    <div class="sum-verdict-title" id="sumTileDrugCount">0건</div>
                     <div class="sum-verdict-sub">3개월 5대 약물·5년 투약</div>
                 </div>
-                <div class="sum-tile-fact-row"><span>혈압·신경안정·수면</span><span>강조 표기</span></div>
-                <div class="sum-tile-fact-row"><span>각성제(흥분제)·진통제</span><span>강조 표기</span></div>
+                <div class="sum-tile-fact-row"><span>3개월 내 5대 특별약물</span><span id="sumFact5MajorDrug">대기</span></div>
+                <div class="sum-tile-fact-row"><span>5년 계속 30일이상 투약</span><span id="sumFact30dDrug">대기</span></div>
+            </div>
+        </div>
+
+        <!-- [하단 배치] 한눈에 읽히는 직관적 요약 브리핑 보드 -->
+        <div id="uwExecutiveBoard">
+            <div class="white-card" style="text-align:center; padding:42px 20px; color:#64748b;">
+                <div style="font-size:15px; font-weight:800; color:#1e293b; margin-bottom:6px;">우측 상단 [간편인증 심사 조회]를 눌러 심사를 시작해 주세요</div>
+                <div style="font-size:13px;">건보공단 최근 5년 진료·검사·입원·수술·투약 이력을 사건 단위로 깔끔하게 통합 브리핑합니다.</div>
             </div>
         </div>
     </div>
 
-    <!-- TAB 2: 건강체 (일반심사) -->
+    <!-- TAB 2: 건강체 (일반심사) - 세부 항목별 필터 세분화 및 컬러 배지 적용 -->
     <div id="tabStandard" class="tab-pane">
-        <div class="sub-pill-bar">
+        <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterStandard('all', this)">전체항목 보기</button>
-            <button type="button" class="sub-pill" onclick="filterStandard('3m', this)">최근 3개월 (진료·검사·투약)</button>
-            <button type="button" class="sub-pill" onclick="filterStandard('1y', this)">최근 1년 (추가·재검사)</button>
-            <button type="button" class="sub-pill" onclick="filterStandard('5y_treat', this)">최근 5년 (입원·수술·7일치료·30일투약)</button>
-            <button type="button" class="sub-pill" onclick="filterStandard('5y_11dis', this)">최근 5년 (11대 중대질병)</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('3m', this)">1. 최근 3개월 (진료·검사·수술·투약·5대약물)</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('1y', this)">2. 최근 1년 (검사·재검사)</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('5y_hosp', this)">3-1. 5년 입원</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('5y_surg', this)">3-2. 5년 수술</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('5y_treat7', this)">3-3. 계속 7일치료</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('5y_drug30', this)">3-4. 계속 30일투약</button>
+            <button type="button" class="sub-pill" onclick="filterStandard('5y_11dis', this)">4. 5년 11대 중대질병</button>
         </div>
 
-        <div id="aiBoxStandard" class="white-card" style="border-left: 4px solid #0284c7;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="font-size:14px; color:#0f172a;">AI 건강체(일반심사) 고지 브리핑</strong>
-                <span class="point-tag tag-pass" id="aiStdStatus">대기 중</span>
+        <div id="aiBoxStandard" class="white-card" style="border-left: 4px solid var(--brand-navy);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:14.5px; color:#0f172a;">AI 건강체(일반심사) 알릴의무 핵심 브리핑</strong>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <span class="point-tag tag-pass" id="aiStdStatus">대기 중</span>
+                    <button type="button" class="btn-sgez no-print" style="padding:5px 10px; font-size:11.5px;" onclick="copyUwText('standard')">일반심사 카톡 고지문 복사</button>
+                </div>
             </div>
-            <div id="aiStdSummary" style="font-size:13px; color:#334155; margin-bottom:8px;">
-                데이터 조회 또는 샘플 불러오기 후 AI 고지 분석이 표시됩니다.
+            <div id="aiStdSummary" style="font-size:13.5px; font-weight:700; color:#1e293b; margin-bottom:6px;">
+                간편인증 조회 완료 후 일반심사 알릴의무 분석 요약이 표시됩니다.
             </div>
-            <div id="aiStdDetails" style="font-size:12px; color:#475569; line-height:1.65;"></div>
+            <div id="aiStdDetails" style="font-size:12.5px; color:#475569; line-height:1.65;"></div>
         </div>
 
-        <div id="stdSummaryReport" class="white-card">
-            <div style="font-weight:800; color:#0f172a; margin-bottom:8px;">일반심사 4대 고지 기준 안내</div>
-            <p style="font-size:12.5px; color:#475569; line-height:1.65;">
-                • <b>최근 3개월:</b> 진찰·검사(건강검진 포함)를 통한 확정진단·의심소견·치료·입원·수술(제왕절개 포함)·투약 기록 일체 및 <b>혈압강하제·신경안정제·수면제·각성제(흥분제)·진통제</b> 강조<br>
-                • <b>최근 1년:</b> 이상 소견 후 정밀진단 목적의 추가·재검사 내역 (단순 정기검사·추적관찰과 구분)<br>
-                • <b>최근 5년:</b> 입원, 수술(제왕절개 포함), 동일 원인 계속 7일 이상 치료, 동일 원인 계속 30일 이상 투약<br>
-                • <b>최근 5년 11대 중대질병:</b> 암, 백혈병, 고혈압, 협심증, 심근경색, 심장판막증, 간경화증, 뇌졸중증, 당뇨병, 에이즈·HIV보균, 직장·항문 관련질환(<b>실손의료비 가입 시 해당</b>)
-            </p>
-        </div>
-
-        <div id="stdDetailSection" style="display:none;">
+        <div id="stdDetailSection">
             <div class="tbl-box">
                 <table class="sgez-tbl" id="stdTable">
                     <thead>
                         <tr>
-                            <th style="width:110px;">진료일자</th>
-                            <th style="width:240px;">상병코드 및 주상병명</th>
-                            <th style="width:200px;">구분</th>
-                            <th style="width:90px; text-align:center;">일수</th>
-                            <th style="width:200px;">의료기관</th>
-                            <th style="width:110px; text-align:center;">판정</th>
+                            <th style="width:130px;">일자 / 기간</th>
+                            <th>진단명 · 검사 · 수술 · 약물명</th>
+                            <th style="width:175px;">알릴의무 분류</th>
+                            <th style="width:95px; text-align:center;">일수/횟수</th>
+                            <th style="width:175px;">의료기관</th>
+                            <th style="width:105px; text-align:center;">고지판정</th>
                         </tr>
                     </thead>
                     <tbody id="stdTableTbody">
-                        <tr class="group-header-row" data-period-group="3m"><td colspan="6">최근 3개월 (진료·검사·투약 일체)</td></tr>
-                        <tr data-cat="3m" data-period="3m"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
-                        <tr class="group-header-row" data-period-group="1y"><td colspan="6">최근 1년 (추가·재검사)</td></tr>
-                        <tr data-cat="1y" data-period="1y"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
-                        <tr class="group-header-row" data-period-group="5y_treat"><td colspan="6">최근 5년 (입원·수술·7일치료·30일투약)</td></tr>
-                        <tr data-cat="5y_treat" data-period="5y_treat"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
-                        <tr class="group-header-row" data-period-group="5y_11dis"><td colspan="6">최근 5년 (11대 중대질병)</td></tr>
-                        <tr data-cat="5y_11dis" data-period="5y_11dis"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
+                        <tr><td colspan="6" class="clean-pass-td">간편인증 조회 후 항목별 정밀 분류 결과가 표시됩니다.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -404,51 +530,42 @@
 
     <!-- TAB 3: 유병자 (간편심사) -->
     <div id="tabSimple" class="tab-pane">
-        <div class="sub-pill-bar">
+        <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterSimple('all', this)">전체보기</button>
-            <button type="button" class="sub-pill" onclick="filterSimple('3m', this)">3개월 소견·진료</button>
-            <button type="button" class="sub-pill" onclick="filterSimple('5y_hosp', this)">5년 입원·수술</button>
+            <button type="button" class="sub-pill" onclick="filterSimple('3m', this)">3개월 입원·수술·재검소견</button>
+            <button type="button" class="sub-pill" onclick="filterSimple('5y_hosp', this)">5년 입원·수술 경과</button>
             <button type="button" class="sub-pill" onclick="filterSimple('5y_6dis', this)">5년 6대 중대질병</button>
         </div>
 
         <div id="aiBoxSimple" class="white-card" style="border-left: 4px solid #059669;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="font-size:14px; color:#0f172a;">AI 유병자(간편심사) 가능 상품군 & 고지 질환 안내</strong>
-                <span class="point-tag tag-pass" id="aiSimStatus">대기 중</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:14.5px; color:#0f172a;">AI 유병자(간편심사) 추천 플랜 & 고지 브리핑</strong>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <span class="point-tag tag-pass" id="aiSimStatus">대기 중</span>
+                    <button type="button" class="btn-sgez no-print" style="padding:5px 10px; font-size:11.5px;" onclick="copyUwText('simple')">간편플랜 카톡 요약 복사</button>
+                </div>
             </div>
-            <div id="aiSimSummary" style="font-size:13px; color:#334155; margin-bottom:8px;">
-                데이터 조회 또는 샘플 불러오기 후 간편심사 가능 상품군과 고지할 질환이 표시됩니다.
+            <div id="aiSimSummary" style="font-size:13.5px; font-weight:700; color:#1e293b; margin-bottom:6px;">
+                간편인증 조회 완료 후 최적 간편심사 플랜(3.5.5 ~ 3.1.5)과 고지 항목이 표시됩니다.
             </div>
-            <div id="aiSimDetails" style="font-size:12px; color:#475569; line-height:1.65;"></div>
+            <div id="aiSimDetails" style="font-size:12.5px; color:#475569; line-height:1.65;"></div>
         </div>
 
-        <div id="simSummaryReport" class="white-card">
-            <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">유병자 간편심사 상담 가이드</div>
-            <p style="font-size:12.5px; color:#475569;">
-                고객 병력 기준으로 가입 검토가 가능한 간편고지 상품군과 청약 시 고지해야 할 질환을 AI가 정리해 드립니다.
-            </p>
-        </div>
-
-        <div id="simDetailSection" style="display:none;">
+        <div id="simDetailSection">
             <div class="tbl-box">
                 <table class="sgez-tbl" id="simTable">
                     <thead>
                         <tr>
-                            <th style="width:110px;">진료일자</th>
-                            <th style="width:240px;">상병/항목</th>
-                            <th style="width:200px;">구분</th>
-                            <th style="width:90px; text-align:center;">일수</th>
-                            <th style="width:200px;">의료기관</th>
-                            <th style="width:110px; text-align:center;">판정</th>
+                            <th style="width:130px;">일자 / 경과</th>
+                            <th>상병 · 수술 · 소견 항목</th>
+                            <th style="width:175px;">구분</th>
+                            <th style="width:95px; text-align:center;">일수/횟수</th>
+                            <th style="width:175px;">의료기관</th>
+                            <th style="width:120px; text-align:center;">간편심사 판정</th>
                         </tr>
                     </thead>
                     <tbody id="simTableTbody">
-                        <tr class="group-header-row" data-period-group="3m"><td colspan="6">3개월 소견·진료</td></tr>
-                        <tr data-cat="3m"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
-                        <tr class="group-header-row" data-period-group="5y_hosp"><td colspan="6">5년 입원·수술</td></tr>
-                        <tr data-cat="5y_hosp"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
-                        <tr class="group-header-row" data-period-group="5y_6dis"><td colspan="6">5년 6대 중대질병</td></tr>
-                        <tr data-cat="5y_6dis"><td colspan="6" class="clean-pass-td">조회된 내역이 없습니다.</td></tr>
+                        <tr><td colspan="6" class="clean-pass-td">간편인증 조회 후 유병자 플랜 매칭 결과가 표시됩니다.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -457,19 +574,29 @@
 
     <!-- TAB 4: 치아 -->
     <div id="tabDental" class="tab-pane">
-        <div class="sub-pill-bar">
+        <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterDental('all', this)">전체보기</button>
+            <button type="button" class="sub-pill" onclick="filterDental('denture', this)">틀니</button>
             <button type="button" class="sub-pill" onclick="filterDental('cavity', this)">충치(1년)</button>
             <button type="button" class="sub-pill" onclick="filterDental('perio', this)">치주수술·발치(5년)</button>
-            <button type="button" class="sub-pill" onclick="filterDental('denture', this)">틀니</button>
         </div>
         <div id="denSummaryReport" class="white-card">
-            <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">치아 고지 점검</div>
-            <p style="font-size:12.5px; color:#475569;">틀니 착용, 1년 내 충치 치료, 5년 내 치주수술·발치 이력을 확인합니다.</p>
+            <div style="font-weight:800; color:#0f172a; margin-bottom:4px;">치아보험 3대 고지 점검</div>
+            <p style="font-size:12.5px; color:#475569;">틀니 착용 여부, 최근 1년 내 충치(치아우식증) 치료, 최근 5년 내 치주질환 수술·발치 이력을 점검합니다.</p>
         </div>
-        <div id="denDetailSection" style="display:none;">
+        <div id="denDetailSection">
             <div class="tbl-box">
                 <table class="sgez-tbl" id="denTable">
+                    <thead>
+                        <tr>
+                            <th style="width:120px;">진료일자</th>
+                            <th>치과 상병 · 처치명</th>
+                            <th style="width:160px;">구분</th>
+                            <th style="width:90px; text-align:center;">일수</th>
+                            <th style="width:180px;">치과 병·의원</th>
+                            <th style="width:110px; text-align:center;">판정</th>
+                        </tr>
+                    </thead>
                     <tbody id="denTableTbody">
                         <tr><td colspan="6" class="clean-pass-td">조회된 치아 내역이 없습니다.</td></tr>
                     </tbody>
@@ -480,27 +607,27 @@
 
     <!-- TAB 5: 모든진료내역 -->
     <div id="tabAllMedical" class="tab-pane">
-        <div class="sub-pill-bar">
+        <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterAllMedical('all', this)">전체보기</button>
-            <button type="button" class="sub-pill" onclick="filterAllMedical('warn_only', this)">확인필요내용</button>
+            <button type="button" class="sub-pill" onclick="filterAllMedical('warn_only', this)">주요 확인항목만</button>
         </div>
 
         <div class="result-focus-card">
             <div class="result-focus-head">
                 <span class="result-focus-title" id="medResTitle">모든진료내역 전수 점검 결과</span>
-                <span class="point-tag tag-pass">진료내역 연동</span>
+                <span class="point-tag tag-pass">최근 5년 병·의원</span>
             </div>
             <div class="result-focus-body">
-                <div><span class="res-metric-num" id="medResMetricNum">총 0건 방문</span></div>
-                <div id="medResDesc" style="font-size:13px; color:#334155;">병의원 방문 및 세부 처치·검사 내역입니다.</div>
+                <div><span class="res-metric-num" id="medResMetricNum">0건</span></div>
+                <div id="medResDesc" style="font-size:13px; color:#334155;">약국 단순 조제 중복을 제외한 실제 병·의원 진료 및 검사·수술 내역입니다.</div>
             </div>
         </div>
 
-        <div class="section-title">기본 진료내역</div>
+        <div class="section-title">기본 진료내역 (외래 · 입원)</div>
         <div id="medBasic" class="tbl-box">
             <table class="sgez-tbl">
                 <thead>
-                    <tr><th>진료개시일</th><th>의료기관명</th><th>진료과</th><th>주상병코드</th><th>주상병명</th><th style="text-align:center;">내원일</th><th style="text-align:right;">본인부담금</th><th style="text-align:right;">공단부담금</th><th style="text-align:right;">총진료비</th></tr>
+                    <tr><th>진료개시일</th><th>의료기관명</th><th>구분/진료과</th><th>주상병코드</th><th>주상병명</th><th style="text-align:center;">일수</th><th style="text-align:right;">본인부담금</th><th style="text-align:right;">공단부담금</th><th style="text-align:right;">총진료비</th></tr>
                 </thead>
                 <tbody>
                     <tr><td colspan="9" style="text-align:center; padding:32px; color:#94a3b8;">조회된 진료내역이 없습니다.</td></tr>
@@ -508,11 +635,11 @@
             </table>
         </div>
 
-        <div class="section-title" id="secMedDetail">세부 처치·수술·검사 내역</div>
+        <div class="section-title" id="secMedDetail">세부 처치 · 수술 · 검사 내역</div>
         <div id="medDetail" class="tbl-box">
             <table class="sgez-tbl">
                 <thead>
-                    <tr><th>진료일자</th><th>의료기관명</th><th>구분</th><th>세부 처치·검사·행위 코드명</th><th style="text-align:center;">1회</th><th style="text-align:center;">1일횟수</th><th style="text-align:center;">일수</th></tr>
+                    <tr><th>진료일자</th><th>의료기관명</th><th>분류</th><th>처치 · 수술 · 검사명</th><th style="text-align:center;">투여</th><th style="text-align:center;">횟수</th><th style="text-align:center;">일수</th></tr>
                 </thead>
                 <tbody>
                     <tr><td colspan="7" style="text-align:center; padding:32px; color:#94a3b8;">조회된 세부 처치·수술·검사 내역이 없습니다.</td></tr>
@@ -520,11 +647,11 @@
             </table>
         </div>
 
-        <div class="section-title" id="secMedOrgs">의료기관별 요약</div>
+        <div class="section-title" id="secMedOrgs">방문 병·의원 요약</div>
         <div id="medOrgs" class="tbl-box">
             <table class="sgez-tbl">
                 <thead>
-                    <tr><th>의료기관 / 약국명</th><th style="text-align:center;">방문 횟수</th><th style="text-align:right;">본인부담금</th><th style="text-align:right;">공단부담금</th><th style="text-align:right;">총 진료비</th></tr>
+                    <tr><th>병·의원명</th><th style="text-align:center;">입원 · 내원 요약</th><th style="text-align:right;">본인부담금</th><th style="text-align:right;">공단부담금</th><th style="text-align:right;">총 진료비</th></tr>
                 </thead>
                 <tbody>
                     <tr><td colspan="5" style="text-align:center; padding:32px; color:#94a3b8;">조회된 의료기관 내역이 없습니다.</td></tr>
@@ -535,38 +662,37 @@
 
     <!-- TAB 6: 모든투약내역 -->
     <div id="tabAllDrugs" class="tab-pane">
-        <div class="sub-pill-bar">
+        <div class="sub-pill-bar no-print">
             <button type="button" class="sub-pill active" onclick="filterDrugs('all', this)">전체보기</button>
-            <button type="button" class="sub-pill" onclick="filterDrugs('warn_only', this)">확인필요내용</button>
+            <button type="button" class="sub-pill" onclick="filterDrugs('warn_only', this)">주의약물 · 30일이상만</button>
         </div>
 
         <div class="result-focus-card">
             <div class="result-focus-head">
-                <span class="result-focus-title" id="drugResTitle">처방·조제 의약품 전수 목록</span>
-                <span class="point-tag tag-pass">투약내역 연동</span>
+                <span class="result-focus-title" id="drugResTitle">처방·조제 의약품 통합 목록</span>
+                <span class="point-tag tag-pass">병원·약국 중복제거 완료</span>
             </div>
             <div class="result-focus-body">
                 <div>
-                    <span class="res-metric-num" id="drugResMetricNum">0일</span>
-                    <div class="res-metric-unit" id="drugResMetricUnit">3개월 5대 약물·5년 투약</div>
+                    <span class="res-metric-num" id="drugResMetricNum">0건</span>
+                    <div class="res-metric-unit" id="drugResMetricUnit">3개월 5대 약물 · 5년 장기투약</div>
                 </div>
-                <div id="drugResDesc" style="font-size:13px; color:#334155;">혈압강하제·신경안정제·수면제·각성제(흥분제)·진통제 및 장기투약 여부를 점검합니다.</div>
+                <div id="drugResDesc" style="font-size:13px; color:#334155;">혈압강하제·신경안정제·수면제·각성제(흥분제)·진통제 및 30일 이상 투약 여부를 점검합니다.</div>
             </div>
         </div>
 
-        <div class="section-title">처방·조제 의약품 목록</div>
         <div class="tbl-box">
             <table class="sgez-tbl" id="drugTable">
                 <thead>
                     <tr>
-                        <th style="width:95px;">처방일자</th>
-                        <th style="width:160px;">처방의료기관</th>
-                        <th>처방 의약품명</th>
-                        <th style="width:150px;">주요 성분명</th>
+                        <th style="width:100px;">처방일자</th>
+                        <th style="width:180px;">처방 병·의원</th>
+                        <th>의약품명 (핵심명)</th>
+                        <th style="width:160px;">성분명</th>
                         <th style="width:90px; text-align:center;">용법</th>
                         <th style="width:85px; text-align:center;">투약일수</th>
-                        <th style="width:140px;">약효/분류</th>
-                        <th style="width:120px; text-align:center;">판정</th>
+                        <th style="width:150px;">약효 분류</th>
+                        <th style="width:130px; text-align:center;">분류 배지</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -579,20 +705,23 @@
     </div>
 </div>
 
-<!-- 간편인증 모달 (1단계/2단계 분리 + 모달 내 샘플 테스트 지원) -->
+<!-- PDF 생성용 A4 전용 시트 -->
+<div id="uwPdfPrintSheet"></div>
+
+<!-- 간편인증 모달 (상용 클린 버전) -->
 <div id="uAuthModal" class="u-modal-backdrop" style="display:none;" onclick="if(event.target === this) closeAuthModal();">
     <div class="u-modal-box">
         <div class="u-modal-head">
             <div>
-                <h3 class="u-modal-title">건보공단 진료내역 간편인증 조회</h3>
-                <p class="u-modal-subtitle">1단계 인증 요청 후 스마트폰에서 인증을 완료하고 2단계 조회를 눌러주세요.</p>
+                <h3 class="u-modal-title">건보공단 5년 병력 간편인증 조회</h3>
+                <p class="u-modal-subtitle">인증 요청 후 스마트폰 앱에서 서명을 완료하면 자동으로 분석됩니다.</p>
             </div>
             <button type="button" class="u-modal-close" onclick="closeAuthModal()">&times;</button>
         </div>
         <div class="u-modal-body">
             <div class="u-form-group">
                 <label class="u-form-label">고객 성명</label>
-                <input type="text" id="uAuthName" class="u-form-input" placeholder="예: 홍길동">
+                <input type="text" id="uAuthName" class="u-form-input" placeholder="성명 입력">
             </div>
             <div class="u-form-group">
                 <label class="u-form-label">주민등록번호</label>
@@ -603,50 +732,26 @@
                 </div>
             </div>
             <div class="u-form-group">
-                <label class="u-form-label">휴대폰 번호 (- 없이 입력)</label>
+                <label class="u-form-label">휴대폰 번호 (- 없이 숫자만)</label>
                 <input type="tel" id="uAuthPhone" class="u-form-input" maxlength="11" placeholder="01012345678">
             </div>
             <div class="u-form-group">
-                <label class="u-form-label">간편인증사 선택</label>
+                <label class="u-form-label">간편인증 수단</label>
                 <select id="uAuthOrgCd" class="u-form-input">
                     <option value="kakao" selected>카카오톡 (Kakao)</option>
-                    <option value="pass">PASS 인증서</option>
+                    <option value="pass">통신사 PASS</option>
                     <option value="toss">토스 (Toss)</option>
                     <option value="naver">네이버 (Naver)</option>
                 </select>
             </div>
-            <div id="uAuthStatusBox" style="display:none; margin-top:10px; padding:10px 12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;">
-                <div id="uAuthStatusTitle" style="font-weight:700; font-size:12.5px; color:#1e40af;"></div>
+            <div id="uAuthStatusBox" style="display:none; margin-top:10px; padding:11px 13px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;">
+                <div id="uAuthStatusTitle" style="font-weight:800; font-size:12.5px; color:#113f67;"></div>
                 <div id="uAuthStatusDesc" style="font-size:11.5px; color:#334155; margin-top:3px; line-height:1.45;"></div>
             </div>
         </div>
-        <div class="u-modal-footer" style="flex-wrap:wrap; justify-content:space-between;">
-            <button type="button" class="btn-sgez" onclick="loadSampleUnderwritingData()">샘플 데이터 테스트</button>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn-sgez" onclick="closeAuthModal()">닫기</button>
-                <button type="button" id="btnRequestAuth" class="btn-sgez btn-primary" onclick="requestNhisAuth()">1단계: 간편인증 요청</button>
-                <button type="button" id="btnVerifyAuth" class="btn-sgez btn-primary" style="display:none; background:#2563eb; border-color:#2563eb;" onclick="verifyNhisAndAnalyze()">2단계: 인증완료 후 조회</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 원본 JSON 진단 모달 -->
-<div id="nhisDiagModal" class="u-modal-backdrop" style="display:none;" onclick="if(event.target === this) closeNhisDiagModal();">
-    <div class="u-modal-box" style="max-width:720px;">
-        <div class="u-modal-head">
-            <div>
-                <h3 class="u-modal-title">수신된 원본 데이터(JSON)</h3>
-                <p class="u-modal-subtitle">최근 조회된 응답 전문을 확인합니다.</p>
-            </div>
-            <button type="button" class="u-modal-close" onclick="closeNhisDiagModal()">&times;</button>
-        </div>
-        <div class="u-modal-body">
-            <pre id="nhisDiagJsonView" style="background:#0f172a; color:#34d399; padding:12px; border-radius:8px; font-size:11px; max-height:50vh; overflow:auto; white-space:pre-wrap;"></pre>
-        </div>
         <div class="u-modal-footer">
-            <button type="button" class="btn-sgez btn-primary" onclick="copyNhisDiagJson()">JSON 복사</button>
-            <button type="button" class="btn-sgez" onclick="closeNhisDiagModal()">닫기</button>
+            <button type="button" class="btn-sgez" onclick="closeAuthModal()">닫기</button>
+            <button type="button" id="btnRequestAuth" class="btn-sgez btn-primary" onclick="requestNhisAuth()">간편인증 요청 및 심사 시작</button>
         </div>
     </div>
 </div>

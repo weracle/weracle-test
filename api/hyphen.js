@@ -10,8 +10,8 @@ const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
 const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역
 const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 내보험다보여 실손형 보장 지급내역
 
-// 하이픈 API 호출 헬퍼 (55초 안전 타임아웃 내장으로 Vercel 504 강제종료 원천 방지)
-function callHyphen(endpoint, payloadObj, timeoutMs = 55000) {
+// 하이픈 API 호출 헬퍼 (기본 270초 대기로 5년치 스크래핑 시간 충분 확보)
+function callHyphen(endpoint, payloadObj, timeoutMs = 270000) {
     return new Promise((resolve) => {
         const payloadStr = JSON.stringify(payloadObj);
         const options = {
@@ -64,7 +64,7 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 55000) {
             finish({
                 statusCode: 408,
                 success: false,
-                error: '건보공단 응답 대기 시간(55초)이 초과되었습니다. 카톡을 미리 열어둔 상태에서 인증 요청 후 즉시 서명해주세요.'
+                error: '건보공단 응답 대기 시간(4분 30초)이 초과되었습니다. 스마트폰 인증 완료 여부를 확인 후 다시 시도해주세요.'
             });
         }, timeoutMs);
 
@@ -79,6 +79,13 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 55000) {
         req.write(payloadStr);
         req.end();
     });
+}
+
+function formatYmd(dt) {
+    const yyyy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yyyy}${mm}${dd}`;
 }
 
 async function runGeminiUnderwriting(analysisPayload) {
@@ -191,42 +198,25 @@ const handler = async (req, res) => {
                 userPw: String(body.userPw || '').trim()
             };
         } else if (serviceType === 'nhis') {
-            // [건보공단 진료내역 /in0165001213 - 진짜 2단계 분리(step: 'init' -> 'sign') 적용]
+            // [건보공단 진료내역 /in0165001213 - 공식 단일 호출 규격 + 5년 초과 경계 오류 방지]
             endpoint = EP_NHIS;
             const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
+            // 윤년 포함 '5년 초과' 공단 알림 방지를 위해 (5년 전 + 7일) ~ 오늘로 안전 설정
+            const startDt = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate() + 7);
             const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-            // 1단계 step:'init' 사용 시 LOGIN-004 방지를 위해 하이픈 인증사업자 키 전체 매핑
             hyphenPayload = {
                 loginMethod: 'EASY',
-                loginOrgCd: targetOrg,
-                easyOrg: targetOrg,
-                loginOrg: targetOrg,
-                certOrg: targetOrg,
-                telecom: '',
+                step: targetOrg,
                 name: String(name || '').trim(),
                 mobileNo: cleanPhone,
                 ssn1: cleanSsn1.substring(0, 6),
                 ssn2: cleanSsn2.substring(0, 7),
-                sdate: `${yyyy - 5}${mm}${dd}`,
-                edate: `${yyyy}${mm}${dd}`,
+                sdate: formatYmd(startDt),
+                edate: formatYmd(today),
                 diseaseItemYn: 'Y',
-                sensitiveCondYn: 'Y',
-                showCookie: 'Y',
-                stepMode: 'step',
-                step: isStep2 ? 'sign' : 'init'
+                sensitiveCondYn: 'Y'
             };
-
-            if (isStep2) {
-                const effectiveCookie = cookie || cookieData || body.cookie || body.cookieData || '';
-                const effectiveStep = stepData || body.stepData || '';
-                hyphenPayload.stepData = effectiveStep;
-                hyphenPayload.cookie = effectiveCookie;
-                hyphenPayload.cookieData = effectiveCookie;
-            }
         } else {
             // [국세청 홈택스 연말정산간소화 /in0076001151]
             endpoint = EP_HOMETAX;
@@ -265,29 +255,22 @@ const handler = async (req, res) => {
             }
         }
 
-        console.log(`[Hyphen Call] Service: ${serviceType}, Step: ${hyphenPayload.step}, Name: ${name}`);
+        const startedAt = Date.now();
+        console.log(`[Hyphen Call] Service: ${serviceType}, Step: ${hyphenPayload.step}, Range: ${hyphenPayload.sdate || '-'}~${hyphenPayload.edate || '-'}`);
 
-        let result = await callHyphen(endpoint, hyphenPayload);
+        let result = await callHyphen(endpoint, hyphenPayload, 270000);
+        console.log(`[Hyphen Done] Service: ${serviceType}, Elapsed: ${Date.now() - startedAt}ms, Status: ${result.statusCode}, ErrMsg: ${result.data?.common?.errMsg || 'NONE'}`);
 
-        // 만약 건보공단 1단계에서 step:'init'이 막혀 LOGIN-004가 뜨면, 조회기간을 줄여 고속 단일호출로 즉시 폴백
-        if (serviceType === 'nhis' && !isStep2) {
-            const errMsg = result?.data?.common?.errMsg || '';
-            if (errMsg.includes('LOGIN-004')) {
-                console.log('[Hyphen Call] NHIS init not supported -> Fast single-step fallback');
-                const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
-                const singlePayload = {
-                    loginMethod: 'EASY',
-                    step: targetOrg,
-                    name: String(name || '').trim(),
-                    mobileNo: cleanPhone,
-                    ssn1: cleanSsn1.substring(0, 6),
-                    ssn2: cleanSsn2.substring(0, 7),
-                    sdate: hyphenPayload.sdate,
-                    edate: hyphenPayload.edate,
-                    diseaseItemYn: 'Y',
-                    sensitiveCondYn: 'Y'
-                };
-                result = await callHyphen(endpoint, singlePayload, 52000);
+        // 건보공단 정상 응답 시 무병력(0건) 고객도 즉시 모달이 닫히고 렌더링되도록 기본 배열 보장
+        if (serviceType === 'nhis' && result.success) {
+            const common = result.data?.common || {};
+            if (!common.errYn || common.errYn === 'N') {
+                if (!result.data.data || typeof result.data.data !== 'object') {
+                    result.data.data = {};
+                }
+                if (!result.data.data.basicMedicalTreatmentInfoList && !result.data.data.resBasicTreatList) {
+                    result.data.data.basicMedicalTreatmentInfoList = [];
+                }
             }
         }
 
@@ -314,7 +297,7 @@ const handler = async (req, res) => {
                     cookieData: authCookie
                 };
                 try {
-                    const queryResult = await callHyphen(endpoint, queryPayload);
+                    const queryResult = await callHyphen(endpoint, queryPayload, 60000);
                     if (queryResult.data?.data?.info || queryResult.data?.data?.G0003 || queryResult.data?.G0003) {
                         result = queryResult;
                     }
@@ -370,5 +353,5 @@ const handler = async (req, res) => {
     }
 };
 
-handler.config = { maxDuration: 60 };
+handler.config = { maxDuration: 300 };
 module.exports = handler;

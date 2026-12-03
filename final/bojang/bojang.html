@@ -996,6 +996,7 @@
       color: #475569;
       margin-top: 2px;
     }
+    #rightPanelSub:empty { display: none; }
 
     @media (max-width: 980px) {
       .vd-layout, .vd-feature-strip, .vd-hero-box .main-category-tabs.seg2-track { grid-template-columns: 1fr; }
@@ -1028,7 +1029,6 @@
       <div class="vd-hero-top">
         <div>
           <h1>가입제안서 요약 &amp; 비교 · 보장분석</h1>
-          <p>신규 가입제안서 요약·통합·비교는 물론, 위라클랩 전용 보장분석지와 기존 보장+신규 제안 전·후 비교까지 한 곳에서 처리합니다.</p>
         </div>
         <div class="vd-hero-actions">
           <button type="button" class="vd-ghost-btn" onclick="WeracleBojangBridge.openDesignStudio()">🎨 디자인 스튜디오</button>
@@ -1071,7 +1071,7 @@
       <div class="panel-card">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">표지 선택 & 미리보기 <span id="vaultTotalCount" style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 7px; border-radius:999px; margin-left:4px;">0개</span></h2>
+            <h2 class="panel-title">표지 선택 <span id="vaultTotalCount" style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 7px; border-radius:999px; margin-left:4px;">0개</span></h2>
             <div class="panel-sub" id="selectedCoverLabel">디자인 스튜디오 보관함 표지를 PDF 1페이지로 자동 결합합니다</div>
           </div>
           <div class="left-stage-tabs">
@@ -1085,7 +1085,7 @@
             <label class="cover-switch-wrap">
               <input type="checkbox" class="cover-switch-input" id="includeCoverChk" checked onchange="WeracleBojangBridge.toggleIncludeCover(this.checked)" />
               <span class="cover-switch-track"></span>
-              <span class="cover-switch-text">보관함 표지를 PDF 1페이지로 결합</span>
+              <span class="cover-switch-text">보관함 표지 사용 체크<span style="display:block; font-size:10.5px; font-weight:600; color:#64748b; margin-top:1px;">사용 안 하면 체크 해제</span></span>
             </label>
             <span id="coverIncludeStatusBadge" class="cover-status-chip">PDF 1페이지 포함</span>
           </div>
@@ -1474,7 +1474,7 @@
       document.getElementById('rightPanelTitle').innerText = isProposal ? '제안서 파일 담기' : '보장분석 파일 담기';
       document.getElementById('rightPanelSub').innerText = isProposal
         ? '하나씩 차례대로 담아도 누적됩니다'
-        : (analysisMode === 'before_after' ? '기존 보장분석과 신규 가입제안서를 각각 첨부하세요' : '보장분석 PDF 1개를 첨부해 위라클랩 양식으로 생성합니다');
+        : (analysisMode === 'before_after' ? '기존 보장분석과 신규 가입제안서를 각각 첨부하세요' : '');
       document.getElementById('analyzeBtn').innerText = isProposal
         ? '맞춤 요약 브리핑 생성하기'
         : (analysisMode === 'before_after' ? '기존+신규 전·후 비교 생성하기' : '위라클랩 보장분석지 생성하기');
@@ -1550,7 +1550,7 @@
         : '위라클랩 보장분석지 생성하기';
       document.getElementById('rightPanelSub').innerText = m === 'before_after'
         ? '기존 보장분석과 신규 가입제안서를 각각 첨부하세요'
-        : '보장분석 PDF 1개를 첨부해 위라클랩 양식으로 생성합니다';
+        : '';
       syncAnalysisUploadVisibility();
       renderSampleSlot(m);
     }

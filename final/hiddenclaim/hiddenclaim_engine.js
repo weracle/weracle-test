@@ -1,6 +1,6 @@
 const HC_API_URL = '/api/hidden_claim';
 // 업로드하신 가이드 이미지 URL(Supabase Storage 또는 프로젝트 내 경로)로 교체해 주세요.
-const HC_AUTH_GUIDE_IMAGE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co/storage/v1/object/public/mata%20image/a47966ee-bd8d-47e9-a9df-511c77a915ae.jpeg';
+const HC_AUTH_GUIDE_IMAGE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co/storage/v1/object/public/mata%20image/aadad.png';
 
 let _hcPlanner = { id: '', name: '담당 설계사', company: '', phone: '' };
 let _hcQueue = [];

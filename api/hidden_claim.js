@@ -342,6 +342,13 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
     let nhisMatched = false;
     let ntsMatched = false;
 
+    const cleanClientName = String(clientName || '').trim();
+    const checkIsSelf = (targetName) => {
+        const t = String(targetName || '').trim();
+        if (!t || !cleanClientName || t === '본인') return true;
+        return t === cleanClientName;
+    };
+
     const makeKey = (date, instName, tType, idxFallback = 0) => {
         const d = formatDateHyphen(date) || `unknown-date-${idxFallback}`;
         const inst = String(instName || '의료기관').trim().replace(/\s+/g, '');
@@ -359,13 +366,13 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                 entry.sublist.forEach((sub) => {
                     subRows.push({
                         ...sub,
-                        _examinee: entry.examinee || clientName
+                        _examinee: entry.examinee || cleanClientName
                     });
                 });
             } else if (entry.pharmNm || entry.orgNm || entry.medicalCenter || entry.diagSdate || entry.treatmentStartDate) {
                 subRows.push({
                     ...entry,
-                    _examinee: entry.examinee || clientName
+                    _examinee: entry.examinee || cleanClientName
                 });
             }
         });
@@ -385,6 +392,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
             const nhisAmt = pAmt > 0 ? pAmt : gAmt;
             const dxCode = String(row.primaryDxCode || '').trim();
             const dxName = String(row.primaryDxName || '').trim();
+            const pName = String(row._examinee || cleanClientName).trim();
 
             const key = makeKey(dateStr, instName, tType, idx);
             const baseObj = {
@@ -394,8 +402,8 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                 institutionType: instType,
                 businessNumber: row.hospitalNo || '',
                 treatmentType: tType,
-                patientName: row._examinee || clientName,
-                isSelf: true,
+                patientName: pName,
+                isSelf: checkIsSelf(pName),
                 diseaseCode: dxCode,
                 diseaseName: dxName,
                 nhisAmount: nhisAmt,
@@ -424,8 +432,8 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 
             personList.forEach((person) => {
                 if (!person || typeof person !== 'object') return;
-                const pName = String(person.txprNm || person.patientName || clientName || '').trim();
-                const isSelf = !pName || !clientName || pName === String(clientName).trim() || pName === '본인';
+                const pName = String(person.txprNm || person.patientName || cleanClientName || '').trim();
+                const isSelf = checkIsSelf(pName);
 
                 totalClaimedPayoutFromNTS += Number(String(person.anulAmt2 || person.claimedAmt || 0).replace(/[^0-9]/g, ''));
 
@@ -469,7 +477,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                             institutionType: instType,
                             businessNumber: bizNo,
                             treatmentType: tType,
-                            patientName: pName || clientName,
+                            patientName: pName || cleanClientName,
                             isSelf,
                             diseaseCode: '',
                             diseaseName: '',
@@ -509,7 +517,13 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 
     const kcisPayouts = [];
     let kcisTotalPayout = 0;
+    let kcisRecent3YrPayout = 0;
     let kcisMatched = false;
+
+    const isWithin3Years = (dateStr) => {
+        const rem = calcRemainingDays(dateStr);
+        return rem >= 0 && rem <= 1100;
+    };
 
     if (kcisRaw) {
         const root = kcisRaw.data?.data || kcisRaw.data || kcisRaw;
@@ -526,14 +540,20 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
             if (dtlList.length > 0) {
                 dtlList.forEach((dtl, dIdx) => {
                     const amt = Number(String(dtl.pmntAmt || item.pmntAmt || 0).replace(/[^0-9]/g, ''));
+                    const payDate = formatDateHyphen(dtl.pmntDt || '');
+                    const refDate = orgDate || payDate;
+                    const recent3Yr = isWithin3Years(refDate);
                     kcisTotalPayout += amt;
+                    if (recent3Yr) kcisRecent3YrPayout += amt;
+
                     kcisPayouts.push({
                         id: `KCIS-${idx}-${dIdx}`,
                         company: coNm,
                         productName: goodsNm,
                         policyNumber: polNo,
                         accidentDate: orgDate,
-                        payoutDate: formatDateHyphen(dtl.pmntDt || ''),
+                        payoutDate: payDate,
+                        isRecent3Yr: recent3Yr,
                         payoutClass: dtl.pmntClass || '보험금지급',
                         payoutReason: dtl.pmntResnNm || '',
                         judgementResult: dtl.pmntJgmnRstNm || '지급',
@@ -542,7 +562,10 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                 });
             } else {
                 const amt = Number(String(item.pmntAmt || 0).replace(/[^0-9]/g, ''));
+                const recent3Yr = isWithin3Years(orgDate);
                 kcisTotalPayout += amt;
+                if (recent3Yr) kcisRecent3YrPayout += amt;
+
                 kcisPayouts.push({
                     id: `KCIS-${idx}`,
                     company: coNm,
@@ -550,6 +573,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                     policyNumber: polNo,
                     accidentDate: orgDate,
                     payoutDate: '',
+                    isRecent3Yr: recent3Yr,
                     payoutClass: '보험금지급',
                     payoutReason: '',
                     judgementResult: '지급',
@@ -572,7 +596,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
     medicalExpenses.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
     return {
-        clientName,
+        clientName: cleanClientName,
         nhisMatched,
         ntsMatched,
         kcisMatched,
@@ -581,6 +605,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
         claimReceipts,
         kcisPayouts,
         kcisTotalPayout,
+        kcisRecent3YrPayout,
         insurancePremiums
     };
 }

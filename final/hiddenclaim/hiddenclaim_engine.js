@@ -501,6 +501,23 @@ function renderFullReport() {
         };
     });
 
+    const selfBaseList = selfItems.length > 0 ? selfItems : active3YrItems;
+    const selfExpectedCount = selfBaseList.filter(item => {
+        const calc = calcItemSilson(item, gen);
+        const kcisPaid = Number(item.kcisPayoutAmount ?? item.claimedPayout ?? 0);
+        const isManualPaid = Boolean(manualChecks[item.id]);
+        return !isManualPaid && Math.max(0, calc.claimable - kcisPaid) > 0;
+    }).length;
+
+    const familyExpectedCount = familyItems.filter(item => {
+        const calc = calcItemSilson(item, gen);
+        const kcisPaid = Number(item.kcisPayoutAmount ?? item.claimedPayout ?? 0);
+        const isManualPaid = Boolean(manualChecks[item.id]);
+        return !isManualPaid && Math.max(0, calc.claimable - kcisPaid) > 0;
+    }).length;
+
+    const currentExpectedCount = computedItems.filter(x => !x.isManualPaid && x.netItemClaimable > 0).length;
+
     const ntsTotal = Number(merged.totalClaimedPayoutFromNTS || 0);
     const kcisTotal = Number(merged.kcisTotalPayout ?? merged.totalKcisPayout ?? 0);
     const kcisRecent3Yr = Number(merged.kcisRecent3YrPayout ?? kcisTotal);
@@ -527,13 +544,13 @@ function renderFullReport() {
         const familyNames = [...new Set(familyItems.map(f => f.patientName).filter(Boolean))].join(', ');
         genBar.innerHTML = `
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-size:12px; font-weight:700; color:var(--navy);">조회대상:</span>
+                <span style="font-size:12px; font-weight:700; color:var(--navy);">미청구 예상:</span>
                 <button type="button" class="gen-pill ${_hcTargetScope === 'self' ? 'active' : ''}" onclick="setTargetScope('self')">
-                    본인 (${selfItems.length || active3YrItems.length}건)
+                    본인 ${selfExpectedCount}건 <span style="font-size:10.5px; opacity:0.75;">(총 ${selfBaseList.length}건)</span>
                 </button>
                 ${familyItems.length > 0 ? `
                 <button type="button" class="gen-pill ${_hcTargetScope === 'family' ? 'active' : ''}" onclick="setTargetScope('family')" title="${escapeHtml(familyNames)}">
-                    가족 추정 (${familyItems.length}건)
+                    가족 추정 ${familyExpectedCount}건 <span style="font-size:10.5px; opacity:0.75;">(총 ${familyItems.length}건)</span>
                 </button>` : ''}
             </div>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -547,27 +564,27 @@ function renderFullReport() {
 
     document.getElementById('kpiClaimable').innerText = formatWon(totalClaimable);
     document.getElementById('kpiClaimableSub').innerText = _hcTargetScope === 'family'
-        ? '가족 별도 실손 가입 시 참고치'
+        ? `가족 미청구 예상 ${currentExpectedCount}건 (참고치)`
         : (rep.kcis_matched
-            ? `3년내 기지급 ${formatWon(kcisRecent3Yr)} (전체 ${formatWon(kcisTotal)})`
-            : `국세청 기지급 ${formatWon(ntsTotal)} 반영`);
+            ? `예상 ${currentExpectedCount}건 · 3년내 기지급 ${formatWon(kcisRecent3Yr)}`
+            : `예상 ${currentExpectedCount}건 · 국세청 기지급 ${formatWon(ntsTotal)}`);
     document.getElementById('kpiTotalExpense').innerText = formatWon(totalExpense);
-    document.getElementById('kpiExpenseSub').innerText = `${scopeLabel} 3년 내 ${computedItems.length}건`;
+    document.getElementById('kpiExpenseSub').innerText = `미청구 예상 ${currentExpectedCount}건 / 전체 ${computedItems.length}건`;
     document.getElementById('kpiBenefitCount').innerText = `${benefitItems.length}건`;
     document.getElementById('kpiExpiringCount').innerText = `${expiringItems.length}건`;
 
-    renderBriefingTab(rep, computedItems, totalClaimable, familyItems);
+    renderBriefingTab(rep, computedItems, totalClaimable, familyItems, familyExpectedCount);
     renderSilsonTab(computedItems);
     renderFixedTab(benefitItems);
     renderDocsTab(computedItems);
     switchReportTab(_hcCurrentTab);
 }
 
-function renderBriefingTab(rep, items, totalClaimable, familyItems = []) {
+function renderBriefingTab(rep, items, totalClaimable, familyItems = [], familyExpectedCount = 0) {
     const pane = document.getElementById('tabPane-briefing');
 
     const topClaimItems = [...items]
-        .filter(x => x.netItemClaimable > 0)
+        .filter(x => !x.isManualPaid && x.netItemClaimable > 0)
         .sort((a, b) => b.netItemClaimable - a.netItemClaimable)
         .slice(0, 6);
 
@@ -591,7 +608,7 @@ function renderBriefingTab(rep, items, totalClaimable, familyItems = []) {
     const familyNoticeHtml = (_hcTargetScope === 'self' && familyItems.length > 0)
         ? `<div style="background:#f8faff; border:1px solid #cbd5e1; border-radius:10px; padding:11px 14px; font-size:12.5px; color:var(--navy); margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <span>
-                <i class="fa-solid fa-users"></i> 가족 진료 내역 <b>${familyItems.length}건</b> 별도 감지
+                <i class="fa-solid fa-users"></i> 가족 미청구 예상 <b>${familyExpectedCount}건</b> <span style="font-size:11.5px; color:var(--text-muted);">(전체 ${familyItems.length}건)</span>
                 ${uniqueFamilyNames.map(n => renderFamilyNameBadge(n)).join('')}
             </span>
             <button type="button" class="btn-mini" style="background:var(--navy); color:#fff; border-color:var(--navy);" onclick="setTargetScope('family')">가족 추정치 보기 →</button>
@@ -622,7 +639,6 @@ function renderBriefingTab(rep, items, totalClaimable, familyItems = []) {
         </div>
     `;
 }
-
 function renderSilsonTab(items) {
     const pane = document.getElementById('tabPane-silson');
     if (!items.length) {

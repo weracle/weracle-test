@@ -920,39 +920,241 @@ function buildPrintableReportHtml() {
 </body>
 </html>`;
 }
+function buildFullReportPrintHtml() {
+    const rep = _hcCurrentReport;
+    if (!rep || !rep.merged_data) return '';
 
-function openPrintPreviewPopup() {
-    if (!_hcCurrentReport) {
-        showHcToast('먼저 분석 완료된 고객 리포트를 선택해 주세요.');
-        return;
-    }
-    const win = window.open('', '_blank', 'width=960,height=780,scrollbars=yes');
-    if (!win) {
-        showHcToast('팝업 차단을 해제한 뒤 다시 눌러 주세요.');
-        return;
-    }
-    win.document.open();
-    win.document.write(buildPrintableReportHtml());
-    win.document.close();
+    const gen = Number(rep.silson_generation || 3);
+    const merged = rep.merged_data;
+    const rawItems = Array.isArray(merged.medicalExpenses)
+        ? merged.medicalExpenses
+        : (Array.isArray(merged.mergedItems) ? merged.mergedItems : []);
+    const active3YrItems = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0);
+
+    const selfItems = active3YrItems.filter(i => i.isSelf !== false);
+    const familyItems = active3YrItems.filter(i => i.isSelf === false);
+    const items = (_hcTargetScope === 'family' && familyItems.length > 0)
+        ? familyItems
+        : (selfItems.length > 0 ? selfItems : active3YrItems);
+
+    const manualChecks = rep.manual_checks || {};
+    let totalExpense = 0;
+    let rawClaimable = 0;
+    let manualCheckedClaimable = 0;
+    let matchedPayoutTotal = 0;
+
+    const computedItems = items.map(item => {
+        const calc = calcItemSilson(item, gen);
+        const vInfo = buildFallbackVisitInfo(item);
+        totalExpense += Number(item.amount || 0);
+        rawClaimable += calc.claimable;
+
+        const kcisPaid = Number(item.kcisPayoutAmount ?? item.claimedPayout ?? 0);
+        const isManualPaid = Boolean(manualChecks[item.id]);
+        const netItemClaimable = isManualPaid ? 0 : Math.max(0, calc.claimable - kcisPaid);
+        if (isManualPaid) manualCheckedClaimable += calc.claimable;
+        matchedPayoutTotal += kcisPaid;
+
+        return {
+            ...item,
+            visitSummary: vInfo.visitSummary,
+            deductible: calc.deductible,
+            calcClaimable: calc.claimable,
+            netItemClaimable,
+            isManualPaid
+        };
+    });
+
+    const expectedItems = computedItems.filter(x => !x.isManualPaid && x.netItemClaimable > 0);
+    const benefitItems = computedItems.filter(x => Array.isArray(x.benefitCandidates) && x.benefitCandidates.length > 0);
+    const expiringItems = computedItems.filter(x => x.remainingDays > 0 && x.remainingDays <= 120);
+
+    const ntsTotal = Number(merged.totalClaimedPayoutFromNTS || 0);
+    const totalClaimable = (_hcTargetScope === 'family')
+        ? computedItems.reduce((s, x) => s + x.netItemClaimable, 0)
+        : (rep.kcis_matched
+            ? computedItems.reduce((s, x) => s + x.netItemClaimable, 0)
+            : Math.max(0, rawClaimable - manualCheckedClaimable - Math.max(0, ntsTotal - matchedPayoutTotal)));
+
+    const instMap = new Map();
+    computedItems.filter(i => i.institutionType !== '약국' && i.netItemClaimable > 0).forEach(i => {
+        const key = cleanInstShortName(i.institutionName);
+        const prev = instMap.get(key) || { name: key, count: 0, claimable: 0, hasFixed: false };
+        prev.count += 1;
+        prev.claimable += Number(i.netItemClaimable || 0);
+        if (Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0) prev.hasFixed = true;
+        instMap.set(key, prev);
+    });
+    const targetInsts = [...instMap.values()].sort((a, b) => b.claimable - a.claimable);
+
+    const scopeLabel = _hcTargetScope === 'family' ? '가족(추정)' : '본인';
+    const reportTitle = `${rep.customer_name}님 숨은보험금 리포트 · ${scopeLabel} (${gen}세대)`;
+
+    const silsonRowsHtml = expectedItems.length
+        ? expectedItems.map(it => {
+            const expTag = it.remainingDays <= 120 ? `<span class="tag-expiring">D-${it.remainingDays}</span>` : `${it.remainingDays}일`;
+            const dxText = [it.diseaseCode, it.diseaseName, it.visitSummary].filter(Boolean).join(' · ');
+            return `
+                <tr>
+                    <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
+                    <td>
+                        <b>${escapeHtml(it.institutionName)}</b>
+                        ${!it.isSelf && it.patientName ? `<span class="fam-tag">${escapeHtml(it.patientName)}</span>` : ''}
+                        <div class="sub-txt">${escapeHtml(dxText)}</div>
+                    </td>
+                    <td style="white-space:nowrap;">${formatWon(it.amount)}</td>
+                    <td style="white-space:nowrap; font-weight:800; color:#059669;">+${formatWon(it.netItemClaimable)}</td>
+                    <td style="white-space:nowrap;">${expTag}</td>
+                </tr>
+            `;
+        }).join('')
+        : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:14px;">미청구 실손 추정 대상 건이 없습니다.</td></tr>`;
+
+    const fixedSectionHtml = benefitItems.length
+        ? `
+            <div class="sec-box">
+                <div class="sec-title">정액특약 후보 (${benefitItems.length}건)</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>진료일</th>
+                            <th>의료기관</th>
+                            <th>진단·진료상세</th>
+                            <th>특약 후보</th>
+                            <th>진료비</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${benefitItems.map(it => {
+                            const tags = (it.benefitCandidates || []).map(c => `<span class="tag-benefit">${escapeHtml(typeof c === 'string' ? c : (c?.type || ''))}</span>`).join(' ');
+                            const dxLabel = [it.diseaseCode, it.diseaseName, it.visitSummary].filter(Boolean).join(' · ') || '-';
+                            return `
+                                <tr>
+                                    <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
+                                    <td><b>${escapeHtml(it.institutionName)}</b>${!it.isSelf && it.patientName ? `<span class="fam-tag">${escapeHtml(it.patientName)}</span>` : ''}</td>
+                                    <td>${escapeHtml(dxLabel)}</td>
+                                    <td>${tags}</td>
+                                    <td style="white-space:nowrap; font-weight:700;">${formatWon(it.amount)}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `
+        : '';
+
+    const docsSectionHtml = `
+        <div class="sec-box">
+            <div class="sec-title">서류 발급 대상 병원 (${targetInsts.length}곳)</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>병원·의원</th>
+                        <th>대상건수</th>
+                        <th>실손추정</th>
+                        <th>준비 서류</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${targetInsts.length
+                        ? targetInsts.map(inst => `
+                            <tr>
+                                <td><b>${escapeHtml(inst.name)}</b></td>
+                                <td style="white-space:nowrap;">${inst.count}건</td>
+                                <td style="white-space:nowrap; font-weight:800; color:#059669;">+${formatWon(inst.claimable)}</td>
+                                <td>진료비 영수증 · 진료비 세부내역서${inst.hasFixed ? ' · 진단서(정액특약 확인)' : ''}</td>
+                            </tr>
+                        `).join('')
+                        : `<tr><td colspan="4" style="text-align:center; color:#64748b; padding:14px;">발급이 필요한 병·의원 내역이 없습니다.</td></tr>`
+                    }
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(reportTitle)}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  body { background: #fff; color: #0f172a; padding: 20px; line-height: 1.45; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #113f67; padding-bottom: 10px; margin-bottom: 14px; }
+  .doc-title { font-size: 18px; font-weight: 800; color: #113f67; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; background: #f8fafc; }
+  .kpi-l { font-size: 11px; color: #64748b; font-weight: 700; }
+  .kpi-v { font-size: 15px; font-weight: 800; color: #113f67; margin-top: 2px; }
+  .kpi-s { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+  .sec-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 12px; page-break-inside: avoid; }
+  .sec-title { font-size: 13.5px; font-weight: 800; color: #113f67; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 6px 5px; text-align: left; vertical-align: middle; }
+  th { background: #f1f5f9; color: #113f67; font-weight: 800; }
+  tr { page-break-inside: avoid; }
+  .sub-txt { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+  .fam-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #113f67; color: #fff; font-size: 10px; font-weight: 700; margin-left: 4px; }
+  .tag-benefit { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #ecfdf5; color: #047857; font-size: 10.5px; font-weight: 700; }
+  .tag-expiring { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #fef2f2; color: #b91c1c; font-size: 10.5px; font-weight: 800; }
+  @page { size: A4; margin: 12mm; }
+</style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="doc-title">${escapeHtml(reportTitle)}</div>
+    <div style="font-size:11.5px; color:#64748b;">미청구 예상 ${expectedItems.length}건</div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-box"><div class="kpi-l">미청구 실손 추정액</div><div class="kpi-v" style="color:#059669;">${formatWon(totalClaimable)}</div><div class="kpi-s">예상 ${expectedItems.length}건</div></div>
+    <div class="kpi-box"><div class="kpi-l">3년 총 의료비 지출</div><div class="kpi-v">${formatWon(totalExpense)}</div><div class="kpi-s">전체 ${computedItems.length}건</div></div>
+    <div class="kpi-box"><div class="kpi-l">정액 특약 의심 건</div><div class="kpi-v">${benefitItems.length}건</div><div class="kpi-s">수술·입원·골절·화상·응급</div></div>
+    <div class="kpi-box"><div class="kpi-l">소멸시효 임박(120일내)</div><div class="kpi-v" style="color:#dc2626;">${expiringItems.length}건</div><div class="kpi-s">청구 기한 3년 기준</div></div>
+  </div>
+  <div class="sec-box">
+    <div class="sec-title">미청구 실손 체크리스트 전체 (${expectedItems.length}건)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>진료일</th>
+          <th>의료기관 · 진료상세</th>
+          <th>지출액</th>
+          <th>실손추정</th>
+          <th>남은기한</th>
+        </tr>
+      </thead>
+      <tbody>${silsonRowsHtml}</tbody>
+    </table>
+  </div>
+  ${fixedSectionHtml}
+  ${docsSectionHtml}
+</body>
+</html>`;
 }
 
 function downloadReportPdfDirect() {
-    if (!_hcCurrentReport) {
+    if (!_hcCurrentReport || !_hcCurrentReport.merged_data) {
         showHcToast('먼저 분석 완료된 고객 리포트를 선택해 주세요.');
         return;
     }
-    const win = window.open('', '_blank', 'width=960,height=780,scrollbars=yes');
+    const html = buildFullReportPrintHtml();
+    if (!html) {
+        showHcToast('출력할 리포트 데이터가 없습니다.');
+        return;
+    }
+    const win = window.open('', '_blank', 'width=980,height=800,scrollbars=yes');
     if (!win) {
         showHcToast('팝업 차단을 해제한 뒤 다시 눌러 주세요.');
         return;
     }
     win.document.open();
-    win.document.write(buildPrintableReportHtml());
+    win.document.write(html);
     win.document.close();
-    win.onload = () => {
-        setTimeout(() => {
-            win.focus();
+    win.focus();
+    setTimeout(() => {
+        try {
             win.print();
-        }, 250);
-    };
+        } catch {}
+    }, 300);
 }

@@ -18,7 +18,7 @@ const popbillMsgSvc = popbill.MessageService();
 
 const POPBILL_CORP_NUM = process.env.POPBILL_CORP_NUM || '1168180481';
 const POPBILL_SENDER = process.env.POPBILL_SENDER || '0318755188';
-const POPBILL_UW_TEMPLATE_CODE = (process.env.POPBILL_UW_TEMPLATE_CODE || '').trim();
+const POPBILL_UW_TEMPLATE_CODE = (process.env.POPBILL_UW_TEMPLATE_CODE || '026120000449').trim();
 
 function formatPhoneHyphen(numStr) {
     const d = String(numStr || '').replace(/[^0-9]/g, '');
@@ -97,9 +97,9 @@ function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, planner
             plannerContact,
             authUrl
         });
-        const subject = '[위라클] 사전심사 간편인증 안내';
+        const subject = '[위라클] 보험 가입 사전심사 간편인증 안내';
 
-        // 1) 알림톡 템플릿 코드가 환경변수에 설정되어 있으면 카카오 알림톡 우선 발송
+        // 1) 알림톡 템플릿 코드가 설정되어 있으면 카카오 알림톡 우선 발송
         if (POPBILL_UW_TEMPLATE_CODE) {
             const tryAlim = (altType) => {
                 popbillKakaoSvc.sendATS_one(
@@ -126,11 +126,12 @@ function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, planner
             return tryAlim('C');
         }
 
-        // 2) 알림톡 템플릿 승인 전에는 대기 없이 즉시 LMS 장문문자 실발송!
+        // 2) 알림톡 템플릿 미설정 시 즉시 LMS 장문문자 실발송
         const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
         return resolve({ ...lmsRes, content });
     });
 }
+
 // 하이픈(HYPHEN) 인증 설정
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
@@ -404,7 +405,7 @@ const handler = async (req, res) => {
         }
     }
 
-// =========================================================================
+    // =========================================================================
     // [2] 심사 요청 건 생성 + 팝빌 알림톡/LMS 즉시 실발송 지원!
     // =========================================================================
     if (action === 'uw_create_request') {
@@ -427,7 +428,6 @@ const handler = async (req, res) => {
                 return res.status(400).json({ success: false, error: '알림톡/문자를 발송할 고객 휴대폰 번호를 정확히 입력해주세요.' });
             }
 
-            // 프론트에서 설계사 전화번호가 비어 넘어왔더라도 Supabase profiles에서 한 번 더 조회해 보강!
             if (!plannerPhone && plannerId && !plannerId.startsWith('planner_')) {
                 try {
                     const pResp = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(plannerId)}&select=phone,name,company&limit=1`, {
@@ -444,7 +444,6 @@ const handler = async (req, res) => {
             const now = new Date();
             const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-            // 재발송 시에도 사용할 수 있도록 summary_meta에 수신 번호 보관(7일 후 함께 자동 영구 파기됨)
             const insertPayload = {
                 token,
                 planner_id: plannerId,
@@ -463,7 +462,7 @@ const handler = async (req, res) => {
 
             let sendResult = null;
             if (sendNow && rawCustomerPhone) {
-                const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/underwriting/auth.html').split('?')[0];
+                const originUrl = String(reqBody.authBaseUrl || '[https://weraclelab.com/underwriting/auth.html').split](https://weraclelab.com/underwriting/auth.html').split)('?')[0];
                 const authUrl = `${originUrl}?t=${encodeURIComponent(token)}`;
                 sendResult = await sendPopbillUwInvite({
                     receiverPhone: rawCustomerPhone,
@@ -499,7 +498,7 @@ const handler = async (req, res) => {
                 return res.status(400).json({ success: false, needPhone: true, error: '저장된 휴대폰 번호가 없습니다. 번호를 입력해 발송해주세요.' });
             }
 
-            const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/underwriting/auth.html').split('?')[0];
+            const originUrl = String(reqBody.authBaseUrl || '[https://weraclelab.com/underwriting/auth.html').split](https://weraclelab.com/underwriting/auth.html').split)('?')[0];
             const authUrl = `${originUrl}?t=${encodeURIComponent(item.token)}`;
 
             const sendResult = await sendPopbillUwInvite({
@@ -633,7 +632,6 @@ const handler = async (req, res) => {
                 ? `?id=eq.${encodeURIComponent(requestId)}`
                 : (token ? `?token=eq.${encodeURIComponent(token)}` : '');
 
-            // DB 연결 건이면 상태를 즉시 'analyzing(인증·분석 진행중)'으로 전환 (주민번호 뒷자리는 절대 저장 안 함!)
             if (dbFilter) {
                 const genderDigit = cleanSsn2 ? cleanSsn2.charAt(0) : '';
                 const genderLabel = (genderDigit === '1' || genderDigit === '3' || genderDigit === '5')
@@ -689,7 +687,6 @@ const handler = async (req, res) => {
             if (isHyphenErr) {
                 const errMsg = (common.errMsg || nhisRes.error || `건보공단 조회 실패 (HTTP ${nhisRes.statusCode})`).replace(/<\/?br\s*\/?>/gi, ' ');
                 if (dbFilter) {
-                    // 고객 링크 방식이면 다시 시도할 수 있게 실패 사유 기록
                     await sbRequest('PATCH', dbFilter, {
                         status: 'failed',
                         error_msg: errMsg.substring(0, 250)
@@ -709,7 +706,6 @@ const handler = async (req, res) => {
             const basicArr = nhisRes.data.data.basicMedicalTreatmentInfoList || nhisRes.data.data.resBasicTreatList || [];
             const drugArr = nhisRes.data.data.prescriptionFormulationInfoList || nhisRes.data.data.resPrescribeDrugList || [];
 
-            // 공단 부분 누락(외래 기록은 많은데 처방약 배열만 0건으로 빠진 경우) 자동 감지 메타 기록
             const partialDrugWarning = basicArr.length >= 5 && drugArr.length === 0;
             nhisRes.data.data._collectionMeta = {
                 range: `${nhisPayload.sdate}~${nhisPayload.edate}`,
@@ -717,7 +713,6 @@ const handler = async (req, res) => {
                 partialDrugWarning
             };
 
-            // ★ 핵심: 설계사가 창을 닫았더라도 서버가 Supabase에 결과 데이터 자동 저장 (7일 보관 시작!)
             if (dbFilter) {
                 const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
                 await sbRequest('PATCH', dbFilter, {
@@ -734,7 +729,6 @@ const handler = async (req, res) => {
                 }, 'return=minimal').catch((e) => console.error('[UW Save Error]', e.message));
             }
 
-            // 만약 고객 모바일 인증 링크에서 호출된 경우, 고객 폰으로 민감 병력 원본 전체를 내려보내지 않고 성공 신호만 안전하게 반환!
             if (body.clientMode === 'customer_link') {
                 return res.end(JSON.stringify({
                     success: true,

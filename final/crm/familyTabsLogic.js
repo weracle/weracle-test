@@ -1187,8 +1187,8 @@ document.addEventListener('click', function(e) {
 // Hook openRegModal for New Registration
 if (typeof window.openRegModal === 'function' && !window.origOpenRegModal) {
     window.origOpenRegModal = window.openRegModal;
-    window.openRegModal = function(mode) {
-        window.origOpenRegModal(mode);
+    window.openRegModal = function(mode, ...rest) {
+        window.origOpenRegModal(mode, ...rest);
         if (mode === 'new') {
             setTimeout(() => {
                 // initFamilyTabs(); removed to prevent overwrite

@@ -2300,12 +2300,7 @@ html.is-desktop-device .container {
                                 });
                             });
 
-                            window.syncInsights = function() {
-                                if(hiddenInput) {
-                                    const activeVals = Array.from(document.querySelectorAll('.insight-pill input[type="checkbox"]:checked')).map(el => el.value);
-                                    hiddenInput.value = activeVals.join(',');
-                                }
-                            };
+                            // [Cleanup #8] shadowed window.syncInsights removed
 
                             const formEl = document.getElementById('crmRegForm');
                             if(formEl) {
@@ -2501,11 +2496,11 @@ html.is-desktop-device .container {
 
 
 <script src="sheet_sync_engine.js?v=20261204_v4"></script>
-  <script src="app.js?v=20261204_hardened"></script>
-  <script src="familyTabsLogic.js?v=20261204_hardened"></script>
+  <script src="app.js?v=20261204_clean"></script>
+  <script src="familyTabsLogic.js?v=20261204_clean"></script>
   <script src="crm_speed_center.js?v=20261111_status"></script>
   <script src="crm_smart_reg.js?v=20261204_hardened"></script>
-  <script src="crm_enhancements.js?v=20261204_hardened"></script>
+  <script src="crm_enhancements.js?v=20261204_clean"></script>
   
   
 
@@ -2686,67 +2681,9 @@ setTimeout(function() {
 }, 1500);
 </script>
 <script>
-function handleInsuranceTypeChange() {
-    const type = document.getElementById("insurance-type-select").value;
-    const durationDiv = document.getElementById("property-ins-duration");
-    const labelSignDate = document.getElementById("label-sign-date");
-    
-    // Select input elements by class instead of name with querySelector to avoid regex issues
-    const paymentDateInput = document.querySelector('.payment-date-input');
-    const maturityDateInput = document.querySelector('.maturity-date-input');
-    const paymentPeriodInput = document.querySelector('.payment-period-input');
-    
-    const paymentDate = paymentDateInput ? paymentDateInput.closest('.input-field') : null;
-    const maturityDate = maturityDateInput ? maturityDateInput.closest('.input-field') : null;
-    const paymentPeriod = paymentPeriodInput ? paymentPeriodInput.closest('.input-field') : null;
-    
-    // Reset
-    if (durationDiv) durationDiv.style.display = "none";
-    if (labelSignDate) labelSignDate.innerText = "체결일";
-    if (paymentDate) paymentDate.style.display = "block";
-    if (maturityDate) maturityDate.style.display = "block";
-    if (paymentPeriod) paymentPeriod.style.display = "block";
-    
-    if (type === "재물보험") {
-        if (durationDiv) durationDiv.style.display = "block";
-    } else if (type === "일반보험") {
-        if (labelSignDate) labelSignDate.innerText = "체결개시일";
-        if (paymentDate) paymentDate.style.display = "none";
-        if (maturityDate) maturityDate.style.display = "none";
-        if (paymentPeriod) paymentPeriod.style.display = "none";
-    }
-    
-    calculateRenewalDate();
-}
+// [Cleanup #8] duplicate handleInsuranceTypeChange removed
 
-function calculateRenewalDate() {
-    const typeSelect = document.getElementById("insurance-type-select");
-    const type = typeSelect ? typeSelect.value : null;
-    
-    const signDateInput = document.getElementById("sign-date");
-    const renewalDateInput = document.getElementById("renewal-date");
-    
-    if (!signDateInput || !renewalDateInput || !signDateInput.value) return;
-    
-    const signDate = new Date(signDateInput.value);
-    if (isNaN(signDate.getTime())) return;
-    
-    if (type === "재물보험") {
-        const checkedDuration = document.querySelector('input[name="재물보험기간"]:checked');
-        if (checkedDuration) {
-            const years = parseInt(checkedDuration.value);
-            signDate.setFullYear(signDate.getFullYear() + years);
-            renewalDateInput.value = signDate.toISOString().split("T")[0];
-        } else {
-            renewalDateInput.value = "";
-        }
-    } else if (type === "일반보험") {
-        signDate.setFullYear(signDate.getFullYear() + 1);
-        renewalDateInput.value = signDate.toISOString().split("T")[0];
-    } else {
-        renewalDateInput.value = "";
-    }
-}
+// [Cleanup #8] duplicate calculateRenewalDate removed
 </script>
 
 <!-- 동적 리스트 데이터 -->
@@ -2869,7 +2806,8 @@ function calculateRenewalDate() {
 function syncInsights() {
     const checkboxes = document.querySelectorAll('.insight-pill input[type="checkbox"]:checked');
     const values = Array.from(checkboxes).map(cb => cb.value);
-    document.getElementById('form-insight-data').value = values.join(', ');
+    const el = document.getElementById('form-insight-data');
+    if (el) el.value = values.join(', ');
 }
 
 function addFamilyRow(rel='', name='', birth='', job='') {
@@ -4107,178 +4045,11 @@ window.getActiveCRMData = function() {
 // ==============================================================
 // 10. 영업 파이프라인 1-클릭 상태 변경 (6단계 규격화) & 정규화 함수
 // ==============================================================
-window.normalizeCustomerStatus = function(st) {
-    if (!st) return '기본가망';
-    st = String(st).trim();
-    if (st === '기본가망') return '기본가망';
-    if (st === '동의완료') return '동의완료';
-    if (st === '보장분석') return '보장분석';
-    if (st === '설계제안') return '설계제안';
-    if (st === '상담보류') return '상담보류';
-    if (st === '체결유지') return '체결유지';
-
-    // Detailed keywords
-    if (st.includes('보류')) return '상담보류';
-    if (st.includes('동의') || st.includes('인증') || st.includes('등록')) return '동의완료';
-    if (st.includes('분석') || st.includes('증권') || st.includes('진단')) return '보장분석';
-    if (st.includes('제안') || st.includes('유력') || st.includes('설계') || st.includes('상담')) return '설계제안';
-    if (st.includes('체결') || st.includes('계약') || st.includes('유지') || st.includes('케어') || st.includes('VIP')) return '체결유지';
-    if (st.includes('관심')) return '동의완료';
-    if (st.includes('잠재') || st.includes('가망') || st.includes('신규') || st.includes('기본') || st.includes('접수')) return '기본가망';
-
-    return '기본가망';
-};
+// [Cleanup #8] normalizeCustomerStatus unified in crm_enhancements.js
 // 계약 고객 판정 함수: 보험 가입내역 1건 이상 등록되어 있거나 상태가 체결유지인 고객
-window.isContractCustomer = function(c) {
-    if (!c) return false;
-    const normSt = (typeof window.normalizeCustomerStatus === 'function')
-        ? window.normalizeCustomerStatus(c['상태'] || c['고객상태'])
-        : '';
-    if (normSt === '체결유지') return true;
+// [Cleanup #8] isContractCustomer unified in crm_enhancements.js
 
-    try {
-        let gArr = (typeof getGlobalInsuranceList === 'function')
-            ? getGlobalInsuranceList(c, true)
-            : (Array.isArray(c['보험가입리스트']) ? c['보험가입리스트'] : (Array.isArray(c['가입내역']) ? c['가입내역'] : []));
-        if (Array.isArray(gArr) && gArr.length > 0) {
-            const hasValidIns = gArr.some(function(i) {
-                if (!i) return false;
-                const comp = String(i['보험사명'] || i['차_보험사명'] || i['차_보험사'] || i['보험사'] || i['company'] || '').trim();
-                const prod = String(i['상품명'] || i['차_상품명'] || i['product'] || '').trim();
-                return comp !== '' || prod !== '';
-            });
-            if (hasValidIns) return true;
-        }
-    } catch(e) {}
-
-    const rawGain = String(c['가입내역'] || '').trim();
-    if (rawGain && rawGain !== '-' && rawGain !== '[]' && rawGain !== '없음' && rawGain !== '{}' && rawGain.length > 2) {
-        return true;
-    }
-    const rawIns = String(c['보험사'] || c['보험사명'] || '').trim();
-    if (rawIns && rawIns !== '-' && rawIns !== '없음' && rawIns.length > 1) {
-        return true;
-    }
-
-    return false;
-};
-
-window.quickChangeCustomerStatus = async function(id, newStatus, selectEl) {
-    if (!id || !newStatus) return;
-    newStatus = window.normalizeCustomerStatus(newStatus);
-
-    let list = (window.globalCustomerData && Array.isArray(window.globalCustomerData) && window.globalCustomerData.length > 0)
-        ? window.globalCustomerData
-        : (window.sampleCustomers || []);
-
-    let targetIdx = list.findIndex(function(c) {
-        return String(c['고객번호'] || c['ID'] || c['id'] || c['rowNumber']) === String(id) ||
-               String(c['고객명']) === String(id);
-    });
-    if (targetIdx === -1 && typeof id === 'number' && list[id]) {
-        targetIdx = id;
-    }
-
-    let cust = targetIdx !== -1 ? list[targetIdx] : null;
-    const custName = cust ? (cust['고객명'] || cust['대표자명'] || '고객') : '고객';
-    const prevStatus = cust ? (cust['상태'] || cust['고객상태'] || '기본가망') : '기본가망';
-
-    // 1. Optimistic Update in memory
-    if (cust) {
-        cust['상태'] = newStatus;
-        if (cust['고객상태']) cust['고객상태'] = newStatus;
-    }
-
-    // 2. Select box styling update
-    if (selectEl) {
-        let sBg = '#eff6ff', sColor = '#0284c7', sBorder = '#bae6fd';
-        if (newStatus === '기본가망') { sBg = '#eff6ff'; sColor = '#0284c7'; sBorder = '#bae6fd'; }
-        else if (newStatus === '동의완료') { sBg = '#f5f3ff'; sColor = '#7c3aed'; sBorder = '#ddd6fe'; }
-        else if (newStatus === '보장분석') { sBg = '#fff7ed'; sColor = '#ea580c'; sBorder = '#fed7aa'; }
-        else if (newStatus === '설계제안') { sBg = '#fef2f2'; sColor = '#dc2626'; sBorder = '#fecaca'; }
-        else if (newStatus === '상담보류') { sBg = '#f8fafc'; sColor = '#64748b'; sBorder = '#cbd5e1'; }
-        else if (newStatus === '체결유지') { sBg = '#f0fdf4'; sColor = '#059669'; sBorder = '#a7f3d0'; }
-        selectEl.style.background = sBg;
-        selectEl.style.color = sColor;
-        selectEl.style.borderColor = sBorder;
-    }
-
-    // 3. Update Pipeline counts immediately across PC and Mobile
-    if (typeof window.updateQuickFilterCounts === 'function') {
-        try { window.updateQuickFilterCounts(); } catch(e){}
-    }
-
-    // 4. Toast notice & Row transition
-    const curType = window.currentFilterType || '';
-    const curVal = window.currentFilterValue || '';
-    if (typeof window.showToastNotice === 'function') {
-        if (newStatus === '체결유지') {
-            window.showToastNotice('🎉 [' + custName + '] 계약 체결 완료! (계약 고객 케어로 전환되었습니다)');
-        } else {
-            window.showToastNotice('✨ [' + custName + '] 상태가 [' + newStatus + '](으)로 변경되었습니다!');
-        }
-    }
-
-    if (curType === 'status' && curVal !== '체결유지') {
-        const isMovedOut = (curVal === '계약전전체' && newStatus === '체결유지') || (curVal !== '계약전전체' && newStatus !== curVal);
-        if (isMovedOut && selectEl) {
-            const rowEl = selectEl.closest('tr') || selectEl.closest('.mc-card') || selectEl.closest('.mobile-card') || selectEl.closest('.user-card');
-            if (rowEl) {
-                rowEl.style.transition = 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)';
-                rowEl.style.opacity = '0';
-                rowEl.style.transform = 'translateX(24px)';
-                setTimeout(function() {
-                    if (rowEl && rowEl.parentNode) {
-                        rowEl.remove();
-                        const titleEl = document.getElementById('modalTitle');
-                        if (titleEl) {
-                            const match = titleEl.innerText.match(/\((\d+)명\)/);
-                            if (match) {
-                                const currentNum = Math.max(0, parseInt(match[1], 10) - 1);
-                                titleEl.innerHTML = titleEl.innerHTML.replace(/\(\d+명\)/, '(' + currentNum + '명)');
-                            }
-                        }
-                    }
-                }, 350);
-            }
-        }
-    }
-
-    // 5. Sync to Google Sheets
-    try {
-        const spreadsheetId = window.spreadsheetId || localStorage.getItem('g_sheet_id');
-        const sName = (cust && cust.sheetName) ? cust.sheetName : 'weraclecrm';
-        const rNum = cust ? cust.rowNumber : null;
-
-        if (window.gapi && window.gapi.client && window.gapi.client.sheets && spreadsheetId && rNum) {
-            const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []));
-            let colIdx = headers.indexOf('상태');
-            if (colIdx === -1) colIdx = headers.indexOf('고객상태');
-
-            if (colIdx !== -1) {
-                let colLetter = '';
-                let tempIdx = colIdx;
-                while (tempIdx >= 0) {
-                    colLetter = String.fromCharCode((tempIdx % 26) + 65) + colLetter;
-                    tempIdx = Math.floor(tempIdx / 26) - 1;
-                }
-
-                const range = `${sName}!${colLetter}${rNum}`;
-                await window.gapi.client.sheets.spreadsheets.values.update({
-                    spreadsheetId: spreadsheetId,
-                    range: range,
-                    valueInputOption: 'USER_ENTERED',
-                    resource: { values: [[newStatus]] }
-                });
-            }
-        }
-        if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'syncData', data: list }, '*');
-        }
-    } catch(err) {
-        console.warn('구글 시트 저장 경고:', err);
-    }
-};
+// [Cleanup #8] quickChangeCustomerStatus unified in crm_enhancements.js
 
 window.buildStatusSelectHtml = function(status, id) {
     const curStatus = window.normalizeCustomerStatus(status);

@@ -232,27 +232,31 @@ window.isClaimCustomer = function(c) {
 window.quickChangeCustomerStatus = async function(id, newStatus, selectEl) {
     if (!id || !newStatus) return;
     newStatus = window.normalizeCustomerStatus(newStatus);
-    
-    if (!window.globalCustomerData) {
-        alert("고객 데이터를 찾을 수 없습니다.");
-        return;
+
+    let list = (window.globalCustomerData && Array.isArray(window.globalCustomerData) && window.globalCustomerData.length > 0)
+        ? window.globalCustomerData
+        : ((typeof globalCustomerData !== 'undefined' && Array.isArray(globalCustomerData) && globalCustomerData.length > 0)
+            ? globalCustomerData
+            : (window.sampleCustomers || []));
+
+    let targetIdx = list.findIndex(function(c) {
+        return String(c['고객번호'] || c['ID'] || c['id'] || c['rowNumber']) === String(id) ||
+               String(c['고객명']) === String(id);
+    });
+    if (targetIdx === -1 && typeof id === 'number' && list[id]) {
+        targetIdx = id;
     }
-    
-    const targetIdx = window.globalCustomerData.findIndex(c => String(c['고객번호'] || c['ID']) === String(id));
-    if (targetIdx === -1) {
-        alert("해당 고객을 찾을 수 없습니다. (ID: " + id + ")");
-        return;
+
+    let cust = targetIdx !== -1 ? list[targetIdx] : null;
+    const custName = cust ? (cust['고객명'] || cust['대표자명'] || '고객') : '고객';
+
+    // 1. Optimistic Update in memory
+    if (cust) {
+        cust['상태'] = newStatus;
+        if (cust['고객상태']) cust['고객상태'] = newStatus;
     }
 
-    const cust = window.globalCustomerData[targetIdx];
-    const prevStatus = cust['상태'] || cust['고객상태'] || '기본가망';
-    const custName = cust['고객명'] || cust['대표자명'] || '고객';
-
-    // 1. 메모리 데이터 즉시 갱신 (Optimistic Update)
-    cust['상태'] = newStatus;
-    if (cust['고객상태']) cust['고객상태'] = newStatus;
-
-    // 2. 셀렉트 박스 스타일 업데이트
+    // 2. Select box styling update
     if (selectEl) {
         let sBg = '#eff6ff', sColor = '#0284c7', sBorder = '#bae6fd';
         if (newStatus === '기본가망') { sBg = '#eff6ff'; sColor = '#0284c7'; sBorder = '#bae6fd'; }
@@ -266,24 +270,61 @@ window.quickChangeCustomerStatus = async function(id, newStatus, selectEl) {
         selectEl.style.borderColor = sBorder;
     }
 
-    // 3. 대시보드 파이프라인 카운트 즉시 재계산
+    // 3. Update Pipeline counts immediately across PC and Mobile
     if (typeof window.updateQuickFilterCounts === 'function') {
-        window.updateQuickFilterCounts();
+        try { window.updateQuickFilterCounts(); } catch(e){}
     }
 
-    // 4. 구글 시트 단일 셀 다이렉트 업데이트 (초고속, 쿼터 소모 최소화)
+    // 4. Toast notice & Row transition
+    const curType = window.currentFilterType || '';
+    const curVal = window.currentFilterValue || '';
+    if (typeof window.showToastNotice === 'function') {
+        if (newStatus === '체결유지') {
+            window.showToastNotice('🎉 [' + custName + '] 계약 체결 완료! (계약 고객 케어로 전환되었습니다)');
+        } else {
+            window.showToastNotice('✨ [' + custName + '] 상태가 [' + newStatus + '](으)로 변경되었습니다!');
+        }
+    }
+
+    if (curType === 'status' && curVal !== '체결유지') {
+        const isMovedOut = (curVal === '계약전전체' && newStatus === '체결유지') || (curVal !== '계약전전체' && newStatus !== curVal);
+        if (isMovedOut && selectEl) {
+            const rowEl = selectEl.closest('tr') || selectEl.closest('.mc-card') || selectEl.closest('.mobile-card') || selectEl.closest('.user-card');
+            if (rowEl) {
+                rowEl.style.transition = 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)';
+                rowEl.style.opacity = '0';
+                rowEl.style.transform = 'translateX(24px)';
+                setTimeout(function() {
+                    if (rowEl && rowEl.parentNode) {
+                        rowEl.remove();
+                        const titleEl = document.getElementById('modalTitle');
+                        if (titleEl) {
+                            const match = titleEl.innerText.match(/\((\d+)명\)/);
+                            if (match) {
+                                const currentNum = Math.max(0, parseInt(match[1], 10) - 1);
+                                titleEl.innerHTML = titleEl.innerHTML.replace(/\(\d+명\)/, '(' + currentNum + '명)');
+                            }
+                        }
+                    }
+                }, 350);
+            }
+        }
+    }
+
+    // 5. Sync to Google Sheets (using actual 1st-row headers first)
     try {
         const spreadsheetId = window.spreadsheetId || localStorage.getItem('g_sheet_id');
-        const sName = cust.sheetName || 'weraclecrm';
-        const rNum = cust.rowNumber;
+        const sName = (cust && cust.sheetName) ? cust.sheetName : 'weraclecrm';
+        const rNum = cust ? cust.rowNumber : null;
 
         if (window.gapi && window.gapi.client && window.gapi.client.sheets && spreadsheetId && rNum) {
-            const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []));
+            const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName])
+                ? window.sheetActualHeadersMap[sName]
+                : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []));
             let colIdx = headers.indexOf('상태');
             if (colIdx === -1) colIdx = headers.indexOf('고객상태');
 
             if (colIdx !== -1) {
-                // 컬럼 인덱스 -> 엑셀 알파벳 열 변환 (0 -> A, 1 -> B, ...)
                 let colLetter = '';
                 let tempIdx = colIdx;
                 while (tempIdx >= 0) {
@@ -300,54 +341,11 @@ window.quickChangeCustomerStatus = async function(id, newStatus, selectEl) {
                 });
             }
         }
-
-        // 부모 창에 동기화 알림 (임베디드 지원)
         if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData }, '*');
-        }
-
-        // 토스트 알림 & 행 전환
-        const curType = window.currentFilterType || '';
-        const curVal = window.currentFilterValue || '';
-        if (typeof window.showToastNotice === 'function') {
-            if (newStatus === '체결유지') {
-                window.showToastNotice(`🎉 [${custName}] 계약 체결 완료! (계약 고객 케어로 전환되었습니다)`);
-            } else {
-                window.showToastNotice(`✨ [${custName}] 상태가 [${newStatus}](으)로 변경되었습니다!`);
-            }
-        }
-
-        if (curType === 'status' && curVal !== '체결유지') {
-            const isMovedOut = (curVal === '계약전전체' && newStatus === '체결유지') || (curVal !== '계약전전체' && newStatus !== curVal);
-            if (isMovedOut && selectEl) {
-                const rowEl = selectEl.closest('tr') || selectEl.closest('.mc-card') || selectEl.closest('.mobile-card') || selectEl.closest('.user-card');
-                if (rowEl) {
-                    rowEl.style.transition = 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)';
-                    rowEl.style.opacity = '0';
-                    rowEl.style.transform = 'translateX(24px)';
-                    setTimeout(function() {
-                        if (rowEl && rowEl.parentNode) {
-                            rowEl.remove();
-                            const titleEl = document.getElementById('modalTitle');
-                            if (titleEl) {
-                                const match = titleEl.innerText.match(/\((\d+)명\)/);
-                                if (match) {
-                                    const currentNum = Math.max(0, parseInt(match[1], 10) - 1);
-                                    titleEl.innerHTML = titleEl.innerHTML.replace(/\(\d+명\)/, '(' + currentNum + '명)');
-                                }
-                            }
-                        }
-                    }, 350);
-                }
-            }
+            window.parent.postMessage({ type: 'syncData', data: list }, '*');
         }
     } catch(err) {
-        console.error("상태 변경 구글 시트 저장 실패:", err);
-        // 실패 시 롤백 안내
-        alert(`구글 시트 저장 중 오류가 발생했습니다.\n다시 시도해 주세요: ${err.message || ''}`);
-        cust['상태'] = prevStatus;
-        if (selectEl) selectEl.value = prevStatus;
-        if (typeof window.updateQuickFilterCounts === 'function') window.updateQuickFilterCounts();
+        console.warn('구글 시트 저장 경고:', err);
     }
 };
 

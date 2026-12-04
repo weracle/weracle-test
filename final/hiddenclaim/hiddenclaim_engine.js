@@ -415,7 +415,12 @@ function renderFullReport() {
     const rawItems = Array.isArray(merged.medicalExpenses)
         ? merged.medicalExpenses
         : (Array.isArray(merged.mergedItems) ? merged.mergedItems : []);
-    const items = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0);
+    const active3YrItems = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0);
+
+    const selfItems = active3YrItems.filter(i => i.isSelf !== false);
+    const familyItems = active3YrItems.filter(i => i.isSelf === false);
+    const items = selfItems.length > 0 ? selfItems : active3YrItems;
+
     const manualChecks = rep.manual_checks || {};
 
     let totalExpense = 0;
@@ -445,6 +450,8 @@ function renderFullReport() {
 
     const ntsTotal = Number(merged.totalClaimedPayoutFromNTS || 0);
     const kcisTotal = Number(merged.kcisTotalPayout ?? merged.totalKcisPayout ?? 0);
+    const kcisRecent3Yr = Number(merged.kcisRecent3YrPayout ?? kcisTotal);
+
     const totalClaimable = rep.kcis_matched
         ? computedItems.reduce((s, x) => s + x.netItemClaimable, 0)
         : Math.max(0, rawClaimable - manualCheckedClaimable - Math.max(0, ntsTotal - matchedPayoutTotal));
@@ -452,6 +459,7 @@ function renderFullReport() {
     const benefitItems = computedItems.filter(x => Array.isArray(x.benefitCandidates) && x.benefitCandidates.length > 0);
     const expiringItems = computedItems.filter(x => x.remainingDays > 0 && x.remainingDays <= 120);
 
+    const familyNote = familyItems.length > 0 ? ` · 가족 ${familyItems.length}건 별도` : '';
     document.getElementById('repCustomerTitle').innerText = `${rep.customer_name}님 숨은보험금 발굴 리포트 (${gen}세대 기준)`;
     document.getElementById('repSourceBadges').innerHTML = `
         <span class="tag-benefit">건보공단 ${merged.nhisMatched ? '연동' : '미연동'}</span>
@@ -461,10 +469,10 @@ function renderFullReport() {
 
     document.getElementById('kpiClaimable').innerText = formatWon(totalClaimable);
     document.getElementById('kpiClaimableSub').innerText = rep.kcis_matched
-        ? `신정원 기지급 ${formatWon(kcisTotal)} 차감`
+        ? `3년내 신정원 ${formatWon(kcisRecent3Yr)} (전체 ${formatWon(kcisTotal)})`
         : `국세청 기지급 신고 ${formatWon(ntsTotal)} 반영`;
     document.getElementById('kpiTotalExpense').innerText = formatWon(totalExpense);
-    document.getElementById('kpiExpenseSub').innerText = `소멸시효(3년) 내 ${computedItems.length}건`;
+    document.getElementById('kpiExpenseSub').innerText = `소멸시효(3년) 내 ${computedItems.length}건${familyNote}`;
     document.getElementById('kpiBenefitCount').innerText = `${benefitItems.length}건`;
     document.getElementById('kpiExpiringCount').innerText = `${expiringItems.length}건`;
 

@@ -2,7 +2,6 @@ const https = require('https');
 const crypto = require('crypto');
 const popbill = require('popbill');
 
-// 팝빌 연동 설정 (기존 보험금 청구 팩스 설정과 100% 동일 규격)
 const POPBILL_IS_TEST = process.env.POPBILL_IS_TEST === 'true';
 popbill.config({
     LinkID: process.env.POPBILL_LINK_ID || 'WERACLELAB',
@@ -48,7 +47,6 @@ function buildUwAuthMessage({ customerName, plannerDisplay, plannerContact, auth
     ].join('\n');
 }
 
-// 팝빌 LMS 장문문자 즉시 발송
 function sendPopbillLms(receiverPhone, receiverName, subject, content) {
     return new Promise((resolve) => {
         try {
@@ -77,7 +75,6 @@ function sendPopbillLms(receiverPhone, receiverName, subject, content) {
     });
 }
 
-// 팝빌 알림톡 우선 발송 -> 실패 시 즉시 LMS 문자로 자동 폴백
 function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, plannerCompany, plannerPhone, authUrl }) {
     return new Promise(async (resolve) => {
         try {
@@ -149,16 +146,14 @@ function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, planner
     });
 }
 
-// 하이픈(HYPHEN) 인증 설정
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
 const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
 
-const EP_HOMETAX = '/in0076001151';     // 국세청 연말정산간소화
-const EP_NHIS = '/in0165001213';        // 건보공단 진료/투약내역 + 주상병코드
-const EP_KCIS_PAYOUT = '/in0017000052'; // 한국신용정보원 실손 지급내역
+const EP_HOMETAX = '/in0076001151';
+const EP_NHIS = '/in0165001213';
+const EP_KCIS_PAYOUT = '/in0017000052';
 
-// Supabase REST 설정 (환경변수 우선, 없으면 프로젝트 기본값 사용)
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://tjohrovsvgnkrlqhjkwt.supabase.co').replace(/\/$/, '');
 const SUPABASE_KEY =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -167,7 +162,6 @@ const SUPABASE_KEY =
     'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
 const UW_TABLE = 'underwriting_requests';
 
-// Supabase 공통 REST 호출 헬퍼
 async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'return=representation') {
     const url = `${SUPABASE_URL}/rest/v1/${UW_TABLE}${queryPath}`;
     const headers = {
@@ -190,7 +184,6 @@ async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'retu
     return parsed;
 }
 
-// 7일 만료 경과 데이터 자동 영구 파기 (호출될 때마다 만료 건 즉시 삭제)
 async function purgeExpiredRecords() {
     try {
         const nowIso = encodeURIComponent(new Date().toISOString());
@@ -414,9 +407,6 @@ const handler = async (req, res) => {
     }
     const action = reqBody.action || '';
 
-    // =========================================================================
-    // [1] AI 브리핑 생성 액션 (완료된 리포트 열람 시 DB에 캐싱 저장 지원)
-    // =========================================================================
     if (action === 'ai_analyze') {
         try {
             const aiResult = await runGeminiUnderwriting(reqBody.analysisPayload || {});
@@ -429,9 +419,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [2] 심사 요청 건 생성 + 팝빌 알림톡/LMS 즉시 실발송 지원!
-    // =========================================================================
     if (action === 'uw_create_request') {
         try {
             await purgeExpiredRecords();
@@ -505,9 +492,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [2-2] 현황 리스트에서 기존 대기 고객에게 알림톡/문자 1초 재발송
-    // =========================================================================
     if (action === 'uw_resend_invite') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
@@ -545,9 +529,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [3] 설계사별 심사 진행 현황 리스트 조회 (7일 이내 유효 건만 반환, 무거운 원본 JSON 제외)
-    // =========================================================================
     if (action === 'uw_list_requests') {
         try {
             await purgeExpiredRecords();
@@ -567,9 +548,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [4] 특정 완료 건 리포트 상세 데이터 불러오기 (0.1초 즉시 열람)
-    // =========================================================================
     if (action === 'uw_get_detail') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
@@ -583,9 +561,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [5] 심사 건 즉시 수동 파기 (개인정보 즉시 삭제)
-    // =========================================================================
     if (action === 'uw_delete_request') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
@@ -597,9 +572,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [6] 고객 전용 모바일 링크 접속 시 토큰 유효성 및 담당 설계사 정보 조회
-    // =========================================================================
     if (action === 'uw_get_public_token') {
         try {
             await purgeExpiredRecords();
@@ -622,9 +594,6 @@ const handler = async (req, res) => {
         }
     }
 
-    // =========================================================================
-    // [7] 건보공단 / 홈택스 / 신정원 본 조회 (백그라운드 DB 자동 저장 통합!)
-    // =========================================================================
     try {
         const body = reqBody;
         const {
@@ -652,7 +621,6 @@ const handler = async (req, res) => {
         const fullSsn = cleanSsn1 + cleanSsn2;
         const targetOrg = String(loginOrgCd || 'kakao').toLowerCase();
 
-        // [건보공단 최근 5년 전체 진료·투약 + 주상병코드 조회 및 Supabase 비동기 저장]
         if (serviceType === 'nhis') {
             const dbFilter = requestId
                 ? `?id=eq.${encodeURIComponent(requestId)}`
@@ -689,24 +657,7 @@ const handler = async (req, res) => {
                 diseaseItemYn: 'Y'
             };
 
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.setHeader('Cache-Control', 'no-cache, no-transform');
-            res.setHeader('X-Accel-Buffering', 'no');
-            if (typeof res.flushHeaders === 'function') res.flushHeaders();
-            res.write(' ');
-
-            const keepAliveTimer = setInterval(() => {
-                try { res.write(' '); } catch (e) {}
-            }, 5000);
-
-            let nhisRes;
-            try {
-                nhisRes = await callHyphen(EP_NHIS, nhisPayload, 240000);
-            } finally {
-                clearInterval(keepAliveTimer);
-            }
-
+            const nhisRes = await callHyphen(EP_NHIS, nhisPayload, 240000);
             const common = nhisRes?.data?.common || {};
             const isHyphenErr = !nhisRes.success || common.errYn === 'Y';
 
@@ -718,10 +669,10 @@ const handler = async (req, res) => {
                         error_msg: errMsg.substring(0, 250)
                     }, 'return=minimal').catch(() => {});
                 }
-                return res.end(JSON.stringify({
+                return res.status(200).json({
                     success: false,
                     data: { common: { errYn: 'Y', errMsg } }
-                }));
+                });
             }
 
             if (!nhisRes.data.data || typeof nhisRes.data.data !== 'object') {
@@ -756,17 +707,16 @@ const handler = async (req, res) => {
             }
 
             if (body.clientMode === 'customer_link') {
-                return res.end(JSON.stringify({
+                return res.status(200).json({
                     success: true,
                     completed: true,
                     message: '인증 및 병력 전송이 안전하게 완료되었습니다.'
-                }));
+                });
             }
 
-            return res.end(JSON.stringify(nhisRes));
+            return res.status(200).json(nhisRes);
         }
 
-        // [한국신용정보원 & 국세청 홈택스 처리 (기존 로직 100% 보존)]
         let endpoint = EP_HOMETAX;
         let hyphenPayload = {};
 
@@ -817,12 +767,6 @@ const handler = async (req, res) => {
         return res.status(result.statusCode || 200).json(result);
     } catch (err) {
         console.error('[Hyphen API Error]', err);
-        if (res.headersSent) {
-            return res.end(JSON.stringify({
-                success: false,
-                data: { common: { errYn: 'Y', errMsg: '서버 처리 오류: ' + err.message } }
-            }));
-        }
         return res.status(500).json({ error: '서버 내부 오류: ' + err.message });
     }
 };

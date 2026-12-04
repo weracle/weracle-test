@@ -472,6 +472,79 @@ window.addEventListener('error', function(e) {
     margin: auto !important;
     box-sizing: border-box !important;
 }
+/* [핀셋 수정] 고객 정보 수정 모달(#regModal) 하단 저장 버튼 잘림 완벽 방지 (노트북/125% 배율/모바일 대응) */
+#regModal .modal-content {
+    height: min(92vh, calc(100vh - 20px)) !important;
+    max-height: calc(100vh - 20px) !important;
+    min-height: 0 !important;
+}
+#regModal .sian-main-wrapper,
+#regModal .sian-container,
+#regModal .sian-container > .content,
+#regModal #crmRegForm {
+    min-height: 0 !important;
+    min-width: 0 !important;
+    flex: 1 1 0% !important;
+    display: flex !important;
+    overflow: hidden !important;
+}
+#regModal .sian-main-wrapper,
+#regModal .sian-container > .content,
+#regModal #crmRegForm {
+    flex-direction: column !important;
+}
+#regModal #crmRegForm .modal-body {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding-bottom: 28px !important;
+}
+#regModal #crmRegBottomBar {
+    flex-shrink: 0 !important;
+    display: flex !important;
+    position: sticky !important;
+    bottom: 0 !important;
+    background: #ffffff !important;
+    border-top: 1px solid #e2e8f0 !important;
+    box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06) !important;
+    z-index: 20 !important;
+}
+#regModal:has(#regSetupWizard[style*="display: flex"]) #regHeaderSaveBtn,
+#regModal:has(#crmRegForm[style*="display: none"]) #regHeaderSaveBtn {
+    display: none !important;
+}
+@media (max-width: 768px) {
+    #regModal .sian-container {
+        flex-direction: column !important;
+    }
+    #regModal #tier-2-tabs {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex-direction: row !important;
+        overflow-x: auto !important;
+        padding: 8px 10px !important;
+        border-right: none !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+        gap: 6px !important;
+    }
+    #regModal #tier-2-tabs .nav-item {
+        padding: 8px 12px !important;
+        font-size: 13px !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+    }
+    #regModal #crmRegBottomBar {
+        padding: 10px 14px !important;
+        gap: 8px !important;
+    }
+    #regModal #crmRegBottomBar button {
+        flex: 1 !important;
+        padding: 10px 12px !important;
+        justify-content: center !important;
+        white-space: nowrap !important;
+    }
+}
+
 
 /* ==============================================================
    스마트 간편 등록 (Smart Registration Modal) - PC & Mobile 완벽 대응
@@ -1927,7 +2000,10 @@ window.addEventListener('error', function(e) {
 
         <div class="modal-header" id="regModalHeader">
             <div class="modal-title" id="regModalTitle"><i class="fa-solid fa-pen-to-square" style="color:var(--primary);"></i> 고객 정보 신규/수정</div>
-            <button class="close-btn" onclick="closeRegModal()"><i class="fa-solid fa-xmark"></i></button>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <button type="button" id="regHeaderSaveBtn" onclick="var f=document.getElementById('crmRegForm'); if(f){ if(typeof f.requestSubmit==='function'){ f.requestSubmit(); } else { f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})); } }" style="padding: 7px 18px; font-size: 13px; font-weight: 800; color: #ffffff; background: #10b981; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(16,185,129,0.28); transition: 0.15s;" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'"><i class="fa-solid fa-check"></i> 저장</button>
+                <button class="close-btn" onclick="closeRegModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
         </div>
 
         
@@ -2499,7 +2575,7 @@ window.addEventListener('error', function(e) {
 
 <script src="sheet_sync_engine.js?v=20261204_v1"></script>
   <script src="app.js?v=20261204_sync_v1"></script>
-  <script src="familyTabsLogic.js?v=20261123_latest"></script>
+  <script src="familyTabsLogic.js?v=20261204_savefix"></script>
   <script src="crm_speed_center.js?v=20261111_status"></script>
   <script src="crm_smart_reg.js?v=20261111_status"></script>
   <script src="crm_enhancements.js?v=20261123_latest"></script>

@@ -95,7 +95,7 @@ function initFamilyTabs(baseId, baseLabel) {
 
     const mainWrapper = document.createElement('div');
     mainWrapper.className = 'sian-main-wrapper';
-    mainWrapper.style.padding = '0'; mainWrapper.style.display = 'flex'; mainWrapper.style.flex = '1'; mainWrapper.style.overflow = 'hidden'; mainWrapper.style.width = '100%'; mainWrapper.style.boxSizing = 'border-box';
+    mainWrapper.style.padding = '0'; mainWrapper.style.display = 'flex'; mainWrapper.style.flex = '1'; mainWrapper.style.minHeight = '0'; mainWrapper.style.overflow = 'hidden'; mainWrapper.style.width = '100%'; mainWrapper.style.boxSizing = 'border-box';
     
     const defaultSubmit = form.querySelector('button[type="submit"]');
     if (defaultSubmit && defaultSubmit.parentElement) {
@@ -117,7 +117,7 @@ function initFamilyTabs(baseId, baseLabel) {
     tabContainer.style.position = 'relative';
 
     const containerWrapper = document.createElement('div');
-    containerWrapper.className = 'sian-container'; containerWrapper.style.display = 'flex'; containerWrapper.style.flex = '1'; containerWrapper.style.background = 'white'; containerWrapper.style.border = '1px solid #cbd5e1'; containerWrapper.style.borderTop = 'none'; containerWrapper.style.overflow = 'hidden';
+    containerWrapper.className = 'sian-container'; containerWrapper.style.display = 'flex'; containerWrapper.style.flex = '1'; containerWrapper.style.minHeight = '0'; containerWrapper.style.background = 'white'; containerWrapper.style.border = '1px solid #cbd5e1'; containerWrapper.style.borderTop = 'none'; containerWrapper.style.overflow = 'hidden';
 
     const catContainer = document.createElement('div');
     catContainer.id = 'tier-2-tabs';
@@ -139,7 +139,7 @@ function initFamilyTabs(baseId, baseLabel) {
     });
 
     const contentWrapper = document.createElement('div');
-    contentWrapper.className = 'content'; contentWrapper.style.padding = '0'; contentWrapper.style.flex = '1'; contentWrapper.style.display = 'flex'; contentWrapper.style.flexDirection = 'column'; contentWrapper.style.overflow = 'hidden'; contentWrapper.style.minWidth = '0';
+    contentWrapper.className = 'content'; contentWrapper.style.padding = '0'; contentWrapper.style.flex = '1'; contentWrapper.style.minHeight = '0'; contentWrapper.style.display = 'flex'; contentWrapper.style.flexDirection = 'column'; contentWrapper.style.overflow = 'hidden'; contentWrapper.style.minWidth = '0';
 
     form.parentNode.insertBefore(mainWrapper, form);
     mainWrapper.appendChild(tabContainer);

@@ -6,7 +6,7 @@ let _hcSelectedId = null;
 let _hcCurrentReport = null;
 let _hcCurrentTab = 'briefing';
 let _hcTargetScope = 'self'; // 'self' | 'family'
-let _hcSilsonFilter = 'all'; // 'all' | 'eligible' | 'expiring' | 'hospital'
+let _hcSilsonFilter = 'eligible'; // 'eligible' | 'hospital' | 'expiring' | 'all_including_zero'
 
 function showHcToast(msg) {
     const el = document.getElementById('toastBar');
@@ -81,9 +81,12 @@ function buildAuthUrl(token) {
 }
 
 function openCreateModal() {
-    document.getElementById('hcCustName').value = '';
-    document.getElementById('hcCustPhone').value = '';
-    document.getElementById('hcSilsonGen').value = '3';
+    const nameEl = document.getElementById('hcCustName');
+    const phoneEl = document.getElementById('hcCustPhone');
+    const genEl = document.getElementById('hcSilsonGen');
+    if (nameEl) nameEl.value = '';
+    if (phoneEl) phoneEl.value = '';
+    if (genEl) genEl.value = '3';
     document.getElementById('createFormArea').style.display = 'block';
     document.getElementById('createResultArea').style.display = 'none';
     document.getElementById('btnCopyOnlyLink').style.display = 'inline-flex';
@@ -124,7 +127,7 @@ async function copyTextSafe(text) {
 async function submitCreateRequest(sendNow) {
     const customerName = document.getElementById('hcCustName').value.trim();
     const customerPhone = document.getElementById('hcCustPhone').value.trim().replace(/[^0-9]/g, '');
-    const silsonGeneration = Number(document.getElementById('hcSilsonGen').value || 3);
+    const silsonGeneration = Number(document.getElementById('hcSilsonGen')?.value || 3);
 
     if (!customerName) {
         showHcToast('고객 성명을 입력해 주세요.');
@@ -316,7 +319,7 @@ async function deleteHcRequest(requestId) {
 async function selectHcReport(requestId) {
     _hcSelectedId = requestId;
     _hcTargetScope = 'self';
-    _hcSilsonFilter = 'all';
+    _hcSilsonFilter = 'eligible';
     renderHcQueue();
 
     try {
@@ -388,6 +391,18 @@ function buildFallbackVisitInfo(item) {
     return { visitSummary: summary, actionHint: hint };
 }
 
+function renderFamilyNameBadge(patientName) {
+    if (!patientName) return '';
+    return `<span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:6px; background:#113f67; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:-0.2px; margin-left:6px; vertical-align:middle;">${escapeHtml(patientName)}</span>`;
+}
+
+function renderSourceBadge(label, isConnected) {
+    if (isConnected) {
+        return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">● ${escapeHtml(label)}</span>`;
+    }
+    return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">○ ${escapeHtml(label)}</span>`;
+}
+
 function setTargetScope(scope) {
     _hcTargetScope = scope;
     renderFullReport();
@@ -441,8 +456,6 @@ function renderFullReport() {
     if (!rep || !rep.merged_data) return;
 
     const gen = Number(rep.silson_generation || 3);
-    document.querySelectorAll('.gen-pill').forEach(p => p.classList.toggle('active', Number(p.dataset.gen) === gen));
-
     const merged = rep.merged_data;
     const rawItems = Array.isArray(merged.medicalExpenses)
         ? merged.medicalExpenses
@@ -503,13 +516,12 @@ function renderFullReport() {
 
     const scopeLabel = _hcTargetScope === 'family' ? '가족(추정)' : '본인';
     document.getElementById('repCustomerTitle').innerText = `${rep.customer_name}님 숨은보험금 리포트 · ${scopeLabel} (${gen}세대)`;
-    document.getElementById('repSourceBadges').innerHTML = `
-        <span class="tag-benefit">건보공단 ${merged.nhisMatched ? '연동' : '미연동'}</span>
-        <span class="tag-benefit">국세청 ${merged.ntsMatched ? '연동' : '미연동'}</span>
-        <span class="tag-benefit">${rep.kcis_matched ? '신정원 대조완료' : '신정원 미대조'}</span>
-    `;
+    document.getElementById('repSourceBadges').innerHTML = [
+        renderSourceBadge(merged.nhisMatched ? '건보공단 연동' : '건보공단 미연동', Boolean(merged.nhisMatched)),
+        renderSourceBadge(merged.ntsMatched ? '국세청 연동' : '국세청 미연동', Boolean(merged.ntsMatched)),
+        renderSourceBadge(rep.kcis_matched ? '신정원 대조완료' : '신정원 미대조', Boolean(rep.kcis_matched))
+    ].join('');
 
-    // 세대 선택 바에 본인/가족 빠른 전환 버튼 함께 렌더링
     const genBar = document.querySelector('.gen-bar');
     if (genBar) {
         const familyNames = [...new Set(familyItems.map(f => f.patientName).filter(Boolean))].join(', ');
@@ -544,22 +556,20 @@ function renderFullReport() {
     document.getElementById('kpiBenefitCount').innerText = `${benefitItems.length}건`;
     document.getElementById('kpiExpiringCount').innerText = `${expiringItems.length}건`;
 
-    renderBriefingTab(rep, computedItems, benefitItems, expiringItems, totalClaimable, familyItems);
+    renderBriefingTab(rep, computedItems, totalClaimable, familyItems);
     renderSilsonTab(computedItems);
     renderFixedTab(benefitItems);
     renderDocsTab(computedItems);
     switchReportTab(_hcCurrentTab);
 }
 
-function renderBriefingTab(rep, items, benefitItems, expiringItems, totalClaimable, familyItems = []) {
-    const ai = rep.ai_result || {};
+function renderBriefingTab(rep, items, totalClaimable, familyItems = []) {
     const pane = document.getElementById('tabPane-briefing');
 
-    // 미청구 실손 유력 항목 TOP 5 (금액 큰 순)
     const topClaimItems = [...items]
         .filter(x => x.netItemClaimable > 0)
         .sort((a, b) => b.netItemClaimable - a.netItemClaimable)
-        .slice(0, 5);
+        .slice(0, 6);
 
     const topClaimRows = topClaimItems.length > 0
         ? topClaimItems.map(x => `
@@ -567,43 +577,33 @@ function renderBriefingTab(rep, items, benefitItems, expiringItems, totalClaimab
                 <td style="white-space:nowrap;">${escapeHtml(x.date)}</td>
                 <td>
                     <b>${escapeHtml(x.institutionName)}</b>
-                    <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(x.visitSummary)}${x.patientName && !x.isSelf ? ` · ${escapeHtml(x.patientName)}` : ''}</div>
+                    ${!x.isSelf ? renderFamilyNameBadge(x.patientName) : ''}
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escapeHtml(x.visitSummary)}</div>
                 </td>
                 <td style="white-space:nowrap;">${formatWon(x.amount)}</td>
                 <td style="white-space:nowrap; font-weight:800; color:var(--emerald);">+${formatWon(x.netItemClaimable)}</td>
                 <td style="white-space:nowrap;">${x.remainingDays <= 120 ? `<span class="tag-expiring">D-${x.remainingDays}</span>` : `${x.remainingDays}일`}</td>
             </tr>
         `).join('')
-        : `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:16px;">공제금액을 초과한 미청구 실손 후보 건이 없습니다.</td></tr>`;
+        : `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:18px;">공제금액을 초과한 미청구 실손 후보 건이 없습니다.</td></tr>`;
 
-    const urgentHtml = expiringItems.length > 0
-        ? `<div class="alert-urgent" style="padding:10px 14px;">
-            <b><i class="fa-solid fa-clock"></i> 소멸시효 임박(120일 내) ${expiringItems.length}건</b> ·
-            ${expiringItems.slice(0, 3).map(x => `${escapeHtml(x.date)} ${escapeHtml(x.institutionName)}(${formatWon(x.amount)}, <b>D-${x.remainingDays}</b>)`).join(' / ')}
-           </div>`
-        : '';
-
+    const uniqueFamilyNames = [...new Set(familyItems.map(f => f.patientName).filter(Boolean))];
     const familyNoticeHtml = (_hcTargetScope === 'self' && familyItems.length > 0)
-        ? `<div style="background:#f8faff; border:1px solid #dbeafe; border-radius:10px; padding:10px 14px; font-size:12.5px; color:var(--navy); margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <span><i class="fa-solid fa-users"></i> 가족(<b>${escapeHtml([...new Set(familyItems.map(f => f.patientName).filter(Boolean))].join(', '))}</b>) 진료 내역 <b>${familyItems.length}건</b> 별도 감지됨</span>
-            <button type="button" class="btn-mini" onclick="setTargetScope('family')">가족 추정치 보기 →</button>
+        ? `<div style="background:#f8faff; border:1px solid #cbd5e1; border-radius:10px; padding:11px 14px; font-size:12.5px; color:var(--navy); margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span>
+                <i class="fa-solid fa-users"></i> 가족 진료 내역 <b>${familyItems.length}건</b> 별도 감지
+                ${uniqueFamilyNames.map(n => renderFamilyNameBadge(n)).join('')}
+            </span>
+            <button type="button" class="btn-mini" style="background:var(--navy); color:#fff; border-color:var(--navy);" onclick="setTargetScope('family')">가족 추정치 보기 →</button>
            </div>`
         : '';
-
-    const highlights = Array.isArray(ai.benefitHighlights) && ai.benefitHighlights.length
-        ? ai.benefitHighlights.slice(0, 3).map(a => `<li>${escapeHtml(a)}</li>`).join('')
-        : '';
-
-    const kakaoDraft = ai.customerKakaoDraft || ai.customerMessage || buildDefaultCustomerBriefing(rep.customer_name, totalClaimable, topClaimItems, expiringItems.length);
 
     pane.innerHTML = `
-        ${urgentHtml}
         ${familyNoticeHtml}
-
         <div class="info-card">
             <div class="info-card-title" style="justify-content:space-between;">
-                <span><i class="fa-solid fa-list-ol"></i> 미청구 실손 우선 확인 항목 (TOP ${topClaimItems.length})</span>
-                <button type="button" class="btn-mini" onclick="switchReportTab('silson')">전체 내역 보기</button>
+                <span><i class="fa-solid fa-list-check"></i> 미청구 실손 우선 확인 항목 (TOP ${topClaimItems.length})</span>
+                <button type="button" class="btn-mini" onclick="switchReportTab('silson')">전체 체크리스트 →</button>
             </div>
             <div style="overflow-x:auto;">
                 <table class="data-table">
@@ -620,40 +620,7 @@ function renderBriefingTab(rep, items, benefitItems, expiringItems, totalClaimab
                 </table>
             </div>
         </div>
-
-        <div class="info-card">
-            <div class="info-card-title"><i class="fa-solid fa-wand-magic-sparkles"></i> AI 핵심 브리핑 · 영업 포인트</div>
-            <div style="font-size:13px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
-                ${escapeHtml(ai.headline || `${rep.customer_name}님 미청구 실손·특약 핵심 점검`)}
-            </div>
-            ${highlights ? `<ul style="padding-left:18px; font-size:12.5px; color:var(--text-sub); margin-bottom:8px; display:flex; flex-direction:column; gap:3px;">${highlights}</ul>` : ''}
-            <div style="font-size:12.5px; color:var(--navy); background:var(--bg-sub); padding:8px 10px; border-radius:8px;">
-                <b>상담 팁:</b> ${escapeHtml(ai.salesCoaching || '고액 진료 건 청구 대행 후 반복 통원·가족 보장 점검으로 자연스럽게 연결하세요.')}
-            </div>
-        </div>
-
-        <div class="info-card">
-            <div class="info-card-title" style="justify-content:space-between;">
-                <span><i class="fa-regular fa-comment-dots"></i> 고객 안내용 카톡 초안</span>
-                <button type="button" class="btn-mini" onclick="copyCustomerBriefing()">복사하기</button>
-            </div>
-            <div id="kakaoBriefingText" class="kakao-box">${escapeHtml(kakaoDraft)}</div>
-        </div>
     `;
-}
-
-function buildDefaultCustomerBriefing(name, claimable, topItems, expCnt) {
-    const topLines = (topItems || []).slice(0, 2).map(t => `  - ${t.date} ${t.institutionName} (${formatWon(t.amount)})`);
-    return [
-        `안녕하세요 ${name}님,`,
-        `최근 3년간 병원·약국 이용 내역을 점검해 보았습니다.`,
-        ``,
-        `• 실손의료비 미청구 추정액: 약 ${formatWon(claimable)}`,
-        ...(topLines.length ? [`• 주요 확인 대상:`, ...topLines] : []),
-        expCnt > 0 ? `• 청구 기한(3년) 임박 건: ${expCnt}건` : ``,
-        ``,
-        `영수증·진료비세부내역서로 정확한 청구 가능 금액을 바로 확인해 드릴게요. 편하신 시간 알려주세요!`
-    ].filter(Boolean).join('\n');
 }
 
 function renderSilsonTab(items) {
@@ -663,8 +630,9 @@ function renderSilsonTab(items) {
         return;
     }
 
-    const eligibleBase = items.filter(x => x.netItemClaimable > 0);
+    const eligibleBase = items.filter(x => x.calcClaimable > 0);
     const belowDeductibleCount = items.length - eligibleBase.length;
+    const checkedCount = eligibleBase.filter(x => x.isManualPaid).length;
 
     let filtered = [...eligibleBase];
     if (_hcSilsonFilter === 'hospital') filtered = filtered.filter(x => x.institutionType !== '약국');
@@ -674,50 +642,53 @@ function renderSilsonTab(items) {
     const rows = filtered.map(it => {
         const expTag = it.remainingDays <= 120 ? `<span class="tag-expiring">D-${it.remainingDays}</span>` : `${it.remainingDays}일`;
         const dxText = [it.diseaseCode, it.diseaseName].filter(Boolean).join(' ');
-        const detailSub = [dxText, it.visitSummary, it.actionHint].filter(Boolean).join(' · ');
+        const detailSub = [dxText, it.visitSummary].filter(Boolean).join(' · ');
+        const rowStyle = it.isManualPaid ? 'opacity:0.55; background:#f8fafc;' : '';
         return `
-            <tr>
+            <tr style="${rowStyle}">
+                <td class="no-print" style="text-align:center; width:44px;">
+                    <input type="checkbox" style="width:16px; height:16px; cursor:pointer; accent-color:var(--navy);" ${it.isManualPaid ? 'checked' : ''} onchange="toggleManualCheck('${it.id}', this.checked)" title="이미 청구·수령 완료 시 체크">
+                </td>
                 <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
                 <td>
                     <b>${escapeHtml(it.institutionName)}</b>
-                    ${it.patientName && !it.isSelf ? `<span class="tag-benefit" style="margin-left:4px;">${escapeHtml(it.patientName)}</span>` : ''}
-                    <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(detailSub)}</div>
+                    ${!it.isSelf ? renderFamilyNameBadge(it.patientName) : ''}
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escapeHtml(detailSub)}</div>
                 </td>
                 <td style="font-weight:700; white-space:nowrap;">${formatWon(it.amount)}</td>
-                <td style="white-space:nowrap; color:var(--text-muted);">${formatWon(it.deductible)}</td>
-                <td style="font-weight:800; white-space:nowrap; color:${it.netItemClaimable > 0 ? 'var(--emerald)' : 'var(--text-muted)'};">${formatWon(it.netItemClaimable)}</td>
-                <td style="white-space:nowrap;">${expTag}</td>
-                <td class="no-print" style="text-align:center;">
-                    <input type="checkbox" ${it.isManualPaid ? 'checked' : ''} onchange="toggleManualCheck('${it.id}', this.checked)" title="이미 수령한 건 체크">
+                <td style="font-weight:800; white-space:nowrap; color:${it.netItemClaimable > 0 ? 'var(--emerald)' : 'var(--text-muted)'};">
+                    ${it.isManualPaid ? '<span style="font-size:11px; color:#64748b;">청구완료</span>' : formatWon(it.netItemClaimable)}
                 </td>
+                <td style="white-space:nowrap;">${expTag}</td>
             </tr>
         `;
     }).join('');
 
     pane.innerHTML = `
         <div class="info-card" style="overflow-x:auto;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
                 <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                    <button type="button" class="btn-mini" style="${(_hcSilsonFilter === 'all' || _hcSilsonFilter === 'eligible') ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('eligible')">청구대상 (${eligibleBase.length})</button>
+                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'eligible' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('eligible')">청구대상 (${eligibleBase.length})</button>
                     <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'hospital' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('hospital')">병·의원 (${eligibleBase.filter(x => x.institutionType !== '약국').length})</button>
                     <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'expiring' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('expiring')">소멸임박 (${eligibleBase.filter(x => x.remainingDays > 0 && x.remainingDays <= 120).length})</button>
                     <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'all_including_zero' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('all_including_zero')">공제미만 포함 (${items.length})</button>
                 </div>
-                <span style="font-size:11.5px; color:var(--text-muted);">공제미만 ${belowDeductibleCount}건 제외됨</span>
+                <span style="font-size:11.5px; font-weight:700; color:var(--navy);">
+                    ✓ 이미 청구함 체크: ${checkedCount}건 <span style="font-weight:500; color:var(--text-muted);">(공제미만 ${belowDeductibleCount}건 제외)</span>
+                </span>
             </div>
             <table class="data-table">
                 <thead>
                     <tr>
+                        <th class="no-print" style="text-align:center;">청구함</th>
                         <th>진료일</th>
                         <th>의료기관 · 진료상세</th>
                         <th>지출액</th>
-                        <th>공제</th>
                         <th>실손추정</th>
                         <th>남은기한</th>
-                        <th class="no-print">기수령</th>
                     </tr>
                 </thead>
-                <tbody>${rows || `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">공제 기준을 초과한 실손 청구 대상 건이 없습니다.</td></tr>`}</tbody>
+                <tbody>${rows || `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:18px;">공제 기준을 초과한 실손 청구 대상 건이 없습니다.</td></tr>`}</tbody>
             </table>
         </div>
     `;
@@ -739,7 +710,7 @@ function renderFixedTab(benefitItems) {
         return `
             <tr>
                 <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
-                <td><b>${escapeHtml(it.institutionName)}</b></td>
+                <td><b>${escapeHtml(it.institutionName)}</b>${!it.isSelf ? renderFamilyNameBadge(it.patientName) : ''}</td>
                 <td>${escapeHtml(dxLabel)}</td>
                 <td>${tags}</td>
                 <td style="font-weight:700; white-space:nowrap;">${formatWon(it.amount)}</td>
@@ -792,10 +763,40 @@ function renderDocsTab(items) {
 }
 
 function copyCustomerBriefing() {
-    const text = document.getElementById('kakaoBriefingText')?.innerText || '';
-    if (!text) return;
-    copyTextSafe(text).then((ok) => {
-        showHcToast(ok ? '고객 카톡 브리핑이 복사되었습니다.' : '복사에 실패했습니다.');
+    if (!_hcCurrentReport || !_hcCurrentReport.merged_data) return;
+    const rep = _hcCurrentReport;
+    const gen = Number(rep.silson_generation || 3);
+    const merged = rep.merged_data;
+    const rawItems = Array.isArray(merged.medicalExpenses) ? merged.medicalExpenses : [];
+    const activeItems = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0 && i.isSelf !== false);
+    const manualChecks = rep.manual_checks || {};
+
+    let totalClaimable = 0;
+    const topList = [];
+    activeItems.forEach(item => {
+        const calc = calcItemSilson(item, gen);
+        const kcisPaid = Number(item.kcisPayoutAmount ?? item.claimedPayout ?? 0);
+        const isPaid = Boolean(manualChecks[item.id]);
+        const net = isPaid ? 0 : Math.max(0, calc.claimable - kcisPaid);
+        totalClaimable += net;
+        if (net > 0) topList.push({ date: item.date, inst: item.institutionName, amt: item.amount, net });
+    });
+
+    topList.sort((a, b) => b.net - a.net);
+    const topLines = topList.slice(0, 3).map(t => `• ${t.date} ${t.inst} (지출 ${formatWon(t.amt)})`);
+
+    const msg = [
+        `안녕하세요 ${rep.customer_name}님,`,
+        `최근 3년 병원·약국 이용 내역을 점검해 보았습니다.`,
+        ``,
+        `■ 실손의료비 미청구 추정액: 약 ${formatWon(totalClaimable)}`,
+        ...(topLines.length ? [`■ 우선 확인 대상:`, ...topLines] : []),
+        ``,
+        `이미 청구하신 건이 있다면 알려주세요. 미청구 건은 영수증·세부내역서로 바로 확인해 드리겠습니다!`
+    ].join('\n');
+
+    copyTextSafe(msg).then((ok) => {
+        showHcToast(ok ? '고객 안내 카톡 멘트가 복사되었습니다.' : '복사에 실패했습니다.');
     });
 }
 

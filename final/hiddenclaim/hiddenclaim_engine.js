@@ -415,7 +415,7 @@ function renderFullReport() {
     const rawItems = Array.isArray(merged.medicalExpenses)
         ? merged.medicalExpenses
         : (Array.isArray(merged.mergedItems) ? merged.mergedItems : []);
-    const items = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0); // 소멸시효 3년 경과 건 제외
+    const items = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0);
     const manualChecks = rep.manual_checks || {};
 
     let totalExpense = 0;
@@ -486,17 +486,27 @@ function renderBriefingTab(rep, items, benefitItems, expiringItems, totalClaimab
            </div>`
         : '';
 
-    const actions = Array.isArray(ai.priorityActions) && ai.priorityActions.length
-        ? ai.priorityActions.map(a => `<li>${escapeHtml(a)}</li>`).join('')
+    const actionsList = Array.isArray(ai.priorityActions) && ai.priorityActions.length
+        ? ai.priorityActions
+        : (Array.isArray(ai.benefitHighlights) && ai.benefitHighlights.length
+            ? ai.benefitHighlights
+            : null);
+
+    const actions = actionsList
+        ? actionsList.map(a => `<li>${escapeHtml(a)}</li>`).join('')
         : `<li>미청구 추정 실손액 <b>${formatWon(totalClaimable)}</b> 및 정액특약 후보 <b>${benefitItems.length}건</b> 우선 안내</li>
            <li>소멸시효(3년)가 임박한 진료일 건부터 병원 영수증·진료비세부내역서 확보</li>
            <li>정액특약(수술·입원·골절·응급실) 해당 여부 고객 확인 후 보장분석·리모델링 연결</li>`;
 
-    const remodel = Array.isArray(ai.remodelingTouchpoints) && ai.remodelingTouchpoints.length
-        ? ai.remodelingTouchpoints.map(r => `<li>${escapeHtml(r)}</li>`).join('')
-        : `<li>청구 대행 완료 후 고객의 최근 3년 치료 패턴(입원/통원/수술 이력)에 맞춘 보장 공백 점검 제안</li>`;
+    const urgentNote = ai.urgentSummary ? `<div style="font-size:12.5px; color:var(--text-sub); margin-bottom:8px;">${escapeHtml(ai.urgentSummary)}</div>` : '';
 
-    const kakaoDraft = ai.customerKakaoDraft || buildDefaultCustomerBriefing(rep.customer_name, totalClaimable, benefitItems.length, expiringItems.length);
+    const remodelText = Array.isArray(ai.remodelingTouchpoints) && ai.remodelingTouchpoints.length
+        ? ai.remodelingTouchpoints.map(r => `<li>${escapeHtml(r)}</li>`).join('')
+        : (ai.salesCoaching
+            ? `<li>${escapeHtml(ai.salesCoaching)}</li>`
+            : `<li>청구 대행 완료 후 고객의 최근 3년 치료 패턴(입원/통원/수술 이력)에 맞춘 보장 공백 점검 제안</li>`);
+
+    const kakaoDraft = ai.customerKakaoDraft || ai.customerMessage || buildDefaultCustomerBriefing(rep.customer_name, totalClaimable, benefitItems.length, expiringItems.length);
 
     pane.innerHTML = `
         ${urgentHtml}
@@ -505,6 +515,7 @@ function renderBriefingTab(rep, items, benefitItems, expiringItems, totalClaimab
             <div style="font-size:13.5px; font-weight:700; color:var(--text-main); margin-bottom:8px;">
                 ${escapeHtml(ai.headline || `${rep.customer_name}님 최근 3년 기준 미청구 실손 추정 ${formatWon(totalClaimable)}, 정액특약 후보 ${benefitItems.length}건이 확인되었습니다.`)}
             </div>
+            ${urgentNote}
             <ul style="padding-left:18px; font-size:12.5px; color:var(--text-sub); display:flex; flex-direction:column; gap:5px;">
                 ${actions}
             </ul>
@@ -512,7 +523,7 @@ function renderBriefingTab(rep, items, benefitItems, expiringItems, totalClaimab
         <div class="info-card">
             <div class="info-card-title"><i class="fa-solid fa-handshake-angle"></i> 보장분석 · 리모델링 터치 포인트</div>
             <ul style="padding-left:18px; font-size:12.5px; color:var(--text-sub); display:flex; flex-direction:column; gap:5px;">
-                ${remodel}
+                ${remodelText}
             </ul>
         </div>
         <div class="info-card">
@@ -590,7 +601,10 @@ function renderFixedTab(benefitItems) {
     }
 
     const rows = benefitItems.map(it => {
-        const tags = (it.benefitCandidates || []).map(c => `<span class="tag-benefit">${escapeHtml(c.type)}</span>`).join('');
+        const tags = (it.benefitCandidates || []).map(c => {
+            const label = typeof c === 'string' ? c : (c?.type || '');
+            return `<span class="tag-benefit">${escapeHtml(label)}</span>`;
+        }).join('');
         const dxLabel = [it.diseaseCode, it.diseaseName, it.procText].filter(Boolean).join(' / ') || '-';
         return `
             <tr>

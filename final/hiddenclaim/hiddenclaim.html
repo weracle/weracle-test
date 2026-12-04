@@ -377,16 +377,6 @@
             gap: 6px;
         }
 
-        .alert-urgent {
-            background: #fff7ed;
-            border: 1px solid #fdba74;
-            color: #9a3412;
-            border-radius: 12px;
-            padding: 12px 14px;
-            font-size: 12.5px;
-            margin-bottom: 12px;
-        }
-
         .data-table {
             width: 100%;
             border-collapse: collapse;
@@ -497,6 +487,7 @@
             display: flex;
             justify-content: flex-end;
             gap: 8px;
+            flex-wrap: wrap;
         }
 
         .form-label {
@@ -531,19 +522,26 @@
             z-index: 2000;
         }
 
-@media print {
+        @media print {
             * {
                 box-shadow: none !important;
             }
-            body {
+            html, body {
                 background: #ffffff !important;
                 padding: 0 !important;
                 margin: 0 !important;
+                height: auto !important;
+                overflow: visible !important;
             }
             .hc-container {
                 max-width: 100% !important;
                 width: 100% !important;
-                gap: 8px !important;
+                display: block !important;
+            }
+            .top-header-card {
+                border: none !important;
+                padding: 0 0 10px 0 !important;
+                margin-bottom: 10px !important;
             }
             .top-header-card .header-actions,
             .main-split > .panel-card:first-child,
@@ -551,15 +549,13 @@
             .tab-bar,
             .no-print,
             .modal-backdrop,
-            .toast-bar {
+            .toast-bar,
+            #emptyReportState {
                 display: none !important;
             }
-            .main-split {
-                display: block !important;
-            }
+            .main-split,
             #reportPanel,
             #activeReportContent,
-            .tab-pane,
             .info-card {
                 display: block !important;
                 border: none !important;
@@ -568,16 +564,22 @@
                 overflow: visible !important;
                 max-height: none !important;
             }
-            #emptyReportState {
+            .tab-pane {
                 display: none !important;
+            }
+            .tab-pane.print-active-pane {
+                display: block !important;
+            }
+            .kpi-grid {
+                display: grid !important;
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 8px !important;
             }
             .data-table {
                 width: 100% !important;
-                page-break-inside: auto;
             }
             .data-table tr {
                 page-break-inside: avoid;
-                page-break-after: auto;
             }
         }
     </style>
@@ -599,7 +601,7 @@
                 <button type="button" class="btn-hc btn-mint" onclick="openCreateModal()">
                     <i class="fa-solid fa-paper-plane"></i> 고객 인증링크 발송
                 </button>
-                <button type="button" class="btn-hc btn-primary" onclick="window.print()">
+                <button type="button" class="btn-hc btn-primary" onclick="printHcReport()">
                     <i class="fa-solid fa-print"></i> A4 인쇄·PDF
                 </button>
             </div>
@@ -642,7 +644,7 @@
                         </button>
                     </div>
 
-                    <!-- 실손 세대 전환 바 -->
+                    <!-- 조회대상 · 실손 세대 전환 바 -->
                     <div class="gen-bar">
                         <span style="font-size:12.5px; font-weight:700; color:var(--navy);">
                             <i class="fa-solid fa-sliders"></i> 기준 실손 세대 선택:
@@ -688,7 +690,7 @@
                         <button type="button" class="tab-btn" data-tab="docs" onclick="switchReportTab('docs')">필요서류 & 청구안내</button>
                     </div>
 
-                    <div id="tabPane-briefing" class="tab-pane"></div>
+                    <div id="tabPane-briefing" class="tab-pane print-active-pane"></div>
                     <div id="tabPane-silson" class="tab-pane" style="display:none;"></div>
                     <div id="tabPane-fixed" class="tab-pane" style="display:none;"></div>
                     <div id="tabPane-docs" class="tab-pane" style="display:none;"></div>
@@ -705,7 +707,6 @@
                 <button type="button" class="modal-close" onclick="closeCreateModal()">&times;</button>
             </div>
             <div class="modal-body">
-<div class="modal-body">
                 <div id="createFormArea">
                     <div class="form-group" style="margin-bottom:12px;">
                         <label class="form-label">고객 성명 <span style="color:var(--rose);">*</span></label>
@@ -716,8 +717,6 @@
                         <input type="tel" id="hcCustPhone" class="form-input" placeholder="- 없이 숫자만 입력 (예: 01012345678)">
                     </div>
                 </div>
-
-                <div id="createResultArea" style="display:none;">
 
                 <div id="createResultArea" style="display:none;">
                     <div id="createResultBanner" style="padding:10px 12px; border-radius:9px; background:#ecfdf5; color:#047857; font-size:13px; font-weight:700; margin-bottom:10px;">
@@ -741,6 +740,25 @@
 
     <div id="toastBar" class="toast-bar"></div>
 
-    <script src="hiddenclaim_engine.js?v=20261204_1"></script>
+    <script>
+        function printHcReport() {
+            const activeEl = document.getElementById('activeReportContent');
+            if (!activeEl || activeEl.style.display === 'none') {
+                if (typeof showHcToast === 'function') {
+                    showHcToast('먼저 분석 완료된 고객 리포트를 선택해 주세요.');
+                }
+                return;
+            }
+            const panes = document.querySelectorAll('.tab-pane');
+            panes.forEach(p => {
+                p.classList.remove('print-active-pane');
+                if (p.style.display !== 'none') {
+                    p.classList.add('print-active-pane');
+                }
+            });
+            window.print();
+        }
+    </script>
+    <script src="hiddenclaim_engine.js?v=20261204_2"></script>
 </body>
 </html>

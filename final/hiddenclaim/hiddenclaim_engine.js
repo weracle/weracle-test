@@ -860,3 +860,99 @@ function copyCustomerBriefing() {
 window.addEventListener('DOMContentLoaded', () => {
     loadHcRequestList(false);
 });
+
+function buildPrintableReportHtml() {
+    const rep = _hcCurrentReport;
+    const titleEl = document.getElementById('repCustomerTitle');
+    const claimEl = document.getElementById('kpiClaimable');
+    const claimSubEl = document.getElementById('kpiClaimableSub');
+    const expEl = document.getElementById('kpiTotalExpense');
+    const expSubEl = document.getElementById('kpiExpenseSub');
+    const benEl = document.getElementById('kpiBenefitCount');
+    const exprEl = document.getElementById('kpiExpiringCount');
+
+    const activePane = [...document.querySelectorAll('.tab-pane')].find(p => p.style.display !== 'none')
+        || document.getElementById(`tabPane-${_hcCurrentTab}`)
+        || document.getElementById('tabPane-briefing');
+
+    const safeTitle = escapeHtml(titleEl ? titleEl.innerText : (rep?.customer_name ? `${rep.customer_name}님 숨은보험금 리포트` : '숨은보험금 리포트'));
+    const bodyHtml = activePane ? activePane.innerHTML : '';
+
+    return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>${safeTitle}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  body { background: #fff; color: #0f172a; padding: 24px; line-height: 1.5; }
+  .head-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #113f67; padding-bottom: 12px; margin-bottom: 16px; }
+  .head-title { font-size: 19px; font-weight: 800; color: #113f67; }
+  .print-btn { padding: 8px 14px; border-radius: 8px; border: none; background: #113f67; color: #fff; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; background: #f8fafc; }
+  .kpi-l { font-size: 11px; color: #64748b; font-weight: 700; }
+  .kpi-v { font-size: 16px; font-weight: 800; color: #113f67; margin-top: 2px; }
+  .kpi-s { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .info-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .info-card-title { font-size: 14px; font-weight: 800; color: #113f67; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 6px; text-align: left; }
+  th { background: #f1f5f9; color: #113f67; font-weight: 800; }
+  .tag-benefit { display: inline-block; padding: 2px 6px; border-radius: 5px; background: #ecfdf5; color: #047857; font-size: 11px; font-weight: 700; }
+  .tag-expiring { display: inline-block; padding: 2px 6px; border-radius: 5px; background: #fef2f2; color: #b91c1c; font-size: 11px; font-weight: 800; }
+  .btn-mini, input[type="checkbox"] { display: none; }
+  @media print { .no-print-btn { display: none !important; } body { padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="head-bar">
+    <div class="head-title">${safeTitle}</div>
+    <button type="button" class="print-btn no-print-btn" onclick="window.print()">PDF 저장 / 인쇄</button>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-l">미청구 실손 추정액</div><div class="kpi-v" style="color:#059669;">${escapeHtml(claimEl?.innerText || '0원')}</div><div class="kpi-s">${escapeHtml(claimSubEl?.innerText || '')}</div></div>
+    <div class="kpi-card"><div class="kpi-l">3년 총 의료비 지출</div><div class="kpi-v">${escapeHtml(expEl?.innerText || '0원')}</div><div class="kpi-s">${escapeHtml(expSubEl?.innerText || '')}</div></div>
+    <div class="kpi-card"><div class="kpi-l">정액 특약 의심 건</div><div class="kpi-v">${escapeHtml(benEl?.innerText || '0건')}</div><div class="kpi-s">수술·입원·골절·화상·응급</div></div>
+    <div class="kpi-card"><div class="kpi-l">소멸시효 임박(120일내)</div><div class="kpi-v" style="color:#dc2626;">${escapeHtml(exprEl?.innerText || '0건')}</div><div class="kpi-s">청구 기한 3년 기준</div></div>
+  </div>
+  ${bodyHtml}
+</body>
+</html>`;
+}
+
+function openPrintPreviewPopup() {
+    if (!_hcCurrentReport) {
+        showHcToast('먼저 분석 완료된 고객 리포트를 선택해 주세요.');
+        return;
+    }
+    const win = window.open('', '_blank', 'width=960,height=780,scrollbars=yes');
+    if (!win) {
+        showHcToast('팝업 차단을 해제한 뒤 다시 눌러 주세요.');
+        return;
+    }
+    win.document.open();
+    win.document.write(buildPrintableReportHtml());
+    win.document.close();
+}
+
+function downloadReportPdfDirect() {
+    if (!_hcCurrentReport) {
+        showHcToast('먼저 분석 완료된 고객 리포트를 선택해 주세요.');
+        return;
+    }
+    const win = window.open('', '_blank', 'width=960,height=780,scrollbars=yes');
+    if (!win) {
+        showHcToast('팝업 차단을 해제한 뒤 다시 눌러 주세요.');
+        return;
+    }
+    win.document.open();
+    win.document.write(buildPrintableReportHtml());
+    win.document.close();
+    win.onload = () => {
+        setTimeout(() => {
+            win.focus();
+            win.print();
+        }, 250);
+    };
+}

@@ -1262,61 +1262,46 @@ function buildFullReportPrintHtml() {
     const targetPharms = [...pharmMap.values()].sort((a, b) => b.claimable - a.claimable);
 
     const scopeLabel = activeScope === 'family' ? '가족(추정)' : '본인';
-    const reportTitle = `${rep.customer_name}님 숨은보험금 브리핑 · ${scopeLabel} (${gen}세대)`;
+    const reportTitle = `${rep.customer_name}님 숨은보험금 브리핑 · ${scopeLabel}`;
+
+    const suspectedLi = suspectedCount > 0
+        ? `<li class="full"><strong>기지급 확인:</strong> 신정원 지급내역과 시점·금액이 겹치는 추정 <b>${suspectedCount}건</b>은 수령 여부를 먼저 확인하고, 미겹침·고액·특약 후보 건부터 우선 살펴봅니다.</li>`
+        : `<li class="full"><strong>우선 검토 포인트:</strong> 이미 수령하신 내역은 제외하고 살펴보며, 소멸시효가 임박했거나 추정 금액이 큰 건${topLikelyNames.length ? `(${escapeHtml(topLikelyNames.join(' · '))})` : ''}부터 먼저 확인합니다.</li>`;
 
     const summaryLines = [
-        `<li><b>미청구 실손 추정액:</b> 총 <b>${formatWon(totalClaimable)}</b> (진료비 <b>${formatWon(hospitalClaimable)}</b> · 약제비 <b>${formatWon(pharmacyClaimable)}</b>)</li>`,
-        `<li><b>우선 확인 포인트:</b> 신정원 기지급 추정 ${suspectedCount}건은 수령 여부를 먼저 확인하고, 미겹침·고액·특약 후보 건(<b>${likelyItems.length}건</b>${topLikelyNames.length ? ` · ${escapeHtml(topLikelyNames.join(', '))} 등` : ''})부터 우선 검토합니다.</li>`,
-        `<li><b>병원 준비 서류:</b> 진료비 영수증 + 진료비 세부내역서(정액특약 후보 건은 진단서·확인서 추가 확인)</li>`,
-        `<li><b>약국 준비 서류:</b> 약제비 영수증 또는 조제내역서</li>`,
-        `<li><b>발급 실익 안내:</b> 추정 금액이 적은 소액 건은 <b>병원서류발급비용 고려 후 선택</b>하시는 것이 유리합니다.</li>`
+        suspectedLi,
+        `<li><strong>병원 준비 서류:</strong> 진료비 영수증 + 진료비 세부내역서</li>`,
+        `<li><strong>약국 준비 서류:</strong> 약제비 영수증 또는 조제내역서</li>`,
+        `<li class="full"><strong>발급 실익 안내:</strong> 추정 수령액이 적은 소액 건은 <strong>병원서류발급비용 고려 후 선택</strong>하시는 것이 유리합니다.</li>`
     ].join('');
 
-    const silsonRowsHtml = expectedItems.length
+    const printRowsHtml = expectedItems.length
         ? expectedItems.map(it => {
-            const expTag = it.remainingDays <= 120 ? `<span class="tag-expiring">D-${it.remainingDays}</span>` : `${it.remainingDays}일`;
-            const badgeHtml = renderItemBadge(it);
+            const isSmall = it.netItemClaimable < 20000 && !(Array.isArray(it.benefitCandidates) && it.benefitCandidates.length > 0);
+            const isUrgent = it.remainingDays > 0 && it.remainingDays <= 120;
+            const amtClass = isSmall ? 'amt-small' : 'amt-main';
+            const dayClass = isUrgent ? 'd-urgent' : 'd-normal';
+            const dayText = isUrgent ? `D-${it.remainingDays}` : `${it.remainingDays}일`;
             return `
                 <tr>
                     <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
                     <td>
-                        <b>${escapeHtml(it.displayName)}</b>
-                        ${!it.isSelf && it.patientName ? `<span class="fam-tag">${escapeHtml(it.patientName)}</span>` : ''}
-                        ${badgeHtml}
-                        <div class="sub-txt">${escapeHtml(it.visitSummary || '')}</div>
+                        <div class="inst-name">${escapeHtml(it.displayName)}${!it.isSelf && it.patientName ? ` <span class="fam-tag">${escapeHtml(it.patientName)}</span>` : ''}</div>
+                        <div class="inst-sub">${escapeHtml(it.visitSummary || '')}</div>
                     </td>
                     <td style="white-space:nowrap;">${formatWon(it.amount)}</td>
-                    <td style="white-space:nowrap; font-weight:800; color:#059669;">+${formatWon(it.netItemClaimable)}</td>
-                    <td style="white-space:nowrap;">${expTag}</td>
+                    <td class="${amtClass}">+${formatWon(it.netItemClaimable)}</td>
+                    <td class="${dayClass}">${dayText}</td>
                 </tr>
             `;
         }).join('')
-        : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:12px;">미청구 실손 추정 대상 건이 없습니다.</td></tr>`;
+        : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:16px;">미청구 실손 추정 대상 건이 없습니다.</td></tr>`;
 
     const kcisSectionHtml = (Array.isArray(kcisPayouts) && kcisPayouts.length > 0)
         ? `
-            <div class="sec-box">
-                <div class="sec-title">신정원 보험금 지급내역 (${kcisPayouts.length}건)</div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>사고일</th>
-                            <th>지급일</th>
-                            <th>보험사 · 상품</th>
-                            <th>지급금액</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${kcisPayouts.map(p => `
-                            <tr>
-                                <td style="white-space:nowrap;">${escapeHtml(p.accidentDate || '-')}</td>
-                                <td style="white-space:nowrap;">${escapeHtml(p.payoutDate || '-')}</td>
-                                <td><b>${escapeHtml(p.company || '')}</b> · ${escapeHtml(p.productName || '')}</td>
-                                <td style="white-space:nowrap; font-weight:700;">${formatWon(p.payoutAmount)}</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
+            <div class="doc-note" style="margin-top:14px;">
+                <strong>신정원 보험금 지급내역 (${kcisPayouts.length}건):</strong>
+                ${kcisPayouts.slice(0, 8).map(p => `${escapeHtml(p.accidentDate || p.payoutDate || '-')} ${escapeHtml(p.company || '')} ${formatWon(p.payoutAmount)}`).join(' · ')}${kcisPayouts.length > 8 ? ` 외 ${kcisPayouts.length - 8}건` : ''}
             </div>
         `
         : '';
@@ -1325,83 +1310,243 @@ function buildFullReportPrintHtml() {
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>${escapeHtml(reportTitle)}</title>
+<title>${escapeHtml(reportTitle)} (${gen}세대)</title>
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-  body { background: #fff; color: #0f172a; padding: 18px 20px; line-height: 1.45; }
-  .top-bar { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #113f67; padding-bottom: 8px; margin-bottom: 12px; }
-  .doc-title { font-size: 17px; font-weight: 800; color: #113f67; }
-  .summary-box { border: 1.5px solid #113f67; border-radius: 10px; padding: 12px 14px; background: #f8faff; margin-bottom: 12px; page-break-inside: avoid; }
-  .summary-head { font-size: 13.5px; font-weight: 800; color: #113f67; margin-bottom: 7px; }
-  .summary-list { padding-left: 16px; font-size: 12px; color: #1e293b; display: flex; flex-direction: column; gap: 4px; }
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; page-break-inside: avoid; }
-  .kpi-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
-  .kpi-l { font-size: 10.5px; color: #64748b; font-weight: 700; }
-  .kpi-v { font-size: 14.5px; font-weight: 800; color: #113f67; margin-top: 2px; }
-  .kpi-s { font-size: 10px; color: #64748b; margin-top: 2px; }
-  .sec-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 11px 12px; margin-bottom: 12px; }
-  .sec-title { font-size: 13px; font-weight: 800; color: #113f67; margin-bottom: 7px; page-break-after: avoid; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th, td { border-bottom: 1px solid #e2e8f0; padding: 5.5px 5px; text-align: left; vertical-align: middle; }
-  th { background: #f1f5f9; color: #113f67; font-weight: 800; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  body { background: #f1f5f9; color: #0f172a; padding: 24px; line-height: 1.5; }
+  .sheet {
+    max-width: 794px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    box-shadow: 0 12px 32px rgba(17, 63, 103, 0.08);
+    border-top: 6px solid #113f67;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 18px;
+  }
+  .eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    color: #113f67;
+    background: #e0f7fa;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .title { font-size: 20px; font-weight: 800; color: #113f67; letter-spacing: -0.3px; }
+  .meta { text-align: right; font-size: 12px; color: #64748b; }
+  .meta strong { color: #113f67; font-size: 13px; }
+
+  .hero-summary {
+    background: linear-gradient(135deg, #113f67 0%, #195282 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    page-break-inside: avoid;
+  }
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    margin-bottom: 12px;
+  }
+  .hero-label { font-size: 11.5px; color: #bae6fd; font-weight: 700; }
+  .hero-amount { font-size: 26px; font-weight: 800; color: #00e6f6; margin-top: 2px; }
+  .hero-split { display: flex; gap: 8px; flex-wrap: wrap; }
+  .split-pill {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 11.5px;
+  }
+  .split-pill b { color: #00e6f6; }
+
+  .guide-list {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    font-size: 11.5px;
+    color: #f8fafc;
+  }
+  .guide-list li.full { grid-column: 1 / -1; }
+  .guide-list strong { color: #00e6f6; }
+
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+    page-break-inside: avoid;
+  }
+  .stat-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 11px 13px;
+  }
+  .stat-k { font-size: 11px; color: #64748b; font-weight: 700; }
+  .stat-v { font-size: 15.5px; font-weight: 800; color: #113f67; margin-top: 2px; }
+  .stat-v.warn { color: #dc2626; }
+
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+  }
+  .sec-title { font-size: 14.5px; font-weight: 800; color: #113f67; }
+  .sec-sub { font-size: 11px; color: #64748b; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 14px; }
+  th {
+    background: #f8fafc;
+    color: #113f67;
+    font-weight: 800;
+    padding: 8px 7px;
+    border-top: 1.5px solid #113f67;
+    border-bottom: 1px solid #cbd5e1;
+    text-align: left;
+  }
+  td {
+    padding: 8px 7px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
   tr { page-break-inside: avoid; }
-  .sub-txt { font-size: 10px; color: #64748b; margin-top: 1px; }
-  .fam-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #113f67; color: #fff; font-size: 10px; font-weight: 700; margin-left: 4px; }
-  .tag-expiring { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #fef2f2; color: #b91c1c; font-size: 10px; font-weight: 800; }
+  .inst-name { font-weight: 700; color: #0f172a; }
+  .inst-sub { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+  .fam-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #113f67; color: #fff; font-size: 10px; font-weight: 700; }
+  .amt-main { font-weight: 800; color: #113f67; white-space: nowrap; }
+  .amt-small { font-weight: 600; color: #64748b; white-space: nowrap; }
+  .d-urgent { font-weight: 800; color: #dc2626; white-space: nowrap; }
+  .d-normal { color: #64748b; white-space: nowrap; }
+
+  .doc-note {
+    margin-top: 12px;
+    background: #f8fafc;
+    border-left: 4px solid #113f67;
+    border-radius: 8px;
+    padding: 11px 13px;
+    font-size: 11.5px;
+    color: #334155;
+    page-break-inside: avoid;
+  }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; border-radius: 0; padding: 10px 12px; max-width: 100%; }
+  }
   @page { size: A4; margin: 10mm; }
 </style>
 </head>
 <body>
-  <div class="top-bar">
-    <div class="doc-title">${escapeHtml(reportTitle)}</div>
-    <div style="font-size:11px; color:#64748b;">미청구 예상 ${expectedItems.length}건</div>
-  </div>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="eyebrow">숨은보험금 맞춤 브리핑</div>
+        <div class="title">${escapeHtml(reportTitle)}</div>
+      </div>
+      <div class="meta">
+        <div>기준 실손 <strong>${gen}세대</strong></div>
+        <div>우선 확인 대상 <strong>${expectedItems.length}건</strong></div>
+      </div>
+    </div>
 
-  <div class="summary-box">
-    <div class="summary-head">핵심 브리핑 요약</div>
-    <ul class="summary-list">${summaryLines}</ul>
-  </div>
+    <div class="hero-summary">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label">미청구 실손 추정 합계</div>
+          <div class="hero-amount">${formatWon(totalClaimable)}</div>
+        </div>
+        <div class="hero-split">
+          <div class="split-pill">진료비 추정 <b>${formatWon(hospitalClaimable)}</b> (${hospitalExpectedCount}건)</div>
+          <div class="split-pill">약제비 추정 <b>${formatWon(pharmacyClaimable)}</b> (${pharmacyExpectedCount}건)</div>
+        </div>
+      </div>
+      <ul class="guide-list">${summaryLines}</ul>
+    </div>
 
-  <div class="kpi-grid">
-    <div class="kpi-box"><div class="kpi-l">미청구 실손 추정액</div><div class="kpi-v" style="color:#059669;">${formatWon(totalClaimable)}</div><div class="kpi-s">진료 ${formatWon(hospitalClaimable)}(${hospitalExpectedCount}건) · 약제 ${formatWon(pharmacyClaimable)}(${pharmacyExpectedCount}건)</div></div>
-    <div class="kpi-box"><div class="kpi-l">3년 총 의료비 지출</div><div class="kpi-v">${formatWon(totalExpense)}</div><div class="kpi-s">전체 ${computedItems.length}건</div></div>
-    <div class="kpi-box"><div class="kpi-l">정액 특약 의심 건</div><div class="kpi-v">${benefitItems.length}건</div><div class="kpi-s">수술·입원·골절·화상·응급</div></div>
-    <div class="kpi-box"><div class="kpi-l">소멸시효 임박(120일내)</div><div class="kpi-v" style="color:#dc2626;">${expiringItems.length}건</div><div class="kpi-s">청구 기한 3년 기준</div></div>
-  </div>
+    <div class="stats-strip">
+      <div class="stat-box">
+        <div class="stat-k">3년 총 의료비 지출</div>
+        <div class="stat-v">${formatWon(totalExpense)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-k">정액 특약 의심 건</div>
+        <div class="stat-v">${benefitItems.length}건</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-k">소멸시효 임박(120일내)</div>
+        <div class="stat-v warn">${expiringItems.length}건</div>
+      </div>
+    </div>
 
-  <div class="sec-box">
-    <div class="sec-title">미청구 실손 대조 내역 (${expectedItems.length}건 · 유력도순)</div>
+    <div class="sec-head">
+      <div class="sec-title">미청구 실손 확인 리스트</div>
+      <div class="sec-sub">수령 유력도순 정렬</div>
+    </div>
+
     <table>
       <thead>
         <tr>
-          <th>진료일</th>
-          <th>기관명 · 진료구분</th>
+          <th>날짜</th>
+          <th>기관명 · 구분</th>
           <th>지출액</th>
           <th>실손추정</th>
           <th>남은기한</th>
         </tr>
       </thead>
-      <tbody>${silsonRowsHtml}</tbody>
+      <tbody>${printRowsHtml}</tbody>
     </table>
-  </div>
 
-  <div class="sec-box" style="page-break-inside:avoid;">
-    <div class="sec-title">서류 발급 대상 병원 (${targetHosps.length}곳)</div>
+    <div class="sec-head" style="margin-top:16px;">
+      <div class="sec-title">서류 발급 대상 기관 요약</div>
+      <div class="sec-sub">병원 ${targetHosps.length}곳 · 약국 ${targetPharms.length}곳</div>
+    </div>
+
     <table>
-      <thead><tr><th>병원·의원</th><th>건수</th><th>실손추정</th><th>준비 서류</th></tr></thead>
-      <tbody>${targetHosps.map(h => `<tr><td><b>${escapeHtml(h.name)}</b></td><td>${h.count}건</td><td>+${formatWon(h.claimable)}</td><td>${h.claimable >= 30000 || h.hasFixed ? `진료비 영수증 · 세부내역서${h.hasFixed ? ' · 진단서' : ''}` : '병원서류발급비용 고려 후 선택'}</td></tr>`).join('') || '<tr><td colspan="4">없음</td></tr>'}</tbody>
+      <thead>
+        <tr>
+          <th>구분 · 기관명</th>
+          <th>대상건수</th>
+          <th>실손추정</th>
+          <th>발급 안내</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${targetHosps.map(h => {
+            const worth = h.claimable >= 30000 || h.hasFixed;
+            return `<tr><td><b>병원 · ${escapeHtml(h.name)}</b></td><td>${h.count}건</td><td class="${worth ? 'amt-main' : 'amt-small'}">+${formatWon(h.claimable)}</td><td>${worth ? `진료비 영수증 · 세부내역서${h.hasFixed ? ' · 진단서' : ''}` : '병원서류발급비용 고려 후 선택'}</td></tr>`;
+        }).join('')}
+        ${targetPharms.map(p => {
+            const worth = p.claimable >= 20000;
+            return `<tr><td><b>약국 · ${escapeHtml(p.name)}</b></td><td>${p.count}건</td><td class="${worth ? 'amt-main' : 'amt-small'}">+${formatWon(p.claimable)}</td><td>${worth ? '약제비 영수증 또는 조제내역서' : '병원서류발급비용 고려 후 선택'}</td></tr>`;
+        }).join('')}
+      </tbody>
     </table>
-  </div>
 
-  <div class="sec-box" style="page-break-inside:avoid;">
-    <div class="sec-title">서류 발급 대상 약국 (${targetPharms.length}곳)</div>
-    <table>
-      <thead><tr><th>약국명</th><th>건수</th><th>실손추정</th><th>준비 서류</th></tr></thead>
-      <tbody>${targetPharms.map(p => `<tr><td><b>${escapeHtml(p.name)}</b></td><td>${p.count}건</td><td>+${formatWon(p.claimable)}</td><td>약제비 영수증 또는 조제내역서</td></tr>`).join('') || '<tr><td colspan="4">없음</td></tr>'}</tbody>
-    </table>
-  </div>
+    ${kcisSectionHtml}
 
-  ${kcisSectionHtml}
+    <div class="doc-note">
+      <strong>상담 안내:</strong> 실제 청구 전 수령 이력을 함께 확인하며, 추정 금액이 적은 소액 건은 <strong>병원서류발급비용 고려 후 선택</strong>해 주세요.
+    </div>
+  </div>
 </body>
 </html>`;
 }

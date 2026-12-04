@@ -412,7 +412,10 @@ function renderFullReport() {
     document.querySelectorAll('.gen-pill').forEach(p => p.classList.toggle('active', Number(p.dataset.gen) === gen));
 
     const merged = rep.merged_data;
-    const items = (merged.mergedItems || []).filter(i => i.remainingDays >= 0); // 소멸시효 3년 경과 건 제외
+    const rawItems = Array.isArray(merged.medicalExpenses)
+        ? merged.medicalExpenses
+        : (Array.isArray(merged.mergedItems) ? merged.mergedItems : []);
+    const items = rawItems.filter(i => Number(i.remainingDays ?? 999) >= 0); // 소멸시효 3년 경과 건 제외
     const manualChecks = rep.manual_checks || {};
 
     let totalExpense = 0;
@@ -425,7 +428,7 @@ function renderFullReport() {
         totalExpense += Number(item.amount || 0);
         rawClaimable += calc.claimable;
 
-        const kcisPaid = Number(item.claimedPayout || 0);
+        const kcisPaid = Number(item.kcisPayoutAmount ?? item.claimedPayout ?? 0);
         const isManualPaid = Boolean(manualChecks[item.id]);
         const netItemClaimable = isManualPaid ? 0 : Math.max(0, calc.claimable - kcisPaid);
         if (isManualPaid) manualCheckedClaimable += calc.claimable;
@@ -441,7 +444,7 @@ function renderFullReport() {
     });
 
     const ntsTotal = Number(merged.totalClaimedPayoutFromNTS || 0);
-    const kcisTotal = Number(merged.totalKcisPayout || 0);
+    const kcisTotal = Number(merged.kcisTotalPayout ?? merged.totalKcisPayout ?? 0);
     const totalClaimable = rep.kcis_matched
         ? computedItems.reduce((s, x) => s + x.netItemClaimable, 0)
         : Math.max(0, rawClaimable - manualCheckedClaimable - Math.max(0, ntsTotal - matchedPayoutTotal));

@@ -611,17 +611,32 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 }
 
 async function generateHiddenClaimAiBriefing({ customerName, silsonGeneration, kcisMatched, mergedData }) {
-    const items = Array.isArray(mergedData?.medicalExpenses) ? mergedData.medicalExpenses : [];
-    const urgentItems = items.filter(i => i.remainingDays > 0 && i.remainingDays <= 120);
-    const benefitItems = items.filter(i => Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0);
-    const highAmtItems = [...items].sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0)).slice(0, 8);
+    const allItems = Array.isArray(mergedData?.medicalExpenses) ? mergedData.medicalExpenses : [];
+    const selfItems = allItems.filter(i => i.isSelf !== false && Number(i.remainingDays ?? 999) >= 0);
+    const familyItems = allItems.filter(i => i.isSelf === false && Number(i.remainingDays ?? 999) >= 0);
+    const targetItems = selfItems.length > 0 ? selfItems : allItems.filter(i => Number(i.remainingDays ?? 999) >= 0);
+
+    const urgentItems = targetItems.filter(i => i.remainingDays > 0 && i.remainingDays <= 120);
+    const benefitItems = targetItems.filter(i => Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0);
+    const highAmtItems = [...targetItems].sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0)).slice(0, 8);
 
     const compactPayload = {
         customerName,
         silsonGeneration,
-        kcisMatched,
-        totalRecords: items.length,
-        urgentExpiringCount: urgentItems.length,
+        dataSources: {
+            nhisMatched: Boolean(mergedData?.nhisMatched),
+            ntsMatched: Boolean(mergedData?.ntsMatched),
+            kcisMatched: Boolean(kcisMatched)
+        },
+        countsAndAmounts: {
+            selfOrTargetRecords: targetItems.length,
+            familyRecords: familyItems.length,
+            selfOrTargetExpenseTotal: targetItems.reduce((s, i) => s + Number(i.amount || 0), 0),
+            urgentExpiringCount: urgentItems.length,
+            benefitCandidateCount: benefitItems.length,
+            kcisTotalPayout: Number(mergedData?.kcisTotalPayout || 0),
+            kcisRecent3YrPayout: Number(mergedData?.kcisRecent3YrPayout || 0)
+        },
         urgentExpiringSamples: urgentItems.slice(0, 5).map(i => ({
             date: i.date,
             institution: i.institutionName,
@@ -650,22 +665,29 @@ async function generateHiddenClaimAiBriefing({ customerName, silsonGeneration, k
         }))
     };
 
+    const fallbackResult = {
+        headline: `${customerName}님 기준 최근 3년 진료 ${targetItems.length}건 미청구·특약 점검 브리핑`,
+        urgentSummary: urgentItems.length > 0
+            ? `소멸시효(3년) 120일 이내 임박 건이 ${urgentItems.length}건 확인되었습니다. ${!mergedData?.ntsMatched ? '국세청 자료 미연동 상태이므로 건보공단·신정원 기준 추정치로 우선 확인해 주세요.' : '기한 경과 전 우선 확인이 필요합니다.'}`
+            : `${!mergedData?.ntsMatched ? '국세청 자료 미연동 상태이므로 건보공단·신정원 기준 추정치로 ' : ''}최근 3년 내 통원·수술·입원 이력을 순차 점검해 보세요.`,
+        benefitHighlights: benefitItems.length > 0
+            ? benefitItems.slice(0, 4).map(b => `${b.date} ${b.institutionName}: ${b.benefitCandidates.join(', ')} 점검 대상`)
+            : ['수술·입원·골절·응급실 처치 이력이 있는 건은 진료비세부내역서와 진단서/소견서로 정액 특약 동시 청구를 확인하세요.'],
+        salesCoaching: '미청구 보험금 청구 대행으로 신뢰를 먼저 확보한 뒤, 반복 치료 부위 및 기존 가입 보험료(G0001) 구조를 바탕으로 보장분석 및 리모델링 상담으로 자연스럽게 연결하세요.',
+        customerMessage: `안녕하세요 ${customerName}님, 담당 설계사입니다.\n최근 3년간 병·의원 이용 내역을 점검한 결과, 실손의료비 외에 놓치기 쉬운 정액 특약(수술·입원·진단 등) 확인 필요 항목을 정리해 두었습니다.\n소멸시효(3년)가 지나기 전에 함께 확인하고 청구 도와드릴까요? 편하신 시간 알려주세요!`
+    };
+
     if (!GEMINI_API_KEY) {
-        return {
-            headline: `${customerName}님 최근 3년 진료 ${items.length}건 기준 미청구 실손 및 정액 특약 점검 브리핑`,
-            urgentSummary: urgentItems.length > 0
-                ? `소멸시효(3년) 120일 이내 임박 건이 ${urgentItems.length}건 확인되었습니다. 기한 경과 전 우선 확인이 필요합니다.`
-                : `소멸시효 임박 긴급 건은 없으나, 최근 3년 내 통원·수술·입원 이력을 순차 점검해 보세요.`,
-            benefitHighlights: benefitItems.length > 0
-                ? benefitItems.slice(0, 4).map(b => `${b.date} ${b.institutionName}: ${b.benefitCandidates.join(', ')} 점검 대상`)
-                : ['수술·입원·골절·응급실 처치 이력이 있는 건은 진료비세부내역서와 진단서/소견서로 정액 특약 동시 청구를 확인하세요.'],
-            salesCoaching: '미청구 보험금 청구 대행으로 신뢰를 먼저 확보한 뒤, 반복 치료 부위 및 기존 가입 보험료(G0001) 구조를 바탕으로 보장분석 및 리모델링 상담으로 자연스럽게 연결하세요.',
-            customerMessage: `안녕하세요 ${customerName}님, 담당 설계사입니다.\n최근 3년간 병·의원 이용 내역을 점검한 결과, 실손의료비 외에 놓치기 쉬운 정액 특약(수술·입원·진단 등) 청구 가능 항목을 정리해 두었습니다.\n소멸시효(3년)가 지나기 전에 함께 확인하고 청구 도와드릴까요? 편하신 시간 알려주세요!`
-        };
+        return fallbackResult;
     }
 
     const prompt = `당신은 10년 경력의 대한민국 보험 보상·보장분석 수석 코치입니다.
-설계사가 고객에게 '숨은보험금 찾기' 영업을 진행할 수 있도록 아래 3개년 의료·보험 데이터를 분석해 JSON으로만 답하세요.
+설계사가 고객에게 '숨은보험금 찾기' 영업을 진행할 수 있도록 아래 데이터를 분석해 JSON으로만 답하세요.
+중요 원칙:
+1. 제공된 숫자를 임의로 다시 더하거나 빼서 새 금액을 만들지 말고, 제공된 수치와 맥락을 기준으로 설명하세요.
+2. ntsMatched가 false이면 국세청 간소화 자료가 미연동/비집계 상태이므로 건보공단·신정원 기준 추정치임을 자연스럽게 반영하세요.
+3. kcisTotalPayout과 kcisRecent3YrPayout이 다르면 과거 지급 이력과 최근 3년 이내 지급 이력의 기간 차이를 염두에 두고 안내하세요.
+4. 보험금 지급이나 금액을 단정·과장하지 말고, 실제 증권·영수증·진료비세부내역서·진단서 확인이 필요한 항목 위주로 안내하세요.
 
 [분석 데이터]
 ${JSON.stringify(compactPayload)}
@@ -679,33 +701,36 @@ ${JSON.stringify(compactPayload)}
   "customerMessage": "설계사가 고객에게 바로 카톡으로 보낼 수 있는 친절하고 신뢰감 있는 안내 멘트 (과장·단정 금지)"
 }`;
 
-    const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-        {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: {
-                    temperature: 0.35,
-                    responseMimeType: 'application/json'
-                }
-            })
-        }
-    );
-
-    const data = await resp.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     try {
-        return JSON.parse(rawText);
-    } catch {
+        const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        temperature: 0.35,
+                        responseMimeType: 'application/json'
+                    }
+                })
+            }
+        );
+
+        const data = await resp.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = JSON.parse(rawText);
         return {
-            headline: `${customerName}님 숨은보험금 정밀 분석 브리핑`,
-            urgentSummary: rawText.slice(0, 400) || '소멸시효(3년) 내 미청구 건을 우선 확인해 주세요.',
-            benefitHighlights: ['진료비세부내역서 및 수술/진단 확인서를 통한 정액 특약 누락 여부 점검'],
-            salesCoaching: '무료 청구 대행으로 접점을 만든 뒤 기존 보험료 납입 현황에 맞춰 보장 보완·리모델링을 제안하세요.',
-            customerMessage: `안녕하세요 ${customerName}님, 최근 3년 미청구 보험금 점검 결과를 정리했습니다. 함께 확인해 보실까요?`
+            headline: parsed?.headline || fallbackResult.headline,
+            urgentSummary: parsed?.urgentSummary || fallbackResult.urgentSummary,
+            benefitHighlights: Array.isArray(parsed?.benefitHighlights) && parsed.benefitHighlights.length > 0
+                ? parsed.benefitHighlights
+                : fallbackResult.benefitHighlights,
+            salesCoaching: parsed?.salesCoaching || fallbackResult.salesCoaching,
+            customerMessage: parsed?.customerMessage || fallbackResult.customerMessage
         };
+    } catch {
+        return fallbackResult;
     }
 }
 

@@ -484,7 +484,7 @@ window.addEventListener('error', function(e) {
     min-height: 0 !important;
     min-width: 0 !important;
     flex: 1 1 0% !important;
-    display: flex !important;
+    display: flex;
     overflow: hidden !important;
 }
 #regModal .sian-main-wrapper,
@@ -500,7 +500,7 @@ window.addEventListener('error', function(e) {
 }
 #regModal #crmRegBottomBar {
     flex-shrink: 0 !important;
-    display: flex !important;
+    display: flex;
     position: sticky !important;
     bottom: 0 !important;
     background: #ffffff !important;
@@ -508,8 +508,13 @@ window.addEventListener('error', function(e) {
     box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06) !important;
     z-index: 20 !important;
 }
+/* 신규등록 선택 위자드(#regSetupWizard) 노출 시 입력 폼·하단바·상단저장버튼 겹침 완전 차단 */
+#regModal:has(#regSetupWizard[style*="display: flex"]) #crmRegForm,
+#regModal:has(#regSetupWizard[style*="display:flex"]) #crmRegForm,
 #regModal:has(#regSetupWizard[style*="display: flex"]) #regHeaderSaveBtn,
-#regModal:has(#crmRegForm[style*="display: none"]) #regHeaderSaveBtn {
+#regModal:has(#regSetupWizard[style*="display:flex"]) #regHeaderSaveBtn,
+#regModal:has(#crmRegForm[style*="display: none"]) #regHeaderSaveBtn,
+#regModal:has(#crmRegForm[style*="display:none"]) #regHeaderSaveBtn {
     display: none !important;
 }
 @media (max-width: 768px) {

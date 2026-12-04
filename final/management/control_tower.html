@@ -843,8 +843,41 @@
         <button type="button" class="btn-nav-link" style="flex: 1; height: 42px; justify-content: center;" onclick="returnToMainHome()">
           <i class="fa-solid fa-house"></i> 메인 홈으로
         </button>
-        <button type="button" class="btn-nav-link primary" style="flex: 1; height: 42px; justify-content: center;" onclick="openMasterPinPrompt()">
-          <i class="fa-solid fa-key"></i> 관리자 마스터 인증
+        <button type="button" class="btn-nav-link primary" style="flex: 1; height: 42px; justify-content: center;" onclick="openAdminLoginModal()">
+          <i class="fa-solid fa-right-to-bracket"></i> 관리자 계정 로그인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 0-2. 본사 관리자 로그인 모달 (평문 PIN 제거 -> Supabase Auth 보안 인증) -->
+  <div class="modal-overlay" id="adminLoginModal" style="z-index: 10000;">
+    <div class="modal-box" style="max-width: 420px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-shield-halved" style="color:var(--primary);"></i>
+          <span>본사 관리자 계정 로그인</span>
+        </div>
+        <button type="button" onclick="closeAdminLoginModal()" style="border:none; background:transparent; font-size:18px; cursor:pointer; color:#94a3b8;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:12.5px; color:#64748b; line-height:1.5;">
+          관리자(Manager/Admin) 권한이 부여된 위라클 계정으로 로그인하시면 모든 DB·마켓·통계 관제 기능이 안전하게 활성화됩니다.
+        </div>
+        <div class="form-group">
+          <label class="form-label">관리자 이메일</label>
+          <input type="email" class="form-input" id="adminLoginEmail" placeholder="admin@example.com" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label">비밀번호</label>
+          <input type="password" class="form-input" id="adminLoginPassword" placeholder="비밀번호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitAdminLogin();">
+        </div>
+        <div id="adminLoginError" style="display:none; font-size:12px; color:#ef4444; font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-action-sm outline" onclick="closeAdminLoginModal()">취소</button>
+        <button type="button" class="btn-action-sm primary" id="adminLoginSubmitBtn" onclick="submitAdminLogin()">
+          <i class="fa-solid fa-lock-open"></i> 관리자 로그인
         </button>
       </div>
     </div>
@@ -1232,7 +1265,7 @@
             </div>
             <div>
               <label style="font-size:12px; font-weight:700; color:var(--text-sub);">결제 승인 통보 웹훅 수신 URL</label>
-              <input type="text" readonly value="https://www.weraclelab.com/api/subscribe.js" style="width:100%; height:38px; border:1px solid #cbd5e1; background:#f1f5f9; border-radius:8px; padding:0 12px; font-size:12.5px; color:#64748b; margin-top:4px;">
+              <input type="text" readonly value="https://www.weraclelab.com/api/subscribe" style="width:100%; height:38px; border:1px solid #cbd5e1; background:#f1f5f9; border-radius:8px; padding:0 12px; font-size:12.5px; color:#64748b; margin-top:4px;">
             </div>
             <button class="btn-action-sm primary" style="height:38px; justify-content:center; font-size:13px;" onclick="savePGSettings()">
               <i class="fa-solid fa-floppy-disk"></i> PG 연동 정보 저장
@@ -1251,7 +1284,7 @@
             </div>
             <div style="text-align:center; color:#94a3b8; font-size:11px; margin:-4px 0 4px;"><i class="fa-solid fa-arrow-down"></i></div>
             <div style="background:#ffffff; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:8px;">
-              <strong>Step 2. 웹훅 자동 트리거:</strong> 서버 API(<code>/api/subscribe.js</code>) 호출
+              <strong>Step 2. 웹훅 자동 트리거:</strong> 서버 API(<code>/api/subscribe</code>) 호출
             </div>
             <div style="text-align:center; color:#94a3b8; font-size:11px; margin:-4px 0 4px;"><i class="fa-solid fa-arrow-down"></i></div>
             <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:12px;">
@@ -2011,12 +2044,14 @@
       document.getElementById('towerContainer').style.display = 'block';
 
       updateMasterKeyPillUI();
+      loadPGSettings();
       await loadSupabaseProfiles();
       renderSubsTable();
-      renderBillingTable();
+      await loadBillingRecordsFromDB();
       await loadMarketOrdersFromDB();
       updateKPICards();
       loadTowerNotices();
+      loadSiteAnalytics(currentAnalyticsRange);
     });
 
     function initSupabase() {
@@ -2031,13 +2066,7 @@
 
     // 관리자(manager/admin) 권한 검증 함수
     async function verifyAdminAccess() {
-      // 1) 마스터 세션 인증 플래그 확인
-      if (sessionStorage.getItem('weracle_master_admin_auth') === 'true') {
-        setAdminHeaderUI('마스터 관리자');
-        return true;
-      }
-
-      // 2) Supabase Session 확인
+      // 1) Supabase Session 확인 (실제 JWT 기반 보안 인증)
       try {
         if (sbClient && sbClient.auth) {
           const { data: { session } } = await sbClient.auth.getSession();
@@ -2139,16 +2168,130 @@
       }
     }
 
-    // 개발/테스트 또는 관리자 빠른 인증을 위한 마스터 PIN 기능
-    function openMasterPinPrompt() {
-      const pin = prompt('본사 관리자 마스터 보안키(PIN)를 입력하세요:');
-      if (pin === 'weracle2026!' || pin === '7788' || pin === '7777' || pin === 'admin' || pin === 'master') {
-        sessionStorage.setItem('weracle_master_admin_auth', 'true');
-        alert('마스터 관리자 인증이 완료되었습니다.');
+    // 본사 관리자 보안 로그인 모달 (평문 PIN 제거 -> Supabase Auth 인증)
+    function openAdminLoginModal() {
+      const errEl = document.getElementById('adminLoginError');
+      if (errEl) { errEl.style.display = 'none'; errEl.innerText = ''; }
+      const modal = document.getElementById('adminLoginModal');
+      if (modal) modal.classList.add('open');
+      const emailEl = document.getElementById('adminLoginEmail');
+      if (emailEl) setTimeout(() => emailEl.focus(), 60);
+    }
+    function openMasterPinPrompt() { openAdminLoginModal(); }
+    function closeAdminLoginModal() {
+      const modal = document.getElementById('adminLoginModal');
+      if (modal) modal.classList.remove('open');
+    }
+    async function submitAdminLogin() {
+      const email = (document.getElementById('adminLoginEmail')?.value || '').trim();
+      const password = document.getElementById('adminLoginPassword')?.value || '';
+      const errEl = document.getElementById('adminLoginError');
+      const btn = document.getElementById('adminLoginSubmitBtn');
+      const showErr = (msg) => { if (errEl) { errEl.innerText = msg; errEl.style.display = 'block'; } };
+      if (!email || !password) { showErr('관리자 이메일과 비밀번호를 모두 입력해 주세요.'); return; }
+      if (!sbClient || !sbClient.auth) { showErr('Supabase 인증 클라이언트가 준비되지 않았습니다.'); return; }
+      if (btn) btn.disabled = true;
+      try {
+        const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+        if (error || !data || !data.session) {
+          showErr('로그인 실패: ' + ((error && error.message) || '이메일 또는 비밀번호를 확인해 주세요.'));
+          return;
+        }
+        currentUserSession = data.session;
+        closeAdminLoginModal();
         location.reload();
-      } else if (pin !== null) {
-        alert('보안키가 올바르지 않습니다.');
+      } catch (e) {
+        showErr('로그인 오류: ' + e.message);
+      } finally {
+        if (btn) btn.disabled = false;
       }
+    }
+
+    // 현재 로그인된 관리자의 실제 Supabase JWT 토큰 조회
+    async function getCurrentAccessToken() {
+      if (currentUserSession && currentUserSession.access_token) {
+        return currentUserSession.access_token;
+      }
+      try {
+        if (sbClient && sbClient.auth) {
+          const { data } = await sbClient.auth.getSession();
+          if (data && data.session && data.session.access_token) {
+            currentUserSession = data.session;
+            return data.session.access_token;
+          }
+        }
+      } catch (e) {}
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+            const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+            if (parsed && parsed.access_token) return parsed.access_token;
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    // 통합 프로필 DB 업데이트 헬퍼 (1순위: /api/admin-update 서버 보안 API -> 2순위: Supabase REST 직접 PATCH)
+    async function adminPatchProfile(userId, updates) {
+      let rlsBlocked = false;
+      let lastError = '';
+
+      // 1순위: Vercel 보안 API (/api/admin-update, Service Role Key로 RLS 우회)
+      try {
+        const token = await getCurrentAccessToken();
+        if (token && (location.protocol === 'http:' || location.protocol === 'https:')) {
+          const apiRes = await fetch('/api/admin-update', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ userId, updates })
+          });
+          if (apiRes.ok) {
+            const j = await apiRes.json().catch(() => ({}));
+            if (j && j.success) return { isSuccess: true, rlsBlocked: false, via: 'api' };
+          } else {
+            const j = await apiRes.json().catch(() => ({}));
+            lastError = (j && j.error) || ('HTTP ' + apiRes.status);
+          }
+        }
+      } catch (e) {
+        lastError = e.message;
+      }
+
+      // 2순위: Supabase REST 직접 PATCH (반환 배열 길이로 실제 DB 반영 검증)
+      try {
+        let res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
+          method: 'PATCH',
+          headers: getActiveHeaders(true),
+          body: JSON.stringify(updates)
+        });
+        let data = await res.json().catch(() => []);
+
+        if ((!Array.isArray(data) || data.length === 0) && localStorage.getItem('weracle_supabase_service_key')) {
+          localStorage.removeItem('weracle_supabase_service_key');
+          updateMasterKeyPillUI();
+          res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
+            method: 'PATCH',
+            headers: getActiveHeaders(true),
+            body: JSON.stringify(updates)
+          });
+          data = await res.json().catch(() => []);
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+          return { isSuccess: true, rlsBlocked: false, via: 'rest' };
+        }
+        if (res.ok) rlsBlocked = true;
+        else lastError = (data && data.message) || res.statusText || ('HTTP ' + res.status);
+      } catch (e) {
+        lastError = e.message;
+      }
+
+      return { isSuccess: false, rlsBlocked, error: lastError };
     }
 
     // ========================================================
@@ -2283,43 +2426,27 @@
     async function quickChangeGrade(userId, newGrade, userName) {
       const u = allProfiles.find(p => p.id === userId);
       if (u && getTowerGradeInfo(u.user_grade).normalized.toLowerCase() === getTowerGradeInfo(newGrade).normalized.toLowerCase()) {
-        return;
+        return true;
       }
 
       try {
-        let res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
-          method: 'PATCH',
-          headers: getActiveHeaders(true),
-          body: JSON.stringify({ user_grade: newGrade })
-        });
-        let data = await res.json().catch(() => []);
-
-        // Fallback: 잘못된 마스터키 등으로 응답이 비어있으면 키를 즉시 비우고 재시도
-        if ((!Array.isArray(data) || data.length === 0) && localStorage.getItem('weracle_supabase_service_key')) {
-          localStorage.removeItem('weracle_supabase_service_key');
-          updateMasterKeyPillUI();
-          res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
-            method: 'PATCH',
-            headers: getActiveHeaders(true),
-            body: JSON.stringify({ user_grade: newGrade })
-          });
-          data = await res.json().catch(() => []);
-        }
-
-        if (Array.isArray(data) && data.length > 0) {
+        const result = await adminPatchProfile(userId, { user_grade: newGrade });
+        if (result.isSuccess) {
           showToast(`🎉 [${userName}] 등급이 '${newGrade}'(으)로 수파베이스 DB에 즉시 변경되었습니다.`);
           if (u) u.user_grade = newGrade;
           filterUserTable();
           updateUserCounts(allProfiles);
           renderSubsTable();
           updateKPICards();
+          return true;
         } else {
-          // 0개 변경됨 -> RLS 차단
-          alert(`⚠️ [${userName}] 등급 변경이 수파베이스 DB에 반영되지 않았습니다.\n\n원인: 수파베이스 profiles 테이블의 RLS(보안 정책) 때문입니다.\n화면에 열리는 안내창에서 [SQL 1줄 실행] 또는 [마스터키 입력]을 해주세요.`);
-          openMasterKeyModal();
+          alert(`⚠️ [${userName}] 등급 변경이 수파베이스 DB에 반영되지 않았습니다.\n\n사유: ${result.rlsBlocked ? '수파베이스 RLS 보안 정책 차단' : (result.error || '권한 확인 필요')}`);
+          if (result.rlsBlocked) openMasterKeyModal();
+          return false;
         }
       } catch(e) {
         alert('등급 변경 실패: ' + e.message);
+        return false;
       }
     }
 
@@ -2329,19 +2456,14 @@
       const newCount = (u.fax_count ?? 0) + count;
 
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
-          method: 'PATCH',
-          headers: getActiveHeaders(true),
-          body: JSON.stringify({ fax_count: newCount })
-        });
-        const data = await res.json().catch(() => []);
-        if (Array.isArray(data) && data.length > 0) {
+        const result = await adminPatchProfile(userId, { fax_count: newCount });
+        if (result.isSuccess) {
           u.fax_count = newCount;
           showToast(`팩스 ${count}회가 충전되었습니다. (현재 ${newCount}회)`);
           filterUserTable();
         } else {
-          alert('⚠️ 수파베이스 RLS 보안 정책으로 인해 팩스 충전이 DB에 반영되지 않았습니다.\n안내창의 안내에 따라 권한을 허용해주세요.');
-          openMasterKeyModal();
+          alert('⚠️ 팩스 충전이 DB에 반영되지 않았습니다.\n사유: ' + (result.rlsBlocked ? 'RLS 보안 정책 차단' : (result.error || '권한 확인 필요')));
+          if (result.rlsBlocked) openMasterKeyModal();
         }
       } catch(e) {
         alert('팩스 쿼터 충전 실패: ' + e.message);
@@ -2365,7 +2487,10 @@
         list = list.filter(u => 
           (u.nickname && u.nickname.toLowerCase().includes(query)) ||
           (u.email && u.email.toLowerCase().includes(query)) ||
-          (u.phone && u.phone.includes(query))
+          (u.phone && u.phone.includes(query)) ||
+          (u.company && u.company.toLowerCase().includes(query)) ||
+          (u.team && u.team.toLowerCase().includes(query)) ||
+          (u.team && u.team.toLowerCase().includes(query))
         );
       }
 
@@ -2402,41 +2527,44 @@
 
       const ids = Array.from(selectedUserIds);
       let successCount = 0;
+      let rlsBlocked = false;
       for (const id of ids) {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${id}`, {
-          method: 'PATCH',
-          headers: getActiveHeaders(true),
-          body: JSON.stringify({ user_grade: newGrade })
-        });
-        const data = await res.json().catch(() => []);
-        if (Array.isArray(data) && data.length > 0) successCount++;
+        const result = await adminPatchProfile(id, { user_grade: newGrade });
+        if (result.isSuccess) successCount++;
+        if (result.rlsBlocked) rlsBlocked = true;
       }
       if (successCount > 0) {
         showToast(`${successCount}명의 등급이 '${newGrade}'(으)로 수파베이스 DB에 일괄 변경되었습니다.`);
         clearUserSelection();
         await loadSupabaseProfiles();
       } else {
-        alert('⚠️ 수파베이스 RLS 정책으로 인해 일괄 변경이 DB에 반영되지 않았습니다.\n안내창의 SQL을 실행하거나 마스터키를 등록해주세요.');
-        openMasterKeyModal();
+        alert('⚠️ 일괄 등급 변경이 DB에 반영되지 않았습니다.\n권한 또는 RLS 정책을 확인해 주세요.');
+        if (rlsBlocked) openMasterKeyModal();
       }
     }
 
     async function batchAddFax(count) {
       if (selectedUserIds.size === 0) return;
-      for (const id of selectedUserIds) {
+      const ids = Array.from(selectedUserIds);
+      let successCount = 0;
+      let rlsBlocked = false;
+      for (const id of ids) {
         const u = allProfiles.find(p => p.id === id);
         if (u) {
           const nextVal = (u.fax_count ?? 0) + count;
-          await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${id}`, {
-            method: 'PATCH',
-            headers: { 'apikey': SUPABASE_ANON, 'Authorization': `Bearer ${SUPABASE_ANON}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fax_count: nextVal })
-          });
+          const result = await adminPatchProfile(id, { fax_count: nextVal });
+          if (result.isSuccess) successCount++;
+          if (result.rlsBlocked) rlsBlocked = true;
         }
       }
-      showToast(`${selectedUserIds.size}명에게 팩스 ${count}회가 충전되었습니다.`);
-      clearUserSelection();
-      await loadSupabaseProfiles();
+      if (successCount > 0) {
+        showToast(`${successCount}명에게 팩스 ${count}회가 DB에 정상 충전되었습니다.`);
+        clearUserSelection();
+        await loadSupabaseProfiles();
+      } else {
+        alert('⚠️ 일괄 팩스 충전이 DB에 반영되지 않았습니다.\n권한 또는 RLS 정책을 확인해 주세요.');
+        if (rlsBlocked) openMasterKeyModal();
+      }
     }
 
     // ----------------------------------------------------
@@ -2445,8 +2573,34 @@
     async function executeDeleteUserProfile(userId) {
       let isSuccess = false;
       let rlsBlocked = false;
+      let lastError = '';
 
-      // 0. Supabase SDK 클라이언트 시도 (로그인 세션 토큰 자동 첨부)
+      // 1순위: Serverless 보안 API (/api/admin-update) - profiles + auth.users 동시 영구 삭제
+      try {
+        const token = await getCurrentAccessToken();
+        if (token && (location.protocol === 'http:' || location.protocol === 'https:')) {
+          const res = await fetch('/api/admin-update', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ action: 'delete', userId: userId })
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            if (json.success) return { isSuccess: true, rlsBlocked: false };
+          } else {
+            const j = await res.json().catch(() => ({}));
+            lastError = (j && j.error) || ('HTTP ' + res.status);
+          }
+        }
+      } catch (err) {
+        lastError = err.message;
+        console.warn('[Delete] Admin-update warn:', err);
+      }
+
+      // 2순위: Supabase SDK 클라이언트 시도
       try {
         if (sbClient) {
           const { data, error } = await sbClient.from('profiles').delete().eq('id', userId).select();
@@ -2458,7 +2612,7 @@
         console.warn('sbClient delete attempt note:', e);
       }
 
-      // 1. Supabase REST API (Prefer: return=representation 으로 실제 삭제된 레코드 수 검증)
+      // 3순위: Supabase REST API (Prefer: return=representation 으로 실제 삭제 건수 검증)
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
           method: 'DELETE',
@@ -2469,37 +2623,16 @@
         try { data = JSON.parse(text); } catch(e){}
 
         if (Array.isArray(data) && data.length > 0) {
-          isSuccess = true; // 실제 DB에서 레코드가 삭제됨!
+          isSuccess = true;
         } else if (res.ok && Array.isArray(data) && data.length === 0) {
-          // HTTP 200/204는 떴으나 삭제된 행이 0개 -> RLS 정책에 의해 차단됨!
           rlsBlocked = true;
         }
       } catch (err) {
+        lastError = err.message;
         console.warn('[Delete] Supabase REST direct delete warn:', err);
       }
 
-      // 2. Serverless API Fallback (/api/admin-update)
-      if (!isSuccess) {
-        try {
-          const token = localStorage.getItem('g_access_token') || sessionStorage.getItem('g_access_token') || '';
-          const res = await fetch('/api/admin-update', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({ action: 'delete', userId: userId })
-          });
-          if (res.ok) {
-            const json = await res.json().catch(() => ({}));
-            if (json.success) isSuccess = true;
-          }
-        } catch (err) {
-          console.warn('[Delete] Admin-update fallback warn:', err);
-        }
-      }
-
-      return { isSuccess, rlsBlocked };
+      return { isSuccess, rlsBlocked, error: lastError };
     }
 
     async function deleteUser(userId) {
@@ -2508,9 +2641,14 @@
       const confirmMsg = `⚠️ [${userName}] 회원을 정말로 삭제하시겠습니까?\n\n삭제 시 수파베이스 DB에서 완전히 제거되며 복구할 수 없습니다. 계속하시겠습니까?`;
       if (!confirm(confirmMsg)) return;
 
-      const success = await executeDeleteUserProfile(userId);
+      const result = await executeDeleteUserProfile(userId);
+      if (!result || !result.isSuccess) {
+        alert(`⚠️ [${userName}] 회원 삭제가 DB에 반영되지 않았습니다.\n\n사유: ${result && result.rlsBlocked ? '수파베이스 RLS 보안 정책 차단' : ((result && result.error) || '권한을 확인해 주세요.')}`);
+        if (result && result.rlsBlocked) openMasterKeyModal();
+        return;
+      }
 
-      // 로컬 메모리 및 화면 즉시 갱신
+      // DB 삭제가 실제 확인된 경우에만 화면에서 제거
       allProfiles = allProfiles.filter(p => p.id !== userId);
       selectedUserIds.delete(userId);
 
@@ -2520,7 +2658,7 @@
       updateKPICards();
       updateFloatingBatchBar();
 
-      showToast(`🗑️ [${userName}] 회원이 안전하게 삭제되었습니다.`);
+      showToast(`🗑️ [${userName}] 회원이 수파베이스 DB에서 영구 삭제되었습니다.`);
     }
 
     async function deleteUserFromModal() {
@@ -2734,8 +2872,8 @@
 
     async function extendSubscription(userId, days, userName) {
       const u = allProfiles.find(p => p.id === userId);
-      if (!u) return;
-      const settings = u.settings || {};
+      if (!u) return false;
+      const settings = { ...(u.settings || {}) };
       const currentEnd = settings.sub_end ? new Date(settings.sub_end) : new Date();
       const baseDate = currentEnd > new Date() ? currentEnd : new Date();
       baseDate.setDate(baseDate.getDate() + days);
@@ -2745,48 +2883,55 @@
       if (!settings.sub_start) settings.sub_start = new Date().toISOString().split('T')[0];
       settings.sub_status = 'active';
 
+      // 위라클(vip, family) / 식구(family) / 관리자(manager) 권한은 절대 덮어쓰지 않고 보존!
+      const gInfo = getTowerGradeInfo(u.user_grade);
+      const payload = { settings: settings };
+      if (!gInfo.hasVip && !gInfo.hasFamily && !gInfo.isManager) {
+        payload.user_grade = 'VIP';
+      }
+
       try {
-        await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
-          method: 'PATCH',
-          headers: {
-            'apikey': SUPABASE_ANON,
-            'Authorization': `Bearer ${SUPABASE_ANON}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ settings: settings, user_grade: 'VIP' })
-        });
-        u.settings = settings;
-        u.user_grade = 'VIP';
-        showToast(`🎉 [${userName}] 구독 만료일이 ${days}일 연장되었습니다! (만료일: ${newEndDate})`);
-        renderSubsTable();
-        filterUserTable();
-        updateKPICards();
+        const result = await adminPatchProfile(userId, payload);
+        if (result.isSuccess) {
+          u.settings = settings;
+          if (payload.user_grade) u.user_grade = payload.user_grade;
+          showToast(`🎉 [${userName}] 구독 만료일이 ${days}일 연장되었습니다! (만료일: ${newEndDate})`);
+          renderSubsTable();
+          filterUserTable();
+          updateUserCounts(allProfiles);
+          updateKPICards();
+          return true;
+        } else {
+          alert(`⚠️ [${userName}] 구독 연장이 DB에 반영되지 않았습니다.\n사유: ${result.rlsBlocked ? 'RLS 보안 정책 차단' : (result.error || '권한 확인 필요')}`);
+          if (result.rlsBlocked) openMasterKeyModal();
+          return false;
+        }
       } catch(e) {
         alert('구독 연장 실패: ' + e.message);
+        return false;
       }
     }
 
     async function updateSubEndDate(userId, newDate, userName) {
       const u = allProfiles.find(p => p.id === userId);
       if (!u) return;
-      const settings = u.settings || {};
+      const settings = { ...(u.settings || {}) };
       settings.sub_end = newDate;
 
       try {
-        await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
-          method: 'PATCH',
-          headers: {
-            'apikey': SUPABASE_ANON,
-            'Authorization': `Bearer ${SUPABASE_ANON}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ settings: settings })
-        });
-        u.settings = settings;
-        showToast(`[${userName}] 만료일이 ${newDate}(으)로 변경되었습니다.`);
-        renderSubsTable();
+        const result = await adminPatchProfile(userId, { settings: settings });
+        if (result.isSuccess) {
+          u.settings = settings;
+          showToast(`[${userName}] 만료일이 ${newDate}(으)로 DB에 저장되었습니다.`);
+          renderSubsTable();
+        } else {
+          alert(`⚠️ [${userName}] 만료일 변경이 DB에 반영되지 않았습니다.\n사유: ${result.rlsBlocked ? 'RLS 보안 정책 차단' : (result.error || '권한 확인 필요')}`);
+          if (result.rlsBlocked) openMasterKeyModal();
+          renderSubsTable();
+        }
       } catch(e) {
         alert('만료일 변경 실패: ' + e.message);
+        renderSubsTable();
       }
     }
 
@@ -2802,16 +2947,112 @@
     }
 
     // ========================================================
-    // [탭 3] 실제 결제 내역 & 정산 관리 (가짜 샘플 데이터 전면 제거)
+    // [탭 3] 실제 결제 내역 & 정산 관리 (Supabase DB 실시간 동기화)
     // ========================================================
+    let cachedBillingRecords = [];
+    let billingLoadedFromDB = false;
+
     function getBillingList() {
-      let billingList = [];
+      if (billingLoadedFromDB) return cachedBillingRecords;
       try {
         const raw = localStorage.getItem('weracle_subscriptions');
-        billingList = raw ? JSON.parse(raw) : [];
-      } catch(e) {}
-      // 가짜 샘플 목업 데이터 완전히 제거 -> 실제 저장된 결제만 리턴
-      return billingList;
+        return raw ? JSON.parse(raw) : [];
+      } catch(e) { return []; }
+    }
+
+    async function saveBillingRecordsToDB(records) {
+      cachedBillingRecords = Array.isArray(records) ? records : [];
+      billingLoadedFromDB = true;
+      try { localStorage.setItem('weracle_subscriptions', JSON.stringify(cachedBillingRecords)); } catch(e) {}
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify({
+            key: 'billing_records',
+            value: cachedBillingRecords,
+            description: '위라클 통합 관제 결제/정산 내역 (수기 및 자동 결제)'
+          })
+        });
+        return res.ok;
+      } catch (e) {
+        console.warn('[Billing] DB save error:', e);
+        return false;
+      }
+    }
+
+    async function loadBillingRecordsFromDB() {
+      const mergedMap = new Map();
+      try {
+        // 1) partners_settings(key=billing_records) 조회
+        const res1 = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.billing_records&select=value`, {
+          headers: getActiveHeaders(false)
+        });
+        if (res1.ok) {
+          const rows = await res1.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length > 0 && Array.isArray(rows[0].value)) {
+            rows[0].value.forEach(item => {
+              if (item && item.orderId) mergedMap.set(item.orderId, item);
+            });
+          }
+        }
+      } catch (e) { console.warn('[Billing] partners_settings fetch warn:', e); }
+
+      try {
+        // 2) posts(category=subscriptions) 자동 결제 내역 조회 (/api/subscribe 연동)
+        const res2 = await fetch(`${SUPABASE_URL}/rest/v1/posts?category=eq.subscriptions&select=id,content,created_at&order=created_at.desc&limit=200`, {
+          headers: getActiveHeaders(false)
+        });
+        if (res2.ok) {
+          const posts = await res2.json().catch(() => []);
+          if (Array.isArray(posts)) {
+            posts.forEach(p => {
+              let parsed = {};
+              try { parsed = JSON.parse(p.content || '{}'); } catch(e) {}
+              const oid = parsed.orderId || ('SUB-' + p.id);
+              if (!mergedMap.has(oid)) {
+                mergedMap.set(oid, {
+                  orderId: oid,
+                  buyerName: parsed.buyerName || parsed.name || '구독 회원',
+                  buyerEmail: parsed.buyerEmail || parsed.email || '-',
+                  plan: parsed.plan || '위라클 ALL-IN-ONE VIP',
+                  amount: parseInt(parsed.amount, 10) || 29900,
+                  payMethod: parsed.payMethod || '자동결제(PG)',
+                  status: parsed.status || '승인완료',
+                  date: parsed.date || (p.created_at ? new Date(p.created_at).toLocaleString('ko-KR') : '-')
+                });
+              }
+            });
+          }
+        }
+      } catch (e) { console.warn('[Billing] posts subscriptions fetch warn:', e); }
+
+      // 3) 기존 브라우저 localStorage에만 있던 기록이 있으면 DB로 1회 자동 이관
+      if (mergedMap.size === 0) {
+        try {
+          const localRaw = localStorage.getItem('weracle_subscriptions');
+          const localArr = localRaw ? JSON.parse(localRaw) : [];
+          if (Array.isArray(localArr) && localArr.length > 0) {
+            localArr.forEach(it => { if (it && it.orderId) mergedMap.set(it.orderId, it); });
+            await saveBillingRecordsToDB(Array.from(mergedMap.values()));
+          }
+        } catch(e) {}
+      }
+
+      cachedBillingRecords = Array.from(mergedMap.values());
+      billingLoadedFromDB = true;
+      try { localStorage.setItem('weracle_subscriptions', JSON.stringify(cachedBillingRecords)); } catch(e) {}
+      renderBillingTable();
+      updateKPICards();
+    }
+
+    function showBillingReceipt(orderId) {
+      const b = getBillingList().find(x => x.orderId === orderId);
+      if (!b) return;
+      alert(`영수증 / 세금계산서 발행 정보\n\n• 주문번호: ${b.orderId}\n• 결제자: ${b.buyerName} (${b.buyerEmail})\n• 결제품목: ${b.plan}\n• 결제금액: ${(b.amount || 0).toLocaleString()}원\n• 결제수단: ${b.payMethod}\n• 결제상태: ${b.status}\n• 결제일시: ${b.date}`);
     }
 
     function renderBillingTable() {
@@ -2828,7 +3069,11 @@
 
       const query = document.getElementById('billingSearchInput') ? document.getElementById('billingSearchInput').value.toLowerCase().trim() : '';
       if (query) {
-        filtered = filtered.filter(b => b.orderId.toLowerCase().includes(query) || b.buyerName.toLowerCase().includes(query) || b.buyerEmail.toLowerCase().includes(query));
+        filtered = filtered.filter(b =>
+          (b.orderId || '').toLowerCase().includes(query) ||
+          (b.buyerName || '').toLowerCase().includes(query) ||
+          (b.buyerEmail || '').toLowerCase().includes(query)
+        );
       }
 
       if (filtered.length === 0) {
@@ -2837,14 +3082,16 @@
             <td colspan="8" style="text-align:center; padding: 45px 20px; color:#94a3b8;">
               <i class="fa-solid fa-receipt" style="font-size:32px; color:#cbd5e1; margin-bottom:12px; display:block;"></i>
               <div style="font-weight:800; font-size:15px; color:#475569;">현재 접수된 실시간 결제/정산 내역이 없습니다.</div>
-              <div style="font-size:12.5px; color:#94a3b8; margin-top:4px;">고객이 정기구독을 결제하거나 관리자가 수기 입금을 등록하면 실시간으로 여기에 기록됩니다.</div>
+              <div style="font-size:12.5px; color:#94a3b8; margin-top:4px;">고객이 정기구독을 결제하거나 관리자가 수기 입금을 등록하면 수파베이스 DB에 실시간 동기화됩니다.</div>
             </td>
           </tr>
         `;
         return;
       }
 
-      tbody.innerHTML = filtered.map((b, idx) => `
+      tbody.innerHTML = filtered.map((b) => {
+        const safeOid = String(b.orderId || '').replace(/'/g, "\'");
+        return `
         <tr>
           <td style="font-size:12px; color:#64748b;">${b.date}</td>
           <td style="font-weight:700;">${b.orderId}</td>
@@ -2862,17 +3109,18 @@
           </td>
           <td>
             ${b.status === '입금대기' ? `
-              <button class="btn-action-sm success" onclick="confirmPaymentAndUpgrade('${b.buyerEmail}', '${b.buyerName}', ${idx})">
+              <button class="btn-action-sm success" onclick="confirmPaymentAndUpgrade('${safeOid}')">
                 ✓ 입금확인 & VIP 승급
               </button>
             ` : `
-              <button class="btn-action-sm outline" onclick="alert('영수증/세금계산서 발행 정보:\n\n• 주문번호: ${b.orderId}\n• 결제금액: ${b.amount.toLocaleString()}원\n• 결제상태: ${b.status}')">
+              <button class="btn-action-sm outline" onclick="showBillingReceipt('${safeOid}')">
                 영수증 확인
               </button>
             `}
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function openManualPaymentModal() {
@@ -2905,44 +3153,46 @@
         amount: amount,
         payMethod: payMethod,
         status: status,
-        date: new Date().toLocaleString()
+        date: new Date().toLocaleString('ko-KR')
       };
 
-      const list = getBillingList();
+      const list = [...getBillingList()];
       list.unshift(newPayment);
-      localStorage.setItem('weracle_subscriptions', JSON.stringify(list));
+      const saved = await saveBillingRecordsToDB(list);
 
-      // 승인완료인 경우 해당 회원 VIP 승급 및 만료일 연장
+      // 승인완료인 경우 해당 회원 VIP 승급(기존 식구/관리자 권한 보존) 및 만료일 연장
       if (status === '승인완료') {
-        const target = allProfiles.find(p => p.email.toLowerCase() === email.toLowerCase());
+        const target = allProfiles.find(p => (p.email || '').toLowerCase() === email.toLowerCase());
         if (target) {
-          await quickChangeGrade(target.id, 'VIP', name);
           await extendSubscription(target.id, 30, name);
         }
       }
 
       closeManualPaymentModal();
-      showToast('실제 결제/입금 내역이 등록되었습니다.');
+      showToast(saved ? '실제 결제/입금 내역이 수파베이스 DB에 저장되었습니다.' : '결제 내역이 임시 저장되었습니다. (DB 연결 확인 필요)');
       renderBillingTable();
       updateKPICards();
     }
 
-    async function confirmPaymentAndUpgrade(email, name, idx) {
-      if (!confirm(`[${name}] 고객님의 입금이 확인되었습니까?\n\n확인 시 수파베이스에서 VIP 등급으로 자동 승격되고 만료일이 30일 연장됩니다.`)) return;
+    async function confirmPaymentAndUpgrade(orderId) {
+      const list = [...getBillingList()];
+      const record = list.find(b => b.orderId === orderId);
+      if (!record) return;
 
-      const target = allProfiles.find(p => p.email === email);
+      const name = record.buyerName || '고객';
+      const email = record.buyerEmail || '';
+      if (!confirm(`[${name}] 고객님의 입금(${(record.amount || 0).toLocaleString()}원)이 확인되었습니까?\n\n확인 시 수파베이스에서 VIP 등급 및 만료일 +30일이 자동 반영됩니다.`)) return;
+
+      const target = allProfiles.find(p => (p.email || '').toLowerCase() === email.toLowerCase());
       if (target) {
-        await quickChangeGrade(target.id, 'VIP', name);
         await extendSubscription(target.id, 30, name);
       }
-      
-      const list = getBillingList();
-      if (list[idx]) {
-        list[idx].status = '승인완료';
-        localStorage.setItem('weracle_subscriptions', JSON.stringify(list));
-      }
-      showToast(`[${name}] 고객 입금 확인 및 VIP 승급 처리 완료`);
+
+      record.status = '승인완료';
+      await saveBillingRecordsToDB(list);
+      showToast(`[${name}] 고객 입금 확인 및 VIP 반영 완료 (DB 동기화됨)`);
       renderBillingTable();
+      updateKPICards();
     }
 
     function setBillingFilter(filter, btn) {
@@ -3223,20 +3473,16 @@
       settings.sub_end = document.getElementById('modalSubEndInput').value;
 
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
-          method: 'PATCH',
-          headers: getActiveHeaders(true),
-          body: JSON.stringify({
-            nickname: nickname,
-            phone: phone,
-            company: company,
-            user_grade: grade,
-            fax_count: fax,
-            settings: settings
-          })
+        const result = await adminPatchProfile(userId, {
+          nickname: nickname,
+          phone: phone,
+          company: company,
+          user_grade: grade,
+          fax_count: fax,
+          settings: settings
         });
 
-        if (res.ok) {
+        if (result.isSuccess) {
           u.nickname = nickname;
           u.phone = phone;
           u.company = company;
@@ -3247,10 +3493,12 @@
           showToast('회원 정보가 수파베이스 DB에 안전하게 저장되었습니다.');
           closeUserModal();
           filterUserTable();
+          updateUserCounts(allProfiles);
           renderSubsTable();
           updateKPICards();
         } else {
-          alert('저장 실패: ' + res.statusText);
+          alert('⚠️ 회원 정보 저장이 DB에 반영되지 않았습니다.\n사유: ' + (result.rlsBlocked ? '수파베이스 RLS 보안 정책 차단' : (result.error || '권한 확인 필요')));
+          if (result.rlsBlocked) openMasterKeyModal();
         }
       } catch(e) {
         alert('저장 중 오류 발생: ' + e.message);
@@ -3361,8 +3609,9 @@
       showToast('실제 데이터를 실시간으로 동기화하고 있습니다...');
       loadSupabaseProfiles();
       renderSubsTable();
-      renderBillingTable();
+      loadBillingRecordsFromDB();
       loadMarketOrdersFromDB();
+      loadTowerNotices();
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
     }
@@ -3377,24 +3626,66 @@
       }
     }
 
-    function savePGSettings() {
+    async function loadPGSettings() {
+      const midEl = document.getElementById('pgMidInput');
+      const keyEl = document.getElementById('pgSignKeyInput');
+      if (!midEl || !keyEl) return;
+      // 1) localStorage 우선 표시
+      const localMid = localStorage.getItem('inicis_mid');
+      const localKey = localStorage.getItem('inicis_signkey');
+      if (localMid) midEl.value = localMid;
+      if (localKey) keyEl.value = localKey;
+      // 2) Supabase DB(partners_settings key=pg_settings) 동기화
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.pg_settings&select=value`, {
+          headers: getActiveHeaders(false)
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length > 0 && rows[0].value) {
+            const v = rows[0].value;
+            if (v.inicis_mid) { midEl.value = v.inicis_mid; localStorage.setItem('inicis_mid', v.inicis_mid); }
+            if (v.inicis_signkey) { keyEl.value = v.inicis_signkey; localStorage.setItem('inicis_signkey', v.inicis_signkey); }
+          }
+        }
+      } catch (e) { console.warn('[PG] loadPGSettings warn:', e); }
+    }
+
+    async function savePGSettings() {
       const mid = document.getElementById('pgMidInput').value.trim();
       const signKey = document.getElementById('pgSignKeyInput').value.trim();
       localStorage.setItem('inicis_mid', mid);
       localStorage.setItem('inicis_signkey', signKey);
-      showToast('KG 이니시스 가맹점 정보가 안전하게 저장되었습니다.');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify({
+            key: 'pg_settings',
+            value: { inicis_mid: mid, inicis_signkey: signKey, updated_at: new Date().toISOString() },
+            description: 'KG 이니시스 가맹점 연동 정보'
+          })
+        });
+        if (res.ok) {
+          showToast('KG 이니시스 가맹점 정보가 수파베이스 DB에 안전하게 저장되었습니다.');
+          return;
+        }
+      } catch (e) {}
+      showToast('KG 이니시스 가맹점 정보가 브라우저에 저장되었습니다.');
     }
 
-    function openManualSubModal() {
+    async function openManualSubModal() {
       const email = prompt('수동 VIP 승급 및 30일 구독을 등록할 회원의 이메일을 입력하세요:');
       if (!email) return;
-      const user = allProfiles.find(p => p.email.toLowerCase() === email.toLowerCase());
+      const user = allProfiles.find(p => (p.email || '').toLowerCase() === email.trim().toLowerCase());
       if (!user) {
         alert('해당 이메일의 회원을 수파베이스에서 찾을 수 없습니다.');
         return;
       }
-      quickChangeGrade(user.id, 'VIP', user.nickname || email);
-      extendSubscription(user.id, 30, user.nickname || email);
+      await extendSubscription(user.id, 30, user.nickname || email);
     }
 
     // ========================================================
@@ -3468,7 +3759,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         document.getElementById('anKpiServices').innerText = (k.serviceUses || 0).toLocaleString() + '회';
         document.getElementById('anKpiServicesSub').innerText = '오늘 서비스 실행: ' + (k.todayServices || 0).toLocaleString() + '회';
         const badge = document.getElementById('tabBadgeAnalytics');
-        if (badge) badge.innerText = (k.todayVisits || 0) + '명';
+        if (badge) badge.innerText = (k.todayVisits || 0) + '회';
 
         // 14일 추이 막대 차트
         const daily = data.daily || [];

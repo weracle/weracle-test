@@ -48,20 +48,35 @@ module.exports = async function handler(req, res) {
       return res.status(401).json({ error: 'Invalid token or user not found' });
     }
 
-    // 4. 요청자가 관리자(admin/manager)인지 DB에서 확인
+    // 4. 요청자가 관리자(admin/manager)인지 DB에서 확인 (대소문자/복합등급/팀/슈퍼관리자 모두 지원)
     const { data: adminProfile, error: profileError } = await supabaseAdmin
       .from('profiles')
-      .select('role, user_grade')
+      .select('email, role, user_grade, access_grades, team')
       .eq('id', user.id)
       .single();
 
-    const isAuthorized = adminProfile && (
-      adminProfile.role === 'admin' ||
-      adminProfile.user_grade === 'admin' ||
-      adminProfile.user_grade === 'manager'
+    const adminEmail = ((adminProfile && adminProfile.email) || (user && user.email) || '').toLowerCase().trim();
+    const gradeStr = ((adminProfile && adminProfile.user_grade) || '') + ',' + ((adminProfile && adminProfile.access_grades) || '') + ',' + ((adminProfile && adminProfile.role) || '');
+    const grades = gradeStr.toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+    const isAuthorized = (
+      adminEmail === 'boheomdapda@gmail.com' ||
+      adminEmail === 'bohwan5189@gmail.com' ||
+      (adminProfile && (
+        grades.includes('admin') ||
+        grades.includes('manager') ||
+        grades.includes('m') ||
+        grades.includes('관리자') ||
+        grades.includes('총괄관리자') ||
+        grades.includes('운영자') ||
+        adminProfile.team === '관리자' ||
+        adminProfile.team === '본사'
+      ))
     );
 
-    if (profileError || !isAuthorized) {
+    if (profileError && !isAuthorized) {
+      return res.status(403).json({ error: 'Forbidden: Admin access required' });
+    }
+    if (!isAuthorized) {
       return res.status(403).json({ error: 'Forbidden: Admin access required' });
     }
 

@@ -65,47 +65,47 @@ function renderPlannerOnboardingGuide() {
     if (!emptyEl) return;
 
     emptyEl.innerHTML = `
-        <div style="text-align:left; width:100%; padding:2px 2px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:10px; border-bottom:1px solid #e2e8f0; margin-bottom:14px;">
-                <div style="font-size:17px; font-weight:800; color:#113f67; letter-spacing:-0.2px;">
+        <div style="text-align:left; width:100%; padding:4px 4px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
+                <div style="font-size:21px; font-weight:800; color:#113f67; letter-spacing:-0.3px;">
                     숨은 보험금 찾기로 새로운 고객을 발굴하세요!
                 </div>
-                <span style="font-size:11.5px; color:#64748b;">고객 선택 시 리포트 보기</span>
+                <span style="font-size:12.5px; color:#64748b; font-weight:600;">고객 선택 시 리포트 보기</span>
             </div>
 
-            <div style="display:grid; grid-template-columns:minmax(360px, 1.25fr) minmax(240px, 0.9fr); gap:16px; align-items:stretch;">
-                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:0; overflow:hidden; min-height:430px; display:flex;">
+            <div style="display:grid; grid-template-columns:minmax(360px, 1.2fr) minmax(260px, 1fr); gap:18px; align-items:stretch;">
+                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:0; overflow:hidden; min-height:460px; display:flex;">
                     <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면"
                          style="width:100%; height:100%; object-fit:cover; display:block;"
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                    <div style="display:none; width:100%; padding:28px 12px; align-items:center; justify-content:center; background:#f8fafc; font-size:12px; color:#64748b; text-align:center;">
+                    <div style="display:none; width:100%; padding:28px 12px; align-items:center; justify-content:center; background:#f8fafc; font-size:12.5px; color:#64748b; text-align:center;">
                         가이드 이미지(<code>HC_AUTH_GUIDE_IMAGE_URL</code>)를 연결해 주세요.
                     </div>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:9px; justify-content:space-between;">
-                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #113f67; border-radius:9px; padding:10px 12px;">
-                        <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">간편인증 2회 진행</div>
-                        <div style="font-size:11.5px; color:#334155; line-height:1.45;">
+                <div style="display:flex; flex-direction:column; gap:12px; height:100%;">
+                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #113f67; border-radius:11px; padding:15px 16px; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:6px;">간편인증 2회 진행</div>
+                        <div style="font-size:12.5px; color:#334155; line-height:1.55;">
                             건보·홈택스 조회를 위해 인증 알림이 <b>2번</b> 발송됩니다. 끝까지 승인하도록 안내해 주세요.
                         </div>
                     </div>
 
-                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #0284c7; border-radius:9px; padding:10px 12px;">
-                        <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">신정원(내보험다보여) 연동</div>
-                        <div style="font-size:11.5px; color:#334155; line-height:1.45;">
+                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #0284c7; border-radius:11px; padding:15px 16px; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:6px;">신정원(내보험다보여) 연동</div>
+                        <div style="font-size:12.5px; color:#334155; line-height:1.55;">
                             아이디 가입·인증이 번거로울 수 있으나 연동 시 정확도가 높아지고, <b>미연동 시에도 조회·분석이 가능</b>합니다.
                         </div>
                     </div>
 
-                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #059669; border-radius:9px; padding:10px 12px;">
-                        <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">국세청 간소화 자료 대상</div>
-                        <div style="font-size:11.5px; color:#334155; line-height:1.45;">
+                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #059669; border-radius:11px; padding:15px 16px; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:6px;">국세청 간소화 자료 대상</div>
+                        <div style="font-size:12.5px; color:#334155; line-height:1.55;">
                             연말정산 간소화 자료 제출 대상 위주로 조회되며, 내역이 없어도 건보 기준으로 산출됩니다.
                         </div>
                     </div>
 
-                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:9px 12px; font-size:11px; color:#475569; line-height:1.4;">
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 15px; font-size:12px; color:#475569; line-height:1.5;">
                         <b>보안:</b> 주민번호·신정원 비밀번호는 미저장 즉시 폐기, 리포트는 <b>7일 후 자동 파기</b>됩니다.
                     </div>
                 </div>

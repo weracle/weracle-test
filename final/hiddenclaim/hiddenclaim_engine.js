@@ -1265,7 +1265,7 @@ function buildFullReportPrintHtml() {
     const reportTitle = `${rep.customer_name}님 숨은보험금 브리핑 · ${scopeLabel}`;
 
     const suspectedLi = suspectedCount > 0
-        ? `<li class="full"><strong>기지급 확인:</strong> 신정원 지급내역과 시점·금액이 겹치는 추정 <b>${suspectedCount}건</b>은 수령 여부를 먼저 확인하고, 미겹침·고액·특약 후보 건부터 우선 살펴봅니다.</li>`
+        ? `<li class="full"><strong>기지급 추정 확인:</strong> 신정원 지급내역과 시점·금액이 겹치는 <b>기지급 추정 ${suspectedCount}건</b>은 수령 여부를 먼저 확인하고, 미겹침·고액·특약 후보 건부터 우선 살펴봅니다.</li>`
         : `<li class="full"><strong>우선 검토 포인트:</strong> 이미 수령하신 내역은 제외하고 살펴보며, 소멸시효가 임박했거나 추정 금액이 큰 건${topLikelyNames.length ? `(${escapeHtml(topLikelyNames.join(' · '))})` : ''}부터 먼저 확인합니다.</li>`;
 
     const summaryLines = [
@@ -1277,16 +1277,19 @@ function buildFullReportPrintHtml() {
 
     const printRowsHtml = expectedItems.length
         ? expectedItems.map(it => {
-            const isSmall = it.netItemClaimable < 20000 && !(Array.isArray(it.benefitCandidates) && it.benefitCandidates.length > 0);
+            const isSuspected = it.kcisStatusFlag === 'suspected';
+            const hasFixed = Array.isArray(it.benefitCandidates) && it.benefitCandidates.length > 0;
+            const isSmall = it.netItemClaimable < 20000 && !hasFixed && !isSuspected;
             const isUrgent = it.remainingDays > 0 && it.remainingDays <= 120;
             const amtClass = isSmall ? 'amt-small' : 'amt-main';
             const dayClass = isUrgent ? 'd-urgent' : 'd-normal';
             const dayText = isUrgent ? `D-${it.remainingDays}` : `${it.remainingDays}일`;
+            const susTag = isSuspected ? ` <span class="sus-tag">기지급 추정</span>` : '';
             return `
                 <tr>
                     <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
                     <td>
-                        <div class="inst-name">${escapeHtml(it.displayName)}${!it.isSelf && it.patientName ? ` <span class="fam-tag">${escapeHtml(it.patientName)}</span>` : ''}</div>
+                        <div class="inst-name">${escapeHtml(it.displayName)}${!it.isSelf && it.patientName ? ` <span class="fam-tag">${escapeHtml(it.patientName)}</span>` : ''}${susTag}</div>
                         <div class="inst-sub">${escapeHtml(it.visitSummary || '')}</div>
                     </td>
                     <td style="white-space:nowrap;">${formatWon(it.amount)}</td>
@@ -1312,7 +1315,7 @@ function buildFullReportPrintHtml() {
 <meta charset="UTF-8">
 <title>${escapeHtml(reportTitle)} (${gen}세대)</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { background: #f1f5f9; color: #0f172a; padding: 24px; line-height: 1.5; }
   .sheet {
     max-width: 794px;
@@ -1432,6 +1435,7 @@ function buildFullReportPrintHtml() {
   .inst-name { font-weight: 700; color: #0f172a; }
   .inst-sub { font-size: 10.5px; color: #64748b; margin-top: 1px; }
   .fam-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #113f67; color: #fff; font-size: 10px; font-weight: 700; }
+  .sus-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 10px; font-weight: 800; margin-left: 4px; }
   .amt-main { font-weight: 800; color: #113f67; white-space: nowrap; }
   .amt-small { font-weight: 600; color: #64748b; white-space: nowrap; }
   .d-urgent { font-weight: 800; color: #dc2626; white-space: nowrap; }
@@ -1449,8 +1453,8 @@ function buildFullReportPrintHtml() {
   }
 
   @media print {
-    body { background: #fff; padding: 0; }
-    .sheet { box-shadow: none; border-radius: 0; padding: 10px 12px; max-width: 100%; }
+    body { background: #ffffff !important; padding: 0 !important; }
+    .sheet { box-shadow: none !important; border-radius: 0 !important; padding: 8px 10px !important; max-width: 100% !important; }
   }
   @page { size: A4; margin: 10mm; }
 </style>

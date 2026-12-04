@@ -2,6 +2,7 @@ const https = require('https');
 const crypto = require('crypto');
 const popbill = require('popbill');
 
+// 팝빌 연동 설정
 const POPBILL_IS_TEST = process.env.POPBILL_IS_TEST === 'true';
 popbill.config({
     LinkID: process.env.POPBILL_LINK_ID || 'WERACLELAB',
@@ -19,31 +20,35 @@ const POPBILL_CORP_NUM = process.env.POPBILL_CORP_NUM || '1168180481';
 const POPBILL_SENDER = process.env.POPBILL_SENDER || '0318755188';
 const POPBILL_UW_TEMPLATE_CODE = (process.env.POPBILL_UW_TEMPLATE_CODE || '026120000449').trim();
 
+// 복사 시 마크다운 링크 변환 깨짐을 원천 차단하기 위한 기본 URL 상수
+const DEFAULT_UW_AUTH_URL = ['https:', '', 'weraclelab.com', 'underwriting', 'auth.html'].join('/');
+const DEFAULT_SB_URL = ['https:', '', 'tjohrovsvgnkrlqhjkwt.supabase.co'].join('/');
+
 function formatPhoneHyphen(numStr) {
     const d = String(numStr || '').replace(/[^0-9]/g, '');
-    if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+    if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
     if (d.length === 10) {
         return d.startsWith('02')
-            ? `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6)}`
-            : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+            ? d.slice(0, 2) + '-' + d.slice(2, 6) + '-' + d.slice(6)
+            : d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
     }
     return numStr || '031-875-5188';
 }
 
 function buildUwAuthMessage({ customerName, plannerDisplay, plannerContact, authUrl }) {
     return [
-        `[위라클] 보험 가입 사전심사 간편인증 안내`,
-        `안녕하세요 ${customerName}님,`,
-        `요청하신 보험 가입 가능 여부 및 알릴의무 사전점검을 위해 본인인증 링크를 안내해 드립니다.`,
-        ``,
-        `■ 요청 담당자: ${plannerDisplay}`,
-        `■ 본인인증 링크:`,
-        `${authUrl}`,
-        ``,
-        `위 보안 링크에 접속하여 간편인증을 완료해 주시면 담당자에게 분석 리포트가 안전하게 전달됩니다.`,
-        `(입력하시는 본인확인 정보는 조회 직후 즉시 폐기되며, 분석 데이터는 7일 후 자동 파기됩니다.)`,
-        ``,
-        `※ 문의: ${plannerDisplay} (${plannerContact})`
+        '[위라클] 보험 가입 사전심사 간편인증 안내',
+        '안녕하세요 ' + customerName + '님,',
+        '요청하신 보험 가입 가능 여부 및 알릴의무 사전점검을 위해 본인인증 링크를 안내해 드립니다.',
+        '',
+        '■ 요청 담당자: ' + plannerDisplay,
+        '■ 본인인증 링크:',
+        authUrl,
+        '',
+        '위 보안 링크에 접속하여 간편인증을 완료해 주시면 담당자에게 분석 리포트가 안전하게 전달됩니다.',
+        '(입력하시는 본인확인 정보는 조회 직후 즉시 폐기되며, 분석 데이터는 7일 후 자동 파기됩니다.)',
+        '',
+        '※ 문의: ' + plannerDisplay + ' (' + plannerContact + ')'
     ].join('\n');
 }
 
@@ -66,10 +71,9 @@ function sendPopbillLms(receiverPhone, receiverName, subject, content) {
                 '',
                 '',
                 (receiptNum) => resolve({ success: true, channel: 'LMS', receiptNum }),
-                (err) => resolve({ success: false, error: `[팝빌 문자 오류 ${err?.code || ''}] ${err?.message || '발송 실패'}` })
+                (err) => resolve({ success: false, error: '[팝빌 문자 오류 ' + (err && err.code) + '] ' + (err && err.message) })
             );
         } catch (e) {
-            console.error('[sendPopbillLms Catch]', e);
             resolve({ success: false, error: e.message || 'LMS 발송 예외' });
         }
     });
@@ -86,7 +90,7 @@ function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, planner
             const pNameOnly = String(plannerName || '담당 설계사').trim();
             const plannerDisplay = [
                 String(plannerCompany || '').trim(),
-                pNameOnly.endsWith('설계사') ? pNameOnly : `${pNameOnly} 설계사`
+                pNameOnly.endsWith('설계사') ? pNameOnly : (pNameOnly + ' 설계사')
             ].filter(Boolean).join(' ');
 
             const cleanPlannerTel = String(plannerPhone || '').replace(/[^0-9]/g, '');
@@ -117,20 +121,18 @@ function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, planner
                             customerName || '고객',
                             (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
                             async (err) => {
-                                const code = err?.code;
-                                const msg = err?.message || '';
+                                const code = err && err.code;
                                 if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(code)) {
                                     return tryAlim('');
                                 }
-                                console.warn('[UW Alimtalk Fallback -> LMS]', code, msg);
+                                console.warn('[UW Alimtalk Fallback -> LMS]', code, err && err.message);
                                 const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
-                                resolve({ ...lmsRes, content });
+                                resolve(Object.assign({}, lmsRes, { content }));
                             }
                         );
-                    } catch (alimThrow) {
-                        console.error('[UW Alimtalk Sync Throw -> LMS]', alimThrow);
+                    } catch (e) {
                         sendPopbillLms(cleanRcv, customerName, subject, content).then((lmsRes) => {
-                            resolve({ ...lmsRes, content });
+                            resolve(Object.assign({}, lmsRes, { content }));
                         });
                     }
                 };
@@ -138,14 +140,14 @@ function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, planner
             }
 
             const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
-            return resolve({ ...lmsRes, content });
+            return resolve(Object.assign({}, lmsRes, { content }));
         } catch (outerErr) {
-            console.error('[sendPopbillUwInvite Outer Catch]', outerErr);
             return resolve({ success: false, error: outerErr.message || '초대 발송 처리 중 오류' });
         }
     });
 }
 
+// 하이픈(HYPHEN) 인증 설정
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || 'iart48';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || 'a56d73c4a99761d7';
 const HYPHEN_EKEY = process.env.HYPHEN_EKEY || 'e33f3fa938aa545b';
@@ -154,7 +156,7 @@ const EP_HOMETAX = '/in0076001151';
 const EP_NHIS = '/in0165001213';
 const EP_KCIS_PAYOUT = '/in0017000052';
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://tjohrovsvgnkrlqhjkwt.supabase.co').replace(/\/$/, '');
+const SUPABASE_URL = (process.env.SUPABASE_URL || DEFAULT_SB_URL).replace(/\/$/, '');
 const SUPABASE_KEY =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_ANON_KEY ||
@@ -163,10 +165,10 @@ const SUPABASE_KEY =
 const UW_TABLE = 'underwriting_requests';
 
 async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'return=representation') {
-    const url = `${SUPABASE_URL}/rest/v1/${UW_TABLE}${queryPath}`;
+    const url = SUPABASE_URL + '/rest/v1/' + UW_TABLE + queryPath;
     const headers = {
         'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
         'Content-Type': 'application/json',
         'Prefer': preferHeader
     };
@@ -178,7 +180,7 @@ async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'retu
     let parsed = null;
     try { parsed = txt ? JSON.parse(txt) : null; } catch (e) { parsed = txt; }
     if (!resp.ok) {
-        const msg = (parsed && (parsed.message || parsed.error || parsed.details)) || `Supabase 오류 (${resp.status})`;
+        const msg = (parsed && (parsed.message || parsed.error || parsed.details)) || ('Supabase 오류 (' + resp.status + ')');
         throw new Error(msg);
     }
     return parsed;
@@ -187,7 +189,7 @@ async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'retu
 async function purgeExpiredRecords() {
     try {
         const nowIso = encodeURIComponent(new Date().toISOString());
-        await sbRequest('DELETE', `?expires_at=lt.${nowIso}`, null, 'return=minimal');
+        await sbRequest('DELETE', '?expires_at=lt.' + nowIso, null, 'return=minimal');
     } catch (e) {
         console.warn('[UW Purge Warning]', e.message);
     }
@@ -243,8 +245,8 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
                         success: false,
                         raw: String(data || '').substring(0, 300),
                         error: is504
-                            ? `하이픈 서버 응답 시간 초과 (${Math.round((Date.now() - started) / 1000)}초 소요)`
-                            : `하이픈 응답 파싱 실패 (HTTP ${res.statusCode})`
+                            ? ('하이픈 서버 응답 시간 초과 (' + Math.round((Date.now() - started) / 1000) + '초 소요)')
+                            : ('하이픈 응답 파싱 실패 (HTTP ' + res.statusCode + ')')
                     });
                 }
             });
@@ -255,7 +257,7 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
             finish({
                 statusCode: 408,
                 success: false,
-                error: `건보공단 조회 대기 시간 초과 (${Math.round(timeoutMs / 1000)}초)`
+                error: '건보공단 조회 대기 시간 초과 (' + Math.round(timeoutMs / 1000) + '초)'
             });
         }, timeoutMs);
 
@@ -276,14 +278,14 @@ function formatYmd(dt) {
     const yyyy = dt.getFullYear();
     const mm = String(dt.getMonth() + 1).padStart(2, '0');
     const dd = String(dt.getDate()).padStart(2, '0');
-    return `${yyyy}${mm}${dd}`;
+    return '' + yyyy + mm + dd;
 }
 
 function maskPhone(phoneStr) {
     const p = String(phoneStr || '').replace(/[^0-9]/g, '');
-    if (p.length === 11) return `${p.slice(0, 3)}-****-${p.slice(7)}`;
-    if (p.length === 10) return `${p.slice(0, 3)}-***-${p.slice(6)}`;
-    return p ? `${p.slice(0, 3)}-****` : '';
+    if (p.length === 11) return p.slice(0, 3) + '-****-' + p.slice(7);
+    if (p.length === 10) return p.slice(0, 3) + '-***-' + p.slice(6);
+    return p ? (p.slice(0, 3) + '-****') : '';
 }
 
 function enrichNhisDiseaseCodes(dataObj) {
@@ -305,7 +307,7 @@ function enrichNhisDiseaseCodes(dataObj) {
             const code = dx.primaryDxCode || dx.resDiseaseCode || dx.diseaseCode || dx.sickCd || dx.mainSickCd || '';
             const name = dx.primaryDxName || dx.resDiseaseName || dx.diseaseName || dx.sickNm || dx.mainSickNm || '';
             if (dt && (code || name)) {
-                dxMap.set(`${dt}|${hosp}`, { code, name });
+                dxMap.set(dt + '|' + hosp, { code, name });
                 if (!dxMap.has(dt)) dxMap.set(dt, { code, name });
             }
         }
@@ -315,7 +317,7 @@ function enrichNhisDiseaseCodes(dataObj) {
             if (!hasCode) {
                 const dt = String(item.treatmentStartDate || item.resTreatStartDate || '').replace(/[^0-9]/g, '');
                 const hosp = String(item.medicalCenter || item.resHospitalName || '').trim();
-                const matched = dxMap.get(`${dt}|${hosp}`) || dxMap.get(dt);
+                const matched = dxMap.get(dt + '|' + hosp) || dxMap.get(dt);
                 if (matched) {
                     item.primaryDxCode = matched.code;
                     item.primaryDxName = matched.name;
@@ -337,33 +339,32 @@ async function runGeminiUnderwriting(analysisPayload) {
         throw new Error('서버 환경변수 GEMINI_API_KEY가 설정되지 않았습니다.');
     }
 
-    const endpoint =
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' +
-        encodeURIComponent(apiKey);
+    const gemHost = ['https:', '', 'generativelanguage.googleapis.com', 'v1beta', 'models', 'gemini-2.5-flash:generateContent'].join('/');
+    const endpoint = gemHost + '?key=' + encodeURIComponent(apiKey);
 
-    const prompt = `
-당신은 대한민국 보험 설계사(GA)의 실전 청약 전략을 책임지는 수석 언더라이팅 AI입니다.
-제공된 '사건 단위 통합 분석 데이터'에 있는 사실만을 바탕으로 어떤 플랜으로 청약해야 하는지, 왜 그렇게 해야 하는지 명쾌하고 간결하게 결론 내려주세요.
-데이터에 없는 사실을 절대 추측하거나 지어내지 마세요.
-
-반드시 아래 JSON 스키마로만 응답하세요:
-{
-  "finalHeadline": "한 줄 최종 결론",
-  "recommendedTrack": "추천 트랙명",
-  "whyThisTrack": "핵심 실무 근거 2문장",
-  "hiddenRisks": [],
-  "standardSummary": "일반심사(건강체) 진행 시 핵심 판단 요약 1~2문장",
-  "threeMonthsNote": "최근 3개월 고지 요약",
-  "oneYearNote": "최근 1년 추가검사·재검사 요약",
-  "fiveYearsNote": "최근 5년 입원·수술·7일치료·30일투약·11대질병 핵심 요약",
-  "simpleCandidatePlans": ["가능 간편플랜 1", "간편플랜 2"],
-  "simpleDisclosureDiseases": ["추천 간편플랜 청약 시 실제 고지 항목"],
-  "simpleSummary": "유병자 간편심사 전략 브리핑 1~2문장"
-}
-
-사건 단위 통합 분석 데이터:
-${JSON.stringify(analysisPayload, null, 2)}
-`;
+    const prompt = [
+        '당신은 대한민국 보험 설계사(GA)의 실전 청약 전략을 책임지는 수석 언더라이팅 AI입니다.',
+        "제공된 '사건 단위 통합 분석 데이터'에 있는 사실만을 바탕으로 어떤 플랜으로 청약해야 하는지, 왜 그렇게 해야 하는지 명쾌하고 간결하게 결론 내려주세요.",
+        '데이터에 없는 사실을 절대 추측하거나 지어내지 마세요.',
+        '',
+        '반드시 아래 JSON 스키마로만 응답하세요:',
+        '{',
+        '  "finalHeadline": "한 줄 최종 결론",',
+        '  "recommendedTrack": "추천 트랙명",',
+        '  "whyThisTrack": "핵심 실무 근거 2문장",',
+        '  "hiddenRisks": [],',
+        '  "standardSummary": "일반심사(건강체) 진행 시 핵심 판단 요약 1~2문장",',
+        '  "threeMonthsNote": "최근 3개월 고지 요약",',
+        '  "oneYearNote": "최근 1년 추가검사·재검사 요약",',
+        '  "fiveYearsNote": "최근 5년 입원·수술·7일치료·30일투약·11대질병 핵심 요약",',
+        '  "simpleCandidatePlans": ["가능 간편플랜 1", "간편플랜 2"],',
+        '  "simpleDisclosureDiseases": ["추천 간편플랜 청약 시 실제 고지 항목"],',
+        '  "simpleSummary": "유병자 간편심사 전략 브리핑 1~2문장"',
+        '}',
+        '',
+        '사건 단위 통합 분석 데이터:',
+        JSON.stringify(analysisPayload, null, 2)
+    ].join('\n');
 
     const response = await fetch(endpoint, {
         method: 'POST',
@@ -379,11 +380,11 @@ ${JSON.stringify(analysisPayload, null, 2)}
 
     if (!response.ok) {
         const errText = await response.text();
-        throw new Error(`Gemini API 호출 실패 (${response.status}): ${errText}`);
+        throw new Error('Gemini API 호출 실패 (' + response.status + '): ' + errText);
     }
 
     const resultJson = await response.json();
-    let rawText = resultJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    let rawText = (resultJson && resultJson.candidates && resultJson.candidates[0] && resultJson.candidates[0].content && resultJson.candidates[0].content.parts && resultJson.candidates[0].content.parts[0] && resultJson.candidates[0].content.parts[0].text) || '{}';
     rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
 
     return JSON.parse(rawText);
@@ -399,19 +400,16 @@ const handler = async (req, res) => {
 
     let reqBody = req.body || {};
     if (typeof reqBody === 'string') {
-        try {
-            reqBody = JSON.parse(reqBody);
-        } catch (e) {
-            return res.status(400).json({ success: false, error: '잘못된 JSON 요청입니다.' });
-        }
+        try { reqBody = JSON.parse(reqBody); } catch (e) { reqBody = {}; }
     }
     const action = reqBody.action || '';
 
+    // [1] AI 브리핑 생성
     if (action === 'ai_analyze') {
         try {
             const aiResult = await runGeminiUnderwriting(reqBody.analysisPayload || {});
             if (reqBody.requestId) {
-                sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqBody.requestId)}`, { ai_result: aiResult }, 'return=minimal').catch(() => {});
+                sbRequest('PATCH', '?id=eq.' + encodeURIComponent(reqBody.requestId), { ai_result: aiResult }, 'return=minimal').catch(() => {});
             }
             return res.status(200).json({ success: true, aiResult });
         } catch (aiErr) {
@@ -419,6 +417,7 @@ const handler = async (req, res) => {
         }
     }
 
+    // [2] 심사 요청 건 생성 + 팝빌 알림톡/LMS 발송
     if (action === 'uw_create_request') {
         try {
             await purgeExpiredRecords();
@@ -441,11 +440,11 @@ const handler = async (req, res) => {
 
             if (!plannerPhone && plannerId && !plannerId.startsWith('planner_')) {
                 try {
-                    const pResp = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(plannerId)}&select=phone,name,company&limit=1`, {
-                        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+                    const pResp = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(plannerId) + '&select=phone,name,company&limit=1', {
+                        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
                     });
                     const pRows = await pResp.json();
-                    if (Array.isArray(pRows) && pRows[0]?.phone) {
+                    if (Array.isArray(pRows) && pRows[0] && pRows[0].phone) {
                         plannerPhone = pRows[0].phone;
                     }
                 } catch (e) {}
@@ -473,8 +472,8 @@ const handler = async (req, res) => {
 
             let sendResult = null;
             if (sendNow && rawCustomerPhone) {
-                const originUrl = String(reqBody.authBaseUrl || '[https://weraclelab.com/underwriting/auth.html').split](https://weraclelab.com/underwriting/auth.html').split)('?')[0];
-                const authUrl = `${originUrl}?t=${encodeURIComponent(token)}`;
+                const originUrl = String(reqBody.authBaseUrl || DEFAULT_UW_AUTH_URL).split('?')[0];
+                const authUrl = originUrl + '?t=' + encodeURIComponent(token);
                 sendResult = await sendPopbillUwInvite({
                     receiverPhone: rawCustomerPhone,
                     customerName,
@@ -487,18 +486,18 @@ const handler = async (req, res) => {
 
             return res.status(200).json({ success: true, request: row, sendResult });
         } catch (err) {
-            console.error('[uw_create_request Error]', err);
-            return res.status(500).json({ success: false, error: err.message || '요청 생성 중 오류가 발생했습니다.' });
+            return res.status(500).json({ success: false, error: err.message });
         }
     }
 
+    // [2-2] 재발송
     if (action === 'uw_resend_invite') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
             const overridePhone = String(reqBody.customerPhone || '').replace(/[^0-9]/g, '');
             if (!reqId) return res.status(400).json({ success: false, error: '요청 ID가 없습니다.' });
 
-            const rows = await sbRequest('GET', `?id=eq.${encodeURIComponent(reqId)}&select=*&limit=1`);
+            const rows = await sbRequest('GET', '?id=eq.' + encodeURIComponent(reqId) + '&select=*&limit=1');
             const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
             if (!item) return res.status(404).json({ success: false, error: '내역을 찾을 수 없습니다.' });
 
@@ -507,8 +506,8 @@ const handler = async (req, res) => {
                 return res.status(400).json({ success: false, needPhone: true, error: '저장된 휴대폰 번호가 없습니다. 번호를 입력해 발송해주세요.' });
             }
 
-            const originUrl = String(reqBody.authBaseUrl || '[https://weraclelab.com/underwriting/auth.html').split](https://weraclelab.com/underwriting/auth.html').split)('?')[0];
-            const authUrl = `${originUrl}?t=${encodeURIComponent(item.token)}`;
+            const originUrl = String(reqBody.authBaseUrl || DEFAULT_UW_AUTH_URL).split('?')[0];
+            const authUrl = originUrl + '?t=' + encodeURIComponent(item.token);
 
             const sendResult = await sendPopbillUwInvite({
                 receiverPhone: targetPhone,
@@ -524,11 +523,11 @@ const handler = async (req, res) => {
             }
             return res.status(200).json({ success: true, sendResult });
         } catch (err) {
-            console.error('[uw_resend_invite Error]', err);
-            return res.status(500).json({ success: false, error: err.message || '재발송 중 오류가 발생했습니다.' });
+            return res.status(500).json({ success: false, error: err.message });
         }
     }
 
+    // [3] 현황 리스트 조회
     if (action === 'uw_list_requests') {
         try {
             await purgeExpiredRecords();
@@ -540,7 +539,7 @@ const handler = async (req, res) => {
             const selectCols = 'id,token,planner_id,planner_name,customer_name,customer_phone,birth_info,status,error_msg,summary_meta,created_at,completed_at,expires_at';
             const rows = await sbRequest(
                 'GET',
-                `?planner_id=eq.${encodeURIComponent(plannerId)}&expires_at=gt.${nowIso}&select=${selectCols}&order=created_at.desc&limit=50`
+                '?planner_id=eq.' + encodeURIComponent(plannerId) + '&expires_at=gt.' + nowIso + '&select=' + selectCols + '&order=created_at.desc&limit=50'
             );
             return res.status(200).json({ success: true, list: Array.isArray(rows) ? rows : [] });
         } catch (err) {
@@ -548,11 +547,12 @@ const handler = async (req, res) => {
         }
     }
 
+    // [4] 상세 데이터 불러오기
     if (action === 'uw_get_detail') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
             if (!reqId) return res.status(400).json({ success: false, error: '요청 ID가 없습니다.' });
-            const rows = await sbRequest('GET', `?id=eq.${encodeURIComponent(reqId)}&select=*&limit=1`);
+            const rows = await sbRequest('GET', '?id=eq.' + encodeURIComponent(reqId) + '&select=*&limit=1');
             const item = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
             if (!item) return res.status(404).json({ success: false, error: '보관 기간(7일)이 만료되었거나 삭제된 리포트입니다.' });
             return res.status(200).json({ success: true, item });
@@ -561,17 +561,19 @@ const handler = async (req, res) => {
         }
     }
 
+    // [5] 수동 파기
     if (action === 'uw_delete_request') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
             if (!reqId) return res.status(400).json({ success: false, error: '삭제할 ID가 없습니다.' });
-            await sbRequest('DELETE', `?id=eq.${encodeURIComponent(reqId)}`, null, 'return=minimal');
+            await sbRequest('DELETE', '?id=eq.' + encodeURIComponent(reqId), null, 'return=minimal');
             return res.status(200).json({ success: true });
         } catch (err) {
             return res.status(500).json({ success: false, error: err.message });
         }
     }
 
+    // [6] 공개 토큰 조회
     if (action === 'uw_get_public_token') {
         try {
             await purgeExpiredRecords();
@@ -579,7 +581,7 @@ const handler = async (req, res) => {
             if (!token) return res.status(400).json({ success: false, error: '유효하지 않은 링크입니다.' });
 
             const selectCols = 'id,token,planner_name,planner_company,planner_phone,customer_name,status,expires_at';
-            const rows = await sbRequest('GET', `?token=eq.${encodeURIComponent(token)}&select=${selectCols}&limit=1`);
+            const rows = await sbRequest('GET', '?token=eq.' + encodeURIComponent(token) + '&select=' + selectCols + '&limit=1');
             const info = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 
             if (!info) {
@@ -594,6 +596,7 @@ const handler = async (req, res) => {
         }
     }
 
+    // [7] 건보공단 / 홈택스 / 신정원 본 조회 (원본 Keep-Alive 스트리밍 100% 복원)
     try {
         const body = reqBody;
         const {
@@ -623,15 +626,15 @@ const handler = async (req, res) => {
 
         if (serviceType === 'nhis') {
             const dbFilter = requestId
-                ? `?id=eq.${encodeURIComponent(requestId)}`
-                : (token ? `?token=eq.${encodeURIComponent(token)}` : '');
+                ? ('?id=eq.' + encodeURIComponent(requestId))
+                : (token ? ('?token=eq.' + encodeURIComponent(token)) : '');
 
             if (dbFilter) {
                 const genderDigit = cleanSsn2 ? cleanSsn2.charAt(0) : '';
                 const genderLabel = (genderDigit === '1' || genderDigit === '3' || genderDigit === '5')
                     ? '남'
                     : ((genderDigit === '2' || genderDigit === '4' || genderDigit === '6') ? '여' : '');
-                const birthSummary = cleanSsn1 ? `${cleanSsn1}${genderLabel ? ` (${genderLabel})` : ''}` : '';
+                const birthSummary = cleanSsn1 ? (cleanSsn1 + (genderLabel ? (' (' + genderLabel + ')') : '')) : '';
 
                 await sbRequest('PATCH', dbFilter, {
                     customer_name: cleanName,
@@ -657,22 +660,39 @@ const handler = async (req, res) => {
                 diseaseItemYn: 'Y'
             };
 
-            const nhisRes = await callHyphen(EP_NHIS, nhisPayload, 240000);
-            const common = nhisRes?.data?.common || {};
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
+            res.setHeader('X-Accel-Buffering', 'no');
+            if (typeof res.flushHeaders === 'function') res.flushHeaders();
+            res.write(' ');
+
+            const keepAliveTimer = setInterval(() => {
+                try { res.write(' '); } catch (e) {}
+            }, 5000);
+
+            let nhisRes;
+            try {
+                nhisRes = await callHyphen(EP_NHIS, nhisPayload, 240000);
+            } finally {
+                clearInterval(keepAliveTimer);
+            }
+
+            const common = (nhisRes && nhisRes.data && nhisRes.data.common) || {};
             const isHyphenErr = !nhisRes.success || common.errYn === 'Y';
 
             if (isHyphenErr) {
-                const errMsg = (common.errMsg || nhisRes.error || `건보공단 조회 실패 (HTTP ${nhisRes.statusCode})`).replace(/<\/?br\s*\/?>/gi, ' ');
+                const errMsg = String(common.errMsg || nhisRes.error || ('건보공단 조회 실패 (HTTP ' + nhisRes.statusCode + ')')).replace(/<\/?br\s*\/?>/gi, ' ');
                 if (dbFilter) {
                     await sbRequest('PATCH', dbFilter, {
                         status: 'failed',
                         error_msg: errMsg.substring(0, 250)
                     }, 'return=minimal').catch(() => {});
                 }
-                return res.status(200).json({
+                return res.end(JSON.stringify({
                     success: false,
                     data: { common: { errYn: 'Y', errMsg } }
-                });
+                }));
             }
 
             if (!nhisRes.data.data || typeof nhisRes.data.data !== 'object') {
@@ -685,7 +705,7 @@ const handler = async (req, res) => {
 
             const partialDrugWarning = basicArr.length >= 5 && drugArr.length === 0;
             nhisRes.data.data._collectionMeta = {
-                range: `${nhisPayload.sdate}~${nhisPayload.edate}`,
+                range: nhisPayload.sdate + '~' + nhisPayload.edate,
                 elapsedMs: nhisRes.elapsedMs,
                 partialDrugWarning
             };
@@ -707,14 +727,14 @@ const handler = async (req, res) => {
             }
 
             if (body.clientMode === 'customer_link') {
-                return res.status(200).json({
+                return res.end(JSON.stringify({
                     success: true,
                     completed: true,
                     message: '인증 및 병력 전송이 안전하게 완료되었습니다.'
-                });
+                }));
             }
 
-            return res.status(200).json(nhisRes);
+            return res.end(JSON.stringify(nhisRes));
         }
 
         let endpoint = EP_HOMETAX;
@@ -767,6 +787,12 @@ const handler = async (req, res) => {
         return res.status(result.statusCode || 200).json(result);
     } catch (err) {
         console.error('[Hyphen API Error]', err);
+        if (res.headersSent) {
+            return res.end(JSON.stringify({
+                success: false,
+                data: { common: { errYn: 'Y', errMsg: '서버 처리 오류: ' + err.message } }
+            }));
+        }
         return res.status(500).json({ error: '서버 내부 오류: ' + err.message });
     }
 };

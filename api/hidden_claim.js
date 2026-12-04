@@ -132,7 +132,9 @@ async function sbRequest(method, query = '', body = null) {
     }
     if (!text) return null;
     try {
+    console.log('[HYPHEN RESP]', endpoint, text.slice(0, 1500));
         return JSON.parse(text);
+    
     } catch {
         return text;
     }

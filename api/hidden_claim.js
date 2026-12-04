@@ -681,6 +681,8 @@ async function runHometaxComplete(reqRow) {
     const loginOrgCd = sess.loginOrgCd || 'kakao';
     const hometaxRawList = [];
 
+let savedCookie = sess.hometaxInit?.data?.cookieData || sess.hometaxInit?.cookieData || '';
+
     for (let idx = 0; idx < years.length; idx++) {
         const yr = years[idx];
         let yrResp;
@@ -694,11 +696,13 @@ async function runHometaxComplete(reqRow) {
                 stepMode: 'Y',
                 step: 'sign',
                 stepData: sess.hometaxStepData,
+                showCookie: 'Y',
                 attrYr: yr,
                 mateKndCd: 'G0003'
             });
+            savedCookie = yrResp?.data?.cookieData || yrResp?.cookieData || savedCookie;
         } else {
-            const prevCookie = hometaxRawList[0]?.data?.cookieData || hometaxRawList[0]?.cookieData || '';
+            if (!savedCookie) break;
             yrResp = await callHyphen(EP_HOMETAX_MED, {
                 loginMethod: 'EASY',
                 loginOrgCd,
@@ -706,10 +710,11 @@ async function runHometaxComplete(reqRow) {
                 resNo: sess.resNo || '',
                 mobileNo: sess.phoneNo || '',
                 showCookie: 'Y',
-                cookieData: prevCookie,
+                cookieData: savedCookie,
                 attrYr: yr,
                 mateKndCd: 'G0003'
             });
+            savedCookie = yrResp?.data?.cookieData || yrResp?.cookieData || savedCookie;
         }
         hometaxRawList.push(yrResp);
     }

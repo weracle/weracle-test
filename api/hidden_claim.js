@@ -749,6 +749,7 @@ ${JSON.stringify(compactPayload)}
         return fallbackResult;
     }
 }
+
 async function runHometaxComplete(reqRow) {
     const sess = reqRow.step_session || {};
     const years = Array.isArray(sess.hometaxYears) && sess.hometaxYears.length > 0
@@ -758,46 +759,58 @@ async function runHometaxComplete(reqRow) {
     const loginOrgCd = sess.loginOrgCd || 'kakao';
     const hometaxRawList = [];
 
-    const extractCookie = (respObj) =>
-        respObj?.data?.cookieData || respObj?.cookieData || respObj?.data?.cookie || respObj?.cookie || '';
+    const extractCookie = (respObj) => {
+        const d = respObj?.data || respObj || {};
+        return d.cookieData || d.cookie || respObj?.cookieData || respObj?.cookie || '';
+    };
+
+    const extractStepData = (respObj) => {
+        const d = respObj?.data || respObj || {};
+        return d.stepData || respObj?.stepData || '';
+    };
 
     let savedCookie = extractCookie(sess.hometaxInit);
+    let currentStepData = sess.hometaxStepData || extractStepData(sess.hometaxInit) || '';
 
     for (let idx = 0; idx < years.length; idx++) {
         const yr = years[idx];
-        let yrResp;
-        if (idx === 0 && sess.hometaxStepData) {
-            yrResp = await callHyphen(EP_HOMETAX_MED, {
-                loginMethod: 'EASY',
-                loginOrgCd,
-                resNm: sess.customerName || reqRow.customer_name,
-                resNo: sess.resNo || '',
-                mobileNo: sess.phoneNo || '',
-                stepMode: 'Y',
-                step: 'sign',
-                stepData: sess.hometaxStepData,
-                showCookie: 'Y',
-                attrYr: yr,
-                mateKndCd: 'G0003'
-            });
-            savedCookie = extractCookie(yrResp) || savedCookie;
-        } else {
-            if (!savedCookie) break;
-            yrResp = await callHyphen(EP_HOMETAX_MED, {
-                loginMethod: 'EASY',
-                loginOrgCd,
-                resNm: sess.customerName || reqRow.customer_name,
-                resNo: sess.resNo || '',
-                mobileNo: sess.phoneNo || '',
-                showCookie: 'Y',
-                cookieData: savedCookie,
-                cookie: savedCookie,
-                attrYr: yr,
-                mateKndCd: 'G0003'
-            });
-            savedCookie = extractCookie(yrResp) || savedCookie;
+        try {
+            let yrResp;
+            if (idx === 0 && currentStepData) {
+                yrResp = await callHyphen(EP_HOMETAX_MED, {
+                    loginMethod: 'EASY',
+                    loginOrgCd,
+                    resNm: sess.customerName || reqRow.customer_name,
+                    resNo: sess.resNo || '',
+                    mobileNo: sess.phoneNo || '',
+                    stepMode: 'Y',
+                    step: 'sign',
+                    stepData: currentStepData,
+                    showCookie: 'Y',
+                    attrYr: yr,
+                    mateKndCd: 'G0003'
+                });
+                savedCookie = extractCookie(yrResp) || savedCookie;
+                currentStepData = extractStepData(yrResp) || '';
+            } else {
+                yrResp = await callHyphen(EP_HOMETAX_MED, {
+                    loginMethod: 'EASY',
+                    loginOrgCd,
+                    resNm: sess.customerName || reqRow.customer_name,
+                    resNo: sess.resNo || '',
+                    mobileNo: sess.phoneNo || '',
+                    ...(savedCookie ? { showCookie: 'Y', cookieData: savedCookie, cookie: savedCookie } : {}),
+                    attrYr: yr,
+                    mateKndCd: 'G0003'
+                });
+                savedCookie = extractCookie(yrResp) || savedCookie;
+            }
+            if (yrResp) {
+                hometaxRawList.push(yrResp);
+            }
+        } catch (yrErr) {
+            console.warn(`[HC Hometax Year ${yr} Warning]`, yrErr.message);
         }
-        hometaxRawList.push(yrResp);
     }
 
     const clientName = sess.customerName || reqRow.customer_name;
@@ -842,7 +855,6 @@ async function runHometaxComplete(reqRow) {
     await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, updated);
     return updated;
 }
-
 module.exports = async function handler(req, res) {
     setCors(req, res);
     if (req.method === 'OPTIONS') {

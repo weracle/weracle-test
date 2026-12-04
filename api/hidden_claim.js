@@ -132,9 +132,7 @@ async function sbRequest(method, query = '', body = null) {
     }
     if (!text) return null;
     try {
-    console.log('[HYPHEN RESP]', endpoint, text.slice(0, 1500));
         return JSON.parse(text);
-    
     } catch {
         return text;
     }
@@ -260,6 +258,7 @@ async function callHyphen(endpoint, payload) {
         body: JSON.stringify(payload)
     });
     const text = await resp.text();
+    console.log('[HYPHEN RESP]', endpoint, text.slice(0, 1500));
     try {
         return JSON.parse(text);
     } catch {
@@ -683,7 +682,7 @@ async function runHometaxComplete(reqRow) {
     const loginOrgCd = sess.loginOrgCd || 'kakao';
     const hometaxRawList = [];
 
-let savedCookie = sess.hometaxInit?.data?.cookieData || sess.hometaxInit?.cookieData || '';
+    let savedCookie = sess.hometaxInit?.data?.cookieData || sess.hometaxInit?.cookieData || '';
 
     for (let idx = 0; idx < years.length; idx++) {
         const yr = years[idx];
@@ -963,10 +962,10 @@ module.exports = async function handler(req, res) {
 
             const birthInfo = extractBirthInfo(rrn);
             const yy = rrn.slice(0, 2);
-const mmdd = rrn.slice(2, 6);
-const genderDigit = rrn.slice(6, 7);
-const century = ['1', '2', '5', '6'].includes(genderDigit) ? '19' : '20';
-const birth8 = `${century}${yy}${mmdd}`;
+            const mmdd = rrn.slice(2, 6);
+            const genderDigit = rrn.slice(6, 7);
+            const century = ['1', '2', '5', '6'].includes(genderDigit) ? '19' : '20';
+            const birth8 = `${century}${yy}${mmdd}`;
             const { startDate, endDate, hometaxYears } = getLast3YearsDates();
 
             await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
@@ -982,14 +981,14 @@ const birth8 = `${century}${yy}${mmdd}`;
             });
 
             const nhisResp = await callHyphen(EP_NHIS_TREAT, {
-    loginMethod: 'EASY',
-    loginOrgCd: nhisLoginOrgCd,
-    resNm: customerName,
-    resNo: birth8,
-    mobileNo: phoneNo,
-    fromDate: startDate,
-    toDate: endDate
-});
+                loginMethod: 'EASY',
+                loginOrgCd: nhisLoginOrgCd,
+                resNm: customerName,
+                resNo: birth8,
+                mobileNo: phoneNo,
+                fromDate: startDate,
+                toDate: endDate
+            });
 
             const nhisErrYn = nhisResp?.common?.errYn || nhisResp?.errYn;
             const nhisErrMsg = nhisResp?.common?.errMsg || nhisResp?.errMsg || '';

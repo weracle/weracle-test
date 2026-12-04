@@ -736,28 +736,69 @@ function renderFixedTab(benefitItems) {
     `;
 }
 
+function cleanInstShortName(name) {
+    return String(name || '')
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/^학교법인\s*을지학원\s*/, '')
+        .trim();
+}
+
 function renderDocsTab(items) {
     const pane = document.getElementById('tabPane-docs');
-    const claimTargetInsts = [...new Set(items.filter(i => i.institutionType !== '약국' && i.netItemClaimable > 0).map(i => i.institutionName))];
-    const allInsts = [...new Set(items.filter(i => i.institutionType !== '약국').map(i => i.institutionName))];
+
+    const instMap = new Map();
+    items.filter(i => i.institutionType !== '약국' && i.netItemClaimable > 0).forEach(i => {
+        const key = cleanInstShortName(i.institutionName);
+        const prev = instMap.get(key) || { name: key, count: 0, claimable: 0, hasFixed: false };
+        prev.count += 1;
+        prev.claimable += Number(i.netItemClaimable || 0);
+        if (Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0) prev.hasFixed = true;
+        instMap.set(key, prev);
+    });
+
+    const targetInsts = [...instMap.values()].sort((a, b) => b.claimable - a.claimable);
+    const hasPharmClaim = items.some(i => i.institutionType === '약국' && i.netItemClaimable > 0);
+    const hasFixedCandidate = items.some(i => Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0);
+
+    const instRows = targetInsts.length
+        ? targetInsts.map(inst => `
+            <tr>
+                <td><b>${escapeHtml(inst.name)}</b></td>
+                <td style="white-space:nowrap;">${inst.count}건</td>
+                <td style="white-space:nowrap; font-weight:800; color:var(--emerald);">+${formatWon(inst.claimable)}</td>
+                <td style="font-size:12px; color:var(--text-sub);">
+                    진료비 영수증 · 진료비 세부내역서${inst.hasFixed ? ' · 진단서(정액특약 확인)' : ''}
+                </td>
+            </tr>
+        `).join('')
+        : `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:16px;">발급이 필요한 병·의원 내역이 없습니다.</td></tr>`;
 
     pane.innerHTML = `
         <div class="info-card">
-            <div class="info-card-title"><i class="fa-solid fa-hospital"></i> 우선 서류 발급 병원 (${claimTargetInsts.length}곳)</div>
-            <div style="font-size:12.5px; color:var(--text-sub); margin-bottom:10px;">
-                ${claimTargetInsts.length ? claimTargetInsts.map(n => `<span class="tag-benefit">${escapeHtml(n)}</span>`).join(' ') : '공제 초과 병원 없음'}
+            <div class="info-card-title"><i class="fa-solid fa-hospital"></i> 서류 발급 대상 병원 (${targetInsts.length}곳)</div>
+            <div style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>병원·의원</th>
+                            <th>대상건수</th>
+                            <th>실손추정</th>
+                            <th>준비 서류</th>
+                        </tr>
+                    </thead>
+                    <tbody>${instRows}</tbody>
+                </table>
             </div>
-            <div class="info-card-title" style="margin-top:12px;"><i class="fa-solid fa-file-lines"></i> 필수 발급 서류</div>
-            <ul style="padding-left:18px; font-size:12.5px; color:var(--text-sub); display:flex; flex-direction:column; gap:4px;">
-                <li><b>실손 청구:</b> 진료비 영수증 + 진료비 세부내역서 (약국은 약제비 영수증)</li>
-                <li><b>수술·입원·골절 특약:</b> 진단서 또는 수술확인서·입퇴원확인서</li>
-            </ul>
         </div>
+
         <div class="info-card">
-            <div class="info-card-title">전체 이용 병·의원 (${allInsts.length}곳)</div>
-            <div style="font-size:12px; color:var(--text-muted);">
-                ${allInsts.length ? allInsts.join(' · ') : '없음'}
-            </div>
+            <div class="info-card-title"><i class="fa-solid fa-clipboard-check"></i> 고객 준비 서류 체크</div>
+            <ul style="padding-left:18px; font-size:12.5px; color:var(--text-sub); display:flex; flex-direction:column; gap:6px;">
+                <li><b>병·의원 실손 청구:</b> 진료비 영수증(계산서) + 진료비 세부내역서</li>
+                ${hasPharmClaim ? `<li><b>약국 처방조제 실손 청구:</b> 약제비 영수증(또는 조제내역서)</li>` : ''}
+                ${hasFixedCandidate ? `<li><b>수술·입원·골절 등 정액특약:</b> 진단서 또는 수술확인서·입퇴원확인서 추가 확인</li>` : ''}
+                <li><b>청구 기한:</b> 진료일로부터 <b>3년 이내</b> 건 대상</li>
+            </ul>
         </div>
     `;
 }

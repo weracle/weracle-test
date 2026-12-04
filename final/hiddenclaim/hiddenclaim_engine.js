@@ -43,60 +43,70 @@ function isPharmacyItem(item) {
     return item.institutionType === '약국' || item.treatmentType === '처방조제';
 }
 
+function applyCompactQueueLayout() {
+    const queueList = document.getElementById('hcQueueList');
+    const queueCard = queueList ? (queueList.closest('.hc-queue-panel') || queueList.closest('.queue-box') || queueList.parentElement) : null;
+    if (queueCard && queueCard.parentElement) {
+        const parent = queueCard.parentElement;
+        const cs = window.getComputedStyle(parent);
+        if (cs.display === 'grid') {
+            parent.style.gridTemplateColumns = '268px minmax(0, 1fr)';
+        } else if (cs.display === 'flex') {
+            queueCard.style.flex = '0 0 268px';
+            queueCard.style.width = '268px';
+            queueCard.style.maxWidth = '268px';
+        }
+    }
+}
+
 function renderPlannerOnboardingGuide() {
+    applyCompactQueueLayout();
     const emptyEl = document.getElementById('emptyReportState');
     if (!emptyEl) return;
 
     emptyEl.innerHTML = `
-        <div style="text-align:left; max-width:960px; margin:0 auto; padding:6px 4px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
-                <div>
-                    <span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#e0f7fa; color:#113f67; font-size:11px; font-weight:800; margin-bottom:5px;">설계사 실무 가이드</span>
-                    <div style="font-size:16.5px; font-weight:800; color:#113f67;">숨은보험금 찾기 · 고객 인증 및 데이터 연동 안내</div>
+        <div style="text-align:left; width:100%; padding:2px 2px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:10px; border-bottom:1px solid #e2e8f0; margin-bottom:14px;">
+                <div style="font-size:17px; font-weight:800; color:#113f67; letter-spacing:-0.2px;">
+                    숨은 보험금 찾기로 새로운 고객을 발굴하세요!
                 </div>
-                <span style="font-size:12px; color:#64748b;">좌측 목록에서 고객을 선택하면 상세 리포트가 열립니다.</span>
+                <span style="font-size:11.5px; color:#64748b;">고객 선택 시 리포트 보기</span>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; align-items:start;">
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:14px; text-align:center;">
-                    <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:8px; text-align:left;">
-                        <i class="fa-solid fa-mobile-screen-button"></i> 고객 링크 접속 시 실제 입력 화면
-                    </div>
-                    <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면 가이드"
-                         style="width:100%; max-width:410px; border-radius:10px; border:1px solid #cbd5e1; display:block; margin:0 auto;"
+            <div style="display:grid; grid-template-columns:minmax(340px, 1.25fr) minmax(240px, 0.9fr); gap:16px; align-items:center;">
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px;">
+                    <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면"
+                         style="width:100%; max-height:460px; object-fit:contain; border-radius:8px; display:block; margin:0 auto;"
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <div style="display:none; padding:24px 12px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:10px; font-size:12px; color:#64748b;">
-                        가이드 이미지 경로(<code>HC_AUTH_GUIDE_IMAGE_URL</code>)를 연결하면 고객 입력 예시 화면이 표시됩니다.
-                    </div>
-                    <div style="font-size:11.5px; color:#64748b; margin-top:8px; line-height:1.45;">
-                        좌측: 본인확인 및 간편인증 수단 선택 · 우측: 내보험다보여 연동(선택) 및 동의
+                    <div style="display:none; padding:28px 12px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:8px; font-size:12px; color:#64748b; text-align:center;">
+                        가이드 이미지(<code>HC_AUTH_GUIDE_IMAGE_URL</code>)를 연결해 주세요.
                     </div>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:10px;">
-                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #113f67; border-radius:10px; padding:12px 14px;">
-                        <div style="font-size:13px; font-weight:800; color:#113f67; margin-bottom:4px;">1. 고객 간편인증은 총 2회 진행됩니다</div>
-                        <div style="font-size:12px; color:#334155; line-height:1.55;">
-                            건보공단과 국세청 홈택스 자료를 각각 조회하므로 카카오톡·네이버·PASS 인증 알림이 <b>2번</b> 발송됩니다. 고객에게 <b>"인증 요청이 두 번 오니 끝까지 승인해 주세요"</b>라고 미리 안내해 주세요.
+                <div style="display:flex; flex-direction:column; gap:9px;">
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #113f67; border-radius:9px; padding:10px 12px;">
+                        <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">간편인증 2회 진행</div>
+                        <div style="font-size:11.5px; color:#334155; line-height:1.45;">
+                            건보·홈택스 조회를 위해 인증 알림이 <b>2번</b> 발송됩니다. 끝까지 승인하도록 안내해 주세요.
                         </div>
                     </div>
 
-                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #0284c7; border-radius:10px; padding:12px 14px;">
-                        <div style="font-size:13px; font-weight:800; color:#113f67; margin-bottom:4px;">2. 신정원(내보험다보여) 연동 결과 안내</div>
-                        <div style="font-size:12px; color:#334155; line-height:1.55;">
-                            고객이 내보험다보여 아이디·비밀번호를 입력하면 이미 지급받은 보험금 내역이 함께 조회됩니다. 리포트에서는 <b>기지급 추정</b>으로 표시되며, <b>[신정원 지급내역]</b> 탭에서 전체 지급 이력을 확인할 수 있습니다. (아이디가 없어도 건보·홈택스만으로 분석 가능)
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #0284c7; border-radius:9px; padding:10px 12px;">
+                        <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">신정원(내보험다보여) 연동</div>
+                        <div style="font-size:11.5px; color:#334155; line-height:1.45;">
+                            아이디 가입·인증이 번거로울 수 있으나 연동 시 정확도가 높아지고, <b>미연동 시에도 조회·분석이 가능</b>합니다.
                         </div>
                     </div>
 
-                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #059669; border-radius:10px; padding:12px 14px;">
-                        <div style="font-size:13px; font-weight:800; color:#113f67; margin-bottom:4px;">3. 국세청 홈택스 자료 조회 대상</div>
-                        <div style="font-size:12px; color:#334155; line-height:1.55;">
-                            국세청 자료는 <b>연말정산 간소화 의료비·실손 수령액 자료가 제공되는 근로소득자 등</b>을 기준으로 조회됩니다. 비대상자이거나 제출 내역이 없는 경우에도 건보공단 진료·약제 이력 기준으로 미청구 추정이 정상 산출됩니다.
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #059669; border-radius:9px; padding:10px 12px;">
+                        <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">국세청 간소화 자료 대상</div>
+                        <div style="font-size:11.5px; color:#334155; line-height:1.45;">
+                            연말정산 간소화 자료 제출 대상 위주로 조회되며, 내역이 없어도 건보 기준으로 산출됩니다.
                         </div>
                     </div>
 
-                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 13px; font-size:11.5px; color:#475569; line-height:1.5;">
-                        <b>보안 안내:</b> 입력된 주민등록번호와 신정원 비밀번호는 조회 직후 서버에 저장되지 않고 즉시 폐기되며, 분석 리포트는 <b>7일 보관 후 자동 영구 파기</b>됩니다.
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:9px 12px; font-size:11px; color:#475569; line-height:1.4;">
+                        <b>보안:</b> 주민번호·신정원 비밀번호는 미저장 즉시 폐기, 리포트는 <b>7일 후 자동 파기</b>됩니다.
                     </div>
                 </div>
             </div>
@@ -295,6 +305,7 @@ async function submitCreateRequest(sendNow) {
 
 async function loadHcRequestList(showToastAfter = false) {
     resolvePlannerInfo();
+    applyCompactQueueLayout();
     try {
         const res = await callHcApi({
             action: 'hc_list_requests',
@@ -309,6 +320,7 @@ async function loadHcRequestList(showToastAfter = false) {
 }
 
 function renderHcQueue() {
+    applyCompactQueueLayout();
     const listEl = document.getElementById('hcQueueList');
     const badgeEl = document.getElementById('queueCountBadge');
     if (badgeEl) badgeEl.innerText = `${_hcQueue.length}건`;
@@ -334,12 +346,12 @@ function renderHcQueue() {
         return `
             <div class="hc-req-row ${isSel ? 'active-selected' : ''}" onclick="selectHcReport('${item.id}')">
                 <div class="row-top">
-                    <span class="cust-name">${safeName} <span style="font-size:11.5px; font-weight:600; color:var(--text-muted);">(${escapeHtml(item.customer_phone || '')})</span></span>
+                    <span class="cust-name">${safeName} <span style="font-size:11px; font-weight:600; color:var(--text-muted);">(${escapeHtml(item.customer_phone || '')})</span></span>
                     <span class="st-badge ${stClass}">${stLabel}</span>
                 </div>
                 <div class="row-meta">
                     <span>실손 ${item.silson_generation || 3}세대 ${item.kcis_matched ? '· 신정원대조' : ''}</span>
-                    <span>자동파기 D-${remDays}</span>
+                    <span>D-${remDays}</span>
                 </div>
                 <div class="row-btns" onclick="event.stopPropagation()">
                     ${item.status !== 'completed' ? `<button type="button" class="btn-mini" onclick="resendHcInvite('${item.id}', '${safeName}')">재발송</button>` : ''}
@@ -838,6 +850,7 @@ function computeReportData(rep) {
 }
 
 function renderFullReport() {
+    applyCompactQueueLayout();
     const rep = _hcCurrentReport;
     if (!rep || !rep.merged_data) return;
 

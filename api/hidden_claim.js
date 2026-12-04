@@ -814,8 +814,30 @@ async function runHometaxComplete(reqRow) {
         return d.stepData || respObj?.stepData || '';
     };
 
+    const normalizeStepDataForSign = (rawStepData) => {
+        if (!rawStepData) return '';
+        const str = String(rawStepData).trim();
+        if (!str) return '';
+        try {
+            const decoded = decodeURIComponent(str);
+            return decoded || str;
+        } catch {
+            return str;
+        }
+    };
+
+    const hasMedicalPayload = (respObj) => {
+        if (!respObj || typeof respObj !== 'object') return false;
+        const g3 = findAllDeep(respObj, ['G0003', 'g0003', 'B101Y', 'B101Y_MedicalExpenses', 'medicalExpenses', 'info']);
+        return g3.some(node => node && (
+            (Array.isArray(node) && node.length > 0) ||
+            (typeof node === 'object' && Object.keys(node).length > 0)
+        ));
+    };
+
     let savedCookie = extractCookie(sess.hometaxInit);
-    let currentStepData = sess.hometaxStepData || extractStepData(sess.hometaxInit) || '';
+    const rawInitStepData = sess.hometaxStepData || extractStepData(sess.hometaxInit) || '';
+    let currentStepData = normalizeStepDataForSign(rawInitStepData);
 
     for (let idx = 0; idx < years.length; idx++) {
         const yr = years[idx];
@@ -832,11 +854,12 @@ async function runHometaxComplete(reqRow) {
                     step: 'sign',
                     stepData: currentStepData,
                     showCookie: 'Y',
+                    ...(savedCookie ? { cookieData: savedCookie, cookie: savedCookie } : {}),
                     attrYr: yr,
                     mateKndCd: 'G0003'
                 });
                 savedCookie = extractCookie(yrResp) || savedCookie;
-                currentStepData = extractStepData(yrResp) || '';
+                currentStepData = normalizeStepDataForSign(extractStepData(yrResp)) || '';
             } else {
                 yrResp = await callHyphen(EP_HOMETAX_MED, {
                     loginMethod: 'EASY',
@@ -850,6 +873,7 @@ async function runHometaxComplete(reqRow) {
                 });
                 savedCookie = extractCookie(yrResp) || savedCookie;
             }
+
             if (yrResp) {
                 const yErrYn = yrResp?.common?.errYn || yrResp?.errYn;
                 const yErrMsg = yrResp?.common?.errMsg || yrResp?.errMsg || '';
@@ -857,6 +881,28 @@ async function runHometaxComplete(reqRow) {
                     ntsYearErrors.push(`${yr}년: ${yErrMsg || '조회 오류'}`);
                 } else {
                     hometaxRawList.push(yrResp);
+                    if (!hasMedicalPayload(yrResp) && savedCookie) {
+                        try {
+                            const fallbackResp = await callHyphen(EP_HOMETAX_MED, {
+                                loginMethod: 'EASY',
+                                loginOrgCd,
+                                resNm: sess.customerName || reqRow.customer_name,
+                                resNo: sess.resNo || '',
+                                mobileNo: sess.phoneNo || '',
+                                showCookie: 'Y',
+                                cookieData: savedCookie,
+                                cookie: savedCookie,
+                                attrYr: yr
+                            });
+                            savedCookie = extractCookie(fallbackResp) || savedCookie;
+                            const fbErrYn = fallbackResp?.common?.errYn || fallbackResp?.errYn;
+                            if (fallbackResp && fbErrYn !== 'Y') {
+                                hometaxRawList.push(fallbackResp);
+                            }
+                        } catch (fbErr) {
+                            console.warn(`[HC Hometax Fallback ${yr} Warning]`, fbErr.message);
+                        }
+                    }
                 }
             }
         } catch (yrErr) {

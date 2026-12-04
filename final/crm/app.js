@@ -1605,6 +1605,9 @@ if (!token) { window.isSubmittingCrm = false; return; }
   if (spreadsheetId && window.WeracleSheetSync) {
       try {
           __idbSnap = await window.WeracleSheetSync.loadSnapshot(currentUserId, spreadsheetId);
+          if (__idbSnap && __idbSnap.sheetActualHeadersMap && typeof __idbSnap.sheetActualHeadersMap === 'object') {
+              window.sheetActualHeadersMap = Object.assign({}, window.sheetActualHeadersMap || {}, __idbSnap.sheetActualHeadersMap);
+          }
           if (__idbSnap && Array.isArray(__idbSnap.globalCustomerData) && __idbSnap.globalCustomerData.length > 0 && (!globalCustomerData || globalCustomerData.length === 0)) {
               globalCustomerData = __idbSnap.globalCustomerData;
               if (Array.isArray(__idbSnap.crmContactsData)) window.crmContactsData = __idbSnap.crmContactsData;
@@ -1633,24 +1636,48 @@ if (!token) { window.isSubmittingCrm = false; return; }
           const dResp = await fetch("https://www.googleapis.com/drive/v3/files/" + spreadsheetId + "?fields=trashed,ownedByMe,modifiedTime", {
               headers: { Authorization: "Bearer " + token }
           });
+          if (dResp.status === 401) {
+              throw { status: 401, message: "401 Unauthorized on Drive verify" };
+          }
           if (dResp.ok) {
               const dJson = await dResp.json();
-              if (dJson.trashed) throw new Error("Trashed sheet");
-              if (dJson.ownedByMe === false) throw new Error("Shared sheet owned by another user");
+              if (dJson.trashed) throw { _resetSheet: true, message: "Trashed sheet" };
+              if (dJson.ownedByMe === false) throw { _resetSheet: true, message: "Shared sheet owned by another user" };
               __driveModifiedTime = dJson.modifiedTime || "";
           } else if (dResp.status === 404 || dResp.status === 403) {
-              throw new Error("Drive file inaccessible: " + dResp.status);
+              // drive.file 스코프 또는 일시 오류로 Drive API가 404/403을 반환해도 Sheets API로 실제 접근 가능하면 기존 시트 유지!
+              try {
+                  await gapi.client.sheets.spreadsheets.get({ spreadsheetId: spreadsheetId, fields: 'spreadsheetId' });
+                  console.log("[Sheet Guard] Drive API " + dResp.status + "였으나 Sheets API 접근 정상 → 기존 시트 보존:", spreadsheetId);
+              } catch (sheetCheckErr) {
+                  const scStatus = sheetCheckErr && (sheetCheckErr.status || (sheetCheckErr.result && sheetCheckErr.result.error && sheetCheckErr.result.error.code));
+                  if (scStatus === 401) throw { status: 401, message: "401 Unauthorized on Sheets verify" };
+                  if (scStatus === 404 || scStatus === 403) {
+                      throw { _resetSheet: true, message: "Sheet inaccessible on both Drive and Sheets: " + scStatus };
+                  }
+                  // 네트워크/429/5xx 일시 오류는 기존 시트 ID를 절대 버리지 않고 상위로 전달
+                  throw sheetCheckErr;
+              }
+          } else if (dResp.status === 429 || dResp.status >= 500) {
+              // 일시적 서버/할당량 오류 시 기존 시트를 버리고 새 시트를 만들지 않음
+              console.warn("[Sheet Guard] Drive API 일시 오류(" + dResp.status + ") → 기존 시트 ID 유지");
           }
           if (!__driveModifiedTime) {
-              await gapi.client.sheets.spreadsheets.get({ spreadsheetId: spreadsheetId });
+              await gapi.client.sheets.spreadsheets.get({ spreadsheetId: spreadsheetId, fields: 'spreadsheetId' });
           }
       } catch (verifyErr) {
-          console.warn(" [Sheet Isolation] 저장된 시트가 유효하지 않거나 타인 소유 공유 시트입니다. 본인 전용 시트로 재탐색합니다.", verifyErr);
-          spreadsheetId = null;
-          __idbSnap = null;
-          try { localStorage.removeItem("g_sheet_id"); } catch(e) {}
-          if (currentUserId) try { localStorage.removeItem("g_sheet_id_" + currentUserId); } catch(e) {}
-          if (window.currentProfile) window.currentProfile.google_sheet_id = null;
+          const vStatus = verifyErr && (verifyErr.status || (verifyErr.result && verifyErr.result.error && verifyErr.result.error.code));
+          if (vStatus === 401) throw verifyErr;
+          if (verifyErr && verifyErr._resetSheet) {
+              console.warn(" [Sheet Isolation] 저장된 시트가 휴지통/삭제/타인 소유입니다. 본인 전용 시트로 재탐색합니다.", verifyErr.message);
+              spreadsheetId = null;
+              __idbSnap = null;
+              try { localStorage.removeItem("g_sheet_id"); } catch(e) {}
+              if (currentUserId) try { localStorage.removeItem("g_sheet_id_" + currentUserId); } catch(e) {}
+              if (window.currentProfile) window.currentProfile.google_sheet_id = null;
+          } else {
+              console.warn(" [Sheet Guard] 일시 오류로 시트 검증 보류 (중복 시트 생성 방지):", verifyErr);
+          }
       }
   }
 
@@ -1676,13 +1703,15 @@ google_sheet_id: spreadsheetId
 // [Smart Cache Hit] 구글 시트 modifiedTime이 캐시와 100% 동일하면 4개 시트 중복 다운로드 생략!
 const currentMonthStr = new Date().toISOString().substring(0, 7);
 let allClients = [];
-if (__idbSnap && __driveModifiedTime && __idbSnap.modifiedTime === __driveModifiedTime && Array.isArray(__idbSnap.globalCustomerData) && __idbSnap.globalCustomerData.length > 0 && !window.__forceFullSheetReload) {
+const __hasSavedHeaders = Boolean(__idbSnap && __idbSnap.sheetActualHeadersMap && Array.isArray(__idbSnap.sheetActualHeadersMap.weraclecrm) && __idbSnap.sheetActualHeadersMap.weraclecrm.length > 0);
+if (__idbSnap && __hasSavedHeaders && __driveModifiedTime && __idbSnap.modifiedTime === __driveModifiedTime && Array.isArray(__idbSnap.globalCustomerData) && __idbSnap.globalCustomerData.length > 0 && !window.__forceFullSheetReload) {
     __usedFastCache = true;
+    window.sheetActualHeadersMap = Object.assign({}, window.sheetActualHeadersMap || {}, __idbSnap.sheetActualHeadersMap);
     allClients = __idbSnap.globalCustomerData;
     globalCustomerData = allClients;
     if (Array.isArray(__idbSnap.crmContactsData)) window.crmContactsData = __idbSnap.crmContactsData;
     if (Array.isArray(__idbSnap.globalTargetData)) globalTargetData = __idbSnap.globalTargetData;
-    console.log("[SheetSync] 구글 시트 변경 없음(modifiedTime 일치) → 초고속 캐시 유지 (" + allClients.length + "명)");
+    console.log("[SheetSync] 구글 시트 변경 없음(modifiedTime 일치 + 실제 헤더 보존) → 초고속 캐시 유지 (" + allClients.length + "명)");
 } else {
 // 동적으로 첫 번째 시트의 메타데이터(이름, ID) 초기화
 await initSheetMetadata(spreadsheetId);
@@ -1788,7 +1817,8 @@ if (window.WeracleSheetSync && spreadsheetId) {
         modifiedTime: __driveModifiedTime,
         globalCustomerData: globalCustomerData,
         crmContactsData: window.crmContactsData || [],
-        globalTargetData: globalTargetData || []
+        globalTargetData: globalTargetData || [],
+        sheetActualHeadersMap: window.sheetActualHeadersMap || {}
     }).catch(() => {});
 }
 } catch(e) {
@@ -2175,11 +2205,67 @@ function getCrmEndCol(sheetType) {
     return "AZ";
 }
 
-// 구글 드라이브 내 전용 시트 검색 및 생성
+// 구글 드라이브 내 전용 시트 검색 및 생성 (중복 생성 원천 차단 락 + Drive 검색 실패 시 생성 금지)
 async function findOrCreateClientSheet() {
 const token = memoryAccessToken || (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })();
+if (!token) {
+    throw { status: 401, message: "No Google access token for sheet lookup" };
+}
+
+const lockUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || (function() { try { return localStorage.getItem("g_token_owner_uid") || "anon"; } catch(e) { return "anon"; } })();
+const lockKey = "weracle_sheet_create_lock_" + lockUid;
+const myLockToken = Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+
+const readExistingCachedSheetId = () => {
+    try {
+        if (window.currentProfile && window.currentProfile.google_sheet_id) return window.currentProfile.google_sheet_id;
+        if (lockUid && lockUid !== "anon") {
+            const scoped = localStorage.getItem("g_sheet_id_" + lockUid);
+            if (scoped) return scoped;
+        }
+    } catch(e) {}
+    return null;
+};
+
+// 다른 프레임(workerFrame ↔ mainFrame)이 시트를 검색/생성 중이면 완료될 때까지 대기 후 재사용
+try {
+    const rawLock = localStorage.getItem(lockKey);
+    if (rawLock) {
+        const parsedLock = JSON.parse(rawLock);
+        if (parsedLock && parsedLock.ts && (Date.now() - parsedLock.ts < 25000)) {
+            console.log("[Sheet Guard] 다른 프레임에서 시트 탐색/생성 진행 중 → 대기 후 기존 시트 재사용");
+            for (let waitIdx = 0; waitIdx < 20; waitIdx++) {
+                await new Promise(r => setTimeout(r, 400));
+                const sharedId = readExistingCachedSheetId();
+                if (sharedId) {
+                    console.log("[Sheet Guard] 다른 프레임이 확정한 시트 ID 재사용:", sharedId);
+                    return sharedId;
+                }
+                const curLockRaw = localStorage.getItem(lockKey);
+                if (!curLockRaw) break;
+            }
+        }
+    }
+    localStorage.setItem(lockKey, JSON.stringify({ token: myLockToken, ts: Date.now() }));
+} catch(e) {}
+
+try {
+// 0단계: Supabase profiles에 이미 확정된 시트 ID가 있는지 최종 재확인 (프레임 간 경쟁 조건 차단)
+if (window.sb && lockUid && lockUid !== "anon") {
+    try {
+        const { data: profCheck } = await window.sb.from('profiles').select('google_sheet_id').eq('id', lockUid).maybeSingle();
+        if (profCheck && profCheck.google_sheet_id) {
+            try {
+                await gapi.client.sheets.spreadsheets.get({ spreadsheetId: profCheck.google_sheet_id, fields: 'spreadsheetId' });
+                console.log("[Sheet Guard] DB에 이미 연동된 유효 시트 재확인 → 중복 생성 차단:", profCheck.google_sheet_id);
+                return profCheck.google_sheet_id;
+            } catch(e) {}
+        }
+    } catch(e) {}
+}
 
 // 1단계: Drive API로 기존 시트 다각도 검색 (시트명 다양성 지원 & 휴지통 제외)
+let driveSearchConfirmedEmpty = false;
 try {
 const qStr = encodeURIComponent("(name = '위라클_고객관리' or name = '워라클_통합' or name contains '고객관리' or name contains 'weracle' or name contains '위라클' or name contains '워라클') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and 'me' in owners");
 const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + qStr + "&fields=files(id,name,createdTime,modifiedTime,ownedByMe)&orderBy=modifiedTime desc";
@@ -2188,7 +2274,15 @@ const resp = await fetch(listUrl, {
 headers: { Authorization: `Bearer ${token}` }
 });
 
-if (resp.ok) {
+if (resp.status === 401) {
+    throw { status: 401, message: "401 Unauthorized on Drive search" };
+}
+if (!resp.ok) {
+    const errText = await resp.text().catch(() => "");
+    console.warn(`[Sheet Guard] Drive 검색 API 실패(status ${resp.status}) → 중복 시트 생성 방지를 위해 중단합니다:`, errText.slice(0, 200));
+    throw { status: resp.status, message: "Drive search failed (" + resp.status + "). Aborting auto-create to prevent duplicates." };
+}
+
 const result = await resp.json();
 const ownedFiles = (result.files || []).filter(f => f.ownedByMe !== false);
 if (ownedFiles.length > 0) {
@@ -2212,8 +2306,8 @@ if (ownedFiles.length > 0) {
     const existingId = selectedFile.id;
     console.log(" 최종 연동 시트 확정:", existingId, selectedFile.name);
     try {
-        const sheetMeta = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: existingId });
-        const existingTabs = sheetMeta.result.sheets.map(s => s.properties.title);
+        const sheetMeta = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: existingId, fields: 'sheets.properties.title' });
+        const existingTabs = (sheetMeta.result.sheets || []).map(s => s.properties.title);
         const genSheetName = "weraclecrm";
         const corpSheetName = "corporatecrm";
         const requiredTabs = [genSheetName, corpSheetName, "schedule", "dashboard_stats", "보험관리"];
@@ -2246,18 +2340,18 @@ if (ownedFiles.length > 0) {
     }
     return existingId;
 }
-console.log(" 기존 시트 없음. 새로 생성합니다...");
-} else {
-const errText = await resp.text();
-console.warn(` 시트 검색 API 에러 (status ${resp.status}):`, errText);
-// Drive 검색이 실패해도 시트 생성은 Sheets API로 시도
-console.log(" Drive 검색 실패. Sheets API로 직접 시트 생성을 시도합니다...");
-}
+driveSearchConfirmedEmpty = true;
+console.log(" 기존 시트 없음 (Drive 200 확인). 신규 시트를 1회 생성합니다...");
 } catch (searchErr) {
-console.warn(" 시트 검색 중 네트워크 오류:", searchErr);
+console.warn("[Sheet Guard] Drive 검색 오류로 시트 자동 생성 중단 (중복 생성 차단):", searchErr);
+throw searchErr;
 }
 
-// 2단계: 새 시트 생성 (Sheets API 사용 - spreadsheets scope로 가능)
+if (!driveSearchConfirmedEmpty) {
+    throw new Error("Drive search did not confirm empty; refusing to create duplicate sheet.");
+}
+
+// 2단계: Drive 검색이 정상(200 OK)이면서 진짜 0개일 때만 신규 시트 1회 생성
 console.log(" '위라클_고객관리' 통합 시트 생성 중...");
 const createResp = await gapi.client.sheets.spreadsheets.create({
 resource: {
@@ -2273,6 +2367,10 @@ sheets: [
 });
 const newSheetId = createResp.result.spreadsheetId;
 console.log(" 새 시트 생성 완료:", newSheetId);
+try {
+    if (lockUid && lockUid !== "anon") localStorage.setItem("g_sheet_id_" + lockUid, newSheetId);
+    localStorage.setItem("g_sheet_id", newSheetId);
+} catch(e) {}
 
 // 새로 생성된 시트의 첫 번째 탭 이름을 알아와 세팅
 await initSheetMetadata(newSheetId);
@@ -2292,6 +2390,12 @@ for (const sName of sheetsToInit) {
   }
 console.log(" 모든 탭 헤더 초기화 및 폰번호/주민번호 열 텍스트 서식 지정 완료.");
 return newSheetId;
+} finally {
+    try {
+        const cur = JSON.parse(localStorage.getItem(lockKey) || "null");
+        if (cur && cur.token === myLockToken) localStorage.removeItem(lockKey);
+    } catch(e) {}
+}
 }
 async function fetchMonthlyTargetsFromSheet() {
 try {
@@ -2577,7 +2681,7 @@ async function saveClientToServer(clientObj, insRows) {
             tClient["보험가입리스트"] = existingIns;
             
             let sName = tClient.sheetName || "weraclecrm";
-            let headers = (typeof window.getCrmHeaders === 'function') ? window.getCrmHeaders(sName) : [];
+            let headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof window.getCrmHeaders === 'function') ? window.getCrmHeaders(sName) : []);
             if (headers.length > 0) {
                 let rowData = headers.map(h => tClient[h] !== undefined ? tClient[h] : "");
                 let rNum = tClient.rowNumber;
@@ -12035,7 +12139,7 @@ window.deleteCustomerData = async function() {
         const sName = globalCustomerData[targetIdx].sheetName || "weraclecrm";
         
         const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
-        const headers = getCrmHeaders(sName);
+        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName);
         const emptyRow = new Array(headers.length).fill("");
         
         await gapi.client.sheets.spreadsheets.values.update({
@@ -13012,7 +13116,7 @@ window.deleteCustomerFromProfile = async function(custId, custName) {
         const rNum = globalCustomerData[targetIdx].rowNumber;
         const sName = globalCustomerData[targetIdx].sheetName || "weraclecrm";
         const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
-        const headers = getCrmHeaders(sName);
+        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName);
         const emptyRow = new Array(headers.length).fill("");
         
         // 1. Delete from weraclecrm

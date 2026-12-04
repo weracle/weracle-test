@@ -294,6 +294,9 @@
       globalCustomerData: Array.isArray(data.globalCustomerData) ? data.globalCustomerData : (prev ? prev.globalCustomerData : []),
       crmContactsData: Array.isArray(data.crmContactsData) ? data.crmContactsData : (prev ? prev.crmContactsData : []),
       globalTargetData: Array.isArray(data.globalTargetData) ? data.globalTargetData : (prev ? prev.globalTargetData : []),
+      sheetActualHeadersMap: (data.sheetActualHeadersMap && typeof data.sheetActualHeadersMap === 'object')
+        ? data.sheetActualHeadersMap
+        : (prev && prev.sheetActualHeadersMap ? prev.sheetActualHeadersMap : null),
       savedAt: Date.now()
     };
     return await idbPut(STORE_SNAP, payload, uid);
@@ -314,7 +317,8 @@
       await saveSnapshot(uid, spreadsheetId, {
         globalCustomerData: gData,
         crmContactsData: cData || undefined,
-        globalTargetData: tData || undefined
+        globalTargetData: tData || undefined,
+        sheetActualHeadersMap: (window.sheetActualHeadersMap && typeof window.sheetActualHeadersMap === 'object') ? window.sheetActualHeadersMap : undefined
       });
     } catch (e) {}
   }

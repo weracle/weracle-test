@@ -342,8 +342,8 @@ async function handleGemini(req, res) {
 
   // 속도·가성비 최우선 + 504 타임아웃 방지용 검증 모델 순서
   const defaultModels = [
-    'gemini-3.8-flash',
     'gemini-3.5-flash',
+    'gemini-3.8-flash',
     'gemini-3-flash-preview',
     'gemini-3.5-flash-lite'
   ];

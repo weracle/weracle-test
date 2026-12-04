@@ -1605,7 +1605,11 @@
 
     function refreshAnalysisQueueUI() {
       const badgeEl = document.getElementById('analysisFileBadge');
-      badgeEl.innerText = existingAnalysisFile ? `선택됨: ${existingAnalysisFile.name}` : '선택된 보장분석 파일 없음';
+      if (existingAnalysisFile) {
+        badgeEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;background:#ecfdf5;color:#166534;border:1px solid #86efac;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;">✓ 첨부 완료: ${existingAnalysisFile.name}</span>`;
+      } else {
+        badgeEl.innerText = '선택된 보장분석 파일 없음';
+      }
 
       const boxEl = document.getElementById('newProposalBadgeBox');
       const listEl = document.getElementById('newProposalBadgeList');
@@ -1736,7 +1740,7 @@
               ctx.fillRect(0, 0, canvas.width, canvas.height);
               await pg.render({ canvasContext: ctx, viewport: vp }).promise;
               const b64 = canvas.toDataURL('image/jpeg', imgQual).split(',')[1];
-              if (accChars + b64.length > 2800000) break;
+              if (accChars + b64.length > 2400000) break;
               accChars += b64.length;
               parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
             }
@@ -1754,6 +1758,9 @@
               if (pgStr) fullText += `\n--- [Page ${p}] ---\n` + pgStr;
             }
             if (fullText.length > 150) {
+              if (fullText.length > 55000) {
+                fullText = fullText.slice(0, 55000) + '\n...(분량 초과로 핵심 앞부분 기준 요약)';
+              }
               return [{ text: fullText }];
             }
           }
@@ -1761,6 +1768,9 @@
       } catch (_) {}
 
       let targetBytes = new Uint8Array(rawBuf.slice(0));
+      if (targetBytes.byteLength > 3100000) {
+        throw new Error(`[${file.name}] 파일 용량(${(targetBytes.byteLength / 1048576).toFixed(1)}MB)이 너무 커서 텍스트 추출에 실패했습니다. PDF 용량을 줄이거나 인쇄→PDF로 다시 저장 후 첨부해 주세요.`);
+      }
       let bin = '';
       for (let i = 0; i < targetBytes.byteLength; i += 0x8000) {
         bin += String.fromCharCode.apply(null, targetBytes.subarray(i, i + 0x8000));
@@ -1773,14 +1783,45 @@
 
     function safeJson(txt) {
       let c = (txt || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-      const s = c.indexOf('{'), e = c.lastIndexOf('}');
-      if (s !== -1 && e > s) c = c.slice(s, e + 1);
-      return JSON.parse(c);
+      const s = c.indexOf('{');
+      if (s !== -1) c = c.slice(s);
+      const e = c.lastIndexOf('}');
+      const candidate = (e > 0) ? c.slice(0, e + 1) : c;
+      try {
+        return JSON.parse(candidate);
+      } catch (_) {}
+      // 1) Remove trailing commas before } or ]
+      const cleaned = candidate.replace(/,\s*([}\]])/g, '$1');
+      try {
+        return JSON.parse(cleaned);
+      } catch (_) {}
+      // 2) Auto-repair truncated JSON output (close open string/array/object cleanly)
+      let fixed = c.replace(/,\s*$/, '');
+      let inStr = false, esc = false;
+      const stack = [];
+      for (let i = 0; i < fixed.length; i++) {
+        const ch = fixed[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+        } else {
+          if (ch === '"') inStr = true;
+          else if (ch === '{') stack.push('}');
+          else if (ch === '[') stack.push(']');
+          else if (ch === '}' || ch === ']') stack.pop();
+        }
+      }
+      if (inStr) fixed += '"';
+      fixed = fixed.replace(/,\s*$/, '').replace(/:\s*$/, ': ""');
+      while (stack.length) fixed += stack.pop();
+      fixed = fixed.replace(/,\s*([}\]])/g, '$1');
+      return JSON.parse(fixed);
     }
 
     let cachedWorkingModel = null;
     async function callGeminiStandard(apiKey, parts, statusEl, stepPrefix, progressStart, progressEnd) {
-      const defaultModels = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+      const defaultModels = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
       const preferred = cachedWorkingModel ? [cachedWorkingModel, ...defaultModels] : defaultModels;
 
       // 1) 위라클 서버 공용 AI 프록시 (/api/gemini) 우선 사용 (별도 키 입력 불필요)
@@ -1809,7 +1850,7 @@
             updateProgressModal(retryMsg, progressStart + (progressEnd - progressStart) * 0.72);
             const retryRes = await window.WeracleBojangBridge.callGeminiViaProxy(
               parts,
-              ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'],
+              ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'],
               { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 16384 }
             );
             const parsedRetry = safeJson(retryRes.text);
@@ -2328,73 +2369,101 @@
           }
 
           let analysisData = null;
-          const newProposalList = [];
+          const newProposalList = new Array(Math.max(0, jobs.length - 1));
 
-          for (let i = 0; i < jobs.length; i++) {
-            const pStart = 8 + (i / jobs.length) * 72;
-            const pMid = 8 + ((i + 0.25) / jobs.length) * 72;
-            const pEnd = 8 + ((i + 1) / jobs.length) * 72;
-
-            const msg = `(${i + 1}/${jobs.length}) [${jobs[i].file.name}] 해독 중...`;
+          // 기존 보장분석 PDF + 신규 가입제안서 PDF 병렬 해독 (대기 시간 약 2배 단축!)
+          if (jobs.length === 1) {
+            const msg = `(1/1) [${jobs[0].file.name}] 해독 중...`;
             statusEl.innerText = msg;
-            updateProgressModal(msg, pMid);
+            updateProgressModal(msg, 24);
+            const parts = await fileToAiParts(jobs[0].file, jobs[0].label);
+            parts.push({ text: ANALYSIS_EXTRACT_PROMPT });
+            analysisData = await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 해독]', 12, 82);
+          } else {
+            let doneCount = 0;
+            const totalJobs = jobs.length;
+            const startMsg = `보장분석 1건 + 신규 제안서 ${totalJobs - 1}건 동시 해독 중...`;
+            statusEl.innerText = startMsg;
+            updateProgressModal(startMsg, 18);
 
-            const parts = await fileToAiParts(jobs[i].file, jobs[i].label);
-            if (jobs[i].type === 'analysis') {
-              parts.push({ text: ANALYSIS_EXTRACT_PROMPT });
-              analysisData = await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 해독]', pStart, pEnd);
-            } else {
-              parts.push({ text: SINGLE_EXTRACT_PROMPT });
-              const pJson = await callGeminiStandard(apiKey, parts, statusEl, `[${jobs[i].label} 분석]`, pStart, pEnd);
-              newProposalList.push(pJson);
-            }
+            await Promise.all(jobs.map(async (job, idx) => {
+              const parts = await fileToAiParts(job.file, job.label);
+              if (job.type === 'analysis') {
+                parts.push({ text: ANALYSIS_EXTRACT_PROMPT });
+                analysisData = await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 해독]', 18, 76);
+              } else {
+                parts.push({ text: SINGLE_EXTRACT_PROMPT });
+                const pJson = await callGeminiStandard(apiKey, parts, statusEl, `[${job.label} 분석]`, 18, 76);
+                newProposalList[idx - 1] = pJson;
+              }
+              doneCount++;
+              const pct = 18 + Math.round((doneCount / totalJobs) * 60);
+              updateProgressModal(`파일 해독 완료 (${doneCount}/${totalJobs}건)`, pct);
+            }));
           }
 
+          const cleanNewProposals = newProposalList.filter(Boolean);
+
           if (analysisMode === 'before_after') {
-            updateProgressModal('기존 보장 전체 리스트 기준 전·후 비교표를 작성 중입니다...', 84);
-            const baPrompt = `아래 [기존 보장분석 JSON]의 전체 담보 리스트를 기준으로, 첨부된 [신규 추가 제안 JSON 목록(${newProposalList.length}건)]을 모두 반영한 [기존+신규 전·후 비교] JSON을 생성하세요.
-[필수 반영 규칙]
-1. 신규 추가 제안 JSON 목록(${newProposalList.length}건)의 모든 상품을 빠짐없이 반영하세요. 기존 보장분석에 없던 특약(예: 운전자 벌금/변호사/교통사고처리지원금, 배상, 신규 특약 등)도 comparisonRows에 누락 없이 추가하고, 각 신규 제안서별 상세 내역을 newProposalDetails에 상품·주제별로 분리해 출력하세요.
-2. 기존 보장분석 담보와 의미가 같거나 유사한 담보(일반암/암진단, 뇌혈관/뇌졸중, 허혈성/급성심근경색, 질병수술비, 질병종수술비, 상해수술/종수술, 암치료비, 순환계치료비, N대수술비, 간병, 실손, 운전자, 배상 등)는 매칭해 기존 → 신규 추가 → 합산 후 보장(증감)을 계산하세요.
-3. newProposalsSummary 배열에 신규 제안서 ${newProposalList.length}건 각각의 insurer, productName, monthlyPremiumText, insuredName을 모두 포함하세요.
+            updateProgressModal('기존 보장 전체 리스트 기준 전·후 비교표를 조립 중입니다...', 82);
+            const compactAnalysis = {
+              customerName: analysisData?.customerName || '고객',
+              monthlyPremiumText: analysisData?.monthlyPremiumText || '',
+              policyCount: (analysisData?.policies || []).length,
+              coverages: (analysisData?.coverageList || []).map(c => ({
+                cat: c.category || '기타',
+                name: c.coverageName || '',
+                amt: c.currentAmount || '0원'
+              }))
+            };
+            const compactNew = cleanNewProposals.map((np, i) => {
+              const flatItems = [];
+              (np.sections || []).forEach(sec => {
+                (sec.subGroups || []).forEach(sg => {
+                  (sg.items || []).forEach(it => {
+                    flatItems.push({
+                      sec: sec.sectionTitle || sec.themeKey || '',
+                      name: it.coverageName || '',
+                      amt: it.coverageAmount || ''
+                    });
+                  });
+                });
+              });
+              return {
+                idx: i + 1,
+                insurer: np.insurer || '보험사',
+                productName: np.productName || `신규 제안 ${i + 1}`,
+                monthlyPremiumWon: Number(np.monthlyPremiumWon || 0),
+                customerName: np.customerName || '',
+                items: flatItems
+              };
+            });
+
+            const baPrompt = `아래 [기존보장]과 [신규제안(${compactNew.length}건)]을 대조해 [기존+신규 전·후 비교표] JSON만 간결하게 생성하세요. (신규 상세 페이지는 시스템이 자동 조립하므로 newProposalDetails는 출력하지 마세요.)
+[필수 규칙]
+1. 기존보장의 모든 담보 리스트를 기준으로, 신규제안의 동일·유사 담보(일반암/암진단, 유사암, 뇌혈관/뇌졸중, 허혈성/심근경색, 질병수술/종수술, 상해수술/종수술, 암치료비, 순환계치료비, N대수술비, 간병, 실손, 운전자, 배상 등)를 정확히 매칭해 beforeAmount → addedAmount → afterAmount(증감 diffText)를 계산하세요.
+2. 기존보장에 없던 신규 특약 중 핵심 담보도 comparisonRows에 누락 없이 추가하세요(beforeAmount:"0원", isAdded:true).
+3. newProposalsSummary에 신규제안 ${compactNew.length}건 각각의 insurer, productName, monthlyPremiumText, insuredName을 모두 포함하세요.
 
 출력 JSON 스키마:
-{
-  "customerName": "고객명",
-  "summaryLine": "전·후 계약 및 월 보험료 요약",
-  "beforeMonthly": "월 0원",
-  "afterMonthly": "월 0원",
-  "diffMonthly": "+0원",
-  "newProposalsSummary": [
-    { "insurer": "보험사", "productName": "상품명", "monthlyPremiumText": "월 0원", "insuredName": "피보험자명" }
-  ],
-  "comparisonRows": [
-    {
-      "category": "사망/장해 · 치매/간병 · 암 진단 · 뇌/심장진단 · 실손의료비 · 수술·입원 · 운전자·기타",
-      "coverageName": "담보명",
-      "beforeAmount": "기존 금액",
-      "addedAmount": "신규 추가 금액",
-      "afterAmount": "합산 후 금액",
-      "diffText": "증감",
-      "isAdded": true
-    }
-  ],
-  "newProposalDetails": [
-    {
-      "themeKey": "cancer",
-      "topicTitle": "신규 제안 상품/주제별 상세 제목",
-      "topicSubtitle": "보험사 · 상품명 · 월 보험료",
-      "items": [
-        { "coverageName": "특약명", "coverageAmount": "금액", "maturity": "납기/만기", "note": "설명" }
-      ]
-    }
-  ],
-  "adviceSummary": "전·후 보완 포인트 요약"
-}
-기존보장:\n${JSON.stringify(analysisData)}\n신규제안(${newProposalList.length}건):\n${JSON.stringify(newProposalList)}`;
+{"customerName":"","summaryLine":"","beforeMonthly":"월 0원","afterMonthly":"월 0원","diffMonthly":"+0원","newProposalsSummary":[{"insurer":"","productName":"","monthlyPremiumText":"월 0원","insuredName":""}],"comparisonRows":[{"category":"사망/장해 · 치매/간병 · 암 진단 · 뇌/심장진단 · 실손의료비 · 수술·입원 · 운전자·기타","coverageName":"","beforeAmount":"0원","addedAmount":"-","afterAmount":"0원","diffText":"-","isAdded":false}],"adviceSummary":"전·후 보완 포인트 요약"}
 
-            const baData = await callGeminiStandard(apiKey, [{ text: baPrompt }], statusEl, '[전·후 비교 조립]', 84, 96);
-            renderBeforeAfterView(baData, analysisData, newProposalList);
+기존보장:${JSON.stringify(compactAnalysis)}
+신규제안:${JSON.stringify(compactNew)}`;
+
+            let baData = null;
+            try {
+              baData = await callGeminiStandard(apiKey, [{ text: baPrompt }], statusEl, '[전·후 비교 조립]', 82, 96);
+            } catch (baErr) {
+              console.warn('[before_after] AI 조립 지연/실패 -> 로컬 자동 비교 엔진으로 안전 전환:', baErr);
+              baData = buildFallbackBeforeAfterData(analysisData, cleanNewProposals);
+            }
+            if (!baData || !Array.isArray(baData.comparisonRows) || !baData.comparisonRows.length) {
+              baData = buildFallbackBeforeAfterData(analysisData, cleanNewProposals);
+            }
+            // 신규 제안서 상세 내역은 Step 2 추출본에서 100% 누락 없이 즉시 조립
+            baData.newProposalDetails = buildNewProposalDetailsFromList(cleanNewProposals);
+            renderBeforeAfterView(baData, analysisData, cleanNewProposals);
           } else {
             updateProgressModal('위라클랩 전용 보장분석지를 구성 중입니다...', 86);
             renderWeracleAnalysisView(analysisData || {});
@@ -2821,6 +2890,112 @@
         ['암수술비', '암수술']
       ];
       return pairs.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)));
+    }
+
+    function buildNewProposalDetailsFromList(newProposalList) {
+      const details = [];
+      (newProposalList || []).forEach((np, idx) => {
+        const premTxt = np.monthlyPremiumWon != null ? `월 ${Number(np.monthlyPremiumWon).toLocaleString()}원` : '';
+        const baseSub = [np.insurer || '보험사', np.productName || `신규 제안 ${idx + 1}`, premTxt].filter(Boolean).join(' · ');
+        const sections = Array.isArray(np.sections) ? np.sections : [];
+        if (sections.length) {
+          sections.forEach(sec => {
+            const items = [];
+            (sec.subGroups || []).forEach(sg => {
+              (sg.items || []).forEach(it => {
+                items.push({
+                  coverageName: it.coverageName || '',
+                  coverageAmount: it.coverageAmount || '-',
+                  maturity: it.maturity || np.period || '-',
+                  note: it.note || sg.groupTitle || ''
+                });
+              });
+            });
+            if (items.length) {
+              details.push({
+                themeKey: sec.themeKey || 'navy',
+                topicTitle: sec.sectionTitle || `신규 제안 ${idx + 1} 상세 보장`,
+                topicSubtitle: baseSub,
+                items
+              });
+            }
+          });
+        }
+      });
+      return details;
+    }
+
+    function buildFallbackBeforeAfterData(analysisData, newProposalList) {
+      const custName = analysisData?.customerName || (newProposalList[0] && newProposalList[0].customerName) || '고객';
+      const beforeWon = (analysisData?.policies || []).reduce((s, p) => s + (p.monthlyPremiumWon != null ? Number(p.monthlyPremiumWon) : parseWonAmount(p.monthlyPremium)), 0)
+        || parseWonAmount(analysisData?.monthlyPremiumText);
+      const addedWon = (newProposalList || []).reduce((s, np) => s + Number(np.monthlyPremiumWon || 0), 0);
+
+      const newItems = [];
+      (newProposalList || []).forEach(np => {
+        (np.sections || []).forEach(sec => {
+          const catMap = { cancer: '암 진단', major2: '뇌/심장진단', surg: '수술·입원', care: '치매/간병', silson: '실손의료비', driver: '운전자·기타', fire: '운전자·기타' };
+          const cat = catMap[sec.themeKey] || '기타';
+          (sec.subGroups || []).forEach(sg => {
+            (sg.items || []).forEach(it => {
+              newItems.push({ cat, name: it.coverageName || '', amt: it.coverageAmount || '0원', won: parseWonAmount(it.coverageAmount), used: false });
+            });
+          });
+        });
+      });
+
+      const comparisonRows = (analysisData?.coverageList || []).map(c => {
+        const bWon = parseWonAmount(c.currentAmount);
+        let addWonSum = 0;
+        const matchedTexts = [];
+        newItems.forEach(ni => {
+          if (!ni.used && matchCoverageRowToRider(c.coverageName, ni.name)) {
+            ni.used = true;
+            addWonSum += ni.won;
+            if (ni.amt && ni.amt !== '-') matchedTexts.push(ni.amt);
+          }
+        });
+        const isAdded = addWonSum > 0 || matchedTexts.length > 0;
+        const afterWon = bWon + addWonSum;
+        return {
+          category: c.category || '기타',
+          coverageName: c.coverageName || '',
+          beforeAmount: c.currentAmount || formatAmountFromNumber(bWon),
+          addedAmount: isAdded ? (addWonSum > 0 ? formatAmountFromNumber(addWonSum) : matchedTexts.join(' + ')) : '-',
+          afterAmount: isAdded ? (afterWon > 0 ? formatAmountFromNumber(afterWon) : matchedTexts.join(' + ')) : (c.currentAmount || '0원'),
+          diffText: isAdded ? (addWonSum > 0 ? formatDiffAmount(addWonSum) : '신규 보완') : '-',
+          isAdded
+        };
+      });
+
+      newItems.filter(ni => !ni.used && ni.name).forEach(ni => {
+        comparisonRows.push({
+          category: ni.cat,
+          coverageName: ni.name,
+          beforeAmount: '0원',
+          addedAmount: ni.amt || formatAmountFromNumber(ni.won),
+          afterAmount: ni.amt || formatAmountFromNumber(ni.won),
+          diffText: ni.won > 0 ? formatDiffAmount(ni.won) : '신규 추가',
+          isAdded: true
+        });
+      });
+
+      return {
+        customerName: custName,
+        summaryLine: `기존 ${(analysisData?.policies || []).length}건 + 신규 제안 ${(newProposalList || []).length}건 비교`,
+        beforeMonthly: analysisData?.monthlyPremiumText || formatAmountFromNumber(beforeWon),
+        afterMonthly: formatAmountFromNumber(beforeWon + addedWon),
+        diffMonthly: formatDiffAmount(addedWon),
+        newProposalsSummary: (newProposalList || []).map((np, i) => ({
+          insurer: np.insurer || '보험사',
+          productName: np.productName || `신규 제안 ${i + 1}`,
+          monthlyPremiumText: np.monthlyPremiumWon != null ? `월 ${Number(np.monthlyPremiumWon).toLocaleString()}원` : '-',
+          insuredName: np.customerName || custName
+        })),
+        comparisonRows,
+        newProposalDetails: buildNewProposalDetailsFromList(newProposalList),
+        adviceSummary: '기존 보장분석 담보와 신규 가입제안서 담보를 자동 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
+      };
     }
 
     function renderBeforeAfterView(data, analysisData, newProposalList) {

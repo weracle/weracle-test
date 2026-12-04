@@ -436,15 +436,79 @@ function calculateJuminData(juminStr) {
 // Google Sheets API 설정
 const DISCOVERY_DOC = "https://sheets.googleapis.com/$discovery/rest?version=v4";
 const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events";
+// --- Unified Google Token Helpers (Zombie Token & Auto-Popup Prevention) ---
+function getCurrentTokenUid() {
+  return (window.currentUser && window.currentUser.id)
+    || (window.currentProfile && window.currentProfile.id)
+    || (function() { try { return localStorage.getItem("g_token_owner_uid") || ""; } catch(e) { return ""; } })();
+}
+function isStoredGoogleTokenExpired() {
+  try {
+    const savedTime = parseInt(localStorage.getItem("g_token_time") || "0", 10);
+    return (savedTime > 0 && Date.now() > savedTime + 3540000);
+  } catch(e) { return false; }
+}
+function saveAllStoredGoogleTokens(token, uid, tokenTime) {
+  if (!token || token === "undefined" || token === "null") return;
+  memoryAccessToken = token;
+  const resolvedUid = uid || getCurrentTokenUid();
+  try {
+    localStorage.setItem("g_access_token", token);
+    localStorage.setItem("google_access_token", token);
+    if (resolvedUid) {
+      localStorage.setItem("g_access_token_" + resolvedUid, token);
+      localStorage.setItem("g_token_owner_uid", resolvedUid);
+    }
+    if (tokenTime) {
+      localStorage.setItem("g_token_time", String(tokenTime));
+    } else if (!localStorage.getItem("g_token_time")) {
+      localStorage.setItem("g_token_time", Date.now().toString());
+    }
+  } catch(e) {}
+  if (window.currentProfile) {
+    window.currentProfile.google_access_token = token;
+  }
+}
+function clearAllStoredGoogleTokens(notifyParent = true) {
+  memoryAccessToken = "";
+  const resolvedUid = getCurrentTokenUid();
+  try {
+    const ownerUid = localStorage.getItem("g_token_owner_uid");
+    localStorage.removeItem("g_access_token");
+    localStorage.removeItem("google_access_token");
+    localStorage.removeItem("g_token_time");
+    if (resolvedUid) localStorage.removeItem("g_access_token_" + resolvedUid);
+    if (ownerUid && ownerUid !== resolvedUid) localStorage.removeItem("g_access_token_" + ownerUid);
+  } catch(e) {}
+  if (window.currentProfile) {
+    window.currentProfile.google_access_token = null;
+  }
+  if (typeof gapi !== 'undefined' && gapi.client) {
+    try { gapi.client.setToken(null); } catch(e) {}
+  }
+  if (notifyParent && window.parent && window.parent !== window) {
+    try { window.parent.postMessage({ type: 'CRM_TOKEN_EXPIRED' }, '*'); } catch(e) {}
+  }
+}
 // --- Google Token Listener from Parent (index_test.html) ---
 window.addEventListener('message', function(event) {
 if (event.data && event.data.type === 'GOOGLE_TOKEN') {
 const token = event.data.token;
-memoryAccessToken = token;
-try { localStorage.setItem("g_access_token", token); } catch(e) {}
+if (!token || token === 'undefined' || token === 'null') return;
+const isSameActiveToken = (token === memoryAccessToken && typeof gapi !== 'undefined' && gapi.client && gapi.client.sheets && !isStoredGoogleTokenExpired());
+const incomingTime = event.data.tokenTime || Date.now();
+saveAllStoredGoogleTokens(token, getCurrentTokenUid(), incomingTime);
 if (typeof gapi !== 'undefined' && gapi.client) {
 gapi.client.setToken({ access_token: token });
 }
+try { sessionStorage.removeItem("last_google_auth_alert"); } catch(e) {}
+if (window.WeracleSheetSync && typeof window.WeracleSheetSync.onTokenRefreshed === 'function') {
+  window.WeracleSheetSync.onTokenRefreshed();
+}
+if (typeof updateAgentHeaderUI === 'function') {
+  try { updateAgentHeaderUI(); } catch(e) {}
+}
+if (isSameActiveToken) return;
 if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) { loadGoogleLibraries(); } else { loadCRMData(); }
 }
 });
@@ -722,15 +786,16 @@ if (syncUid && prevTokOwner && prevTokOwner !== syncUid) {
 }
 if (syncUid) try { localStorage.setItem("g_token_owner_uid", syncUid); } catch(e) {}
 
+if (isStoredGoogleTokenExpired()) {
+    clearAllStoredGoogleTokens(false);
+}
 const scopedToken = syncUid ? (function() { try { return localStorage.getItem("g_access_token_" + syncUid); } catch(e) { return null; } })() : null;
 const sharedToken = (!prevTokOwner || prevTokOwner === syncUid) ? (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })() : null;
 const cleanTok = (v) => (v && v !== "undefined" && v !== "null") ? v : null;
 
 const resolvedToken = cleanTok(scopedToken) || cleanTok(sharedToken) || cleanTok(profile && profile.google_access_token);
 if (resolvedToken) {
-    memoryAccessToken = resolvedToken;
-    try { localStorage.setItem("g_access_token", resolvedToken); } catch(e) {}
-    if (syncUid) try { localStorage.setItem("g_access_token_" + syncUid, resolvedToken); } catch(e) {}
+    saveAllStoredGoogleTokens(resolvedToken, syncUid, parseInt(localStorage.getItem("g_token_time") || "0", 10) || undefined);
 } else {
     memoryAccessToken = "";
 }
@@ -828,14 +893,15 @@ if (stUid && stPrevOwner && stPrevOwner !== stUid) {
 }
 if (stUid) try { localStorage.setItem("g_token_owner_uid", stUid); } catch(e) {}
 
+if (isStoredGoogleTokenExpired()) {
+    clearAllStoredGoogleTokens(false);
+}
 const stScopedTok = stUid ? (function() { try { return localStorage.getItem("g_access_token_" + stUid); } catch(e) { return null; } })() : null;
 const stSharedTok = (!stPrevOwner || stPrevOwner === stUid) ? (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })() : null;
 const stClean = (v) => (v && v !== "undefined" && v !== "null") ? v : null;
 const stResolved = stClean(stScopedTok) || stClean(stSharedTok) || stClean(profile && profile.google_access_token);
 if (stResolved) {
-    memoryAccessToken = stResolved;
-    try { localStorage.setItem("g_access_token", stResolved); } catch(e) {}
-    if (stUid) try { localStorage.setItem("g_access_token_" + stUid, stResolved); } catch(e) {}
+    saveAllStoredGoogleTokens(stResolved, stUid, parseInt(localStorage.getItem("g_token_time") || "0", 10) || undefined);
 } else {
     memoryAccessToken = "";
 }
@@ -1032,6 +1098,9 @@ async function ensureValidToken() {
 async function checkAuthInited() {
 if (gapiInited && gisInited) {
 console.log("Google Libraries Successfully Initialized.");
+if (isStoredGoogleTokenExpired()) {
+  clearAllStoredGoogleTokens(true);
+}
 const _authUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || "";
 const _tokOwner = (function() { try { return localStorage.getItem("g_token_owner_uid"); } catch(e) { return null; } })();
 const savedToken = memoryAccessToken
@@ -1111,11 +1180,7 @@ loadCRMData();
 }
 }
 function showExpiredAuthUI(errorMessage = "") {
-memoryAccessToken = "";
-try { localStorage.removeItem("g_access_token"); } catch(e) {}
-if (typeof gapi !== 'undefined' && gapi.client) {
-gapi.client.setToken(null);
-}
+clearAllStoredGoogleTokens(true);
 updateAgentHeaderUI();
 showLoading(false);
     
@@ -1128,16 +1193,8 @@ if (tokenResponse && tokenResponse.access_token) {
 isSilentAuthAttempted = false;
 console.log(' Token received. Scope:', tokenResponse.scope || 'N/A');
 
-memoryAccessToken = tokenResponse.access_token;
 const _tUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || "";
-try {
-    localStorage.setItem('g_access_token', tokenResponse.access_token);
-    localStorage.setItem('g_token_time', Date.now().toString());
-    if (_tUid) {
-        localStorage.setItem('g_access_token_' + _tUid, tokenResponse.access_token);
-        localStorage.setItem('g_token_owner_uid', _tUid);
-    }
-} catch(e) {}
+saveAllStoredGoogleTokens(tokenResponse.access_token, _tUid, Date.now());
 
 //  GAPI 클라이언트에 토큰 설정
 if (typeof gapi !== 'undefined' && gapi.client) {
@@ -1863,13 +1920,16 @@ if (window.parent && window.parent !== window) {
 }
 } catch (err) {
 console.error("CRM Data load error:", err);
-if (err.status === 401) {
-    if (!isSilentAuthAttempted && typeof tokenClient !== 'undefined' && tokenClient) {
-        console.log("401 detected. Attempting silent auth...");
-        isSilentAuthAttempted = true;
-        tokenClient.requestAccessToken({ prompt: '' });
+if (err.status === 401 || (err.result && err.result.error && err.result.error.code === 401)) {
+    console.warn("401 Unauthorized detected. Clearing expired token without auto-popup.");
+    invalidateCurrentToken();
+    showExpiredAuthUI(err.message || "401 Unauthorized");
+    if (isHeadless) {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'workerAuthFailed' }, '*');
+        }
     } else {
-        showExpiredAuthUI(err.message || "401 Unauthorized");
+        notifyGoogleExpiredOnce();
     }
 } else if (err.status === 404 || (err.result && err.result.error && err.result.error.code === 404)) {
 // 시트ID가 유효하지 않은 경우 (삭제된 시트 등) → 캐시 클리어 후 재검색
@@ -7075,11 +7135,7 @@ return token; // 네트워크 오류시에도 일단 시도
 * 주의: spreadsheetId는 보존하여 기존 시트 연동이 끊기지 않도록 합니다.
 */
 function invalidateCurrentToken() {
-memoryAccessToken = "";
-try { localStorage.removeItem("g_access_token"); } catch(e) {}
-if (typeof gapi !== 'undefined' && gapi.client) {
-gapi.client.setToken(null);
-}
+clearAllStoredGoogleTokens(true);
 forceConsentOnNextAuth = true;
 // UI 업데이트하여 '구글 시트 연동하기' 버튼 표시
 try { updateAgentHeaderUI(); } catch(e) {}

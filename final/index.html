@@ -4159,7 +4159,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
 <main class="pb-main-wrapper">
 <div class="pb-content-area main-workspace iframe-active">
 <iframe id="mainFrame" name="mainFrame" src="dashboard/dashboard.html" scrolling="auto" style="display: block; border-top: 1px solid #e2e8f0; background: #ffffff;"></iframe>
-<iframe id="workerFrame" name="workerFrame" src="crm/crm_test.html?mode=headless&v=20261109_1230" style="display: none;"></iframe>
+<iframe id="workerFrame" name="workerFrame" src="crm/crm_test.html?mode=headless&v=20261204_tokenfix" style="display: none;"></iframe>
 
 
 
@@ -4585,14 +4585,23 @@ trySwitch();
           if (window.sb) {
             await window.sb.from('profiles').update({ google_access_token: session.provider_token }).eq('id', session.user.id);
           }
-          if (window.currentProfile) window.currentProfile.google_access_token = session.provider_token;
-          localStorage.setItem('g_access_token', session.provider_token);
+          const _signedInNow = Date.now();
+          if (typeof window.saveUnifiedGoogleToken === 'function') {
+            window.saveUnifiedGoogleToken(session.provider_token, session.user.id, _signedInNow);
+          } else {
+            if (window.currentProfile) window.currentProfile.google_access_token = session.provider_token;
+            localStorage.setItem('g_access_token', session.provider_token);
+            localStorage.setItem('google_access_token', session.provider_token);
+            localStorage.setItem('g_access_token_' + session.user.id, session.provider_token);
+            localStorage.setItem('g_token_owner_uid', session.user.id);
+            localStorage.setItem('g_token_time', _signedInNow.toString());
+          }
           
           const iframe = document.getElementById('mainFrame');
           if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: session.provider_token }, '*');
+            iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: session.provider_token, tokenTime: _signedInNow }, '*');
             const wf1 = document.getElementById('workerFrame'); 
-            if (wf1 && wf1.contentWindow) wf1.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: session.provider_token }, '*');
+            if (wf1 && wf1.contentWindow) wf1.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: session.provider_token, tokenTime: _signedInNow }, '*');
           }
         } catch(e) { console.error('Error saving provider_token:', e); }
       }
@@ -4780,11 +4789,42 @@ if (event.data && event.data.type === 'syncData') {
 }
 if (event.data && event.data.type === 'REQUEST_GOOGLE_LOGIN') {
 triggerGoogleLogin();
+} else if (event.data && event.data.type === 'CRM_TOKEN_UPDATED') {
+  const newTok = event.data.google_access_token;
+  const nowTs = Date.now();
+  if (newTok && typeof window.saveUnifiedGoogleToken === 'function') {
+    window.saveUnifiedGoogleToken(newTok, window.currentUser ? window.currentUser.id : '', nowTs);
+  }
+  if (event.data.google_sheet_id && window.currentProfile) {
+    window.currentProfile.google_sheet_id = event.data.google_sheet_id;
+  }
+  if (typeof updateProfileUI === 'function' && window.currentUser) {
+    updateProfileUI(window.currentUser, window.currentProfile);
+  }
+  const wfSync = document.getElementById('workerFrame');
+  if (newTok && wfSync && wfSync.contentWindow && event.source !== wfSync.contentWindow) {
+    wfSync.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: newTok, tokenTime: nowTs }, '*');
+  }
+  const mfSync = document.getElementById('mainFrame');
+  if (newTok && mfSync && mfSync.contentWindow && event.source !== mfSync.contentWindow) {
+    mfSync.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: newTok, tokenTime: nowTs }, '*');
+  }
+} else if (event.data && event.data.type === 'CRM_TOKEN_EXPIRED') {
+  if (typeof window.clearUnifiedGoogleToken === 'function') {
+    window.clearUnifiedGoogleToken(window.currentUser ? window.currentUser.id : '');
+  }
+  if (typeof updateProfileUI === 'function' && window.currentUser) {
+    updateProfileUI(window.currentUser, window.currentProfile);
+  }
 } else if (event.data && event.data.type === 'REQUEST_GOOGLE_TOKEN') {
-const token = (window.currentProfile && window.currentProfile.google_access_token) || localStorage.getItem('google_access_token');
+const _reqUid = window.currentUser ? window.currentUser.id : '';
+const token = typeof window.getValidUnifiedGoogleToken === 'function'
+  ? window.getValidUnifiedGoogleToken(_reqUid, window.currentProfile && window.currentProfile.google_access_token)
+  : ((window.currentProfile && window.currentProfile.google_access_token) || localStorage.getItem('g_access_token'));
 const mf = document.getElementById('mainFrame');
 if (token && mf && mf.contentWindow) {
-  mf.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: token }, '*');
+  const tTime = parseInt(localStorage.getItem('g_token_time') || '0', 10) || Date.now();
+  mf.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: token, tokenTime: tTime }, '*');
 }
 } else if (event.data && (event.data.type === 'requestLogo' || event.data.type === 'requestProfile')) {
 let logoData = (window.currentProfile && window.currentProfile.logo_url) || localStorage.getItem('weracle_user_logo');
@@ -4809,6 +4849,60 @@ if (event.source) {
 }
 });
 
+// --- Unified Google Token Lifecycle Helpers (Zombie Token Loop Prevention) ---
+window.saveUnifiedGoogleToken = function(token, uid, tokenTime) {
+  if (!token || token === 'undefined' || token === 'null') return;
+  const resolvedUid = uid || (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || '';
+  const ts = tokenTime ? String(tokenTime) : Date.now().toString();
+  try {
+    localStorage.setItem('g_access_token', token);
+    localStorage.setItem('google_access_token', token);
+    localStorage.setItem('g_token_time', ts);
+    if (resolvedUid) {
+      localStorage.setItem('g_access_token_' + resolvedUid, token);
+      localStorage.setItem('g_token_owner_uid', resolvedUid);
+    }
+  } catch(e) {}
+  if (window.currentProfile) {
+    window.currentProfile.google_access_token = token;
+  }
+};
+
+window.clearUnifiedGoogleToken = function(uid) {
+  const resolvedUid = uid || (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || '';
+  try {
+    const ownerUid = localStorage.getItem('g_token_owner_uid');
+    localStorage.removeItem('g_access_token');
+    localStorage.removeItem('google_access_token');
+    localStorage.removeItem('g_token_time');
+    if (resolvedUid) localStorage.removeItem('g_access_token_' + resolvedUid);
+    if (ownerUid && ownerUid !== resolvedUid) localStorage.removeItem('g_access_token_' + ownerUid);
+  } catch(e) {}
+  if (window.currentProfile) {
+    window.currentProfile.google_access_token = null;
+  }
+};
+
+window.getValidUnifiedGoogleToken = function(uid, profileToken) {
+  const resolvedUid = uid || (window.currentUser && window.currentUser.id) || '';
+  const clean = (v) => (v && v !== 'undefined' && v !== 'null') ? v : null;
+  try {
+    const savedTime = parseInt(localStorage.getItem('g_token_time') || '0', 10);
+    if (savedTime > 0 && Date.now() > savedTime + 3540000) {
+      // 59분 초과 만료 토큰 즉시 정리 (만료 토큰 부활·401 팝업 루프 차단)
+      window.clearUnifiedGoogleToken(resolvedUid);
+      return null;
+    }
+    const ownerUid = localStorage.getItem('g_token_owner_uid');
+    const scopedTok = resolvedUid ? clean(localStorage.getItem('g_access_token_' + resolvedUid)) : null;
+    const sharedTok = (!ownerUid || !resolvedUid || ownerUid === resolvedUid) ? clean(localStorage.getItem('g_access_token')) : null;
+    const legacyTok = (!ownerUid || !resolvedUid || ownerUid === resolvedUid) ? clean(localStorage.getItem('google_access_token')) : null;
+    return scopedTok || sharedTok || legacyTok || clean(profileToken);
+  } catch(e) {
+    return clean(profileToken);
+  }
+};
+
 // --- Google Identity Services (GIS) Logic ---
 let googleTokenClient;
 const GOOGLE_CLIENT_ID = "281609603311-j6ie378elv518odovep2rjemeaffb40b.apps.googleusercontent.com";
@@ -4822,6 +4916,11 @@ scope: SCOPES,
 callback: async (tokenResponse) => {
 if (tokenResponse && tokenResponse.access_token) {
 console.log(" Google login successful. Saving token to Supabase...");
+const nowTs = Date.now();
+const curUid = window.currentUser ? window.currentUser.id : '';
+
+// Save ALL localStorage keys & profile FIRST so iframes never read stale g_access_token_<uid>
+window.saveUnifiedGoogleToken(tokenResponse.access_token, curUid, nowTs);
 
 // Save to Supabase
 if (window.sb && window.currentUser) {
@@ -4843,23 +4942,19 @@ const iframe = document.getElementById('mainFrame');
 if (iframe && iframe.contentWindow) {
 iframe.contentWindow.postMessage({
 type: 'GOOGLE_TOKEN',
-token: tokenResponse.access_token
+token: tokenResponse.access_token,
+tokenTime: nowTs
 }, '*');
 }
 const wf = document.getElementById('workerFrame');
 if (wf && wf.contentWindow) {
 wf.contentWindow.postMessage({
 type: 'GOOGLE_TOKEN',
-token: tokenResponse.access_token
+token: tokenResponse.access_token,
+tokenTime: nowTs
 }, '*');
 }
 
-localStorage.setItem('g_token_time', Date.now().toString()); // GIS 키 발급 시간 저장!
-localStorage.setItem('google_access_token', tokenResponse.access_token);
-if (window.currentProfile) {
-    window.currentProfile.google_access_token = tokenResponse.access_token;
-    if (typeof updateProfileUI === "function") updateProfileUI(window.currentUser, window.currentProfile);
-}
 safeAlert("구글 계정이 성공적으로 연동되었습니다.");
 }
 }
@@ -4879,8 +4974,13 @@ if (!window.currentUser) {
 openAuthModal('login');
 return;
 }
-// Request token
-googleTokenClient.requestAccessToken();
+// Request token with login_hint so user's own Google account is preselected
+const userEmail = (window.currentUser && window.currentUser.email) || (window.currentProfile && window.currentProfile.email) || '';
+if (userEmail && userEmail.includes('@')) {
+  googleTokenClient.requestAccessToken({ login_hint: userEmail });
+} else {
+  googleTokenClient.requestAccessToken();
+}
 }
 // ------------------------------------------
 
@@ -5029,9 +5129,12 @@ else if (event.data && (event.data.type === 'CRM_REQUEST_SESSION' || event.data.
                         avatar_url: 'https://api.dicebear.com/7.x/bottts/svg?seed=' + window.currentUser.id
                     }
                 }, '*');
-                const gToken = localStorage.getItem('g_access_token') || (window.currentProfile ? window.currentProfile.google_access_token : null);
+                const gToken = typeof window.getValidUnifiedGoogleToken === 'function'
+                    ? window.getValidUnifiedGoogleToken(window.currentUser.id, window.currentProfile ? window.currentProfile.google_access_token : null)
+                    : (localStorage.getItem('g_access_token') || (window.currentProfile ? window.currentProfile.google_access_token : null));
                 if (gToken) {
-                    event.source.postMessage({ type: 'GOOGLE_TOKEN', token: gToken }, '*');
+                    const gTime = parseInt(localStorage.getItem('g_token_time') || '0', 10) || Date.now();
+                    event.source.postMessage({ type: 'GOOGLE_TOKEN', token: gToken, tokenTime: gTime }, '*');
                 }
             }
         };
@@ -5300,10 +5403,7 @@ async function checkSession() {
 
             if (data.session.provider_token) {
                 try {
-                    localStorage.setItem('g_access_token', data.session.provider_token);
-                    localStorage.setItem('g_access_token_' + window.currentUser.id, data.session.provider_token);
-                    localStorage.setItem('g_token_owner_uid', window.currentUser.id);
-                    localStorage.setItem('g_token_time', Date.now().toString()); 
+                    window.saveUnifiedGoogleToken(data.session.provider_token, window.currentUser.id, Date.now());
                     if (window.sb && window.currentUser) {
                         await window.sb.from('profiles').update({ google_access_token: data.session.provider_token }).eq('id', window.currentUser.id);
                     }
@@ -5395,26 +5495,22 @@ async function checkSession() {
             }
             
             const _tokUid = window.currentUser ? window.currentUser.id : '';
-            const _tokOwner = localStorage.getItem('g_token_owner_uid');
-            const latestGToken = (_tokUid ? localStorage.getItem('g_access_token_' + _tokUid) : null)
-                || ((!_tokOwner || _tokOwner === _tokUid) ? localStorage.getItem('g_access_token') : null)
-                || (profile ? profile.google_access_token : null);
+            const latestGToken = typeof window.getValidUnifiedGoogleToken === 'function'
+                ? window.getValidUnifiedGoogleToken(_tokUid, profile ? profile.google_access_token : null)
+                : (profile ? profile.google_access_token : null);
             if (latestGToken) {
-                try {
-                    localStorage.setItem('g_access_token', latestGToken);
-                    if (_tokUid) {
-                        localStorage.setItem('g_access_token_' + _tokUid, latestGToken);
-                        localStorage.setItem('g_token_owner_uid', _tokUid);
-                    }
-                } catch(e){}
+                const _existingTime = parseInt(localStorage.getItem('g_token_time') || '0', 10) || Date.now();
+                window.saveUnifiedGoogleToken(latestGToken, _tokUid, _existingTime);
                 const iframe = document.getElementById('mainFrame');
                 if (iframe && iframe.contentWindow) {
-                    iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken }, '*');
+                    iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken, tokenTime: _existingTime }, '*');
                 }
                 const wf = document.getElementById('workerFrame');
                 if (wf && wf.contentWindow) {
-                    wf.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken }, '*');
+                    wf.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken, tokenTime: _existingTime }, '*');
                 }
+            } else if (profile) {
+                profile.google_access_token = null;
             }
             
             updateProfileUI(window.currentUser, profile);

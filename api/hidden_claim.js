@@ -678,16 +678,39 @@ async function runHometaxComplete(reqRow) {
         ? sess.hometaxYears
         : getLast3YearsDates().hometaxYears;
 
+    const loginOrgCd = sess.loginOrgCd || 'kakao';
     const hometaxRawList = [];
-    for (const yr of years) {
-        const yrResp = await callHyphen(EP_HOMETAX_MED, {
-            step: 'sign',
-            resNm: sess.customerName || reqRow.customer_name,
-            phoneNo: sess.phoneNo || '',
-            loginType: sess.loginType || 'KAKAO',
-            attrYr: yr,
-            initData: sess.hometaxInit || {}
-        });
+
+    for (let idx = 0; idx < years.length; idx++) {
+        const yr = years[idx];
+        let yrResp;
+        if (idx === 0 && sess.hometaxStepData) {
+            yrResp = await callHyphen(EP_HOMETAX_MED, {
+                loginMethod: 'EASY',
+                loginOrgCd,
+                resNm: sess.customerName || reqRow.customer_name,
+                resNo: sess.resNo || '',
+                mobileNo: sess.phoneNo || '',
+                stepMode: 'Y',
+                step: 'sign',
+                stepData: sess.hometaxStepData,
+                attrYr: yr,
+                mateKndCd: 'G0003'
+            });
+        } else {
+            const prevCookie = hometaxRawList[0]?.data?.cookieData || hometaxRawList[0]?.cookieData || '';
+            yrResp = await callHyphen(EP_HOMETAX_MED, {
+                loginMethod: 'EASY',
+                loginOrgCd,
+                resNm: sess.customerName || reqRow.customer_name,
+                resNo: sess.resNo || '',
+                mobileNo: sess.phoneNo || '',
+                showCookie: 'Y',
+                cookieData: prevCookie,
+                attrYr: yr,
+                mateKndCd: 'G0003'
+            });
+        }
         hometaxRawList.push(yrResp);
     }
 
@@ -968,25 +991,41 @@ module.exports = async function handler(req, res) {
             }
 
             if (includeHometax) {
+                const loginOrgCd = loginType === 'NAVER' ? 'naver' : loginType === 'PASS' ? 'pass' : 'kakao';
                 const hometaxInitData = await callHyphen(EP_HOMETAX_MED, {
-                    step: 'init',
+                    loginMethod: 'EASY',
+                    loginOrgCd,
                     resNm: customerName,
                     resNo: rrn,
-                    phoneNo,
-                    loginType,
-                    attrYr: hometaxYears[0]
+                    mobileNo: phoneNo,
+                    stepMode: 'Y',
+                    step: 'init',
+                    showCookie: 'Y',
+                    attrYr: hometaxYears[0],
+                    mateKndCd: 'G0003'
                 });
+
+                const htErrYn = hometaxInitData?.common?.errYn || hometaxInitData?.errYn;
+                const htErrMsg = hometaxInitData?.common?.errMsg || hometaxInitData?.errMsg || '';
+                if (htErrYn === 'Y') {
+                    throw new Error(`홈택스 간편인증 요청 실패: ${htErrMsg || JSON.stringify(hometaxInitData).slice(0, 150)}`);
+                }
+
+                const stepData = hometaxInitData?.data?.stepData || hometaxInitData?.stepData || '';
 
                 await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
                     status: 'hometax_signing',
                     step_session: {
                         customerName,
+                        resNo: rrn,
                         phoneNo,
                         loginType,
+                        loginOrgCd,
                         hometaxYears,
                         nhisRawList: [nhisResp],
                         kcisRaw,
                         kcisError,
+                        hometaxStepData: stepData,
                         hometaxInit: hometaxInitData
                     }
                 });

@@ -185,7 +185,9 @@ window.submitSmartReg = async function() {
     const sName = "weraclecrm"; // 일반고객 시트 고정
     
     try {
-        const headers = (typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []);
+        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName])
+            ? window.sheetActualHeadersMap[sName]
+            : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []));
         const rowArr = new Array(headers.length).fill("");
         
         const today = new Date();
@@ -238,13 +240,19 @@ window.submitSmartReg = async function() {
         const endCol = (typeof getCrmEndCol === 'function') ? getCrmEndCol(sName) : (window.getCrmEndCol ? window.getCrmEndCol(sName) : 'AZ');
         const rangeStr = sName + "!A1:" + endCol + "1";
         
-        await gapi.client.sheets.spreadsheets.values.append({
+        const appendResp = await gapi.client.sheets.spreadsheets.values.append({
             spreadsheetId: spreadsheetId,
             range: rangeStr,
             valueInputOption: 'USER_ENTERED',
             insertDataOption: 'INSERT_ROWS',
             resource: { values: [rowArr] }
         });
+        let actualAppendedRow = null;
+        try {
+            const uRange = appendResp && appendResp.result && appendResp.result.updates && appendResp.result.updates.updatedRange;
+            const mRow = uRange ? String(uRange).match(/![A-Z]+(\d+)/i) : null;
+            if (mRow) actualAppendedRow = parseInt(mRow[1], 10);
+        } catch(e) {}
         
         alert(`✅ 고객 [${name}]님이 성공적으로 등록되었습니다!\n(연락처: ${phone || '없음'})`);
         if (typeof window.closeSmartRegModal === 'function') window.closeSmartRegModal();
@@ -253,7 +261,8 @@ window.submitSmartReg = async function() {
         if (typeof globalCustomerData !== 'undefined') {
             const newObj = {};
             headers.forEach((h, i) => { newObj[String(h).trim()] = rowArr[i]; });
-            newObj.rowNumber = globalCustomerData.length > 0 ? Math.max(...globalCustomerData.map(c => c.rowNumber || 0)) + 1 : 2;
+            const sameSheetRows = globalCustomerData.filter(c => (c.sheetName || 'weraclecrm') === sName).map(c => c.rowNumber || 0);
+            newObj.rowNumber = actualAppendedRow || (sameSheetRows.length > 0 ? Math.max(...sameSheetRows) + 1 : 2);
             newObj.sheetName = "weraclecrm";
             globalCustomerData.push(newObj);
             if (window._masterCustomerData) {

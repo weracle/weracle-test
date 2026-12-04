@@ -278,7 +278,7 @@ window.quickChangeCustomerStatus = async function(id, newStatus, selectEl) {
         const rNum = cust.rowNumber;
 
         if (window.gapi && window.gapi.client && window.gapi.client.sheets && spreadsheetId && rNum) {
-            const headers = (typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []);
+            const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []));
             let colIdx = headers.indexOf('상태');
             if (colIdx === -1) colIdx = headers.indexOf('고객상태');
 
@@ -1077,7 +1077,7 @@ console.log("[CRM Modular] crm_enhancements.js 로드 완료 (구글알림정리
 
             selectedItems.forEach(item => {
                 const sheet = item.sheetName || window.targetSheetName || 'weraclecrm';
-                const headers = (typeof getCrmHeaders === 'function') ? getCrmHeaders(sheet) : [];
+                const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sheet]) ? window.sheetActualHeadersMap[sheet] : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sheet) : []);
                 
                 let juminIdx = headers.indexOf('주민번호');
                 if (juminIdx === -1) juminIdx = headers.indexOf('사업자번호');

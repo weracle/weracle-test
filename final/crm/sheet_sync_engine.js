@@ -37,7 +37,14 @@
 
   let origValuesUpdate = null;
   let origValuesAppend = null;
+  let origValuesClear = null;
   let origSheetBatchUpdate = null;
+  const recentClearedTabs = new Map();
+
+  function extractTabKey(spreadsheetId, range) {
+    const raw = String(range || '').split('!')[0].replace(/^'+|'+$/g, '').trim();
+    return String(spreadsheetId || '') + '::' + raw;
+  }
 
   function resolveUserId() {
     try {
@@ -329,8 +336,14 @@
   function isQueueableUpdate(params) {
     if (!params || !params.spreadsheetId || !params.range) return false;
     if (!params.resource || !Array.isArray(params.resource.values)) return false;
+    const rangeStr = String(params.range).trim();
     // 1행 헤더 초기화/확장(A1, A1:Z1, AM1:AO1 등)은 즉시 실행하여 데이터 배치 오염 차단
-    if (/![A-Z]+1(?::[A-Z]+1)?$/i.test(String(params.range).trim())) return false;
+    if (/![A-Z]+1(?::[A-Z]+1)?$/i.test(rangeStr)) return false;
+    // values.clear 직후 전체 덮어쓰기(보험관리!A2, CRM_Contacts!A2, CRM_Blacklist!A2 등)는 유실 방지를 위해 즉시 직결 실행
+    const tabKey = extractTabKey(params.spreadsheetId, rangeStr);
+    const clearedAt = recentClearedTabs.get(tabKey) || 0;
+    if (clearedAt > 0 && (Date.now() - clearedAt) < 10000) return false;
+    if (/!A2$/i.test(rangeStr) && params.resource.values.length > 1) return false;
     return true;
   }
 
@@ -615,9 +628,22 @@
 
     origValuesUpdate = valuesApi.update.bind(valuesApi);
     origValuesAppend = typeof valuesApi.append === 'function' ? valuesApi.append.bind(valuesApi) : null;
+    origValuesClear = typeof valuesApi.clear === 'function' ? valuesApi.clear.bind(valuesApi) : null;
     origSheetBatchUpdate = typeof sheetsApi.batchUpdate === 'function' ? sheetsApi.batchUpdate.bind(sheetsApi) : null;
 
-    // 1) values.update 래핑 -> IndexedDB 대기열 + 700ms Batch 플러시 (0.01초 즉시 반환)
+    // 0) values.clear 래핑 -> 선행 대기열 플러시 + 직후 update를 즉시 직결 실행하도록 마킹 (clear 후 빈 시트 유실 차단)
+    if (origValuesClear) {
+      valuesApi.clear = async function (params) {
+        if (pendingCount > 0) await flushQueue();
+        const res = await origValuesClear(params);
+        if (params && params.spreadsheetId && params.range) {
+          recentClearedTabs.set(extractTabKey(params.spreadsheetId, params.range), Date.now());
+        }
+        return res;
+      };
+    }
+
+    // 1) values.update 래핑 -> 단건 수정은 IndexedDB 대기열 + 250ms 플러시, 전체 덮어쓰기는 429 재시도 포함 즉시 실행
     valuesApi.update = async function (params) {
       if (isQueueableUpdate(params)) {
         const queued = await enqueueUpdate(params);
@@ -633,7 +659,25 @@
           };
         }
       }
-      return await origValuesUpdate(params);
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await origValuesUpdate(params);
+          if (params && params.spreadsheetId && params.range) {
+            recentClearedTabs.delete(extractTabKey(params.spreadsheetId, params.range));
+          }
+          return res;
+        } catch (err) {
+          lastErr = err;
+          const st = err && (err.status || (err.result && err.result.error && err.result.error.code));
+          if (st === 429 || (st >= 500 && st < 600)) {
+            await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw lastErr;
     };
 
     // 2) values.append 래핑 -> 대기열 선행 플러시 + 429 자동 재시도

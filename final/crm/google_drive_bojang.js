@@ -375,7 +375,16 @@
                         scope: SCOPES,
                         callback: function(resp) {
                             if (resp && resp.access_token) {
-                                try { localStorage.setItem('g_access_token', resp.access_token); } catch(e) {}
+                                try {
+                                    localStorage.setItem('g_access_token', resp.access_token);
+                                    localStorage.setItem('google_access_token', resp.access_token);
+                                    localStorage.setItem('g_token_time', Date.now().toString());
+                                    const _gUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || localStorage.getItem('g_token_owner_uid') || '';
+                                    if (_gUid) {
+                                        localStorage.setItem('g_access_token_' + _gUid, resp.access_token);
+                                        localStorage.setItem('g_token_owner_uid', _gUid);
+                                    }
+                                } catch(e) {}
                                 if (window.gapi && window.gapi.client) {
                                     window.gapi.client.setToken({ access_token: resp.access_token });
                                 }

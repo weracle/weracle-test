@@ -780,7 +780,7 @@ if (syncUid && prevTokOwner && prevTokOwner !== syncUid) {
     console.warn("[Sheet Isolation] 계정 전환 감지(" + prevTokOwner + " -> " + syncUid + "): 이전 계정 구글 토큰/시트 캐시 즉시 파기");
     memoryAccessToken = "";
     spreadsheetId = "";
-    ["g_access_token", "g_token_time", "g_sheet_id", "user_spreadsheet_id", "g_agent_name", "g_agent_email", "weracle_crm_customers_cache", "weracle_crm_insurance_cache"].forEach(k => {
+    ["g_access_token", "google_access_token", "g_token_time", "g_sheet_id", "user_spreadsheet_id", "g_agent_name", "g_agent_email", "weracle_crm_customers_cache", "weracle_crm_insurance_cache", "weracle_crm_cached_data", "demo_crm_data"].forEach(k => {
         try { localStorage.removeItem(k); } catch(e) {}
     });
 }
@@ -887,7 +887,7 @@ const stPrevOwner = (function() { try { return localStorage.getItem("g_token_own
 if (stUid && stPrevOwner && stPrevOwner !== stUid) {
     memoryAccessToken = "";
     spreadsheetId = "";
-    ["g_access_token", "g_token_time", "g_sheet_id", "user_spreadsheet_id", "g_agent_name", "g_agent_email", "weracle_crm_customers_cache", "weracle_crm_insurance_cache"].forEach(k => {
+    ["g_access_token", "google_access_token", "g_token_time", "g_sheet_id", "user_spreadsheet_id", "g_agent_name", "g_agent_email", "weracle_crm_customers_cache", "weracle_crm_insurance_cache", "weracle_crm_cached_data", "demo_crm_data"].forEach(k => {
         try { localStorage.removeItem(k); } catch(e) {}
     });
 }
@@ -3048,6 +3048,22 @@ showCustomAlert(" 삭제 완료", `고객 [${name}] 님의 정보가 안전하�
 renderTable();
 return;
 }
+const targetDelClient = (Array.isArray(globalCustomerData) ? globalCustomerData.find(c => c.rowNumber === rowNumber && (!name || (c["고객명"] || c["대표자명"]) === name)) : null)
+  || (Array.isArray(globalCustomerData) ? globalCustomerData.find(c => c.rowNumber === rowNumber) : null);
+const targetTabTitle = (targetDelClient && targetDelClient.sheetName) || sheetName || "weraclecrm";
+let resolvedDelSheetId = sheetIdVal;
+try {
+    const metaForDel = await gapi.client.sheets.spreadsheets.get({
+        spreadsheetId: spreadsheetId,
+        fields: 'sheets.properties(sheetId,title)'
+    });
+    const matchedTab = (metaForDel.result.sheets || []).find(s => s.properties && s.properties.title === targetTabTitle);
+    if (matchedTab && typeof matchedTab.properties.sheetId === 'number') {
+        resolvedDelSheetId = matchedTab.properties.sheetId;
+    }
+} catch (metaErr) {
+    console.warn("[Delete Guard] sheetId 재확인 실패, 기존 값 사용:", metaErr);
+}
 const rowIndex = rowNumber - 1;
 await gapi.client.sheets.spreadsheets.batchUpdate({
 spreadsheetId: spreadsheetId,
@@ -3056,7 +3072,7 @@ requests: [
 {
 deleteDimension: {
 range: {
-sheetId: sheetIdVal,
+sheetId: resolvedDelSheetId,
 dimension: "ROWS",
 startIndex: rowIndex,
 endIndex: rowIndex + 1
@@ -3109,9 +3125,10 @@ document.getElementById("changeIdModal").style.display = "none";
 renderTable();
 return;
 }
+const targetIdSheet = targetClient.sheetName || sheetName || "weraclecrm";
 await gapi.client.sheets.spreadsheets.values.update({
 spreadsheetId: spreadsheetId,
-range: `${sheetName}!A${targetClient.rowNumber}`,
+range: `'${targetIdSheet}'!A${targetClient.rowNumber}`,
 valueInputOption: "RAW",
 resource: { values: [[newId]] }
 });
@@ -6726,7 +6743,18 @@ renderTable();
 if (!client.rowNumber) {
 throw new Error("고객의 행 번호를 찾을 수 없습니다.");
 }
-const rangeStr = `${sheetName}!AE${client.rowNumber}`;
+const memoSheet = client.sheetName || sheetName || "weraclecrm";
+const memoHeaders = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[memoSheet])
+  ? window.sheetActualHeadersMap[memoSheet]
+  : getCrmHeaders(memoSheet);
+let memoColIdx = memoHeaders.indexOf("특이사항");
+if (memoColIdx === -1) memoColIdx = memoHeaders.indexOf("메모");
+if (memoColIdx === -1) throw new Error("시트에서 '특이사항' 열을 찾을 수 없습니다.");
+let memoColLtr = "";
+for (let tmp = memoColIdx; tmp >= 0; tmp = Math.floor(tmp / 26) - 1) {
+  memoColLtr = String.fromCharCode((tmp % 26) + 65) + memoColLtr;
+}
+const rangeStr = `'${memoSheet}'!${memoColLtr}${client.rowNumber}`;
 await gapi.client.sheets.spreadsheets.values.update({
 spreadsheetId: spreadsheetId,
 range: rangeStr,
@@ -10942,7 +10970,7 @@ window.submitBulkData = async function() {
         if (!spreadsheetId) throw new Error("구글 시트 ID가 설정되지 않았습니다.");
 
         const sName = window.targetSheetName || (window.targetSheetName || "weraclecrm");
-        const headers = getCrmHeaders(sName); // 전체 컬럼 헤더 배열
+        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName); // 실제 시트 헤더 우선
 
         // 최신 고객번호 순번 재계산 (선택된 데이터 순차 부여)
         let maxId = 0;
@@ -11412,7 +11440,7 @@ window.submitSmartReg = async function() {
     const sName = "weraclecrm"; // 간편등록은 무조건 일반고객(weraclecrm)으로 고정
     
     try {
-        const headers = (typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : window.getCrmHeaders(sName);
+        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : window.getCrmHeaders(sName));
         const rowArr = new Array(headers.length).fill("");
         
         const today = new Date();
@@ -13039,7 +13067,7 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
                     };
                     if (!targetClient["UID"]) {
                         targetClient["UID"] = "UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000);
-                        const allHeaders = getCrmHeaders(sName);
+                        const allHeaders = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName);
                         const uidColIdx = allHeaders.indexOf("UID");
                         if (uidColIdx !== -1) {
                             const colLetter = toColLetter(uidColIdx);
@@ -13054,7 +13082,7 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
 
                     // 가족관계 업데이트
                     if (item.newRelation) {
-                        const headers = getCrmHeaders(sName);
+                        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName);
                         const famColIdx = headers.indexOf("가족사항");
                         if (famColIdx !== -1) {
                             const colLetter = toColLetter(famColIdx);

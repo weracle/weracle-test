@@ -1230,56 +1230,50 @@ window.submitFamilyForm = async function(e) {
     window.loadCRMData = async function() {};
     
     window.isFamilySubmit = true;
-    
-    if (window.activeFamilyId !== activeF.id) {
-        loadStateToForm(activeF.id);
-        await new Promise(r => setTimeout(r, 50));
-    }
-    
-    if (!activeF.isRoot) {
-        const rootData = window.familyState[0].data;
-        const rootPhone = rootData['폰번호'] || '';
-        const rootJumin = rootData['주민번호'] || '';
-        const dh = document.querySelector('[name="대표자핸드폰"]');
-        if(dh) dh.value = rootPhone;
-        const dj = document.querySelector('[name="대표자주민번호"]');
-        if(dj) dj.value = rootJumin;
+    let shouldReloadAfter = false;
+    try {
+        if (window.activeFamilyId !== activeF.id) {
+            loadStateToForm(activeF.id);
+            await new Promise(r => setTimeout(r, 50));
+        }
         
-        const famInput = document.querySelector('[name="가족사항"]');
-        if (famInput && !famInput.value.trim()) famInput.value = activeF.label;
-        
-        const baseIdEl = document.getElementById("base-cust-id");
-        if (baseIdEl) {
-            let currentId = baseIdEl.value;
-            let rootId = window.familyState[0].data["고객번호"];
-            if (currentId === rootId) {
-                // Determine suffix
-                let activeIdx = window.familyState.findIndex(x => x.id === activeF.id);
-                baseIdEl.value = rootId + "-" + activeIdx;
+        if (!activeF.isRoot) {
+            const rootData = window.familyState[0].data;
+            const rootPhone = rootData['폰번호'] || '';
+            const rootJumin = rootData['주민번호'] || '';
+            const dh = document.querySelector('[name="대표자핸드폰"]');
+            if(dh) dh.value = rootPhone;
+            const dj = document.querySelector('[name="대표자주민번호"]');
+            if(dj) dj.value = rootJumin;
+            
+            const famInput = document.querySelector('[name="가족사항"]');
+            if (famInput && !famInput.value.trim()) famInput.value = activeF.label;
+            
+            const baseIdEl = document.getElementById("base-cust-id");
+            if (baseIdEl) {
+                let currentId = baseIdEl.value;
+                let rootId = window.familyState[0].data["고객번호"];
+                if (currentId === rootId) {
+                    // Determine suffix
+                    let activeIdx = window.familyState.findIndex(x => x.id === activeF.id);
+                    baseIdEl.value = rootId + "-" + activeIdx;
+                }
             }
         }
-    }
-    
-    if (activeF.isSaved) {
-        window.isEditMode = true;
-        window.editTargetId = activeF.data["고객번호"];
-    } else {
-        window.isEditMode = true;
-        window.editTargetId = null;
-    }
+        
+        if (activeF.isSaved) {
+            window.isEditMode = true;
+            window.editTargetId = activeF.data["고객번호"];
+        } else {
+            window.isEditMode = true;
+            window.editTargetId = null;
+        }
 
-    const event = new Event("submit", { cancelable: true });
-    window.isSubmittingCrm = false; 
-    
-    try {
+        const event = new Event("submit", { cancelable: true });
+        window.isSubmittingCrm = false; 
+        
         let savedClient = await window.submitCrmData(event);
         if (savedClient === false) {
-            // Validation failed, let user fix it
-            window.isFamilySubmit = false;
-            window.isFamilySubmitInProgress = false;
-            window.closeRegModal = origClose;
-            window.loadCRMData = origLoad;
-            if(typeof showLoading === 'function') showLoading(false);
             return;
         }
         
@@ -1288,16 +1282,20 @@ window.submitFamilyForm = async function(e) {
             if (savedClient.rowNumber) activeF.rowNumber = savedClient.rowNumber;
             showCustomAlert("현재 탭 저장 완료", activeF.label + " 정보가 성공적으로 저장되었습니다.");
         }
+        shouldReloadAfter = true;
     } catch (err) {
         console.error("Tab Save Error:", err);
+    } finally {
+        window.isFamilySubmit = false;
+        window.closeRegModal = origClose;
+        window.loadCRMData = origLoad;
+        window.isFamilySubmitInProgress = false;
+        window.familyInsRowsCache = null;
+        if(typeof showLoading === 'function') showLoading(false);
     }
-    
-    window.isFamilySubmit = false;
-    window.closeRegModal = origClose;
-    window.loadCRMData = origLoad;
-    window.loadCRMData();
-    window.isFamilySubmitInProgress = false;
-    if(typeof showLoading === 'function') showLoading(false);
+    if (shouldReloadAfter && typeof window.loadCRMData === 'function') {
+        window.loadCRMData();
+    }
 };
 
 window.initFamilyTabs = initFamilyTabs;
@@ -1374,57 +1372,58 @@ window.submitAllFamilyData = async function(e) {
     window.loadCRMData = async function() {};
     
     window.isFamilySubmit = true;
+    window.familyInsRowsCache = null;
     
     let successCount = 0;
-    for (let i = 0; i < window.familyState.length; i++) {
-        const fam = window.familyState[i];
-        
-        loadStateToForm(fam.id);
-        await new Promise(r => setTimeout(r, 100));
-        
-        if (!fam.isRoot) {
-            const rootData = window.familyState[0].data;
-            const dh = document.querySelector('[name="대표자핸드폰"]'); if(dh) dh.value = rootData['폰번호'] || '';
-            const dj = document.querySelector('[name="대표자주민번호"]'); if(dj) dj.value = rootData['주민번호'] || '';
-            const famInput = document.querySelector('[name="가족사항"]'); if (famInput && !famInput.value.trim()) famInput.value = fam.label;
-            const baseIdEl = document.getElementById("base-cust-id");
-            if (baseIdEl && baseIdEl.value === rootData["고객번호"]) {
-                baseIdEl.value = rootData["고객번호"] + "-" + i;
+    let validationAborted = false;
+    try {
+        for (let i = 0; i < window.familyState.length; i++) {
+            const fam = window.familyState[i];
+            
+            loadStateToForm(fam.id);
+            await new Promise(r => setTimeout(r, 100));
+            
+            if (!fam.isRoot) {
+                const rootData = window.familyState[0].data;
+                const dh = document.querySelector('[name="대표자핸드폰"]'); if(dh) dh.value = rootData['폰번호'] || '';
+                const dj = document.querySelector('[name="대표자주민번호"]'); if(dj) dj.value = rootData['주민번호'] || '';
+                const famInput = document.querySelector('[name="가족사항"]'); if (famInput && !famInput.value.trim()) famInput.value = fam.label;
+                const baseIdEl = document.getElementById("base-cust-id");
+                if (baseIdEl && baseIdEl.value === rootData["고객번호"]) {
+                    baseIdEl.value = rootData["고객번호"] + "-" + i;
+                }
+            }
+            
+            window.isEditMode = !!fam.isSaved;
+            window.editTargetId = fam.isSaved ? fam.data["고객번호"] : null;
+            
+            try {
+                const event = new Event("submit", { cancelable: true });
+                window.isSubmittingCrm = false; 
+                let savedClient = await window.submitCrmData(event);
+                if (savedClient) {
+                    fam.isSaved = true;
+                    successCount++;
+                } else {
+                    switchFamilyTab(fam.id);
+                    switchCategoryTab(1);
+                    validationAborted = true;
+                    return;
+                }
+            } catch(err) {
+                console.error(err);
             }
         }
-        
-        window.isEditMode = !!fam.isSaved;
-        window.editTargetId = fam.isSaved ? fam.data["고객번호"] : null;
-        
-        try {
-            const event = new Event("submit", { cancelable: true });
-            window.isSubmittingCrm = false; 
-            let savedClient = await window.submitCrmData(event);
-            if (savedClient) {
-                fam.isSaved = true;
-                successCount++;
-            } else {
-                switchFamilyTab(fam.id);
-                switchCategoryTab(1); 
-                window.isFamilySubmitInProgress = false;
-                if(typeof showLoading === 'function') showLoading(false);
-                window.closeRegModal = origClose;
-                window.loadCRMData = origLoad;
-                window.isFamilySubmit = false;
-                return; 
-            }
-        } catch(err) {
-            console.error(err);
-        }
+    } finally {
+        window.isFamilySubmitInProgress = false;
+        window.closeRegModal = origClose;
+        window.loadCRMData = origLoad;
+        window.isFamilySubmit = false;
+        window.familyInsRowsCache = null;
+        if(typeof showLoading === 'function') showLoading(false);
     }
     
-    window.isFamilySubmitInProgress = false;
-    window.closeRegModal = origClose;
-    window.loadCRMData = origLoad;
-    window.isFamilySubmit = false;
-    
-    if(typeof showLoading === 'function') showLoading(false);
-    
+    if (validationAborted) return;
     if (successCount > 0) {
         alert(successCount + "명의 고객 데이터가 일괄 저장되었습니다!");
         window.closeRegModal();

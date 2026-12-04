@@ -13,7 +13,6 @@
     <script src="https://apis.google.com/js/api.js" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-        <script src="../최종업로드용_버셀/config.js" onerror="this.remove()"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -2462,11 +2461,7 @@ window.addEventListener('error', function(e) {
     </div>
 </div>
 
-<!-- 미리보기 전용: 데모 모드 강제 실행 (구글 연동 없이 디자인 확인용) -->
-<script>
-    // config.js의 진짜 키를 무시하고 데모 모드 키로 덮어씌움
-    window.GOOGLE_API_KEY = "YOUR_API_KEY";
-</script>
+<!-- 데모 키 덮어쓰기 잔재 제거 완료 -->
 <script>window.targetSheetName = 'weraclecrm';</script>
 
 
@@ -2573,12 +2568,12 @@ window.addEventListener('error', function(e) {
 </div>
 
 
-<script src="sheet_sync_engine.js?v=20261204_v3"></script>
-  <script src="app.js?v=20261204_sheetname"></script>
-  <script src="familyTabsLogic.js?v=20261204_savefix"></script>
+<script src="sheet_sync_engine.js?v=20261204_v4"></script>
+  <script src="app.js?v=20261204_hardened"></script>
+  <script src="familyTabsLogic.js?v=20261204_hardened"></script>
   <script src="crm_speed_center.js?v=20261111_status"></script>
-  <script src="crm_smart_reg.js?v=20261111_status"></script>
-  <script src="crm_enhancements.js?v=20261123_latest"></script>
+  <script src="crm_smart_reg.js?v=20261204_hardened"></script>
+  <script src="crm_enhancements.js?v=20261204_hardened"></script>
   
   
 
@@ -3747,7 +3742,7 @@ window.quickChangeCustomerStatus = async function(id, newStatus, selectEl) {
         const rNum = cust ? cust.rowNumber : null;
 
         if (window.gapi && window.gapi.client && window.gapi.client.sheets && spreadsheetId && rNum) {
-            const headers = (typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []);
+            const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof getCrmHeaders === 'function') ? getCrmHeaders(sName) : (window.getCrmHeaders ? window.getCrmHeaders(sName) : []));
             let colIdx = headers.indexOf('상태');
             if (colIdx === -1) colIdx = headers.indexOf('고객상태');
 

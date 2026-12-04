@@ -93,6 +93,32 @@ function closeCreateModal() {
     document.getElementById('hcCreateModal').style.display = 'none';
 }
 
+async function copyTextSafe(text) {
+    try {
+        if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch {}
+
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+    } catch {
+        return false;
+    }
+}
+
 async function submitCreateRequest(sendNow) {
     const customerName = document.getElementById('hcCustName').value.trim();
     const customerPhone = document.getElementById('hcCustPhone').value.trim().replace(/[^0-9]/g, '');
@@ -132,30 +158,37 @@ async function submitCreateRequest(sendNow) {
 
         document.getElementById('createFormArea').style.display = 'none';
         document.getElementById('createResultArea').style.display = 'block';
-        document.getElementById('hcGeneratedUrl').value = authUrl;
+
+        const urlInput = document.getElementById('hcGeneratedUrl');
+        if (urlInput) urlInput.value = authUrl;
         document.getElementById('hcGeneratedMsg').innerText = msgText;
+
         if (btnCopy) btnCopy.style.display = 'none';
         if (btnSend) btnSend.style.display = 'none';
 
         const banner = document.getElementById('createResultBanner');
-        if (sendNow) {
-            if (res.sendResult?.success) {
-                const ch = res.sendResult.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
-                banner.style.background = '#ecfdf5';
-                banner.style.color = '#047857';
-                banner.innerText = `✓ ${customerName}님 휴대폰으로 ${ch} 발송이 완료되었습니다.`;
-                showHcToast(`${ch} 발송 완료`);
-            } else {
-                banner.style.background = '#fffbeb';
-                banner.style.color = '#b45309';
-                banner.innerText = `링크 생성 완료 · 자동 발송 확인 필요 (${res.sendResult?.error || ''})`;
+        if (!sendNow) {
+            const copied = await copyTextSafe(authUrl);
+            if (urlInput) {
+                urlInput.focus();
+                urlInput.select();
             }
-        } else {
-            navigator.clipboard.writeText(msgText).catch(() => {});
             banner.style.background = '#eff6ff';
             banner.style.color = '#113f67';
-            banner.innerText = '✓ 전용 인증 링크와 안내문이 클립보드에 복사되었습니다.';
-            showHcToast('안내문 복사 완료');
+            banner.innerText = copied
+                ? '✓ 전용 인증 링크가 클립보드에 복사되었습니다.'
+                : '전용 인증 링크가 생성되었습니다. 아래 입력창에서 복사해 주세요.';
+            showHcToast(copied ? '링크 복사 완료' : '링크 생성 완료 (입력창에서 복사)');
+        } else if (res.sendResult?.success) {
+            const ch = res.sendResult.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
+            banner.style.background = '#ecfdf5';
+            banner.style.color = '#047857';
+            banner.innerText = `✓ ${customerName}님 휴대폰으로 ${ch} 발송이 완료되었습니다.`;
+            showHcToast(`${ch} 발송 완료`);
+        } else {
+            banner.style.background = '#fffbeb';
+            banner.style.color = '#b45309';
+            banner.innerText = `링크 생성 완료 · 자동 발송 확인 필요 (${res.sendResult?.error || ''})`;
         }
 
         await loadHcRequestList(false);

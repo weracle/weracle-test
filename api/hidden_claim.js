@@ -356,6 +356,28 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
         return `${d}|${inst}|${tp}|${idxFallback}`;
     };
 
+    const buildVisitDetail = ({ instName, instType, tType, dosageDay, presCnt, pAmt, gAmt }) => {
+        const deptMatch = String(instName || '').match(/(내과|정형외과|소아청소년과|소아과|이비인후과|치과|피부과|성형외과|안과|산부인과|비뇨의학과|비뇨기과|신경외과|재활의학과|가정의학과|외과|한의원|한방병원|대학병원|성모병원|을지대학교병원|종합병원)/);
+        const dept = deptMatch ? deptMatch[1] : '';
+        const parts = [];
+        if (dept) parts.push(dept);
+        if (tType) parts.push(tType);
+        if (Number(dosageDay || 0) > 1) parts.push(`${Number(dosageDay)}일분`);
+        if (Number(presCnt || 0) > 0 && instType !== '약국') parts.push(`처방 ${Number(presCnt)}회`);
+
+        let actionHint = '소액 통원·약제';
+        if (String(tType).includes('입원')) actionHint = '입원 · 실손/입원일당 유력';
+        else if (instType === '약국') actionHint = pAmt >= 8000 ? '약제 공제초과 · 영수증 확인' : '소액 약제(8천원 미만)';
+        else if (pAmt >= 30000) actionHint = '고액 통원 · 세부내역서 필수';
+        else if (pAmt >= 10000) actionHint = '공제초과 · 실손 청구 후보';
+        else if (gAmt >= 30000 && pAmt < 10000) actionHint = '급여비중 높음 · 비급여 유무 확인';
+
+        return {
+            visitSummary: parts.join(' · ') || tType || '일반진료',
+            actionHint
+        };
+    };
+
     nhisRawList.forEach((raw) => {
         if (!raw) return;
         const rootList = toArr(raw?.data?.list || findDeepKey(raw, ['list']));
@@ -390,9 +412,22 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
             const pAmt = Number(String(row.pChargeAmt ?? row.medicalExpensesIPaid ?? row.amt ?? 0).replace(/[^0-9]/g, ''));
             const gAmt = Number(String(row.gvChargeAmt ?? 0).replace(/[^0-9]/g, ''));
             const nhisAmt = pAmt > 0 ? pAmt : gAmt;
+            const dosageDay = Number(String(row.dosageDay || 0).replace(/[^0-9]/g, ''));
+            const presCnt = Number(String(row.presCnt || 0).replace(/[^0-9]/g, ''));
+            const admDay = Number(String(row.admDay || 0).replace(/[^0-9]/g, ''));
             const dxCode = String(row.primaryDxCode || '').trim();
             const dxName = String(row.primaryDxName || '').trim();
             const pName = String(row._examinee || cleanClientName).trim();
+
+            const detail = buildVisitDetail({
+                instName,
+                instType,
+                tType,
+                dosageDay,
+                presCnt,
+                pAmt: nhisAmt,
+                gAmt
+            });
 
             const key = makeKey(dateStr, instName, tType, idx);
             const baseObj = {
@@ -402,6 +437,12 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                 institutionType: instType,
                 businessNumber: row.hospitalNo || '',
                 treatmentType: tType,
+                visitSummary: detail.visitSummary,
+                actionHint: detail.actionHint,
+                dosageDay,
+                presCnt,
+                admDay,
+                govChargeAmount: gAmt,
                 patientName: pName,
                 isSelf: checkIsSelf(pName),
                 diseaseCode: dxCode,
@@ -469,6 +510,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 
                         ntsMatched = true;
                         const tType = instType === '약국' ? '처방조제' : '통원';
+                        const detail = buildVisitDetail({ instName, instType, tType, dosageDay: 0, presCnt: 0, pAmt: amt, gAmt: 0 });
                         const key = makeKey(dateStr, instName, tType, `htx_${rIdx}_${gIdx}_${oIdx}_${mIdx}`);
                         const newObj = {
                             id: `HTX-${rIdx}-${gIdx}-${oIdx}-${mIdx}`,
@@ -477,6 +519,12 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                             institutionType: instType,
                             businessNumber: bizNo,
                             treatmentType: tType,
+                            visitSummary: detail.visitSummary,
+                            actionHint: detail.actionHint,
+                            dosageDay: 0,
+                            presCnt: 0,
+                            admDay: 0,
+                            govChargeAmount: 0,
                             patientName: pName || cleanClientName,
                             isSelf,
                             diseaseCode: '',
@@ -618,87 +666,62 @@ async function generateHiddenClaimAiBriefing({ customerName, silsonGeneration, k
 
     const urgentItems = targetItems.filter(i => i.remainingDays > 0 && i.remainingDays <= 120);
     const benefitItems = targetItems.filter(i => Array.isArray(i.benefitCandidates) && i.benefitCandidates.length > 0);
-    const highAmtItems = [...targetItems].sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0)).slice(0, 8);
+    const highAmtItems = [...targetItems].sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0)).slice(0, 6);
 
     const compactPayload = {
         customerName,
         silsonGeneration,
-        dataSources: {
-            nhisMatched: Boolean(mergedData?.nhisMatched),
-            ntsMatched: Boolean(mergedData?.ntsMatched),
-            kcisMatched: Boolean(kcisMatched)
-        },
-        countsAndAmounts: {
-            selfOrTargetRecords: targetItems.length,
-            familyRecords: familyItems.length,
-            selfOrTargetExpenseTotal: targetItems.reduce((s, i) => s + Number(i.amount || 0), 0),
-            urgentExpiringCount: urgentItems.length,
-            benefitCandidateCount: benefitItems.length,
-            kcisTotalPayout: Number(mergedData?.kcisTotalPayout || 0),
-            kcisRecent3YrPayout: Number(mergedData?.kcisRecent3YrPayout || 0)
-        },
-        urgentExpiringSamples: urgentItems.slice(0, 5).map(i => ({
+        ntsMatched: Boolean(mergedData?.ntsMatched),
+        kcisMatched: Boolean(kcisMatched),
+        selfCount: targetItems.length,
+        familyCount: familyItems.length,
+        urgentCount: urgentItems.length,
+        benefitCount: benefitItems.length,
+        kcisTotalPayout: Number(mergedData?.kcisTotalPayout || 0),
+        kcisRecent3YrPayout: Number(mergedData?.kcisRecent3YrPayout || 0),
+        topItems: highAmtItems.map(i => ({
             date: i.date,
-            institution: i.institutionName,
-            amount: i.amount,
+            inst: i.institutionName,
+            detail: i.visitSummary || i.treatmentType,
+            amt: i.amount,
             daysLeft: i.remainingDays
         })),
-        fixedBenefitCandidates: benefitItems.slice(0, 8).map(i => ({
+        benefitItems: benefitItems.slice(0, 5).map(i => ({
             date: i.date,
-            institution: i.institutionName,
-            disease: `${i.diseaseCode || ''} ${i.diseaseName || ''}`.trim(),
-            amount: i.amount,
+            inst: i.institutionName,
             candidates: i.benefitCandidates
-        })),
-        topExpenseItems: highAmtItems.map(i => ({
-            date: i.date,
-            institution: i.institutionName,
-            type: i.treatmentType,
-            disease: `${i.diseaseCode || ''} ${i.diseaseName || ''}`.trim(),
-            amount: i.amount,
-            kcisClaimed: i.kcisClaimed
-        })),
-        insuranceContracts: (mergedData?.insurancePremiums || []).slice(0, 8).map(p => ({
-            company: p.company,
-            name: p.name,
-            annualAmount: p.annualAmount
         }))
     };
 
     const fallbackResult = {
-        headline: `${customerName}님 기준 최근 3년 진료 ${targetItems.length}건 미청구·특약 점검 브리핑`,
+        headline: `${customerName}님 미청구 실손·특약 핵심 점검`,
         urgentSummary: urgentItems.length > 0
-            ? `소멸시효(3년) 120일 이내 임박 건이 ${urgentItems.length}건 확인되었습니다. ${!mergedData?.ntsMatched ? '국세청 자료 미연동 상태이므로 건보공단·신정원 기준 추정치로 우선 확인해 주세요.' : '기한 경과 전 우선 확인이 필요합니다.'}`
-            : `${!mergedData?.ntsMatched ? '국세청 자료 미연동 상태이므로 건보공단·신정원 기준 추정치로 ' : ''}최근 3년 내 통원·수술·입원 이력을 순차 점검해 보세요.`,
-        benefitHighlights: benefitItems.length > 0
-            ? benefitItems.slice(0, 4).map(b => `${b.date} ${b.institutionName}: ${b.benefitCandidates.join(', ')} 점검 대상`)
-            : ['수술·입원·골절·응급실 처치 이력이 있는 건은 진료비세부내역서와 진단서/소견서로 정액 특약 동시 청구를 확인하세요.'],
-        salesCoaching: '미청구 보험금 청구 대행으로 신뢰를 먼저 확보한 뒤, 반복 치료 부위 및 기존 가입 보험료(G0001) 구조를 바탕으로 보장분석 및 리모델링 상담으로 자연스럽게 연결하세요.',
-        customerMessage: `안녕하세요 ${customerName}님, 담당 설계사입니다.\n최근 3년간 병·의원 이용 내역을 점검한 결과, 실손의료비 외에 놓치기 쉬운 정액 특약(수술·입원·진단 등) 확인 필요 항목을 정리해 두었습니다.\n소멸시효(3년)가 지나기 전에 함께 확인하고 청구 도와드릴까요? 편하신 시간 알려주세요!`
+            ? `소멸시효 임박 ${urgentItems.length}건 우선 확인 필요 (세부내역서·영수증 발급)`
+            : `고액 통원·처방 내역부터 영수증·세부내역서 확인 권장`,
+        benefitHighlights: highAmtItems.slice(0, 3).map(h => `${h.date} ${h.institutionName} (${h.visitSummary || h.treatmentType}) · ${Number(h.amount || 0).toLocaleString()}원`),
+        salesCoaching: `고액 진료 건 청구 대행으로 신뢰 확보 후 반복 통원 부위 및 가족(${familyItems.length}건) 청구 점검으로 상담 확장`,
+        customerMessage: `안녕하세요 ${customerName}님,\n최근 3년 병원·약국 이용 내역을 점검해 보니 실손의료비 청구 확인이 필요한 주요 내역이 확인되었습니다.\n청구 기한(3년) 전에 영수증·세부내역서로 함께 확인해 드릴까요? 편하신 시간 알려주세요!`
     };
 
-    if (!GEMINI_API_KEY) {
-        return fallbackResult;
-    }
+    if (!GEMINI_API_KEY) return fallbackResult;
 
-    const prompt = `당신은 10년 경력의 대한민국 보험 보상·보장분석 수석 코치입니다.
-설계사가 고객에게 '숨은보험금 찾기' 영업을 진행할 수 있도록 아래 데이터를 분석해 JSON으로만 답하세요.
-중요 원칙:
-1. 제공된 숫자를 임의로 다시 더하거나 빼서 새 금액을 만들지 말고, 제공된 수치와 맥락을 기준으로 설명하세요.
-2. ntsMatched가 false이면 국세청 간소화 자료가 미연동/비집계 상태이므로 건보공단·신정원 기준 추정치임을 자연스럽게 반영하세요.
-3. kcisTotalPayout과 kcisRecent3YrPayout이 다르면 과거 지급 이력과 최근 3년 이내 지급 이력의 기간 차이를 염두에 두고 안내하세요.
-4. 보험금 지급이나 금액을 단정·과장하지 말고, 실제 증권·영수증·진료비세부내역서·진단서 확인이 필요한 항목 위주로 안내하세요.
+    const prompt = `당신은 핵심만 간결하게 짚어주는 보험 보상·영업 코치입니다.
+아래 데이터를 보고 설계사가 5초 만에 파악할 수 있도록 아주 짧고 직관적인 JSON만 출력하세요. 긴 줄글 금지.
+규칙:
+1. 제공된 숫자 외 새 금액 계산 금지.
+2. ntsMatched가 false면 건보공단·신정원 기준 추정치임을 짧게 반영.
+3. 각 항목은 한 줄(25~45자 내외)로 핵심만 작성.
 
-[분석 데이터]
+[데이터]
 ${JSON.stringify(compactPayload)}
 
-[응답 JSON 스키마 - 반드시 이 키만 사용]
+[JSON 스키마]
 {
-  "headline": "핵심 한줄 요약 (35자 이내)",
-  "urgentSummary": "3년 소멸시효 임박 건 및 우선 청구 순서 안내 (2~3문장)",
-  "benefitHighlights": ["놓치기 쉬운 정액 특약(수술·용종·창상봉합·골절·화상·깁스·응급실·입원일당) 핀셋 포인트 3~5개"],
-  "salesCoaching": "청구 대행에서 보장분석·리모델링 상담으로 넘어가는 설계사 전용 영업 화법 및 체크 포인트 (3~4문장)",
-  "customerMessage": "설계사가 고객에게 바로 카톡으로 보낼 수 있는 친절하고 신뢰감 있는 안내 멘트 (과장·단정 금지)"
+  "headline": "한 줄 핵심 요약 (25자 이내)",
+  "urgentSummary": "우선 확인 안내 1문장 (45자 이내)",
+  "benefitHighlights": ["핵심 점검 포인트 3개 (각 40자 이내, 날짜·병원·금액 중심)"],
+  "salesCoaching": "설계사 상담 팁 1~2문장 (60자 이내)",
+  "customerMessage": "고객 발송용 깔끔한 카톡 안내문 (3~4줄, 과장·단정 금지)"
 }`;
 
     try {
@@ -709,23 +732,16 @@ ${JSON.stringify(compactPayload)}
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                    generationConfig: {
-                        temperature: 0.35,
-                        responseMimeType: 'application/json'
-                    }
+                    generationConfig: { temperature: 0.3, responseMimeType: 'application/json' }
                 })
             }
         );
-
         const data = await resp.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const parsed = JSON.parse(rawText);
+        const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
         return {
             headline: parsed?.headline || fallbackResult.headline,
             urgentSummary: parsed?.urgentSummary || fallbackResult.urgentSummary,
-            benefitHighlights: Array.isArray(parsed?.benefitHighlights) && parsed.benefitHighlights.length > 0
-                ? parsed.benefitHighlights
-                : fallbackResult.benefitHighlights,
+            benefitHighlights: Array.isArray(parsed?.benefitHighlights) && parsed.benefitHighlights.length ? parsed.benefitHighlights : fallbackResult.benefitHighlights,
             salesCoaching: parsed?.salesCoaching || fallbackResult.salesCoaching,
             customerMessage: parsed?.customerMessage || fallbackResult.customerMessage
         };
@@ -733,7 +749,6 @@ ${JSON.stringify(compactPayload)}
         return fallbackResult;
     }
 }
-
 async function runHometaxComplete(reqRow) {
     const sess = reqRow.step_session || {};
     const years = Array.isArray(sess.hometaxYears) && sess.hometaxYears.length > 0

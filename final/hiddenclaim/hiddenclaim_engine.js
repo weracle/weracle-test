@@ -43,6 +43,29 @@ function isPharmacyItem(item) {
     return item.institutionType === '약국' || item.treatmentType === '처방조제';
 }
 
+function syncQueuePanelHeight() {
+    const queueList = document.getElementById('hcQueueList');
+    if (!queueList) return;
+    const queuePanel = queueList.closest('.hc-queue-panel') || queueList.closest('.queue-box') || queueList.parentElement;
+    const rightCol = document.getElementById('emptyReportState')?.style.display !== 'none'
+        ? document.getElementById('emptyReportState')
+        : document.getElementById('activeReportContent');
+
+    if (queuePanel && rightCol) {
+        const targetH = Math.max(460, rightCol.offsetHeight || 0);
+        queuePanel.style.height = `${targetH}px`;
+        queuePanel.style.maxHeight = `${targetH}px`;
+        queuePanel.style.display = 'flex';
+        queuePanel.style.flexDirection = 'column';
+        queuePanel.style.overflow = 'hidden';
+
+        queueList.style.flex = '1 1 auto';
+        queueList.style.minHeight = '0';
+        queueList.style.maxHeight = 'none';
+        queueList.style.overflowY = 'auto';
+    }
+}
+
 function applyCompactQueueLayout() {
     const queueList = document.getElementById('hcQueueList');
     const queueCard = queueList ? (queueList.closest('.hc-queue-panel') || queueList.closest('.queue-box') || queueList.parentElement) : null;
@@ -51,12 +74,15 @@ function applyCompactQueueLayout() {
         const cs = window.getComputedStyle(parent);
         if (cs.display === 'grid') {
             parent.style.gridTemplateColumns = '268px minmax(0, 1fr)';
+            parent.style.alignItems = 'start';
         } else if (cs.display === 'flex') {
+            parent.style.alignItems = 'flex-start';
             queueCard.style.flex = '0 0 268px';
             queueCard.style.width = '268px';
             queueCard.style.maxWidth = '268px';
         }
     }
+    syncQueuePanelHeight();
 }
 
 function renderPlannerOnboardingGuide() {
@@ -66,14 +92,13 @@ function renderPlannerOnboardingGuide() {
 
     emptyEl.innerHTML = `
         <div style="text-align:left; width:100%; padding:4px 4px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
+            <div style="padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
                 <div style="font-size:21px; font-weight:800; color:#113f67; letter-spacing:-0.3px;">
                     숨은 보험금 찾기로 새로운 고객을 발굴하세요!
                 </div>
-                <span style="font-size:12.5px; color:#64748b; font-weight:600;">고객 선택 시 리포트 보기</span>
             </div>
 
-            <div style="display:grid; grid-template-columns:minmax(360px, 1.2fr) minmax(260px, 1fr); gap:18px; align-items:stretch;">
+            <div style="display:grid; grid-template-columns:minmax(360px, 1.2fr) minmax(270px, 1fr); gap:18px; align-items:stretch;">
                 <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:0; overflow:hidden; min-height:460px; display:flex;">
                     <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면"
                          style="width:100%; height:100%; object-fit:cover; display:block;"
@@ -83,35 +108,36 @@ function renderPlannerOnboardingGuide() {
                     </div>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:12px; height:100%;">
-                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #113f67; border-radius:11px; padding:15px 16px; display:flex; flex-direction:column; justify-content:center;">
-                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:6px;">간편인증 2회 진행</div>
+                <div style="display:flex; flex-direction:column; gap:11px; height:100%;">
+                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #113f67; border-radius:11px; padding:14px 16px; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:5px;">간편인증 2회 진행</div>
                         <div style="font-size:12.5px; color:#334155; line-height:1.55;">
-                            건보·홈택스 조회를 위해 인증 알림이 <b>2번</b> 발송됩니다. 끝까지 승인하도록 안내해 주세요.
+                            건보·홈택스 조회를 위해 인증 알림이 <b>2번</b> 발송됩니다. 링크 발송 전 "인증 요청이 두 번 오니 끝까지 승인해 주세요"라고 안내하면 이탈이 크게 줄어듭니다.
                         </div>
                     </div>
 
-                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #0284c7; border-radius:11px; padding:15px 16px; display:flex; flex-direction:column; justify-content:center;">
-                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:6px;">신정원(내보험다보여) 연동</div>
+                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #0284c7; border-radius:11px; padding:14px 16px; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:5px;">신정원(내보험다보여) 연동</div>
                         <div style="font-size:12.5px; color:#334155; line-height:1.55;">
-                            아이디 가입·인증이 번거로울 수 있으나 연동 시 정확도가 높아지고, <b>미연동 시에도 조회·분석이 가능</b>합니다.
+                            아이디 가입·인증이 번거로울 수 있으나 연동 시 기지급 대조 정확도가 높아지고, <b>미연동 시에도 건보·홈택스 기준으로 조회·분석이 가능</b>합니다.
                         </div>
                     </div>
 
-                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #059669; border-radius:11px; padding:15px 16px; display:flex; flex-direction:column; justify-content:center;">
-                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:6px;">국세청 간소화 자료 대상</div>
+                    <div style="flex:1; background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #059669; border-radius:11px; padding:14px 16px; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-size:14px; font-weight:800; color:#113f67; margin-bottom:5px;">국세청 간소화 자료 대상</div>
                         <div style="font-size:12.5px; color:#334155; line-height:1.55;">
-                            연말정산 간소화 자료 제출 대상 위주로 조회되며, 내역이 없어도 건보 기준으로 산출됩니다.
+                            연말정산 간소화 의료비·실손 수령액 자료가 제공되는 대상 위주로 조회되며, 내역이 없거나 비대상이어도 건보 이력 기준으로 미청구 추정이 산출됩니다.
                         </div>
                     </div>
 
-                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 15px; font-size:12px; color:#475569; line-height:1.5;">
-                        <b>보안:</b> 주민번호·신정원 비밀번호는 미저장 즉시 폐기, 리포트는 <b>7일 후 자동 파기</b>됩니다.
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px 15px; font-size:12px; color:#475569; line-height:1.5;">
+                        <b>보안 안내:</b> 주민등록번호와 신정원 비밀번호는 조회 직후 저장하지 않고 즉시 폐기되며, 분석 리포트는 <b>7일 보관 후 자동 영구 파기</b>됩니다.
                     </div>
                 </div>
             </div>
         </div>
     `;
+    requestAnimationFrame(syncQueuePanelHeight);
 }
 
 function showOnboardingGuidePanel() {
@@ -125,6 +151,7 @@ function showOnboardingGuidePanel() {
         renderPlannerOnboardingGuide();
         emptyEl.style.display = 'block';
     }
+    requestAnimationFrame(syncQueuePanelHeight);
 }
 
 function resolvePlannerInfo() {
@@ -327,6 +354,7 @@ function renderHcQueue() {
 
     if (!_hcQueue.length) {
         listEl.innerHTML = `<div style="text-align:center; padding:32px 10px; color:var(--text-muted); font-size:12.5px;">등록된 숨은보험금 요청이 없습니다.</div>`;
+        requestAnimationFrame(syncQueuePanelHeight);
         return;
     }
 
@@ -360,6 +388,7 @@ function renderHcQueue() {
             </div>
         `;
     }).join('');
+    requestAnimationFrame(syncQueuePanelHeight);
 }
 
 async function resendHcInvite(requestId, custName) {
@@ -687,6 +716,7 @@ function switchReportTab(tabName) {
     document.querySelectorAll('.tab-pane').forEach(p => {
         p.style.display = p.id === `tabPane-${tabName}` ? 'block' : 'none';
     });
+    requestAnimationFrame(syncQueuePanelHeight);
 }
 
 function enrichScopeItems(list, gen, kcisPayouts, yearlyKcisMap) {
@@ -937,6 +967,7 @@ function renderFullReport() {
     renderKcisTab(kcisPayouts, kcisRecent3Yr, kcisTotal, kcisStatus);
     renderDocsTab(computedItems);
     switchReportTab(_hcCurrentTab);
+    requestAnimationFrame(syncQueuePanelHeight);
 }
 
 function renderItemBadge(item) {
@@ -1320,6 +1351,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderPlannerOnboardingGuide();
     loadHcRequestList(false);
 });
+window.addEventListener('resize', syncQueuePanelHeight);
 
 function buildFullReportPrintHtml() {
     const rep = _hcCurrentReport;

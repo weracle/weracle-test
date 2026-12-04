@@ -19,30 +19,25 @@
       --primary-hover: #0369a1;
       --primary-light: #f0f9ff;
       --primary-dark: #0c4a6e;
+      --ice: #f0f9ff;
+      --ice-border: #bae6fd;
       --navy: #0f172a;
-      --navy-dark: #020617;
-      --navy-card: #1e293b;
       --purple: #7c3aed;
-      --purple-light: #f5f3ff;
       --emerald: #059669;
-      --emerald-light: #ecfdf5;
       --amber: #d97706;
-      --amber-light: #fffbeb;
-      --rose: #dc2626;
-      --rose-light: #fef2f2;
-      --bg: #f8fafc;
+      --rose: #e11d48;
+      --bg: #f5f9fd;
       --card-bg: #ffffff;
       --text: #0f172a;
       --text-sub: #64748b;
       --text-muted: #94a3b8;
-      --border: #e5e7eb;
-      --border-dark: #d1d5db;
+      --border: #e2e8f0;
+      --border-dark: #cbd5e1;
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 14px;
-      --shadow-sm: 0 1px 2px rgba(15,23,42,0.03);
-      --shadow-md: 0 4px 12px rgba(15,23,42,0.06);
-      --shadow-lg: 0 12px 30px rgba(15,23,42,0.1);
+      --shadow-sm: 0 2px 8px rgba(15,23,42,0.03);
+      --shadow-md: 0 6px 20px rgba(2,132,199,0.07);
     }
 
     * {
@@ -57,7 +52,7 @@
       color: var(--text);
       min-height: 100vh;
       display: flex;
-      flex-direction: row;
+      flex-direction: column;
       font-variant-numeric: tabular-nums;
     }
 
@@ -124,101 +119,174 @@
       color: #ffffff;
     }
 
-    /* ===== 시안 A: 좌측 화이트 미니멀 고정 사이드바 ===== */
-    .tower-sidebar {
-      width: 242px;
-      background: #ffffff;
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
+    /* ===== B-1: 상단 화이트 글래스 헤더 ===== */
+    .tower-header {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      height: 100vh;
-      padding: 20px 14px 16px;
-      flex-shrink: 0;
       z-index: 40;
-      overflow-y: auto;
+      width: 100%;
     }
-    .side-brand {
+    .tower-header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 10px 24px;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 4px 10px 18px;
-      border-bottom: 1px solid #f1f5f9;
-      margin-bottom: 14px;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
-    .side-brand-mark {
-      width: 32px;
-      height: 32px;
-      border-radius: 9px;
-      background: #0f172a;
-      color: #ffffff;
+    .b1-brand {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      font-size: 14px;
-      flex-shrink: 0;
-    }
-    .side-brand-name {
-      font-size: 15px;
+      gap: 9px;
+      font-size: 15.5px;
       font-weight: 900;
       letter-spacing: -0.4px;
       color: #0f172a;
     }
-    .side-brand-sub {
-      font-size: 11px;
-      color: var(--text-sub);
-      font-weight: 600;
-      margin-top: 1px;
-    }
-    .side-nav-group {
-      font-size: 10.5px;
-      font-weight: 800;
-      color: #94a3b8;
-      padding: 12px 10px 6px;
-      letter-spacing: 0.3px;
-    }
-    .tower-tab-btn {
-      width: 100%;
-      border: none;
-      background: transparent;
+    .b1-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #ffffff;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 9px 11px;
-      border-radius: 9px;
-      font-size: 13.5px;
-      font-weight: 600;
-      color: #475569;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 3px 10px rgba(2,132,199,0.28);
+      flex-shrink: 0;
+    }
+    .b1-brand span.accent { color: #0284c7; }
+    .admin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .db-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ecfdf5;
+      border: 1px solid #d1fae5;
+      color: #047857;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
       cursor: pointer;
-      margin-bottom: 2px;
-      transition: background 0.15s, color 0.15s;
-      text-align: left;
+      transition: 0.15s;
+    }
+    .db-status-pill:hover { background: #d1fae5; }
+    .db-status-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .btn-nav-link {
+      height: 32px;
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid var(--border);
+      padding: 0 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
       white-space: nowrap;
     }
-    .tower-tab-btn:hover {
-      background: #f8fafc;
-      color: #0f172a;
-    }
-    .tower-tab-btn.active {
+    .btn-nav-link:hover {
       background: #f0f9ff;
-      color: #0284c7;
-      font-weight: 800;
+      border-color: #bae6fd;
+      color: #0369a1;
     }
-    .tower-tab-btn .tab-btn-left {
+    .btn-nav-link.primary {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+    .btn-nav-link.primary:hover {
+      background: #0369a1;
+      border-color: #0369a1;
+      color: #ffffff;
+    }
+
+    /* ===== B-1: 플로팅 캡슐 독 (7대 메뉴) ===== */
+    .b1-dock-wrap {
+      max-width: 1440px;
+      width: 100%;
+      margin: 16px auto 0;
+      padding: 0 24px;
+    }
+    .b1-dock {
+      background: #ffffff;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      padding: 5px;
       display: flex;
       align-items: center;
-      gap: 9px;
-      min-width: 0;
+      gap: 4px;
+      box-shadow: var(--shadow-md);
+      overflow-x: auto;
     }
-    .tower-tab-btn .tab-btn-left i {
-      width: 16px;
-      text-align: center;
-      font-size: 13px;
+    .tower-tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 9px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tower-tab-btn:hover {
+      background: #f0f9ff;
+      color: #0369a1;
+    }
+    .tower-tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #ffffff;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
     }
     .tower-tab-btn .badge-pill {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
       padding: 1px 7px;
       border-radius: 999px;
@@ -226,226 +294,81 @@
       color: #64748b;
     }
     .tower-tab-btn.active .badge-pill {
-      background: #bae6fd;
-      color: #0369a1;
-    }
-
-    .side-footer {
-      margin-top: auto;
-      padding-top: 14px;
-      border-top: 1px solid #f1f5f9;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .db-status-pill {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      background: #ecfdf5;
-      border: 1px solid #d1fae5;
-      color: #047857;
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 7px 10px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .db-status-pill:hover {
-      background: #d1fae5;
-    }
-    .db-status-pill .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #10b981;
-      flex-shrink: 0;
-      animation: pulse 2.2s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.45; }
-    }
-    .side-key-btn {
-      width: 100%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 7px 10px;
-      border-radius: 8px;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      border: 1px solid #e5e7eb;
-      background: #f8fafc;
-      color: #475569;
-      transition: 0.15s;
-    }
-    .side-key-btn:hover {
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-    .admin-pill {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #475569;
-    }
-    .admin-pill i {
-      color: #0284c7;
-    }
-
-    /* ===== 우측 메인 영역 ===== */
-    .tower-main-wrap {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* 상단 화이트 슬림 바 */
-    .tower-header {
-      height: 58px;
-      background: #ffffff;
-      color: var(--text);
-      padding: 0 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      border-bottom: 1px solid var(--border);
-    }
-    .header-crumb {
-      font-size: 13px;
-      color: var(--text-sub);
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .header-crumb b {
-      color: var(--text);
-      font-weight: 800;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .btn-nav-link {
-      height: 34px;
-      background: #ffffff;
-      color: #475569;
-      border: 1px solid var(--border);
-      padding: 0 12px;
-      border-radius: 8px;
-      font-size: 12.5px;
-      font-weight: 700;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .btn-nav-link:hover {
-      background: #f8fafc;
-      color: #0f172a;
-      border-color: var(--border-dark);
-    }
-    .btn-nav-link.primary {
-      background: #0f172a;
-      border-color: #0f172a;
-      color: #ffffff;
-    }
-    .btn-nav-link.primary:hover {
-      background: #1e293b;
+      background: rgba(255, 255, 255, 0.24);
       color: #ffffff;
     }
 
-    /* 본문 컨테이너 */
+    /* ===== 메인 와이드 컨테이너 ===== */
     .tower-container {
-      max-width: 1380px;
+      max-width: 1440px;
       width: 100%;
-      padding: 24px 28px 80px;
+      margin: 0 auto;
+      padding: 18px 24px 80px;
       display: none; /* 권한 확인 후 표시 */
     }
 
-    /* 4대 KPI 요약 카드 (시안 A: 화이트 미니멀 1px 보더) */
+    /* 4대 KPI 요약 카드 (아이스 블루 프로) */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-      margin-bottom: 24px;
+      gap: 12px;
+      margin-bottom: 18px;
     }
     .kpi-card {
       background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 18px 20px;
+      border: 1px solid #e0f2fe;
+      border-radius: 13px;
+      padding: 15px 18px;
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.035);
       display: flex;
-      flex-direction: column;
-      position: relative;
-      transition: border-color 0.15s ease;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.15s, transform 0.15s;
     }
     .kpi-card:hover {
-      border-color: var(--border-dark);
+      border-color: #7dd3fc;
+      transform: translateY(-1px);
     }
-    .kpi-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
+    .kpi-body { min-width: 0; }
     .kpi-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-sub);
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0369a1;
+      margin-bottom: 5px;
+      display: block;
     }
-    .kpi-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      background: #f8fafc;
-      color: #64748b;
-    }
-    .kpi-card.blue .kpi-icon { background: #f0f9ff; color: #0284c7; }
-    .kpi-card.purple .kpi-icon { background: #f5f3ff; color: #7c3aed; }
-    .kpi-card.emerald .kpi-icon { background: #ecfdf5; color: #059669; }
-    .kpi-card.amber .kpi-icon { background: #fffbeb; color: #d97706; }
-
     .kpi-value {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 900;
       color: var(--text);
-      letter-spacing: -0.8px;
-      margin-bottom: 5px;
+      letter-spacing: -0.7px;
+      margin-bottom: 3px;
     }
     .kpi-sub {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-sub);
       font-weight: 600;
     }
     .kpi-sub strong {
-      color: #0f172a;
+      color: #0284c7;
       font-weight: 800;
     }
-
-    /* 탭 패널 (시안 A: 외곽 박스 없이 헤더+툴바+카드가 자연스럽게 흐르는 미니멀 구성) */
-    .tab-panel {
-      display: none;
+    .kpi-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: #f0f9ff;
+      color: #0284c7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
     }
+
+    /* 탭 패널 */
+    .tab-panel { display: none; }
     .tab-panel.active {
       display: block;
       animation: fadeIn 0.18s ease;
@@ -455,27 +378,32 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    /* 소프트 아이스블루 섹션 헤더 띠 */
     .panel-header {
+      background: var(--ice);
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 13px 16px;
       display: flex;
       justify-content: space-between;
-      align-items: flex-end;
-      margin-bottom: 14px;
+      align-items: center;
+      margin-bottom: 12px;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
     .panel-title {
-      font-size: 18px;
+      font-size: 15.5px;
       font-weight: 900;
-      color: var(--navy);
-      letter-spacing: -0.4px;
+      color: #0c4a6e;
+      letter-spacing: -0.3px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
     .panel-desc {
-      font-size: 12.5px;
-      color: var(--text-sub);
-      margin-top: 3px;
+      font-size: 12px;
+      color: #475569;
+      margin-top: 2px;
     }
 
     /* 필터 및 검색 바 */
@@ -483,104 +411,99 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
-      gap: 12px;
+      margin-bottom: 10px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .search-input-box {
       position: relative;
       flex: 1;
-      min-width: 240px;
-      max-width: 340px;
+      min-width: 220px;
+      max-width: 310px;
     }
     .search-input-box i {
       position: absolute;
-      left: 12px;
+      left: 11px;
       top: 50%;
       transform: translateY(-50%);
       color: var(--text-muted);
-      font-size: 12.5px;
+      font-size: 12px;
     }
     .search-input {
       width: 100%;
-      height: 36px;
-      padding-left: 34px;
-      padding-right: 12px;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      font-size: 13px;
+      height: 34px;
+      padding-left: 32px;
+      padding-right: 10px;
+      border: 1px solid var(--border-dark);
+      border-radius: 8px;
+      font-size: 12.5px;
       outline: none;
       background: #ffffff;
-      transition: border-color 0.15s;
+      transition: all 0.15s;
     }
     .search-input:focus {
       border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
     }
     .filter-group {
       display: flex;
-      gap: 4px;
+      gap: 5px;
       flex-wrap: wrap;
       align-items: center;
-      background: #f1f5f9;
-      padding: 3px;
-      border-radius: 9px;
     }
     .btn-filter {
       padding: 5px 11px;
-      background: transparent;
-      border: none;
-      border-radius: 7px;
-      font-size: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 11.5px;
       font-weight: 700;
-      color: #64748b;
+      color: #475569;
       cursor: pointer;
       transition: all 0.15s;
     }
     .btn-filter:hover {
-      color: #0f172a;
+      border-color: #7dd3fc;
+      color: #0369a1;
     }
     .btn-filter.active {
-      background: #ffffff;
-      color: #0f172a;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
     }
 
-    /* 테이블 스타일 (시안 A: 화이트 카드 + 얇은 보더 + 여백) */
+    /* 테이블 스타일 (1200px iframe 폭에서도 우측 잘림 없는 최적화) */
     .table-wrapper {
       overflow-x: auto;
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
+      border-radius: 13px;
       background: #ffffff;
+      box-shadow: var(--shadow-sm);
     }
     .custom-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 12.5px;
     }
     .custom-table th {
-      background: #fafafa;
-      color: #64748b;
-      font-size: 11.5px;
-      font-weight: 700;
+      background: #f8fbff;
+      color: #0369a1;
+      font-size: 11px;
+      font-weight: 800;
       text-align: left;
-      padding: 10px 10px;
-      border-bottom: 1px solid var(--border);
+      padding: 10px 9px;
+      border-bottom: 1px solid #dbeafe;
       white-space: nowrap;
     }
     .custom-table td {
-      padding: 11px 10px;
+      padding: 10px 9px;
       border-bottom: 1px solid #f1f5f9;
       vertical-align: middle;
       color: var(--text);
       white-space: nowrap;
     }
-    .custom-table .btn-action-sm {
-      height: 28px;
-      padding: 0 9px;
-      font-size: 11.5px;
-    }
     .custom-table tbody tr:hover td {
-      background: #fafcff;
+      background: #f8fbff;
     }
     .custom-table tr:last-child td {
       border-bottom: none;
@@ -590,22 +513,22 @@
     .grade-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-size: 11.5px;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
       font-weight: 800;
       white-space: nowrap;
     }
     .grade-badge.basic { background: #f1f5f9; color: #64748b; }
-    .grade-badge.vip { background: #eff6ff; color: #2563eb; }
-    .grade-badge.family { background: #ecfdf5; color: #059669; }
-    .grade-badge.manager { background: #f3e8ff; color: #7c3aed; }
-    .grade-badge.danger { background: #fef2f2; color: #dc2626; }
-    .grade-badge.warning { background: #fffbeb; color: #d97706; }
-    .grade-badge.primary { background: #f0f9ff; color: #0284c7; }
+    .grade-badge.vip { background: #dbeafe; color: #1d4ed8; }
+    .grade-badge.family { background: #d1fae5; color: #047857; }
+    .grade-badge.manager { background: #ede9fe; color: #6d28d9; }
+    .grade-badge.danger { background: #ffe4e6; color: #e11d48; }
+    .grade-badge.warning { background: #fef3c7; color: #b45309; }
+    .grade-badge.primary { background: #e0f2fe; color: #0284c7; }
 
-    /* 원클릭 등급 퀵 토글 버튼 그룹 (시안 A: 깔끔한 세그먼트) */
+    /* 원클릭 등급 퀵 토글 */
     .grade-quick-group {
       display: inline-flex;
       background: #f8fafc;
@@ -617,7 +540,7 @@
     .btn-grade-toggle {
       border: none;
       background: transparent;
-      padding: 4px 6px;
+      padding: 3px 6px;
       border-radius: 5px;
       font-size: 11px;
       font-weight: 700;
@@ -630,7 +553,7 @@
       background: #ffffff;
       color: #0f172a;
     }
-    .btn-grade-toggle.active.basic { background: #0f172a; color: #ffffff; font-weight: 800; }
+    .btn-grade-toggle.active.basic { background: #475569; color: #ffffff; font-weight: 800; }
     .btn-grade-toggle.active.vip { background: #0284c7; color: #ffffff; font-weight: 800; }
     .btn-grade-toggle.active.family { background: #059669; color: #ffffff; font-weight: 800; }
     .btn-grade-toggle.active.manager { background: #7c3aed; color: #ffffff; font-weight: 800; }
@@ -650,18 +573,9 @@
       background: #f1f5f9;
       color: #94a3b8;
     }
-    .pipe-step.completed {
-      background: #ecfdf5;
-      color: #059669;
-    }
-    .pipe-step.current {
-      background: #0f172a;
-      color: #ffffff;
-    }
-    .pipe-arrow {
-      font-size: 11px;
-      color: #cbd5e1;
-    }
+    .pipe-step.completed { background: #d1fae5; color: #047857; }
+    .pipe-step.current { background: #0284c7; color: #ffffff; }
+    .pipe-arrow { font-size: 11px; color: #cbd5e1; }
 
     /* D-Day 배지 */
     .dday-badge {
@@ -669,23 +583,23 @@
       align-items: center;
       gap: 4px;
       padding: 3px 9px;
-      border-radius: 6px;
-      font-size: 11.5px;
+      border-radius: 999px;
+      font-size: 11px;
       font-weight: 800;
     }
-    .dday-badge.active { background: #ecfdf5; color: #047857; }
-    .dday-badge.warning { background: #fffbeb; color: #b45309; }
-    .dday-badge.expired { background: #fef2f2; color: #dc2626; }
-    .dday-badge.infinity { background: #f5f3ff; color: #6d28d9; }
+    .dday-badge.active { background: #d1fae5; color: #047857; }
+    .dday-badge.warning { background: #fef3c7; color: #b45309; }
+    .dday-badge.expired { background: #ffe4e6; color: #e11d48; }
+    .dday-badge.infinity { background: #ede9fe; color: #6d28d9; }
     .dday-badge.unset { background: #f1f5f9; color: #64748b; }
 
-    /* 액션 버튼 공통 (시안 A: 차콜 프라이머리 + 화이트 아웃라인) */
+    /* 액션 버튼 공통 */
     .btn-action-sm {
-      height: 32px;
-      padding: 0 12px;
+      height: 31px;
+      padding: 0 11px;
       font-size: 12px;
       font-weight: 700;
-      border-radius: 7px;
+      border-radius: 8px;
       cursor: pointer;
       border: 1px solid transparent;
       display: inline-flex;
@@ -694,44 +608,49 @@
       transition: 0.15s;
       white-space: nowrap;
     }
-    .btn-action-sm.primary { background: #0f172a; color: #ffffff; }
-    .btn-action-sm.primary:hover { background: #1e293b; }
+    .custom-table .btn-action-sm {
+      height: 27px;
+      padding: 0 8px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+    .btn-action-sm.primary { background: #0284c7; color: #ffffff; }
+    .btn-action-sm.primary:hover { background: #0369a1; }
     .btn-action-sm.success { background: #059669; color: #ffffff; }
     .btn-action-sm.success:hover { background: #047857; }
     .btn-action-sm.purple { background: #7c3aed; color: #ffffff; }
     .btn-action-sm.purple:hover { background: #6d28d9; }
-    .btn-action-sm.outline { background: #ffffff; border-color: var(--border); color: #334155; }
-    .btn-action-sm.outline:hover { background: #f8fafc; border-color: var(--border-dark); color: #0f172a; }
-    .btn-action-sm.danger { background: #ffffff; color: #dc2626; border-color: #fecaca; }
-    .btn-action-sm.danger:hover { background: #fef2f2; }
+    .btn-action-sm.outline { background: #ffffff; border-color: #bae6fd; color: #0369a1; }
+    .btn-action-sm.outline:hover { background: #f0f9ff; border-color: #0284c7; }
+    .btn-action-sm.danger { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
+    .btn-action-sm.danger:hover { background: #ffe4e6; }
 
     /* 다음 단계 진행 버튼 */
     .btn-next-step {
-      background: #0f172a;
+      background: #0284c7;
       color: #ffffff;
       border: none;
-      padding: 6px 11px;
+      padding: 5px 10px;
       border-radius: 7px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      transition: 0.15s;
+      gap: 4px;
     }
-    .btn-next-step:hover { background: #1e293b; }
+    .btn-next-step:hover { background: #0369a1; }
     .btn-prev-step {
       background: #ffffff;
       color: #64748b;
       border: 1px solid var(--border);
-      padding: 6px 8px;
+      padding: 5px 8px;
       border-radius: 7px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
-    .btn-prev-step:hover { background: #f8fafc; color: #0f172a; }
+    .btn-prev-step:hover { background: #f0f9ff; color: #0369a1; }
 
     /* 다중 선택 일괄 변경 플로팅 액션 바 */
     .floating-batch-bar {
@@ -779,10 +698,7 @@
       opacity: 0;
       transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .toast-box.show {
-      transform: translateY(0);
-      opacity: 1;
-    }
+    .toast-box.show { transform: translateY(0); opacity: 1; }
 
     /* 모달 공통 */
     .modal-overlay {
@@ -807,7 +723,7 @@
       display: flex;
       flex-direction: column;
       max-height: 90vh;
-      border: 1px solid var(--border);
+      border: 1px solid #dbeafe;
       animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
     @keyframes modalPop {
@@ -816,16 +732,16 @@
     }
     .modal-header {
       padding: 18px 22px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid #dbeafe;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: #ffffff;
+      background: #f8fbff;
     }
     .modal-title {
       font-size: 16px;
       font-weight: 800;
-      color: var(--navy);
+      color: #0c4a6e;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -843,7 +759,7 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      background: #fafafa;
+      background: #f8fbff;
     }
     .form-group { display: flex; flex-direction: column; gap: 5px; }
     .form-label { font-size: 12px; font-weight: 700; color: var(--text-sub); }
@@ -854,74 +770,66 @@
       padding: 0 11px;
       font-size: 13px;
       outline: none;
-      transition: border-color 0.15s;
     }
     .form-input:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
     }
 
-    /* ===== 7. 방문·이용 통계 대시보드 (시안 A 화이트 미니멀) ===== */
-    .an-range-bar { display: inline-flex; gap: 3px; background: #f1f5f9; padding: 3px; border-radius: 8px; }
+    /* ===== 7. 방문·이용 통계 대시보드 (아이스 블루 프로) ===== */
+    .an-range-bar { display: inline-flex; gap: 2px; background: #ffffff; border: 1px solid #bae6fd; padding: 3px; border-radius: 9px; }
     .an-range-btn { border: none; background: transparent; color: #64748b; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 6px; cursor: pointer; transition: 0.15s; }
-    .an-range-btn:hover { color: #0f172a; }
-    .an-range-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-    .an-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
-    .an-kpi-card { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
-    .an-kpi-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: #64748b; }
-    .an-kpi-ico { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
-    .an-kpi-val { font-size: 26px; font-weight: 900; color: #0f172a; letter-spacing: -0.7px; }
-    .an-kpi-sub { font-size: 11.5px; color: #64748b; margin-top: 4px; font-weight: 600; }
-    .an-chart-card { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
-    .an-chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
-    .an-chart-title { font-size: 14px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
-    .an-legend { display: flex; gap: 14px; font-size: 11.5px; font-weight: 700; color: #64748b; }
+    .an-range-btn:hover { color: #0369a1; }
+    .an-range-btn.active { background: #0284c7; color: #ffffff; }
+    .an-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .an-kpi-card { background: #ffffff; border: 1px solid #dbeafe; border-radius: 13px; padding: 15px 18px; }
+    .an-kpi-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; font-weight: 800; color: #0369a1; }
+    .an-kpi-ico { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+    .an-kpi-val { font-size: 25px; font-weight: 900; color: #0f172a; letter-spacing: -0.7px; }
+    .an-kpi-sub { font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 600; }
+    .an-chart-card { background: #ffffff; border: 1px solid var(--border); border-radius: 13px; padding: 16px 18px; margin-bottom: 14px; }
+    .an-chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+    .an-chart-title { font-size: 14px; font-weight: 900; color: #0c4a6e; display: flex; align-items: center; gap: 7px; }
+    .an-legend { display: flex; gap: 14px; font-size: 11.5px; font-weight: 700; color: #475569; }
     .an-legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 5px; }
-    .an-bars-wrap { display: grid; grid-template-columns: repeat(14, 1fr); gap: 8px; align-items: end; height: 158px; padding: 8px 4px 0; border-bottom: 1px solid #f1f5f9; }
-    .an-day-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
-    .an-bar-pair { display: flex; align-items: flex-end; gap: 3px; height: 116px; width: 100%; justify-content: center; }
-    .an-bar { width: 10px; border-radius: 3px 3px 0 0; min-height: 3px; transition: height 0.25s ease; }
-    .an-bar.visit { background: #0284c7; }
-    .an-bar.service { background: #10b981; }
-    .an-day-val { font-size: 10px; font-weight: 700; color: #64748b; }
-    .an-day-lbl { font-size: 10px; font-weight: 600; color: #94a3b8; padding-bottom: 4px; }
-    .an-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-    .an-box { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
-    .an-box-title { font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
-    .an-rank-list { display: flex; flex-direction: column; gap: 12px; }
-    .an-rank-row { display: flex; flex-direction: column; gap: 5px; }
+    .an-bars-wrap { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 152px; padding: 8px 4px 0; border-bottom: 1px solid #e2e8f0; }
+    .an-day-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+    .an-bar-pair { display: flex; align-items: flex-end; gap: 3px; height: 110px; width: 100%; justify-content: center; }
+    .an-bar { width: 10px; border-radius: 4px 4px 0 0; min-height: 3px; transition: height 0.25s ease; }
+    .an-bar.visit { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .an-bar.service { background: linear-gradient(180deg, #34d399, #059669); }
+    .an-day-val { font-size: 10px; font-weight: 800; color: #0369a1; }
+    .an-day-lbl { font-size: 10px; font-weight: 700; color: #94a3b8; padding-bottom: 4px; }
+    .an-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .an-box { background: #ffffff; border: 1px solid var(--border); border-radius: 13px; padding: 16px 18px; }
+    .an-box-title { font-size: 14px; font-weight: 900; color: #0c4a6e; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .an-rank-list { display: flex; flex-direction: column; gap: 10px; }
+    .an-rank-row { display: flex; flex-direction: column; gap: 4px; }
     .an-rank-top { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; color: #1e293b; }
-    .an-rank-num { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; border-radius: 5px; background: #f1f5f9; color: #64748b; font-size: 11px; font-weight: 800; margin-right: 7px; }
+    .an-rank-num { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; border-radius: 5px; background: #f1f5f9; color: #64748b; font-size: 11px; font-weight: 900; margin-right: 7px; }
     .an-rank-num.top3 { background: #e0f2fe; color: #0284c7; }
     .an-rank-num.svc3 { background: #d1fae5; color: #059669; }
     .an-bar-track { height: 6px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
-    .an-bar-fill { height: 100%; border-radius: 999px; background: #0284c7; }
-    .an-bar-fill.svc { background: #10b981; }
-    .an-log-list { max-height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-    .an-log-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #fafafa; border: 1px solid #f1f5f9; border-radius: 8px; font-size: 12.5px; }
-    .an-evt-badge { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
-    .an-evt-visit { background: #e0f2fe; color: #0369a1; }
+    .an-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .an-bar-fill.svc { background: linear-gradient(90deg, #059669, #34d399); }
+    .an-log-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .an-log-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #f8fbff; border: 1px solid #e0f2fe; border-radius: 8px; font-size: 12px; }
+    .an-evt-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+    .an-evt-visit { background: #e0f2fe; color: #0284c7; }
     .an-evt-page { background: #ede9fe; color: #6d28d9; }
     .an-evt-svc { background: #d1fae5; color: #047857; }
     .an-users-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    .an-users-table th { text-align: left; padding: 9px 10px; background: #fafafa; color: #64748b; font-size: 11.5px; font-weight: 700; border-bottom: 1px solid var(--border); }
+    .an-users-table th { text-align: left; padding: 9px 10px; background: #f8fbff; color: #0369a1; font-size: 11px; font-weight: 800; border-bottom: 1px solid #dbeafe; }
     .an-users-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-    .an-users-table tbody tr:hover { background: #fafcff; }
+    .an-users-table tbody tr:hover { background: #f8fbff; }
 
-    /* 반응형 (태블릿/모바일) */
-    @media (max-width: 1080px) {
-      body { flex-direction: column; }
-      .tower-sidebar { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); padding: 12px 16px; }
-      .side-brand { padding: 0 0 10px; margin-bottom: 8px; }
-      .side-nav-group, .side-footer { display: none; }
-      .side-nav-list { display: flex; gap: 4px; overflow-x: auto; }
-      .tower-tab-btn { width: auto; flex-shrink: 0; }
+    @media (max-width: 960px) {
       .kpi-grid, .an-kpi-grid, .an-two-col { grid-template-columns: repeat(2, 1fr); }
+      .b1-dock { border-radius: 16px; }
     }
     @media (max-width: 640px) {
       .kpi-grid, .an-kpi-grid, .an-two-col { grid-template-columns: 1fr; }
-      .tower-container { padding: 16px; }
-      .tower-header { padding: 0 16px; }
+      .tower-container, .b1-dock-wrap { padding-left: 14px; padding-right: 14px; }
     }
   </style>
 </head>
@@ -995,127 +903,98 @@
     </div>
   </div>
 
-  <!-- 1. 좌측 화이트 미니멀 고정 사이드바 (시안 A) -->
-  <aside class="tower-sidebar" id="towerSidebar" style="display:none;">
-    <div class="side-brand">
-      <div class="side-brand-mark">W</div>
-      <div>
-        <div class="side-brand-name">WERACLE</div>
-        <div class="side-brand-sub">통합 관제 센터</div>
-      </div>
-    </div>
-
-    <div class="side-nav-list">
-      <div class="side-nav-group">운영 관리</div>
-      <button class="tower-tab-btn active" data-tab-idx="0" onclick="switchTowerTab(0, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-users"></i><span>회원 관리</span></span>
-        <span class="badge-pill" id="tabBadgeUsers">0</span>
-      </button>
-      <button class="tower-tab-btn" data-tab-idx="1" onclick="switchTowerTab(1, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-calendar-check"></i><span>구독 관리</span></span>
-        <span class="badge-pill" id="tabBadgeSubs">0</span>
-      </button>
-      <button class="tower-tab-btn" data-tab-idx="2" onclick="switchTowerTab(2, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-receipt"></i><span>결제 관리</span></span>
-        <span class="badge-pill" id="tabBadgeBilling">0</span>
-      </button>
-      <button class="tower-tab-btn" data-tab-idx="3" onclick="switchTowerTab(3, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-box"></i><span>마켓 관리</span></span>
-        <span class="badge-pill" id="tabBadgeOrders">0</span>
-      </button>
-
-      <div class="side-nav-group">시스템 · 분석</div>
-      <button class="tower-tab-btn" data-tab-idx="6" onclick="switchTowerTab(6, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-chart-line"></i><span>방문·이용 통계</span></span>
-        <span class="badge-pill" id="tabBadgeAnalytics">LIVE</span>
-      </button>
-      <button class="tower-tab-btn" data-tab-idx="5" onclick="switchTowerTab(5, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-bullhorn"></i><span>공지사항 관리</span></span>
-        <span class="badge-pill" id="tabBadgeNotices">0</span>
-      </button>
-      <button class="tower-tab-btn" data-tab-idx="4" onclick="switchTowerTab(4, this)">
-        <span class="tab-btn-left"><i class="fa-solid fa-sliders"></i><span>결제연동관리</span></span>
-      </button>
-    </div>
-
-    <div class="side-footer">
-      <div class="db-status-pill" id="dbStatusPill" onclick="openMasterKeyModal()" title="클릭하여 DB 권한/RLS 설정 확인">
-        <span class="dot"></span>
-        <span id="dbStatusText">Supabase 실시간 연결</span>
-      </div>
-      <button type="button" class="side-key-btn" id="btnMasterKeyPill" onclick="openMasterKeyModal()">
-        <i class="fa-solid fa-key"></i>
-        <span id="masterKeyText">DB 마스터키 설정</span>
-      </button>
-      <div class="admin-pill" id="adminInfoPill">
-        <i class="fa-solid fa-user-shield"></i>
-        <span id="adminNameText">관리자 인증됨</span>
-      </div>
-    </div>
-  </aside>
-
-  <!-- 2. 우측 메인 작업 영역 -->
-  <div class="tower-main-wrap">
-    <!-- 상단 슬림 화이트 헤더 -->
-    <header class="tower-header" id="towerHeader" style="display:none;">
-      <div class="header-crumb">
-        <span>통합관제센터</span>
-        <i class="fa-solid fa-chevron-right" style="font-size:10px; color:#cbd5e1;"></i>
-        <b id="towerBreadcrumbLabel">회원 관리</b>
+  <!-- 1. 상단 화이트 글래스 헤더 (시안 B-1) -->
+  <header class="tower-header" id="towerHeader" style="display:none;">
+    <div class="tower-header-inner">
+      <div class="b1-brand">
+        <span class="b1-mark"><i class="fa-solid fa-layer-group"></i></span>
+        <span>WERACLE <span class="accent">통합관제센터</span></span>
+        <span class="admin-pill" id="adminInfoPill"><i class="fa-solid fa-user-shield"></i> <span id="adminNameText">관리자 인증됨</span></span>
       </div>
       <div class="header-actions">
+        <div class="db-status-pill" id="dbStatusPill" onclick="openMasterKeyModal()" title="클릭하여 DB 권한/RLS 설정 확인">
+          <span class="dot"></span>
+          <span id="dbStatusText">실시간 DB 연결</span>
+        </div>
+        <button type="button" class="btn-nav-link" id="btnMasterKeyPill" onclick="openMasterKeyModal()">
+          <i class="fa-solid fa-key"></i> <span id="masterKeyText">마스터키</span>
+        </button>
         <a href="javascript:void(0)" onclick="returnToMainHome()" class="btn-nav-link"><i class="fa-solid fa-house"></i> 메인 홈</a>
-        <a href="/final/branding/market.html" class="btn-nav-link"><i class="fa-solid fa-bag-shopping"></i> 브랜딩 마켓</a>
-        <a href="/final/management/management.html" class="btn-nav-link"><i class="fa-solid fa-calendar-check"></i> 파트너스 출석</a>
+        <a href="/final/branding/market.html" class="btn-nav-link"><i class="fa-solid fa-bag-shopping"></i> 마켓</a>
+        <a href="/final/management/management.html" class="btn-nav-link"><i class="fa-solid fa-calendar-check"></i> 출석</a>
         <button class="btn-nav-link primary" onclick="refreshAllTowerData()"><i class="fa-solid fa-rotate"></i> 새로고침</button>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <!-- 본문 컨테이너 -->
-    <main class="tower-container" id="towerContainer">
+  <!-- 2. B-1 플로팅 캡슐 독 (7대 메뉴) -->
+  <div class="b1-dock-wrap" id="towerNavWrap" style="display:none;">
+    <nav class="b1-dock">
+      <button class="tower-tab-btn active" data-tab-idx="0" onclick="switchTowerTab(0, this)">
+        <i class="fa-solid fa-users"></i><span>회원 관리</span><span class="badge-pill" id="tabBadgeUsers">0</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="1" onclick="switchTowerTab(1, this)">
+        <i class="fa-solid fa-calendar-check"></i><span>구독 관리</span><span class="badge-pill" id="tabBadgeSubs">0</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="2" onclick="switchTowerTab(2, this)">
+        <i class="fa-solid fa-receipt"></i><span>결제 관리</span><span class="badge-pill" id="tabBadgeBilling">0</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="3" onclick="switchTowerTab(3, this)">
+        <i class="fa-solid fa-box"></i><span>마켓 관리</span><span class="badge-pill" id="tabBadgeOrders">0</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="4" onclick="switchTowerTab(4, this)">
+        <i class="fa-solid fa-sliders"></i><span>결제연동</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="5" onclick="switchTowerTab(5, this)">
+        <i class="fa-solid fa-bullhorn"></i><span>공지사항</span><span class="badge-pill" id="tabBadgeNotices">0</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="6" onclick="switchTowerTab(6, this)">
+        <i class="fa-solid fa-chart-line"></i><span>방문·통계</span><span class="badge-pill" id="tabBadgeAnalytics">LIVE</span>
+      </button>
+    </nav>
+  </div>
 
-      <!-- 4대 핵심 KPI 현황 카드 -->
-      <div class="kpi-grid">
-        <!-- 1. 총 회원수 -->
-        <div class="kpi-card blue">
-          <div class="kpi-header">
-            <span class="kpi-label">전체 등록 회원</span>
-            <div class="kpi-icon"><i class="fa-solid fa-users"></i></div>
-          </div>
+  <!-- 3. 와이드 본문 컨테이너 -->
+  <main class="tower-container" id="towerContainer">
+
+    <!-- 4대 핵심 KPI 현황 카드 -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-body">
+          <span class="kpi-label">전체 등록 회원</span>
           <div class="kpi-value" id="kpiTotalUsers">0명</div>
           <div class="kpi-sub" id="kpiGradeDistribution">VIP <strong>0</strong>명 &bull; 식구 <strong>0</strong>명 &bull; 일반 <strong>0</strong>명</div>
         </div>
+        <div class="kpi-icon"><i class="fa-solid fa-users"></i></div>
+      </div>
 
-        <!-- 2. 활성 VIP 구독자 -->
-        <div class="kpi-card purple">
-          <div class="kpi-header">
-            <span class="kpi-label">활성 VIP 구독자</span>
-            <div class="kpi-icon"><i class="fa-solid fa-crown"></i></div>
-          </div>
+      <div class="kpi-card">
+        <div class="kpi-body">
+          <span class="kpi-label">활성 VIP 구독자</span>
           <div class="kpi-value" id="kpiVipUsers">0명</div>
           <div class="kpi-sub" id="kpiSubExpiring">실제 유료 VIP 멤버십 계정</div>
         </div>
+        <div class="kpi-icon"><i class="fa-solid fa-crown"></i></div>
+      </div>
 
-        <!-- 3. 마켓 누적 주문 -->
-        <div class="kpi-card emerald">
-          <div class="kpi-header">
-            <span class="kpi-label">마켓 주문 접수</span>
-            <div class="kpi-icon"><i class="fa-solid fa-box-archive"></i></div>
-          </div>
+      <div class="kpi-card">
+        <div class="kpi-body">
+          <span class="kpi-label">마켓 주문 접수</span>
           <div class="kpi-value" id="kpiTotalOrders">0건</div>
           <div class="kpi-sub" id="kpiMarketPending">제작/배송 대기: <strong>0</strong>건</div>
         </div>
+        <div class="kpi-icon"><i class="fa-solid fa-box-archive"></i></div>
+      </div>
 
-        <!-- 4. 총 매출 합계 -->
-        <div class="kpi-card amber">
-          <div class="kpi-header">
-            <span class="kpi-label">누적 매출 합계</span>
-            <div class="kpi-icon"><i class="fa-solid fa-won-sign"></i></div>
-          </div>
+      <div class="kpi-card">
+        <div class="kpi-body">
+          <span class="kpi-label">누적 매출 합계</span>
           <div class="kpi-value" id="kpiTotalRevenue">0원</div>
           <div class="kpi-sub">실시간 결제 및 마켓 주문 합계</div>
         </div>
+        <div class="kpi-icon"><i class="fa-solid fa-won-sign"></i></div>
       </div>
+    </div>
 
     <!-- ========================================================
          [탭 1] 수파베이스 고객 리스트 & 원클릭 등급 컨트롤러
@@ -1137,7 +1016,7 @@
       </div>
 
       <!-- 마스터키 등록 안내 배너 -->
-      <div id="masterKeyAlertBanner" style="background:#ffffff; border:1px solid #e5e7eb; border-radius:10px; padding:10px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+      <div id="masterKeyAlertBanner" style="background:#ffffff; border:1px solid #e0f2fe; border-radius:10px; padding:9px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
         <div style="display:flex; align-items:center; gap:9px; font-size:12.5px; color:#475569;">
           <i class="fa-solid fa-shield-halved" style="font-size:14px; color:#0284c7;"></i>
           <span><strong style="color:#0f172a;">DB 권한 안내:</strong> 기본 관리자 API로 자동 처리되며, 필요 시 마스터 Secret Key를 추가 등록할 수 있습니다.</span>
@@ -1173,7 +1052,7 @@
               <th>계정 이메일</th>
               <th>연락처 / 소속 지점</th>
               <th>현재 등급</th>
-              <th style="min-width:240px;">원클릭 등급 조정 (즉시 DB 저장)</th>
+              <th>원클릭 등급 조정</th>
               <th>모바일 팩스 잔여량</th>
               <th>가입 일시</th>
               <th>상세 관리</th>
@@ -1648,8 +1527,7 @@
         </div>
       </div>
     </div>
-    </main>
-  </div>
+  </main>
 
   <!-- 다중 선택 일괄 변경 플로팅 액션 바 -->
   <div class="floating-batch-bar" id="floatingBatchBar">
@@ -2161,9 +2039,9 @@
       // 관리자 인증 통과 시 대시보드 로드
       document.getElementById('authCheckLoading').style.display = 'none';
       document.getElementById('accessDeniedScreen').style.display = 'none';
-      const sbEl = document.getElementById('towerSidebar');
-      if (sbEl) sbEl.style.display = 'flex';
-      document.getElementById('towerHeader').style.display = 'flex';
+      const navEl = document.getElementById('towerNavWrap');
+      if (navEl) navEl.style.display = 'block';
+      document.getElementById('towerHeader').style.display = 'block';
       document.getElementById('towerContainer').style.display = 'block';
 
       updateMasterKeyPillUI();

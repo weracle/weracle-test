@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>위라클 · 숨은보험금 찾기 간편인증</title>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -348,7 +348,22 @@
             margin-bottom: 16px;
         }
 
-        /* 신정원 가입/찾기 안내 팝업 */
+        .btn-sub-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 14px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--navy);
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -481,14 +496,19 @@
             </div>
         </div>
 
-        <!-- 상태 안내 카드 (만료/완료/홈택스 2단계 서명 확인용) -->
+        <!-- 상태 안내 카드 -->
         <div id="stateCard" class="card status-box" style="display:none;">
             <div id="stateIcon" class="status-icon">⏳</div>
             <div id="stateTitle" class="status-title">처리 상태 확인 중</div>
             <div id="stateDesc" class="status-desc">잠시만 기다려 주세요.</div>
             <button type="button" id="btnConfirmHometaxSign" class="btn-submit" style="display:none;" onclick="confirmHometaxSign()">
-                <i class="fa-solid fa-check-double"></i> 카톡 서명 완료 · 리포트 생성하기
+                <i class="fa-solid fa-check-double"></i> 인증 서명 완료 · 리포트 생성하기
             </button>
+            <div>
+                <button type="button" id="btnRefreshStatus" class="btn-sub-action" style="display:none;" onclick="syncCurrentState(true)">
+                    <i class="fa-solid fa-rotate-right"></i> 현재 진행 상태 새로고침
+                </button>
+            </div>
         </div>
 
         <!-- 메인 인증 폼 -->
@@ -536,7 +556,7 @@
             <div class="card">
                 <div class="sec-title"><i class="fa-solid fa-building-columns"></i> 2. 기지급 보험금 정밀 대조 (선택)</div>
                 <div class="sec-sub">
-                    내보험다보여(신용정보원) 아이디가 있다면 이미 지급받은 보험금을 자동 차감하여 <b>순수 미청구 건</b>을 더 정확히 골라냅니다. (아이디가 없어도 건보·홈택스만으로 진행 가능)
+                    내보험다보여(신용정보원) 아이디가 있다면 이미 지급받은 보험금을 대조해 <b>순수 미청구 건</b>을 더 정확히 골라냅니다. (아이디가 없어도 건보·홈택스만으로 진행 가능)
                 </div>
 
                 <label class="consent-item" style="background:#eff6ff; border-color:#bfdbfe;">
@@ -550,7 +570,7 @@
                 <div id="kcisInputWrap" class="kcis-box" style="display:none;">
                     <div class="kcis-helper-btns">
                         <button type="button" class="helper-chip-btn" onclick="openKcisHelperModal('signup')">
-                            <i class="fa-solid fa-user-plus"></i> 내보험다보여 회원가입 안내
+                            <i class="fa-solid fa-user-plus"></i> 회원가입 페이지 열기
                         </button>
                         <button type="button" class="helper-chip-btn" onclick="openKcisHelperModal('find')">
                             <i class="fa-solid fa-key"></i> ID·PW 찾기 안내
@@ -616,10 +636,10 @@
             </div>
             <div id="kcisModalBody" class="step-guide-list"></div>
             <a href="https://www.credit4u.or.kr" target="_blank" rel="noopener noreferrer" class="ext-link-btn">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> 내보험다보여(크레딧포유) 열기
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> 내보험다보여 회원가입·포털 열기
             </a>
             <button type="button" class="btn-return-auth" onclick="returnFromKcisHelper()">
-                <i class="fa-solid fa-rotate-left"></i> 가입·찾기 완료 · 원래 인증 화면으로 돌아가기
+                <i class="fa-solid fa-rotate-left"></i> 가입·확인 완료 · 원래 인증 화면으로 돌아가기
             </button>
         </div>
     </div>
@@ -628,8 +648,27 @@
 
     <script>
         const API_URL = '/api/hidden_claim';
-        const urlParams = new URLSearchParams(window.location.search);
-        const token = (urlParams.get('t') || '').trim();
+        const TOKEN_STORAGE_KEY = 'weracle_hc_auth_token';
+
+        function resolveAuthToken() {
+            const params = new URLSearchParams(window.location.search);
+            const fromQuery = (params.get('t') || '').trim();
+            if (fromQuery) {
+                try { sessionStorage.setItem(TOKEN_STORAGE_KEY, fromQuery); } catch {}
+                return fromQuery;
+            }
+            try {
+                const saved = (sessionStorage.getItem(TOKEN_STORAGE_KEY) || '').trim();
+                if (saved) {
+                    const nextUrl = `${window.location.pathname}?t=${encodeURIComponent(saved)}`;
+                    window.history.replaceState({}, '', nextUrl);
+                    return saved;
+                }
+            } catch {}
+            return '';
+        }
+
+        const token = resolveAuthToken();
         let selectedLoginType = 'KA';
 
         function showToast(msg) {
@@ -661,16 +700,16 @@
             if (mode === 'find') {
                 titleEl.innerText = '내보험다보여 ID·PW 찾기 안내';
                 bodyEl.innerHTML = `
-                    <div class="step-guide-item"><strong>1단계</strong>내보험다보여 접속 후 상단 메뉴 또는 로그인 화면에서 [아이디 찾기 / 비밀번호 재설정]을 선택하세요.</div>
-                    <div class="step-guide-item"><strong>2단계</strong>휴대폰 또는 공동·간편인증으로 본인확인을 마친 뒤 아이디와 새 비밀번호를 확인하세요.</div>
-                    <div class="step-guide-item"><strong>3단계</strong>확인 후 아래 초록색 버튼으로 돌아와 아이디·비밀번호를 입력하시면 기지급 내역까지 대조됩니다.</div>
+                    <div class="step-guide-item"><strong>1단계</strong>[내보험다보여 회원가입·포털 열기]를 눌러 새 창에서 [아이디 찾기 / 비밀번호 재설정]을 진행하세요.</div>
+                    <div class="step-guide-item"><strong>2단계</strong>본인확인을 마친 뒤 아이디와 새 비밀번호를 확인하세요.</div>
+                    <div class="step-guide-item"><strong>3단계</strong>아래 초록색 버튼을 누르면 이 인증 화면으로 바로 돌아와 아이디·비밀번호를 입력할 수 있습니다.</div>
                 `;
             } else {
-                titleEl.innerText = '내보험다보여 회원가입 간편 안내';
+                titleEl.innerText = '내보험다보여 회원가입 안내';
                 bodyEl.innerHTML = `
-                    <div class="step-guide-item"><strong>1단계</strong>내보험다보여 사이트에서 [회원가입]을 누르고 약관 동의 및 본인인증을 진행하세요.</div>
-                    <div class="step-guide-item"><strong>2단계</strong>사용하실 아이디와 비밀번호를 설정해 가입을 완료하세요.</div>
-                    <div class="step-guide-item"><strong>3단계</strong>가입이 끝나면 아래 초록색 버튼으로 돌아와 방금 만든 아이디·비밀번호를 입력해 주세요.</div>
+                    <div class="step-guide-item"><strong>1단계</strong>[내보험다보여 회원가입·포털 열기]를 눌러 새 창에서 회원가입을 진행하세요. (기존 창은 그대로 유지됩니다)</div>
+                    <div class="step-guide-item"><strong>2단계</strong>가입을 완료한 뒤 설정하신 아이디와 비밀번호를 기억해 주세요.</div>
+                    <div class="step-guide-item"><strong>3단계</strong>아래 초록색 버튼을 누르면 이 인증 화면으로 바로 돌아오며, 아이디·비밀번호 입력란이 열립니다.</div>
                 `;
             }
             document.getElementById('kcisHelperModal').style.display = 'flex';
@@ -685,15 +724,16 @@
             document.getElementById('toggleKcisBox').checked = true;
             document.getElementById('agreeKcis').checked = true;
             document.getElementById('kcisInputWrap').style.display = 'block';
+            window.focus();
             const idInput = document.getElementById('kcisId');
             if (idInput) {
                 idInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                idInput.focus();
+                setTimeout(() => idInput.focus(), 150);
             }
             showToast('원래 인증 화면으로 돌아왔습니다. 아이디·비밀번호를 입력해 주세요.');
         }
 
-        function showStateBox(icon, title, desc, showConfirmBtn = false) {
+        function showStateBox(icon, title, desc, showConfirmBtn = false, showRefreshBtn = false) {
             document.getElementById('authForm').style.display = 'none';
             const card = document.getElementById('stateCard');
             card.style.display = 'block';
@@ -701,11 +741,17 @@
             document.getElementById('stateTitle').innerText = title;
             document.getElementById('stateDesc').innerText = desc;
             document.getElementById('btnConfirmHometaxSign').style.display = showConfirmBtn ? 'inline-flex' : 'none';
+            document.getElementById('btnRefreshStatus').style.display = showRefreshBtn ? 'inline-flex' : 'none';
         }
 
-        async function initPage() {
+        function showAuthForm() {
+            document.getElementById('stateCard').style.display = 'none';
+            document.getElementById('authForm').style.display = 'block';
+        }
+
+        async function syncCurrentState(notifyIfUnchanged = false) {
             if (!token) {
-                showStateBox('⚠️', '유효하지 않은 링크입니다', '담당 안내자에게 발송받은 인증 링크로 다시 접속해 주세요.', false);
+                showStateBox('⚠️', '유효하지 않은 링크입니다', '담당 안내자에게 발송받은 인증 링크로 다시 접속해 주세요.', false, false);
                 return;
             }
 
@@ -717,30 +763,36 @@
                 });
                 const data = await resp.json();
                 if (!resp.ok || !data.success || !data.request) {
-                    showStateBox('⏰', '링크가 만료되었거나 찾을 수 없습니다', data.error || '담당자에게 새 인증 링크를 요청해 주세요.', false);
+                    showStateBox('⏰', '링크가 만료되었거나 찾을 수 없습니다', data.error || '담당자에게 새 인증 링크를 요청해 주세요.', false, false);
                     return;
                 }
 
                 const reqInfo = data.request;
                 if (reqInfo.customer_name) {
-                    document.getElementById('custName').value = reqInfo.customer_name;
+                    const nameEl = document.getElementById('custName');
+                    if (nameEl && !nameEl.value) nameEl.value = reqInfo.customer_name;
                 }
                 const pDisp = [reqInfo.planner_company, reqInfo.planner_name].filter(Boolean).join(' ') || '담당 안내자';
                 const pTel = reqInfo.planner_phone ? ` (${reqInfo.planner_phone})` : '';
                 document.getElementById('plannerInfoText').innerHTML = `<i class="fa-regular fa-user"></i> 담당 안내: ${pDisp}${pTel}`;
 
                 if (reqInfo.status === 'completed') {
-                    showStateBox('✅', '인증 및 분석이 완료되었습니다', `${reqInfo.customer_name}님의 내역이 담당자에게 안전하게 전달되었습니다.`, false);
+                    showStateBox('✅', '인증 및 분석이 완료되었습니다', `${reqInfo.customer_name}님의 내역이 담당자에게 안전하게 전달되었습니다.`, false, false);
                 } else if (reqInfo.status === 'hometax_signing') {
                     showStateBox(
                         '📲',
-                        '카카오톡 서명 확인 대기 중',
-                        '카카오톡에서 [건보공단]과 [국세청] 인증 서명을 모두 완료하신 뒤 아래 버튼을 눌러주세요.',
+                        '인증 서명 확인 대기 중',
+                        '선택하신 인증 앱에서 서명을 완료하신 뒤 아래 버튼을 눌러 리포트를 생성해 주세요.',
+                        true,
                         true
                     );
+                    if (notifyIfUnchanged) showToast('현재 서명 확인 대기 중입니다.');
+                } else {
+                    showAuthForm();
+                    if (notifyIfUnchanged) showToast('현재 인증 입력 대기 상태입니다.');
                 }
             } catch (e) {
-                showToast('상태 확인 중 오류가 발생했습니다.');
+                if (notifyIfUnchanged) showToast('상태 확인 중 오류가 발생했습니다.');
             }
         }
 
@@ -790,7 +842,6 @@
                 });
                 const data = await resp.json();
 
-                // 입력값 즉시 초기화 (메모리 잔존 최소화)
                 document.getElementById('juminFront').value = '';
                 document.getElementById('juminBack').value = '';
                 document.getElementById('kcisPw').value = '';
@@ -805,8 +856,9 @@
                 if (data.needHometaxConfirm) {
                     showStateBox(
                         '📲',
-                        '카카오톡 간편인증을 진행해 주세요',
-                        data.message || '카카오톡 지갑으로 도착한 인증 서명을 완료하신 뒤 아래 버튼을 눌러주세요.',
+                        '간편인증을 진행해 주세요',
+                        data.message || '선택하신 인증 앱에서 서명을 완료한 뒤 이 화면으로 돌아와 아래 버튼을 눌러주세요.',
+                        true,
                         true
                     );
                 } else {
@@ -814,6 +866,7 @@
                         '✅',
                         '본인인증 및 데이터 분석 완료!',
                         '분석 리포트가 담당자에게 전달되었습니다. 이제 창을 닫으셔도 됩니다.',
+                        false,
                         false
                     );
                 }
@@ -839,23 +892,34 @@
                 if (!resp.ok || !data.success) {
                     showToast(data.error || '서명 확인에 실패했습니다.');
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 카톡 서명 완료 · 리포트 생성하기';
+                    btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 인증 서명 완료 · 리포트 생성하기';
                     return;
                 }
                 showStateBox(
                     '✅',
                     '인증 확인 및 분석이 완료되었습니다!',
                     '담당자에게 리포트가 전달되었습니다. 창을 닫으셔도 됩니다.',
+                    false,
                     false
                 );
             } catch (e) {
                 showToast('확인 처리 중 오류가 발생했습니다.');
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 카톡 서명 완료 · 리포트 생성하기';
+                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 인증 서명 완료 · 리포트 생성하기';
             }
         }
 
-        initPage();
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                syncCurrentState(false);
+            }
+        });
+
+        window.addEventListener('pageshow', () => {
+            syncCurrentState(false);
+        });
+
+        syncCurrentState(false);
     </script>
 </body>
 </html>

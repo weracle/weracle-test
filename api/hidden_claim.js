@@ -8,7 +8,7 @@ const HYPHEN_BASE_URL = process.env.HYPHEN_BASE_URL || 'https://api.hyphen.im';
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || '';
 const HYPHEN_HKEY = process.env.HYPHEN_HKEY || '';
 
-const EP_NHIS_TREAT = '/in0165001213';
+const EP_NHIS_TREAT = '/in0002000427';
 const EP_HOMETAX_MED = '/in0076001151';
 const EP_KCIS_PAYOUT = '/in0017000052';
 
@@ -933,6 +933,7 @@ module.exports = async function handler(req, res) {
             const phoneNo = String(reqBody.phoneNo || '').replace(/[^0-9]/g, '');
             const rawType = String(reqBody.loginType || 'KA').trim().toUpperCase();
             const loginType = rawType === 'KA' ? 'KAKAO' : rawType === 'NA' ? 'NAVER' : rawType === 'PA' ? 'PASS' : rawType;
+            const nhisLoginOrgCd = loginType === 'NAVER' ? 'naver' : loginType === 'PASS' ? 'pass' : 'kakao';
             const includeHometax = reqBody.includeHometax !== false;
             const kcisId = String(reqBody.kcisId || '').trim();
             const kcisPw = String(reqBody.kcisPw || '').trim();
@@ -969,13 +970,20 @@ module.exports = async function handler(req, res) {
             });
 
             const nhisResp = await callHyphen(EP_NHIS_TREAT, {
+                loginMethod: 'EASY',
+                loginOrgCd: nhisLoginOrgCd,
                 resNm: customerName,
                 resNo: rrn,
-                phoneNo,
-                loginType,
-                sDate: startDate,
-                eDate: endDate
+                mobileNo: phoneNo,
+                fromDate: startDate,
+                toDate: endDate
             });
+
+            const nhisErrYn = nhisResp?.common?.errYn || nhisResp?.errYn;
+            const nhisErrMsg = nhisResp?.common?.errMsg || nhisResp?.errMsg || '';
+            if (nhisErrYn === 'Y') {
+                throw new Error(`건보공단 간편인증 요청 실패: ${nhisErrMsg || JSON.stringify(nhisResp).slice(0, 150)}`);
+            }
 
             let kcisRaw = null;
             let kcisError = null;

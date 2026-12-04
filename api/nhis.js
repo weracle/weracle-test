@@ -51,84 +51,101 @@ function buildUwAuthMessage({ customerName, plannerDisplay, plannerContact, auth
 // 팝빌 LMS 장문문자 즉시 발송
 function sendPopbillLms(receiverPhone, receiverName, subject, content) {
     return new Promise((resolve) => {
-        const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
-        if (!cleanRcv || cleanRcv.length < 10) {
-            return resolve({ success: false, error: '유효하지 않은 수신자 휴대폰 번호입니다.' });
+        try {
+            const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
+            if (!cleanRcv || cleanRcv.length < 10) {
+                return resolve({ success: false, error: '유효하지 않은 수신자 휴대폰 번호입니다.' });
+            }
+            popbillMsgSvc.sendLMS_one(
+                POPBILL_CORP_NUM,
+                POPBILL_SENDER,
+                cleanRcv,
+                receiverName || '고객',
+                subject,
+                content,
+                '',
+                false,
+                '',
+                '',
+                (receiptNum) => resolve({ success: true, channel: 'LMS', receiptNum }),
+                (err) => resolve({ success: false, error: `[팝빌 문자 오류 ${err?.code || ''}] ${err?.message || '발송 실패'}` })
+            );
+        } catch (e) {
+            console.error('[sendPopbillLms Catch]', e);
+            resolve({ success: false, error: e.message || 'LMS 발송 예외' });
         }
-        popbillMsgSvc.sendLMS_one(
-            POPBILL_CORP_NUM,
-            POPBILL_SENDER,
-            cleanRcv,
-            receiverName || '고객',
-            subject,
-            content,
-            '',
-            false,
-            '',
-            '',
-            (receiptNum) => resolve({ success: true, channel: 'LMS', receiptNum }),
-            (err) => resolve({ success: false, error: `[팝빌 문자 오류 ${err.code}] ${err.message}` })
-        );
     });
 }
 
-// 팝빌 알림톡 우선 발송 -> 템플릿 미등록 또는 실패 시 즉시 LMS 문자로 자동 폴백!
+// 팝빌 알림톡 우선 발송 -> 실패 시 즉시 LMS 문자로 자동 폴백
 function sendPopbillUwInvite({ receiverPhone, customerName, plannerName, plannerCompany, plannerPhone, authUrl }) {
     return new Promise(async (resolve) => {
-        const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
-        if (!cleanRcv || cleanRcv.length < 10) {
-            return resolve({ success: false, error: '고객 휴대폰 번호를 정확히 입력해 주세요.' });
-        }
+        try {
+            const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
+            if (!cleanRcv || cleanRcv.length < 10) {
+                return resolve({ success: false, error: '고객 휴대폰 번호를 정확히 입력해 주세요.' });
+            }
 
-        const pNameOnly = String(plannerName || '담당 설계사').trim();
-        const plannerDisplay = [
-            String(plannerCompany || '').trim(),
-            pNameOnly.endsWith('설계사') ? pNameOnly : `${pNameOnly} 설계사`
-        ].filter(Boolean).join(' ');
+            const pNameOnly = String(plannerName || '담당 설계사').trim();
+            const plannerDisplay = [
+                String(plannerCompany || '').trim(),
+                pNameOnly.endsWith('설계사') ? pNameOnly : `${pNameOnly} 설계사`
+            ].filter(Boolean).join(' ');
 
-        const cleanPlannerTel = String(plannerPhone || '').replace(/[^0-9]/g, '');
-        const plannerContact = cleanPlannerTel.length >= 9
-            ? formatPhoneHyphen(cleanPlannerTel)
-            : formatPhoneHyphen(POPBILL_SENDER);
+            const cleanPlannerTel = String(plannerPhone || '').replace(/[^0-9]/g, '');
+            const plannerContact = cleanPlannerTel.length >= 9
+                ? formatPhoneHyphen(cleanPlannerTel)
+                : formatPhoneHyphen(POPBILL_SENDER);
 
-        const content = buildUwAuthMessage({
-            customerName,
-            plannerDisplay,
-            plannerContact,
-            authUrl
-        });
-        const subject = '[위라클] 보험 가입 사전심사 간편인증 안내';
+            const content = buildUwAuthMessage({
+                customerName,
+                plannerDisplay,
+                plannerContact,
+                authUrl
+            });
+            const subject = '[위라클] 보험 가입 사전심사 간편인증 안내';
 
-        // 1) 알림톡 템플릿 코드가 설정되어 있으면 카카오 알림톡 우선 발송
-        if (POPBILL_UW_TEMPLATE_CODE) {
-            const tryAlim = (altType) => {
-                popbillKakaoSvc.sendATS_one(
-                    POPBILL_CORP_NUM,
-                    POPBILL_UW_TEMPLATE_CODE,
-                    POPBILL_SENDER,
-                    content,
-                    content,
-                    altType,
-                    '',
-                    cleanRcv,
-                    customerName || '고객',
-                    (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
-                    async (err) => {
-                        if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(err.code)) {
-                            return tryAlim('');
-                        }
-                        console.warn('[UW Alimtalk Fallback -> LMS]', err.code, err.message);
-                        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
-                        resolve({ ...lmsRes, content });
+            if (POPBILL_UW_TEMPLATE_CODE) {
+                const tryAlim = (altType) => {
+                    try {
+                        popbillKakaoSvc.sendATS_one(
+                            POPBILL_CORP_NUM,
+                            POPBILL_UW_TEMPLATE_CODE,
+                            POPBILL_SENDER,
+                            content,
+                            content,
+                            altType,
+                            '',
+                            cleanRcv,
+                            customerName || '고객',
+                            (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
+                            async (err) => {
+                                const code = err?.code;
+                                const msg = err?.message || '';
+                                if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(code)) {
+                                    return tryAlim('');
+                                }
+                                console.warn('[UW Alimtalk Fallback -> LMS]', code, msg);
+                                const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+                                resolve({ ...lmsRes, content });
+                            }
+                        );
+                    } catch (alimThrow) {
+                        console.error('[UW Alimtalk Sync Throw -> LMS]', alimThrow);
+                        sendPopbillLms(cleanRcv, customerName, subject, content).then((lmsRes) => {
+                            resolve({ ...lmsRes, content });
+                        });
                     }
-                );
-            };
-            return tryAlim('C');
-        }
+                };
+                return tryAlim('C');
+            }
 
-        // 2) 알림톡 템플릿 미설정 시 즉시 LMS 장문문자 실발송
-        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
-        return resolve({ ...lmsRes, content });
+            const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+            return resolve({ ...lmsRes, content });
+        } catch (outerErr) {
+            console.error('[sendPopbillUwInvite Outer Catch]', outerErr);
+            return resolve({ success: false, error: outerErr.message || '초대 발송 처리 중 오류' });
+        }
     });
 }
 
@@ -387,7 +404,14 @@ const handler = async (req, res) => {
     if (req.method === 'OPTIONS') return res.status(200).end();
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST 메서드만 지원합니다.' });
 
-    const reqBody = req.body || {};
+    let reqBody = req.body || {};
+    if (typeof reqBody === 'string') {
+        try {
+            reqBody = JSON.parse(reqBody);
+        } catch (e) {
+            return res.status(400).json({ success: false, error: '잘못된 JSON 요청입니다.' });
+        }
+    }
     const action = reqBody.action || '';
 
     // =========================================================================
@@ -476,7 +500,8 @@ const handler = async (req, res) => {
 
             return res.status(200).json({ success: true, request: row, sendResult });
         } catch (err) {
-            return res.status(500).json({ success: false, error: err.message });
+            console.error('[uw_create_request Error]', err);
+            return res.status(500).json({ success: false, error: err.message || '요청 생성 중 오류가 발생했습니다.' });
         }
     }
 
@@ -515,7 +540,8 @@ const handler = async (req, res) => {
             }
             return res.status(200).json({ success: true, sendResult });
         } catch (err) {
-            return res.status(500).json({ success: false, error: err.message });
+            console.error('[uw_resend_invite Error]', err);
+            return res.status(500).json({ success: false, error: err.message || '재발송 중 오류가 발생했습니다.' });
         }
     }
 
@@ -600,7 +626,7 @@ const handler = async (req, res) => {
     // [7] 건보공단 / 홈택스 / 신정원 본 조회 (백그라운드 DB 자동 저장 통합!)
     // =========================================================================
     try {
-        const body = req.body || {};
+        const body = reqBody;
         const {
             serviceType = 'hometax',
             name,

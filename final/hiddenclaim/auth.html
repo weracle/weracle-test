@@ -647,7 +647,7 @@
     <div id="toastMsg" class="toast-msg"></div>
 
     <script>
-        const API_URL = '/api/hidden_claim';
+      const API_URL = '/api/hidden_claim';
         const TOKEN_STORAGE_KEY = 'weracle_hc_auth_token';
 
         function resolveAuthToken() {
@@ -670,6 +670,25 @@
 
         const token = resolveAuthToken();
         let selectedLoginType = 'KA';
+        let _autoPollTimer = null;
+        let _isCompletingSign = false;
+
+        function stopAutoPoll() {
+            if (_autoPollTimer) {
+                clearInterval(_autoPollTimer);
+                _autoPollTimer = null;
+            }
+        }
+
+        function startAutoPoll() {
+            stopAutoPoll();
+            // 3.5초마다 자동으로 서명 완료 여부 확인 및 리포트 생성 시도
+            _autoPollTimer = setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    tryAutoCompleteHometax(true);
+                }
+            }, 3500);
+        }
 
         function showToast(msg) {
             const el = document.getElementById('toastMsg');
@@ -702,14 +721,14 @@
                 bodyEl.innerHTML = `
                     <div class="step-guide-item"><strong>1단계</strong>[내보험다보여 회원가입·포털 열기]를 눌러 새 창에서 [아이디 찾기 / 비밀번호 재설정]을 진행하세요.</div>
                     <div class="step-guide-item"><strong>2단계</strong>본인확인을 마친 뒤 아이디와 새 비밀번호를 확인하세요.</div>
-                    <div class="step-guide-item"><strong>3단계</strong>아래 초록색 버튼을 누르면 이 인증 화면으로 바로 돌아와 아이디·비밀번호를 입력할 수 있습니다.</div>
+                    <div class="step-guide-item"><strong>3단계</strong>확인 후 아래 초록색 버튼을 누르면 이 인증 화면으로 바로 돌아와 아이디·비밀번호를 입력할 수 있습니다.</div>
                 `;
             } else {
                 titleEl.innerText = '내보험다보여 회원가입 안내';
                 bodyEl.innerHTML = `
                     <div class="step-guide-item"><strong>1단계</strong>[내보험다보여 회원가입·포털 열기]를 눌러 새 창에서 회원가입을 진행하세요. (기존 창은 그대로 유지됩니다)</div>
                     <div class="step-guide-item"><strong>2단계</strong>가입을 완료한 뒤 설정하신 아이디와 비밀번호를 기억해 주세요.</div>
-                    <div class="step-guide-item"><strong>3단계</strong>아래 초록색 버튼을 누르면 이 인증 화면으로 바로 돌아오며, 아이디·비밀번호 입력란이 열립니다.</div>
+                    <div class="step-guide-item"><strong>3단계</strong>가입이 끝나면 아래 초록색 버튼을 누르면 이 인증 화면으로 바로 돌아오며, 아이디·비밀번호 입력란이 열립니다.</div>
                 `;
             }
             document.getElementById('kcisHelperModal').style.display = 'flex';
@@ -745,6 +764,7 @@
         }
 
         function showAuthForm() {
+            stopAutoPoll();
             document.getElementById('stateCard').style.display = 'none';
             document.getElementById('authForm').style.display = 'block';
         }
@@ -763,6 +783,7 @@
                 });
                 const data = await resp.json();
                 if (!resp.ok || !data.success || !data.request) {
+                    stopAutoPoll();
                     showStateBox('⏰', '링크가 만료되었거나 찾을 수 없습니다', data.error || '담당자에게 새 인증 링크를 요청해 주세요.', false, false);
                     return;
                 }
@@ -777,16 +798,19 @@
                 document.getElementById('plannerInfoText').innerHTML = `<i class="fa-regular fa-user"></i> 담당 안내: ${pDisp}${pTel}`;
 
                 if (reqInfo.status === 'completed') {
-                    showStateBox('✅', '인증 및 분석이 완료되었습니다', `${reqInfo.customer_name}님의 내역이 담당자에게 안전하게 전달되었습니다.`, false, false);
+                    stopAutoPoll();
+                    showStateBox('✅', '인증 및 분석이 완료되었습니다!', `${reqInfo.customer_name}님의 내역이 담당자에게 안전하게 전달되었습니다. 창을 닫으셔도 됩니다.`, false, false);
                 } else if (reqInfo.status === 'hometax_signing') {
                     showStateBox(
                         '📲',
-                        '인증 서명 확인 대기 중',
-                        '선택하신 인증 앱에서 서명을 완료하신 뒤 아래 버튼을 눌러 리포트를 생성해 주세요.',
-                        true,
-                        true
+                        '간편인증 서명 확인 중...',
+                        '선택하신 인증 앱에서 서명을 완료해 주세요. 서명이 완료되면 자동으로 분석이 마무리됩니다.',
+                        false,
+                        false
                     );
-                    if (notifyIfUnchanged) showToast('현재 서명 확인 대기 중입니다.');
+                    startAutoPoll();
+                    // 창으로 돌아온 직후라면 즉시 1회 확인 실행
+                    tryAutoCompleteHometax(true);
                 } else {
                     showAuthForm();
                     if (notifyIfUnchanged) showToast('현재 인증 입력 대기 상태입니다.');
@@ -856,12 +880,14 @@
                 if (data.needHometaxConfirm) {
                     showStateBox(
                         '📲',
-                        '간편인증을 진행해 주세요',
-                        data.message || '선택하신 인증 앱에서 서명을 완료한 뒤 이 화면으로 돌아와 아래 버튼을 눌러주세요.',
-                        true,
-                        true
+                        '간편인증 서명 확인 중...',
+                        '선택하신 인증 앱(카톡·네이버·PASS)에서 서명을 완료해 주세요. 서명이 끝나면 자동으로 리포트가 생성됩니다.',
+                        false,
+                        false
                     );
+                    startAutoPoll();
                 } else {
+                    stopAutoPoll();
                     showStateBox(
                         '✅',
                         '본인인증 및 데이터 분석 완료!',
@@ -877,10 +903,9 @@
             }
         }
 
-        async function confirmHometaxSign() {
-            const btn = document.getElementById('btnConfirmHometaxSign');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 서명 확인 및 리포트 생성 중...';
+        async function tryAutoCompleteHometax(silent = true) {
+            if (_isCompletingSign || !token) return;
+            _isCompletingSign = true;
 
             try {
                 const resp = await fetch(API_URL, {
@@ -889,24 +914,27 @@
                     body: JSON.stringify({ action: 'hc_complete_hometax', token })
                 });
                 const data = await resp.json();
-                if (!resp.ok || !data.success) {
-                    showToast(data.error || '서명 확인에 실패했습니다.');
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 인증 서명 완료 · 리포트 생성하기';
-                    return;
+                if (resp.ok && data.success) {
+                    stopAutoPoll();
+                    showStateBox(
+                        '✅',
+                        '인증 확인 및 분석이 완료되었습니다!',
+                        '담당자에게 리포트가 전달되었습니다. 이제 창을 닫으셔도 됩니다.',
+                        false,
+                        false
+                    );
+                } else if (!silent) {
+                    showToast(data.error || '아직 서명이 확인되지 않았습니다. 인증 앱에서 서명을 완료해 주세요.');
                 }
-                showStateBox(
-                    '✅',
-                    '인증 확인 및 분석이 완료되었습니다!',
-                    '담당자에게 리포트가 전달되었습니다. 창을 닫으셔도 됩니다.',
-                    false,
-                    false
-                );
             } catch (e) {
-                showToast('확인 처리 중 오류가 발생했습니다.');
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> 인증 서명 완료 · 리포트 생성하기';
+                if (!silent) showToast('확인 처리 중 오류가 발생했습니다.');
+            } finally {
+                _isCompletingSign = false;
             }
+        }
+
+        function confirmHometaxSign() {
+            tryAutoCompleteHometax(false);
         }
 
         document.addEventListener('visibilitychange', () => {
@@ -919,7 +947,7 @@
             syncCurrentState(false);
         });
 
-        syncCurrentState(false);
+        syncCurrentState(false); 
     </script>
 </body>
 </html>

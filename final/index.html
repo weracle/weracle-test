@@ -4994,6 +4994,10 @@ if (event.data && event.data.type === 'CRM_RESIZE') {
         iframe.style.height = newHeight + 'px';
     }
 }
+// 자식 iframe(CRM) 시트 동기화 대기열 상태 수신 -> 바깥 창 F5/닫기 가드 연동
+else if (event.data && event.data.type === 'WERACLE_SYNC_STATUS') {
+    window.__weraclePendingSheetWrites = Number(event.data.pending || 0);
+}
 // 자식 iframe(CRM)에서 세션 요청 신호가 왔을 때 즉시 전송
 else if (event.data && event.data.type === 'CRM_TOKEN_UPDATED') {
     console.log(" Received updated CRM tokens from iframe.");
@@ -5937,7 +5941,41 @@ window.togglePreviewLogin = function() {
     window.location.reload();
 };
 
+window.addEventListener('beforeunload', function(e) {
+  if ((window.__weraclePendingSheetWrites || 0) > 0) {
+    e.preventDefault();
+    e.returnValue = '아직 구글 시트에 저장 중인 고객 데이터가 있습니다. 잠시 후 나가시겠습니까?';
+    return e.returnValue;
+  }
+});
+
 async function handleLogout() {
+  // 미반영 구글 시트 수정 건이 남아 있으면 최대 2.5초간 먼저 전송 마무리
+  try {
+    if ((window.__weraclePendingSheetWrites || 0) > 0) {
+      const mfFlush = document.getElementById('mainFrame');
+      if (mfFlush && mfFlush.contentWindow) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 2500);
+          const onDone = (ev) => {
+            if (ev.data && ev.data.type === 'WERACLE_FLUSH_DONE') {
+              clearTimeout(timer);
+              window.removeEventListener('message', onDone);
+              resolve();
+            }
+          };
+          window.addEventListener('message', onDone);
+          mfFlush.contentWindow.postMessage({ type: 'WERACLE_FLUSH_SYNC_QUEUE' }, '*');
+        });
+      }
+    }
+  } catch (e) {}
+  try {
+    if (window.currentUser && typeof indexedDB !== 'undefined') {
+      const cleanUid = String(window.currentUser.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      try { indexedDB.deleteDatabase('weracle_sheet_sync_' + cleanUid); } catch (e) {}
+    }
+  } catch (e) {}
   try {
       const keysToClear = [
         'weracle_preview_login', 'weracle_shop_admin', 'weracle_is_admin',

@@ -944,6 +944,7 @@ await gapi.client.init({
 apiKey: GOOGLE_API_KEY,
 discoveryDocs: [DISCOVERY_DOC],
 });
+if (window.WeracleSheetSync) { window.WeracleSheetSync.attachToGapi(gapi); }
 gapiInited = true;
 checkAuthInited();
 } catch (err) {
@@ -1146,6 +1147,7 @@ console.log(" GAPI client token successfully set in handleTokenResponse.");
 
 await syncCredentialsToSupabase(tokenResponse.access_token, null);
 await loadAgentProfile(tokenResponse.access_token);
+if (window.WeracleSheetSync) { window.WeracleSheetSync.onTokenRefreshed(); }
 
 // 부모 창으로 업데이트된 토큰/프로필 정보 전송
 const isIframe = (window.parent && window.parent !== window);
@@ -1539,22 +1541,56 @@ if (!token) { window.isSubmittingCrm = false; return; }
       }
   }
 
-  // 0.5. 검증: 시트가 유효한지 (휴지통/삭제/타인 소유 공유시트 여부) 엄격 확인
+  // 0.3. [IndexedDB 초고속 복원] 캐시 스냅샷이 있으면 0.05초 만에 즉시 화면 표시 + 미반영 대기열 선행 플러시
+  let __idbSnap = null;
+  let __driveModifiedTime = "";
+  let __usedFastCache = false;
+  if (spreadsheetId && window.WeracleSheetSync) {
+      try {
+          __idbSnap = await window.WeracleSheetSync.loadSnapshot(currentUserId, spreadsheetId);
+          if (__idbSnap && Array.isArray(__idbSnap.globalCustomerData) && __idbSnap.globalCustomerData.length > 0 && (!globalCustomerData || globalCustomerData.length === 0)) {
+              globalCustomerData = __idbSnap.globalCustomerData;
+              if (Array.isArray(__idbSnap.crmContactsData)) window.crmContactsData = __idbSnap.crmContactsData;
+              if (Array.isArray(__idbSnap.globalTargetData)) globalTargetData = __idbSnap.globalTargetData;
+              updateAgentHeaderUI();
+              initYearFilterOptions();
+              initClientDatalist();
+              updateQuickFilterCounts();
+              renderTable();
+              showLoading(false);
+              console.log("[SheetSync] IndexedDB 스냅샷 0.05초 즉시 렌더링 완료 (" + globalCustomerData.length + "명)");
+          }
+          // F5 강제새로고침 등으로 미반영 수정건이 남아있으면 시트 읽기 전 먼저 구글 시트에 반영
+          const pend = await window.WeracleSheetSync.getPendingCount(currentUserId);
+          if (pend > 0) {
+              console.log("[SheetSync] 미반영 대기열 " + pend + "건 선행 전송 중...");
+              await window.WeracleSheetSync.flushQueue();
+          }
+      } catch (snapErr) { console.warn("[SheetSync] 스냅샷 복원 참고:", snapErr); }
+  }
+
+  // 0.5. 검증: 시트가 유효한지 (휴지통/삭제/타인 소유 공유시트 여부 + modifiedTime 변경 감지)
   if (spreadsheetId) {
       try {
-          const verifyResp = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: spreadsheetId });
           // 시트가 휴지통에 있거나 타인 소유(공유받은 시트)이면 즉시 분리 후 본인 시트로 재연결
-          const dResp = await fetch("https://www.googleapis.com/drive/v3/files/" + spreadsheetId + "?fields=trashed,ownedByMe", {
+          const dResp = await fetch("https://www.googleapis.com/drive/v3/files/" + spreadsheetId + "?fields=trashed,ownedByMe,modifiedTime", {
               headers: { Authorization: "Bearer " + token }
           });
           if (dResp.ok) {
               const dJson = await dResp.json();
               if (dJson.trashed) throw new Error("Trashed sheet");
               if (dJson.ownedByMe === false) throw new Error("Shared sheet owned by another user");
+              __driveModifiedTime = dJson.modifiedTime || "";
+          } else if (dResp.status === 404 || dResp.status === 403) {
+              throw new Error("Drive file inaccessible: " + dResp.status);
+          }
+          if (!__driveModifiedTime) {
+              await gapi.client.sheets.spreadsheets.get({ spreadsheetId: spreadsheetId });
           }
       } catch (verifyErr) {
           console.warn(" [Sheet Isolation] 저장된 시트가 유효하지 않거나 타인 소유 공유 시트입니다. 본인 전용 시트로 재탐색합니다.", verifyErr);
           spreadsheetId = null;
+          __idbSnap = null;
           try { localStorage.removeItem("g_sheet_id"); } catch(e) {}
           if (currentUserId) try { localStorage.removeItem("g_sheet_id_" + currentUserId); } catch(e) {}
           if (window.currentProfile) window.currentProfile.google_sheet_id = null;
@@ -1580,6 +1616,17 @@ google_sheet_id: spreadsheetId
 }, '*');
 }
 }
+// [Smart Cache Hit] 구글 시트 modifiedTime이 캐시와 100% 동일하면 4개 시트 중복 다운로드 생략!
+const currentMonthStr = new Date().toISOString().substring(0, 7);
+let allClients = [];
+if (__idbSnap && __driveModifiedTime && __idbSnap.modifiedTime === __driveModifiedTime && Array.isArray(__idbSnap.globalCustomerData) && __idbSnap.globalCustomerData.length > 0 && !window.__forceFullSheetReload) {
+    __usedFastCache = true;
+    allClients = __idbSnap.globalCustomerData;
+    globalCustomerData = allClients;
+    if (Array.isArray(__idbSnap.crmContactsData)) window.crmContactsData = __idbSnap.crmContactsData;
+    if (Array.isArray(__idbSnap.globalTargetData)) globalTargetData = __idbSnap.globalTargetData;
+    console.log("[SheetSync] 구글 시트 변경 없음(modifiedTime 일치) → 초고속 캐시 유지 (" + allClients.length + "명)");
+} else {
 // 동적으로 첫 번째 시트의 메타데이터(이름, ID) 초기화
 await initSheetMetadata(spreadsheetId);
 
@@ -1591,8 +1638,6 @@ await initSheetMetadata(spreadsheetId);
 globalTargetData = await fetchMonthlyTargetsFromSheet();
 
 // 3. 대시보드 메트릭스 통합 계산 (일반+사업자 모두 병합)
-const currentMonthStr = new Date().toISOString().substring(0, 7);
-let allClients = [];
 try {
 const general = await fetchClientsFromSheet("weraclecrm");
           try { window.crmContactsData = await fetchClientsFromSheet("CRM_Contacts"); } catch(e) { console.error("CRM_Contacts fetch error:", e); window.crmContactsData = []; }
@@ -1681,10 +1726,19 @@ try {
     localStorage.setItem("weracle_crm_customers_cache", JSON.stringify(globalCustomerData)); if (window.currentUser) { try { localStorage.setItem("weracle_cache_user_id", window.currentUser.id); } catch(e){} }
     localStorage.setItem("demo_crm_data", JSON.stringify(globalCustomerData));
 } catch(e) {}
+if (window.WeracleSheetSync && spreadsheetId) {
+    window.WeracleSheetSync.saveSnapshot(currentUserId, spreadsheetId, {
+        modifiedTime: __driveModifiedTime,
+        globalCustomerData: globalCustomerData,
+        crmContactsData: window.crmContactsData || [],
+        globalTargetData: globalTargetData || []
+    }).catch(() => {});
+}
 } catch(e) {
 console.warn("Failed to fetch all clients for metrics", e);
 allClients = globalCustomerData; // fallback
 }
+} // end smart cache skip
 
 let nonLifePremium = 0;
 let lifePremium = 0;

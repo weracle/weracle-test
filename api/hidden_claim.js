@@ -955,6 +955,11 @@ module.exports = async function handler(req, res) {
             }
 
             const birthInfo = extractBirthInfo(rrn);
+            const yy = rrn.slice(0, 2);
+const mmdd = rrn.slice(2, 6);
+const genderDigit = rrn.slice(6, 7);
+const century = ['1', '2', '5', '6'].includes(genderDigit) ? '19' : '20';
+const birth8 = `${century}${yy}${mmdd}`;
             const { startDate, endDate, hometaxYears } = getLast3YearsDates();
 
             await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, {
@@ -970,14 +975,14 @@ module.exports = async function handler(req, res) {
             });
 
             const nhisResp = await callHyphen(EP_NHIS_TREAT, {
-                loginMethod: 'EASY',
-                loginOrgCd: nhisLoginOrgCd,
-                resNm: customerName,
-                resNo: rrn,
-                mobileNo: phoneNo,
-                fromDate: startDate,
-                toDate: endDate
-            });
+    loginMethod: 'EASY',
+    loginOrgCd: nhisLoginOrgCd,
+    resNm: customerName,
+    resNo: birth8,
+    mobileNo: phoneNo,
+    fromDate: startDate,
+    toDate: endDate
+});
 
             const nhisErrYn = nhisResp?.common?.errYn || nhisResp?.errYn;
             const nhisErrMsg = nhisResp?.common?.errMsg || nhisResp?.errMsg || '';

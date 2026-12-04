@@ -347,17 +347,28 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 
     nhisRawList.forEach((raw) => {
         if (!raw) return;
+        const rootList = toArr(raw?.data?.list || findDeepKey(raw, ['list']));
+        const subRows = [];
+        rootList.forEach((entry) => {
+            if (!entry || typeof entry !== 'object') return;
+            if (Array.isArray(entry.sublist)) {
+                subRows.push(...entry.sublist);
+            } else if (entry.pharmNm || entry.orgNm || entry.medicalCenter || entry.diagSdate || entry.treatmentStartDate) {
+                subRows.push(entry);
+            }
+        });
+
         const basicTreat = toArr(findDeepKey(raw, ['basicMedicalTreatmentInfoList']));
         const careList = toArr(findDeepKey(raw, ['personalCareInfoList']));
-        const rows = basicTreat.length > 0 ? basicTreat : careList;
+        const rows = subRows.length > 0 ? subRows : (basicTreat.length > 0 ? basicTreat : careList);
         if (rows.length > 0) nhisMatched = true;
 
         rows.forEach((row, idx) => {
-            const instName = row.medicalCenter || row.orgNm || '의료기관';
+            const instName = row.pharmNm || row.medicalCenter || row.orgNm || '의료기관';
             const instType = detectInstitutionType(instName);
-            const dateStr = formatDateHyphen(row.treatmentStartDate || row.trtmDt || '');
-            const tType = row.inOutpatient || (instType === '약국' ? '처방조제' : '통원');
-            const nhisAmt = Number(String(row.medicalExpensesIPaid || row.amt || 0).replace(/[^0-9]/g, ''));
+            const dateStr = formatDateHyphen(row.diagSdate || row.treatmentStartDate || row.trtmDt || '');
+            const tType = row.diagType || row.inOutpatient || (instType === '약국' ? '처방조제' : '통원');
+            const nhisAmt = Number(String(row.pChargeAmt ?? row.medicalExpensesIPaid ?? row.amt ?? 0).replace(/[^0-9]/g, ''));
             const dxCode = String(row.primaryDxCode || '').trim();
             const dxName = String(row.primaryDxName || '').trim();
 
@@ -396,14 +407,14 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
         if (!raw) return;
         const defaultYear = String(findDeepKey(raw, ['attrYr', 'bizYear', 'year']) || '');
 
-        const g3Nodes = findAllDeep(raw, ['G0003', 'g0003', 'B101Y', 'B101Y_MedicalExpenses', 'medicalExpenses']);
+        const g3Nodes = findAllDeep(raw, ['G0003', 'g0003', 'B101Y', 'B101Y_MedicalExpenses', 'medicalExpenses', 'info']);
         g3Nodes.forEach((g3Block, gIdx) => {
+            if (!g3Block || typeof g3Block !== 'object') return;
             const yr = String(g3Block?.attrYr || defaultYear || '');
             const personList = toArr(g3Block?.outB6001 || g3Block?.list || g3Block?.manList || g3Block?.resList || (Array.isArray(g3Block) ? g3Block : [g3Block]));
 
             personList.forEach((person) => {
-                if (!person) return;
-                ntsMatched = true;
+                if (!person || typeof person !== 'object') return;
                 const pName = String(person.txprNm || person.patientName || clientName || '').trim();
                 const isSelf = !pName || !clientName || pName === String(clientName).trim() || pName === '본인';
 
@@ -429,6 +440,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                     if (mList.length === 0) {
                         const orgAmt = Number(String(org.anulSumAmt || org.amt || org.amount || org.sumAmt || org.totAmt || org.useAmt || 0).replace(/[^0-9]/g, ''));
                         if (orgAmt > 0) {
+                            ntsMatched = true;
                             mList = [{ date: org.date || org.treatmentDate || org.trtmDt || `${yr || '2025'}-06-01`, amt: orgAmt }];
                         }
                     }
@@ -438,6 +450,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                         const amt = Number(String(mItem.amt || mItem.amount || mItem.useAmt || mItem.anulSumAmt || org.anulSumAmt || 0).replace(/[^0-9]/g, ''));
                         if (amt <= 0) return;
 
+                        ntsMatched = true;
                         const tType = instType === '약국' ? '처방조제' : '통원';
                         const key = makeKey(dateStr, instName, tType);
                         const existing = itemMap.get(key);
@@ -682,7 +695,10 @@ async function runHometaxComplete(reqRow) {
     const loginOrgCd = sess.loginOrgCd || 'kakao';
     const hometaxRawList = [];
 
-    let savedCookie = sess.hometaxInit?.data?.cookieData || sess.hometaxInit?.cookieData || '';
+    const extractCookie = (respObj) =>
+        respObj?.data?.cookieData || respObj?.cookieData || respObj?.data?.cookie || respObj?.cookie || '';
+
+    let savedCookie = extractCookie(sess.hometaxInit);
 
     for (let idx = 0; idx < years.length; idx++) {
         const yr = years[idx];
@@ -701,7 +717,7 @@ async function runHometaxComplete(reqRow) {
                 attrYr: yr,
                 mateKndCd: 'G0003'
             });
-            savedCookie = yrResp?.data?.cookieData || yrResp?.cookieData || savedCookie;
+            savedCookie = extractCookie(yrResp) || savedCookie;
         } else {
             if (!savedCookie) break;
             yrResp = await callHyphen(EP_HOMETAX_MED, {
@@ -712,10 +728,11 @@ async function runHometaxComplete(reqRow) {
                 mobileNo: sess.phoneNo || '',
                 showCookie: 'Y',
                 cookieData: savedCookie,
+                cookie: savedCookie,
                 attrYr: yr,
                 mateKndCd: 'G0003'
             });
-            savedCookie = yrResp?.data?.cookieData || yrResp?.cookieData || savedCookie;
+            savedCookie = extractCookie(yrResp) || savedCookie;
         }
         hometaxRawList.push(yrResp);
     }

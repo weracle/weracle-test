@@ -1138,7 +1138,7 @@ function renderDocsTab(items) {
                     <td><b>${escapeHtml(inst.name)}</b>${badge}</td>
                     <td style="white-space:nowrap;">${inst.count}건</td>
                     <td style="white-space:nowrap; font-weight:800; color:${isWorthCost ? 'var(--emerald)' : 'var(--text-muted)'};">+${formatWon(inst.claimable)}</td>
-                    <td style="font-size:12px; color:var(--text-sub);">${isWorthCost ? `진료비 영수증 · 세부내역서${inst.hasFixed ? ' · 진단서' : ''}` : '서류비 고려 후 선택'}</td>
+                    <td style="font-size:12px; color:var(--text-sub);">${isWorthCost ? `진료비 영수증 · 세부내역서${inst.hasFixed ? ' · 진단서' : ''}` : '병원서류발급비용 고려 후 선택'}</td>
                 </tr>
             `;
         }).join('')

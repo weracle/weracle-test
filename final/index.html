@@ -6493,10 +6493,60 @@ window.openDynamicList = function(type, val) {
     }
     window.checkPagePermission = checkPagePermission;
 
+    // ===== 위라클 방문·페이지 접속·서비스 이용 추적기 =====
+    window.weracleTrack = function(eventType, opts) {
+        try {
+            if (window.location.protocol === 'file:') return;
+            let vid = localStorage.getItem('weracle_vid') || '';
+            if (!vid) { vid = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9); localStorage.setItem('weracle_vid', vid); }
+            let sid = sessionStorage.getItem('weracle_sid') || '';
+            if (!sid) { sid = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); sessionStorage.setItem('weracle_sid', sid); }
+            const u = window.currentUser || null;
+            let p = window.currentProfile || null;
+            if (!p) { try { const cp = localStorage.getItem('cached_profile'); if (cp) p = JSON.parse(cp); } catch(_){} }
+            const payload = Object.assign({
+                event_type: eventType,
+                visitor_id: vid,
+                session_id: sid,
+                user_id: (u && u.id) || (p && p.id) || null,
+                user_name: (p && (p.name || p.nickname)) || (u && u.email ? u.email.split('@')[0] : null),
+                user_email: (u && u.email) || (p && p.email) || null
+            }, opts || {});
+            fetch('/api/analytics', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                keepalive: true
+            }).catch(function(){});
+        } catch(_) {}
+    };
+    (function logHomeVisitOnce() {
+        try {
+            if (!sessionStorage.getItem('weracle_home_visit_sent')) {
+                sessionStorage.setItem('weracle_home_visit_sent', '1');
+                setTimeout(function() {
+                    window.weracleTrack('visit', { page_key: 'home', page_label: '홈페이지 대시보드' });
+                }, 900);
+            }
+        } catch(_) {}
+    })();
+
     function loadSubPage(menuName, subName, url) {
         if (!checkPagePermission(menuName, subName, url)) {
             return;
         }
+        try {
+            const cleanUrl = String(url || '').split('?')[0];
+            if (!cleanUrl.includes('control_tower')) {
+                const pageLabel = subName || menuName || cleanUrl;
+                const pageKey = cleanUrl.replace(/^\.\//, '').replace(/\.html$/i, '').replace(/\//g, '_') || pageLabel;
+                window.weracleTrack('page_view', {
+                    page_key: pageKey,
+                    page_label: pageLabel,
+                    meta: { menu: menuName || '', url: cleanUrl }
+                });
+            }
+        } catch(_) {}
 
         if (topNav) {
             topNav.classList.remove('open');

@@ -316,6 +316,27 @@ module.exports = async function handler(req, res) {
           }
         }
 
+        // 통합 통계 서버 기록 (비동기 무차단)
+        try {
+          const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          if (sbKey) {
+            fetch(sbUrl + '/rest/v1/site_analytics_logs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: 'Bearer ' + sbKey, Prefer: 'return=minimal' },
+              body: JSON.stringify({
+                event_type: 'service_use',
+                page_key: 'claim',
+                page_label: '보험금 청구',
+                service_key: 'claim_fax',
+                service_label: '보험금 청구 · 팩스 발송',
+                user_name: (meta && meta.plannerName) || null,
+                meta: { company: (meta && meta.companyName) || '', pages: (meta && meta.pageCount) || 1 }
+              })
+            }).catch(() => {});
+          }
+        } catch (_) {}
+
         return res.status(200).json({ 
           success: true, 
           receiptNum: receiptNum,

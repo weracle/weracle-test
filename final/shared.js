@@ -686,3 +686,69 @@ function showToast(message, type = 'success') {
     setTimeout(() => toast.remove(), 250);
   }, 2400);
 }
+
+
+// ==========================================================================
+// 위라클랩 방문 · 페이지 접속 · 서비스 이용 자동 추적 헬퍼 (무차단 비동기)
+// ==========================================================================
+(function (win) {
+  if (win.weracleTrack) return;
+  function getIds() {
+    let vid = '', sid = '';
+    try {
+      vid = localStorage.getItem('weracle_vid') || '';
+      if (!vid) {
+        vid = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+        localStorage.setItem('weracle_vid', vid);
+      }
+      sid = sessionStorage.getItem('weracle_sid') || '';
+      if (!sid) {
+        sid = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem('weracle_sid', sid);
+      }
+    } catch (_) {}
+    return { vid, sid };
+  }
+  function getUserMeta() {
+    let u = null, p = null;
+    try {
+      u = win.currentUser || (win.parent && win.parent !== win && win.parent.currentUser) || null;
+      p = win.currentProfile || (win.parent && win.parent !== win && win.parent.currentProfile) || null;
+    } catch (_) {}
+    if (!p) {
+      try { const raw = localStorage.getItem('cached_profile'); if (raw) p = JSON.parse(raw); } catch (_) {}
+    }
+    return {
+      user_id: (u && u.id) || (p && p.id) || null,
+      user_name: (p && (p.name || p.nickname)) || (u && u.email ? u.email.split('@')[0] : null),
+      user_email: (u && u.email) || (p && p.email) || null
+    };
+  }
+  win.weracleTrack = function (eventType, opts) {
+    try {
+      if (win.location && win.location.protocol === 'file:') return;
+      const { vid, sid } = getIds();
+      const user = getUserMeta();
+      const payload = Object.assign({
+        event_type: eventType,
+        visitor_id: vid,
+        session_id: sid
+      }, user, opts || {});
+      fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  };
+  win.weracleTrackService = function (serviceKey, serviceLabel, meta) {
+    win.weracleTrack('service_use', {
+      page_key: (meta && meta.page_key) || null,
+      page_label: (meta && meta.page_label) || null,
+      service_key: serviceKey,
+      service_label: serviceLabel,
+      meta: meta || {}
+    });
+  };
+})(window);

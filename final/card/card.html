@@ -2802,6 +2802,18 @@ function generatePersonalBrandLogoSvg(card) {
 
         document.addEventListener('DOMContentLoaded', () => {
             loadCardData();
+            try {
+              if (window.location.protocol !== 'file:') {
+                let vid = '';
+                try { vid = localStorage.getItem('weracle_vid') || ('v_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); localStorage.setItem('weracle_vid', vid); } catch (_) {}
+                fetch('/api/analytics', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ event_type: 'service_use', page_key: 'card_public', page_label: '외부 디지털 명함', service_key: 'card_public_view', service_label: '디지털 명함 외부 조회', visitor_id: vid, meta: { path: window.location.pathname + window.location.search } }),
+                  keepalive: true
+                }).catch(() => {});
+              }
+            } catch (_) {}
             initLogoDrag();
             // Initiate Lucide Icons inside scoped root
             lucide.createIcons();

@@ -415,6 +415,199 @@ async function handleGemini(req, res) {
   });
 }
 
+
+// =========================================================================
+// 홈페이지 방문 수 · 페이지별 접속 수 · 특정 서비스 이용 수 통합 통계 API
+// =========================================================================
+function toKstDateKey(isoStr) {
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '';
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  return kst.toISOString().slice(0, 10);
+}
+
+async function handleAnalytics(req, res, supabaseAdmin) {
+  if (req.method === 'POST') {
+    const body = (typeof req.body === 'string') ? JSON.parse(req.body || '{}') : (req.body || {});
+    const eventType = String(body.event_type || '').trim();
+    if (!['visit', 'page_view', 'service_use'].includes(eventType)) {
+      return res.status(400).json({ success: false, error: 'Invalid event_type' });
+    }
+    const row = {
+      event_type: eventType,
+      page_key: body.page_key ? String(body.page_key).slice(0, 80) : null,
+      page_label: body.page_label ? String(body.page_label).slice(0, 120) : null,
+      service_key: body.service_key ? String(body.service_key).slice(0, 80) : null,
+      service_label: body.service_label ? String(body.service_label).slice(0, 120) : null,
+      visitor_id: body.visitor_id ? String(body.visitor_id).slice(0, 80) : null,
+      session_id: body.session_id ? String(body.session_id).slice(0, 80) : null,
+      user_id: body.user_id ? String(body.user_id).slice(0, 80) : null,
+      user_name: body.user_name ? String(body.user_name).slice(0, 80) : null,
+      user_email: body.user_email ? String(body.user_email).slice(0, 120) : null,
+      meta: (body.meta && typeof body.meta === 'object') ? body.meta : {}
+    };
+    const { error } = await supabaseAdmin.from('site_analytics_logs').insert([row]);
+    if (error) {
+      const msg = String(error.message || '');
+      if (msg.includes('does not exist') || msg.includes('Could not find the table') || error.code === '42P01') {
+        return res.status(200).json({ success: false, tableMissing: true });
+      }
+      return res.status(500).json({ success: false, error: msg });
+    }
+    return res.status(200).json({ success: true });
+  }
+
+  if (req.method === 'GET') {
+    const range = String((req.query && req.query.range) || '7d').toLowerCase();
+    const now = new Date();
+    const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    const todayKey = kstNow.toISOString().slice(0, 10);
+
+    let sinceIso = null;
+    if (range === 'today') {
+      // KST 00:00:00 in UTC
+      sinceIso = new Date(todayKey + 'T00:00:00+09:00').toISOString();
+    } else if (range === '7d') {
+      sinceIso = new Date(now.getTime() - 7 * 86400000).toISOString();
+    } else if (range === '30d') {
+      sinceIso = new Date(now.getTime() - 30 * 86400000).toISOString();
+    }
+
+    // Fetch up to 20,000 recent logs in range (paginated in 1000-row chunks if needed)
+    let allRows = [];
+    const pageSize = 1000;
+    const maxPages = 15;
+    for (let page = 0; page < maxPages; page++) {
+      let q = supabaseAdmin
+        .from('site_analytics_logs')
+        .select('id,created_at,event_type,page_key,page_label,service_key,service_label,visitor_id,session_id,user_id,user_name,user_email')
+        .order('created_at', { ascending: false })
+        .range(page * pageSize, (page + 1) * pageSize - 1);
+      if (sinceIso) q = q.gte('created_at', sinceIso);
+      const { data, error } = await q;
+      if (error) {
+        const msg = String(error.message || '');
+        if (msg.includes('does not exist') || msg.includes('Could not find the table') || error.code === '42P01') {
+          return res.status(200).json({ success: true, tableMissing: true });
+        }
+        return res.status(500).json({ success: false, error: msg });
+      }
+      if (!data || !data.length) break;
+      allRows = allRows.concat(data);
+      if (data.length < pageSize) break;
+    }
+
+    // Also build 14-day daily buckets (KST)
+    const dailyMap = new Map();
+    for (let d = 13; d >= 0; d--) {
+      const dt = new Date(kstNow.getTime() - d * 86400000);
+      const key = dt.toISOString().slice(0, 10);
+      dailyMap.set(key, { date: key, label: key.slice(5).replace('-', '/'), visits: 0, pageViews: 0, serviceUses: 0, uvSet: new Set() });
+    }
+
+    let visits = 0, pageViews = 0, serviceUses = 0;
+    let todayVisits = 0, todayPageViews = 0, todayServices = 0;
+    const uvSet = new Set();
+    const pageMap = new Map();
+    const serviceMap = new Map();
+    const userMap = new Map();
+
+    for (const r of allRows) {
+      const dk = toKstDateKey(r.created_at);
+      const actorId = r.user_id || r.visitor_id || r.session_id || ('anon_' + r.id);
+      uvSet.add(actorId);
+
+      const dBucket = dailyMap.get(dk);
+      if (dBucket) dBucket.uvSet.add(actorId);
+
+      if (r.event_type === 'visit') {
+        visits++;
+        if (dk === todayKey) todayVisits++;
+        if (dBucket) dBucket.visits++;
+      } else if (r.event_type === 'page_view') {
+        pageViews++;
+        if (dk === todayKey) todayPageViews++;
+        if (dBucket) dBucket.pageViews++;
+        const pk = r.page_label || r.page_key || '기타 페이지';
+        if (!pageMap.has(pk)) pageMap.set(pk, { key: r.page_key || pk, label: pk, count: 0, actors: new Set() });
+        const pe = pageMap.get(pk);
+        pe.count++;
+        pe.actors.add(actorId);
+      } else if (r.event_type === 'service_use') {
+        serviceUses++;
+        if (dk === todayKey) todayServices++;
+        if (dBucket) dBucket.serviceUses++;
+        const sk = r.service_label || r.service_key || '기타 서비스';
+        if (!serviceMap.has(sk)) serviceMap.set(sk, { key: r.service_key || sk, label: sk, count: 0, actors: new Set() });
+        const se = serviceMap.get(sk);
+        se.count++;
+        se.actors.add(actorId);
+      }
+
+      if (r.user_email || r.user_name) {
+        const uk = r.user_email || r.user_name;
+        if (!userMap.has(uk)) {
+          userMap.set(uk, { name: r.user_name || uk, email: r.user_email || '-', visits: 0, pageViews: 0, serviceUses: 0, total: 0, lastAt: r.created_at });
+        }
+        const ue = userMap.get(uk);
+        if (r.event_type === 'visit') ue.visits++;
+        else if (r.event_type === 'page_view') ue.pageViews++;
+        else if (r.event_type === 'service_use') ue.serviceUses++;
+        ue.total++;
+        if (r.created_at > ue.lastAt) ue.lastAt = r.created_at;
+      }
+    }
+
+    const topPages = Array.from(pageMap.values())
+      .map(x => ({ key: x.key, label: x.label, count: x.count, uniqueUsers: x.actors.size }))
+      .sort((a, b) => b.count - a.count);
+
+    const topServices = Array.from(serviceMap.values())
+      .map(x => ({ key: x.key, label: x.label, count: x.count, uniqueUsers: x.actors.size }))
+      .sort((a, b) => b.count - a.count);
+
+    const topUsers = Array.from(userMap.values())
+      .sort((a, b) => (b.serviceUses * 3 + b.pageViews + b.visits) - (a.serviceUses * 3 + a.pageViews + a.visits))
+      .slice(0, 15);
+
+    const daily = Array.from(dailyMap.values()).map(d => ({
+      date: d.date, label: d.label, visits: d.visits, uv: d.uvSet.size, pageViews: d.pageViews, serviceUses: d.serviceUses
+    }));
+
+    const recentLogs = allRows.slice(0, 40).map(r => ({
+      created_at: r.created_at,
+      event_type: r.event_type,
+      page_label: r.page_label || r.page_key || '-',
+      service_label: r.service_label || r.service_key || '-',
+      user_name: r.user_name || (r.user_email ? r.user_email.split('@')[0] : '방문자'),
+      user_email: r.user_email || ''
+    }));
+
+    return res.status(200).json({
+      success: true,
+      range,
+      todayKey,
+      kpi: {
+        visits,
+        uniqueVisitors: uvSet.size,
+        pageViews,
+        serviceUses,
+        todayVisits,
+        todayPageViews,
+        todayServices,
+        totalEvents: allRows.length
+      },
+      daily,
+      topPages,
+      topServices,
+      topUsers,
+      recentLogs
+    });
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' });
+}
+
 module.exports = async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -435,6 +628,9 @@ module.exports = async function handler(req, res) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
 
+    if (resource === 'analytics') {
+      return await handleAnalytics(req, res, supabaseAdmin);
+    }
     if (resource === 'products') {
       return await handleProducts(req, res, supabaseAdmin);
     }

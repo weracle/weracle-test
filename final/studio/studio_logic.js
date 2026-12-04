@@ -3906,6 +3906,9 @@ async function saveCardToVault() {
       localStorage.setItem('weracle_card_vault_v2', JSON.stringify(list));
       showToast('디지털명함이 보관함에 안전하게 저장되었습니다.');
     }
+    if (typeof window.weracleTrackService === 'function') {
+      window.weracleTrackService('studio_save_card', '디자인 스튜디오 · 디지털 명함 저장', { page_key: 'studio', page_label: '디자인 스튜디오' });
+    }
     if (currentTool === 'vault') renderToolDrawer();
   } catch (e) {
     console.error('[Studio] saveCardToVault error:', e);
@@ -4360,6 +4363,9 @@ function applyCutoutToStudio(dataUrl) {
   closeCutoutStudioModal();
   closeLauncher();
   showToast('🎉 누끼 사진이 현재 캔버스에 즉시 반영되었습니다!');
+  if (typeof window.weracleTrackService === 'function') {
+    window.weracleTrackService('studio_cutout', '디자인 스튜디오 · AI 누끼 제작', { page_key: 'studio', page_label: '디자인 스튜디오' });
+  }
   if (typeof uploadVaultImageToStorage === 'function' && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
     uploadVaultImageToStorage(dataUrl, 'cutout').then((url) => {
       if (!url) return;
@@ -7988,6 +7994,9 @@ async function saveDesignToVault() {
       localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list));
       if (typeof saveCoverVaultToCloud === 'function') await saveCoverVaultToCloud(list);
       showToast('현재 표지가 보관함에 저장되었습니다.');
+    }
+    if (typeof window.weracleTrackService === 'function') {
+      window.weracleTrackService('studio_save_cover', coverDocType === 'proposal' ? '디자인 스튜디오 · 가입제안서 표지 저장' : '디자인 스튜디오 · 보장분석 표지 저장', { page_key: 'studio', page_label: '디자인 스튜디오' });
     }
     if (currentTool === 'vault') renderToolDrawer();
   } catch(e) {

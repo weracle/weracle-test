@@ -2492,6 +2492,19 @@
         }
 
         const cnt = document.querySelectorAll('.a4-page').length;
+        try {
+          const tracker = (window.parent && window.parent.weracleTrack) || window.weracleTrack;
+          if (typeof tracker === 'function') {
+            const svcMap = mainCategory === 'analysis'
+              ? (analysisMode === 'before_after'
+                ? ['bojang_before_after', '보장리포트 · 전·후 비교 생성']
+                : ['bojang_analysis', '보장리포트 · 보장분석지 생성'])
+              : ((proposalFiles.length >= 2 && proposalMode === 'compare')
+                ? ['bojang_compare', '보장리포트 · 각사 A·B·C 비교']
+                : ['bojang_proposal', '보장리포트 · 가입제안서 요약']);
+            tracker('service_use', { page_key: 'bojang', page_label: '보장리포트', service_key: svcMap[0], service_label: svcMap[1], meta: { pages: cnt } });
+          }
+        } catch (_) {}
         updateProgressModal(`브리핑 준비 완료! (총 ${cnt}페이지)`, 100);
         statusEl.innerText = `✅ 완료! 총 ${cnt}장의 장표가 생성되었습니다.`;
         document.getElementById('reopenResultBtn').style.display = 'inline-block';
@@ -3894,6 +3907,12 @@
         a.download = `${currentCustomerName}_${tag}.pdf`;
         a.click();
         statusEl.innerText = `🎉 PDF 다운로드 완료!`;
+        try {
+          const tracker = (window.parent && window.parent.weracleTrack) || window.weracleTrack;
+          if (typeof tracker === 'function') {
+            tracker('service_use', { page_key: 'bojang', page_label: '보장리포트', service_key: 'bojang_pdf', service_label: '보장리포트 · PDF 다운로드' });
+          }
+        } catch (_) {}
       } catch (e) { statusEl.innerText = '❌ PDF 오류: ' + e.message; }
       finally { document.body.classList.remove('capturing'); }
     }

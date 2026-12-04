@@ -1,0 +1,39 @@
+-- ==========================================================================
+-- 위라클랩 홈페이지 방문 수 · 페이지별 접속 수 · 서비스 이용 통계 테이블
+-- Supabase 대시보드 > SQL Editor > New query 에 붙여넣고 [Run] 클릭하세요!
+-- ==========================================================================
+
+CREATE TABLE IF NOT EXISTS public.site_analytics_logs (
+  id BIGSERIAL PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  event_type TEXT NOT NULL,          -- 'visit' (방문) | 'page_view' (페이지 접속) | 'service_use' (서비스 이용)
+  page_key TEXT,                     -- 페이지 식별키 (예: home, bojang, studio, crm, claim)
+  page_label TEXT,                   -- 페이지 표시명 (예: 보장리포트, 디자인 스튜디오)
+  service_key TEXT,                  -- 서비스 식별키 (예: bojang_before_after, studio_cutout, claim_fax)
+  service_label TEXT,                -- 서비스 표시명 (예: 보장리포트 · 전·후 비교 생성)
+  visitor_id TEXT,                   -- 브라우저 고유 방문자 ID (UV 집계용)
+  session_id TEXT,                   -- 브라우저 세션 ID
+  user_id TEXT,                      -- 로그인 회원 UUID (비로그인 시 NULL)
+  user_name TEXT,                    -- 회원 이름/닉네임
+  user_email TEXT,                   -- 회원 이메일
+  meta JSONB DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_analytics_created_at ON public.site_analytics_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_analytics_event_type ON public.site_analytics_logs (event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_analytics_page_key ON public.site_analytics_logs (page_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_analytics_service_key ON public.site_analytics_logs (service_key, created_at DESC);
+
+ALTER TABLE public.site_analytics_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "allow_insert_site_analytics" ON public.site_analytics_logs;
+CREATE POLICY "allow_insert_site_analytics"
+  ON public.site_analytics_logs
+  FOR INSERT
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "allow_select_site_analytics_service" ON public.site_analytics_logs;
+CREATE POLICY "allow_select_site_analytics_service"
+  ON public.site_analytics_logs
+  FOR SELECT
+  USING (auth.role() = 'service_role');

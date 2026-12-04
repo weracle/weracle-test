@@ -1598,6 +1598,29 @@ if (!token) { window.isSubmittingCrm = false; return; }
       }
   }
 
+  // 0.25. [수동 1회 재연동 파라미터] URL에 ?relink_sheet=1 이 있으면 기존 잘못된 시트 ID(예: 워라클_통합)를 1회 초기화하고 '위라클_고객관리'로 재연결
+  try {
+      const _topSearch = (window.top && window.top.location && window.top.location.search) || window.location.search || "";
+      const _topParams = new URLSearchParams(_topSearch);
+      if (_topParams.get('relink_sheet') === '1' && !sessionStorage.getItem('weracle_relink_sheet_done')) {
+          sessionStorage.setItem('weracle_relink_sheet_done', '1');
+          spreadsheetId = null;
+          localStorage.removeItem("g_sheet_id");
+          localStorage.removeItem("user_spreadsheet_id");
+          if (currentUserId) localStorage.removeItem("g_sheet_id_" + currentUserId);
+          if (window.currentProfile) window.currentProfile.google_sheet_id = null;
+          const _sb = window.sb || (window.parent && window.parent.sb);
+          if (_sb && currentUserId) {
+              await _sb.from('profiles').update({ google_sheet_id: null }).eq('id', currentUserId);
+          }
+          try {
+              const _cleanUrl = window.top.location.pathname + window.top.location.hash;
+              window.top.history.replaceState(null, '', _cleanUrl);
+          } catch(e) {}
+          console.log("[Sheet Guard] ?relink_sheet=1 요청으로 기존 시트 ID 초기화 완료 → '위라클_고객관리' 재탐색 진행");
+      }
+  } catch(e) {}
+
   // 0.3. [IndexedDB 초고속 복원] 캐시 스냅샷이 있으면 0.05초 만에 즉시 화면 표시 + 미반영 대기열 선행 플러시
   let __idbSnap = null;
   let __driveModifiedTime = "";
@@ -2264,12 +2287,12 @@ if (window.sb && lockUid && lockUid !== "anon") {
     } catch(e) {}
 }
 
-// 1단계: Drive API로 기존 시트 다각도 검색 (시트명 다양성 지원 & 휴지통 제외)
+// 1단계: Drive API로 본인 소유 '위라클_고객관리' 전용 시트만 정확히 검색 (워라클_통합 등 타 파일 오연결 원천 차단)
 let driveSearchConfirmedEmpty = false;
 try {
-const qStr = encodeURIComponent("(name = '위라클_고객관리' or name = '워라클_통합' or name contains '고객관리' or name contains 'weracle' or name contains '위라클' or name contains '워라클') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and 'me' in owners");
+const qStr = encodeURIComponent("name = '위라클_고객관리' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and 'me' in owners");
 const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + qStr + "&fields=files(id,name,createdTime,modifiedTime,ownedByMe)&orderBy=modifiedTime desc";
-console.log(" [Sheet Isolation] 본인 소유('me' in owners) 고객관리 시트만 검색 중...");
+console.log(" [Sheet Isolation] 본인 소유('me' in owners) '위라클_고객관리' 시트만 검색 중...");
 const resp = await fetch(listUrl, {
 headers: { Authorization: `Bearer ${token}` }
 });

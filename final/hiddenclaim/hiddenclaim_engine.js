@@ -396,11 +396,51 @@ function renderFamilyNameBadge(patientName) {
     return `<span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:6px; background:#113f67; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:-0.2px; margin-left:6px; vertical-align:middle;">${escapeHtml(patientName)}</span>`;
 }
 
-function renderSourceBadge(label, isConnected) {
-    if (isConnected) {
-        return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">● ${escapeHtml(label)}</span>`;
+function resolveAgencyStatus({ statusKey, matchedFlag, rawListLen = 0, hasRawObj = false, errorText = '' }) {
+    if (statusKey === 'matched' || statusKey === 'empty' || statusKey === 'error' || statusKey === 'not_tried') {
+        return statusKey;
     }
-    return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">○ ${escapeHtml(label)}</span>`;
+    if (matchedFlag) return 'matched';
+    if (errorText) return 'error';
+    if (hasRawObj || rawListLen > 0) return 'empty';
+    return 'not_tried';
+}
+
+function renderAgencyStatusBadge(agencyType, status, errorText = '') {
+    const labels = {
+        nhis: {
+            matched: '건보공단 연동',
+            empty: '건보공단 조회완료(내역없음)',
+            error: '건보공단 연동실패',
+            not_tried: '건보공단 미연동'
+        },
+        nts: {
+            matched: '국세청 연동',
+            empty: '국세청 조회완료(내역없음)',
+            error: '국세청 연동실패',
+            not_tried: '국세청 미연동'
+        },
+        kcis: {
+            matched: '신정원 대조완료',
+            empty: '신정원 조회완료(지급내역 없음)',
+            error: '신정원 조회실패',
+            not_tried: '신정원 미입력'
+        }
+    };
+
+    const text = (labels[agencyType] && labels[agencyType][status]) || '미확인';
+    const titleAttr = errorText ? ` title="${escapeHtml(errorText)}"` : '';
+
+    if (status === 'matched') {
+        return `<span${titleAttr} style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">● ${escapeHtml(text)}</span>`;
+    }
+    if (status === 'empty') {
+        return `<span${titleAttr} style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">◐ ${escapeHtml(text)}</span>`;
+    }
+    if (status === 'error') {
+        return `<span${titleAttr} style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#fffbeb; color:#b45309; border:1px solid #fde68a;">! ${escapeHtml(text)}</span>`;
+    }
+    return `<span${titleAttr} style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">○ ${escapeHtml(text)}</span>`;
 }
 
 function setTargetScope(scope) {
@@ -531,12 +571,30 @@ function renderFullReport() {
     const benefitItems = computedItems.filter(x => Array.isArray(x.benefitCandidates) && x.benefitCandidates.length > 0);
     const expiringItems = computedItems.filter(x => x.remainingDays > 0 && x.remainingDays <= 120);
 
+    const nhisStatus = resolveAgencyStatus({
+        statusKey: merged.nhisStatus || rep.summary_meta?.nhisStatus,
+        matchedFlag: Boolean(merged.nhisMatched ?? rep.nhis_matched),
+        rawListLen: rawItems.length
+    });
+    const ntsStatus = resolveAgencyStatus({
+        statusKey: merged.ntsStatus || rep.summary_meta?.ntsStatus,
+        matchedFlag: Boolean(merged.ntsMatched ?? rep.nts_matched),
+        hasRawObj: ntsTotal > 0,
+        errorText: merged.ntsError || rep.summary_meta?.ntsError || ''
+    });
+    const kcisStatus = resolveAgencyStatus({
+        statusKey: merged.kcisStatus || rep.summary_meta?.kcisStatus,
+        matchedFlag: Boolean(rep.kcis_matched || merged.kcisMatched),
+        hasRawObj: kcisTotal > 0,
+        errorText: merged.kcisError || rep.summary_meta?.kcisError || ''
+    });
+
     const scopeLabel = _hcTargetScope === 'family' ? '가족(추정)' : '본인';
     document.getElementById('repCustomerTitle').innerText = `${rep.customer_name}님 숨은보험금 리포트 · ${scopeLabel} (${gen}세대)`;
     document.getElementById('repSourceBadges').innerHTML = [
-        renderSourceBadge(merged.nhisMatched ? '건보공단 연동' : '건보공단 미연동', Boolean(merged.nhisMatched)),
-        renderSourceBadge(merged.ntsMatched ? '국세청 연동' : '국세청 미연동', Boolean(merged.ntsMatched)),
-        renderSourceBadge(rep.kcis_matched ? '신정원 대조완료' : '신정원 미대조', Boolean(rep.kcis_matched))
+        renderAgencyStatusBadge('nhis', nhisStatus),
+        renderAgencyStatusBadge('nts', ntsStatus, merged.ntsError || rep.summary_meta?.ntsError || ''),
+        renderAgencyStatusBadge('kcis', kcisStatus, merged.kcisError || rep.summary_meta?.kcisError || '')
     ].join('');
 
     const genBar = document.querySelector('.gen-bar');
@@ -573,14 +631,14 @@ function renderFullReport() {
     document.getElementById('kpiBenefitCount').innerText = `${benefitItems.length}건`;
     document.getElementById('kpiExpiringCount').innerText = `${expiringItems.length}건`;
 
-    renderBriefingTab(rep, computedItems, totalClaimable, familyItems, familyExpectedCount);
+    renderBriefingTab(rep, computedItems, totalClaimable, familyItems, familyExpectedCount, { nhisStatus, ntsStatus, kcisStatus });
     renderSilsonTab(computedItems);
     renderFixedTab(benefitItems);
     renderDocsTab(computedItems);
     switchReportTab(_hcCurrentTab);
 }
 
-function renderBriefingTab(rep, items, totalClaimable, familyItems = [], familyExpectedCount = 0) {
+function renderBriefingTab(rep, items, totalClaimable, familyItems = [], familyExpectedCount = 0, agencyStatuses = {}) {
     const pane = document.getElementById('tabPane-briefing');
 
     const topClaimItems = [...items]
@@ -615,7 +673,26 @@ function renderBriefingTab(rep, items, totalClaimable, familyItems = [], familyE
            </div>`
         : '';
 
+    const notes = [];
+    if (agencyStatuses.ntsStatus === 'empty') {
+        notes.push('국세청(홈택스) 조회는 완료되었으나 최근 연도 간소화 의료비·실손 수령 내역이 없습니다.');
+    } else if (agencyStatuses.ntsStatus === 'error') {
+        notes.push('국세청(홈택스) 연동 중 오류가 발생해 건보공단 기준으로 산출되었습니다.');
+    }
+    if (agencyStatuses.kcisStatus === 'empty') {
+        notes.push('신정원(내보험다보여) 대조는 완료되었으나 조회된 보험금 지급 내역이 없습니다.');
+    } else if (agencyStatuses.kcisStatus === 'error') {
+        notes.push('신정원(내보험다보여) 조회 중 오류가 발생했습니다.');
+    }
+
+    const statusNoticeHtml = notes.length > 0
+        ? `<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:12px; color:#334155; margin-bottom:12px; line-height:1.5;">
+            ${notes.map(n => `<div>· ${escapeHtml(n)}</div>`).join('')}
+           </div>`
+        : '';
+
     pane.innerHTML = `
+        ${statusNoticeHtml}
         ${familyNoticeHtml}
         <div class="info-card">
             <div class="info-card-title" style="justify-content:space-between;">
@@ -639,6 +716,7 @@ function renderBriefingTab(rep, items, totalClaimable, familyItems = [], familyE
         </div>
     `;
 }
+
 function renderSilsonTab(items) {
     const pane = document.getElementById('tabPane-silson');
     if (!items.length) {
@@ -884,7 +962,7 @@ function buildPrintableReportHtml() {
 <meta charset="UTF-8">
 <title>${safeTitle}</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
   body { background: #fff; color: #0f172a; padding: 24px; line-height: 1.5; }
   .head-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #113f67; padding-bottom: 12px; margin-bottom: 16px; }
   .head-title { font-size: 19px; font-weight: 800; color: #113f67; }
@@ -920,6 +998,7 @@ function buildPrintableReportHtml() {
 </body>
 </html>`;
 }
+
 function buildFullReportPrintHtml() {
     const rep = _hcCurrentReport;
     if (!rep || !rep.merged_data) return '';
@@ -1079,7 +1158,7 @@ function buildFullReportPrintHtml() {
 <meta charset="UTF-8">
 <title>${escapeHtml(reportTitle)}</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
   body { background: #fff; color: #0f172a; padding: 20px; line-height: 1.45; }
   .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #113f67; padding-bottom: 10px; margin-bottom: 14px; }
   .doc-title { font-size: 18px; font-weight: 800; color: #113f67; }

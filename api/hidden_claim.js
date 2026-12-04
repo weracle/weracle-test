@@ -342,8 +342,12 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
     let nhisMatched = false;
     let ntsMatched = false;
 
-    const makeKey = (date, instName, tType) =>
-        `${formatDateHyphen(date)}|${String(instName || '').trim().replace(/\s+/g, '')}|${String(tType || '').includes('입원') ? '입원' : '외래'}`;
+    const makeKey = (date, instName, tType, idxFallback = 0) => {
+        const d = formatDateHyphen(date) || `unknown-date-${idxFallback}`;
+        const inst = String(instName || '의료기관').trim().replace(/\s+/g, '');
+        const tp = String(tType || '').includes('입원') ? '입원' : '외래';
+        return `${d}|${inst}|${tp}|${idxFallback}`;
+    };
 
     nhisRawList.forEach((raw) => {
         if (!raw) return;
@@ -351,10 +355,18 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
         const subRows = [];
         rootList.forEach((entry) => {
             if (!entry || typeof entry !== 'object') return;
-            if (Array.isArray(entry.sublist)) {
-                subRows.push(...entry.sublist);
+            if (Array.isArray(entry.sublist) && entry.sublist.length > 0) {
+                entry.sublist.forEach((sub) => {
+                    subRows.push({
+                        ...sub,
+                        _examinee: entry.examinee || clientName
+                    });
+                });
             } else if (entry.pharmNm || entry.orgNm || entry.medicalCenter || entry.diagSdate || entry.treatmentStartDate) {
-                subRows.push(entry);
+                subRows.push({
+                    ...entry,
+                    _examinee: entry.examinee || clientName
+                });
             }
         });
 
@@ -368,20 +380,21 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
             const instType = detectInstitutionType(instName);
             const dateStr = formatDateHyphen(row.diagSdate || row.treatmentStartDate || row.trtmDt || '');
             const tType = row.diagType || row.inOutpatient || (instType === '약국' ? '처방조제' : '통원');
-            const nhisAmt = Number(String(row.pChargeAmt ?? row.medicalExpensesIPaid ?? row.amt ?? 0).replace(/[^0-9]/g, ''));
+            const pAmt = Number(String(row.pChargeAmt ?? row.medicalExpensesIPaid ?? row.amt ?? 0).replace(/[^0-9]/g, ''));
+            const gAmt = Number(String(row.gvChargeAmt ?? 0).replace(/[^0-9]/g, ''));
+            const nhisAmt = pAmt > 0 ? pAmt : gAmt;
             const dxCode = String(row.primaryDxCode || '').trim();
             const dxName = String(row.primaryDxName || '').trim();
 
-            const key = makeKey(dateStr, instName, tType);
-            const existing = itemMap.get(key);
-            const baseObj = existing || {
+            const key = makeKey(dateStr, instName, tType, idx);
+            const baseObj = {
                 id: `HC-${idx + 1}`,
                 date: dateStr,
                 institutionName: instName,
                 institutionType: instType,
                 businessNumber: row.hospitalNo || '',
                 treatmentType: tType,
-                patientName: clientName,
+                patientName: row._examinee || clientName,
                 isSelf: true,
                 diseaseCode: dxCode,
                 diseaseName: dxName,
@@ -393,11 +406,7 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
                 benefitCandidates: []
             };
 
-            baseObj.nhisAmount = Math.max(baseObj.nhisAmount || 0, nhisAmt);
-            if (!baseObj.diseaseCode && dxCode) baseObj.diseaseCode = dxCode;
-            if (!baseObj.diseaseName && dxName) baseObj.diseaseName = dxName;
             if (tType.includes('입원')) baseObj.treatmentType = '입원';
-            baseObj.amount = baseObj.hometaxAmount > 0 ? baseObj.hometaxAmount : baseObj.nhisAmount;
             baseObj.benefitCandidates = scanFixedBenefitCandidates(baseObj);
             itemMap.set(key, baseObj);
         });
@@ -452,38 +461,27 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 
                         ntsMatched = true;
                         const tType = instType === '약국' ? '처방조제' : '통원';
-                        const key = makeKey(dateStr, instName, tType);
-                        const existing = itemMap.get(key);
-
-                        if (existing) {
-                            existing.hometaxAmount = Math.max(existing.hometaxAmount || 0, amt);
-                            existing.amount = existing.hometaxAmount;
-                            existing.source = 'NHIS+HOMETAX';
-                            if (!existing.businessNumber && bizNo) existing.businessNumber = bizNo;
-                            existing.isSelf = existing.isSelf && isSelf;
-                            if (pName) existing.patientName = pName;
-                        } else {
-                            const newObj = {
-                                id: `HTX-${rIdx}-${gIdx}-${oIdx}-${mIdx}`,
-                                date: dateStr,
-                                institutionName: instName,
-                                institutionType: instType,
-                                businessNumber: bizNo,
-                                treatmentType: tType,
-                                patientName: pName || clientName,
-                                isSelf,
-                                diseaseCode: '',
-                                diseaseName: '',
-                                nhisAmount: 0,
-                                hometaxAmount: amt,
-                                amount: amt,
-                                source: 'HOMETAX',
-                                remainingDays: calcRemainingDays(dateStr),
-                                benefitCandidates: []
-                            };
-                            newObj.benefitCandidates = scanFixedBenefitCandidates(newObj);
-                            itemMap.set(key, newObj);
-                        }
+                        const key = makeKey(dateStr, instName, tType, `htx_${rIdx}_${gIdx}_${oIdx}_${mIdx}`);
+                        const newObj = {
+                            id: `HTX-${rIdx}-${gIdx}-${oIdx}-${mIdx}`,
+                            date: dateStr,
+                            institutionName: instName,
+                            institutionType: instType,
+                            businessNumber: bizNo,
+                            treatmentType: tType,
+                            patientName: pName || clientName,
+                            isSelf,
+                            diseaseCode: '',
+                            diseaseName: '',
+                            nhisAmount: 0,
+                            hometaxAmount: amt,
+                            amount: amt,
+                            source: 'HOMETAX',
+                            remainingDays: calcRemainingDays(dateStr),
+                            benefitCandidates: []
+                        };
+                        newObj.benefitCandidates = scanFixedBenefitCandidates(newObj);
+                        itemMap.set(key, newObj);
                     });
                 });
             });

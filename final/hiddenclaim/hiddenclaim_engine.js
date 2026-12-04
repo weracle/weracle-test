@@ -663,10 +663,13 @@ function renderSilsonTab(items) {
         return;
     }
 
-    let filtered = [...items];
-    if (_hcSilsonFilter === 'eligible') filtered = filtered.filter(x => x.netItemClaimable > 0);
+    const eligibleBase = items.filter(x => x.netItemClaimable > 0);
+    const belowDeductibleCount = items.length - eligibleBase.length;
+
+    let filtered = [...eligibleBase];
+    if (_hcSilsonFilter === 'hospital') filtered = filtered.filter(x => x.institutionType !== '약국');
     else if (_hcSilsonFilter === 'expiring') filtered = filtered.filter(x => x.remainingDays > 0 && x.remainingDays <= 120);
-    else if (_hcSilsonFilter === 'hospital') filtered = filtered.filter(x => x.institutionType !== '약국');
+    else if (_hcSilsonFilter === 'all_including_zero') filtered = [...items];
 
     const rows = filtered.map(it => {
         const expTag = it.remainingDays <= 120 ? `<span class="tag-expiring">D-${it.remainingDays}</span>` : `${it.remainingDays}일`;
@@ -695,12 +698,12 @@ function renderSilsonTab(items) {
         <div class="info-card" style="overflow-x:auto;">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'all' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('all')">전체 (${items.length})</button>
-                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'eligible' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('eligible')">청구추정만 (${items.filter(x => x.netItemClaimable > 0).length})</button>
-                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'hospital' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('hospital')">병·의원만 (${items.filter(x => x.institutionType !== '약국').length})</button>
-                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'expiring' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('expiring')">소멸임박 (${items.filter(x => x.remainingDays > 0 && x.remainingDays <= 120).length})</button>
+                    <button type="button" class="btn-mini" style="${(_hcSilsonFilter === 'all' || _hcSilsonFilter === 'eligible') ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('eligible')">청구대상 (${eligibleBase.length})</button>
+                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'hospital' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('hospital')">병·의원 (${eligibleBase.filter(x => x.institutionType !== '약국').length})</button>
+                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'expiring' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('expiring')">소멸임박 (${eligibleBase.filter(x => x.remainingDays > 0 && x.remainingDays <= 120).length})</button>
+                    <button type="button" class="btn-mini" style="${_hcSilsonFilter === 'all_including_zero' ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="setSilsonFilter('all_including_zero')">공제미만 포함 (${items.length})</button>
                 </div>
-                <span style="font-size:11.5px; color:var(--text-muted);">표시: ${filtered.length}건</span>
+                <span style="font-size:11.5px; color:var(--text-muted);">공제미만 ${belowDeductibleCount}건 제외됨</span>
             </div>
             <table class="data-table">
                 <thead>
@@ -714,7 +717,7 @@ function renderSilsonTab(items) {
                         <th class="no-print">기수령</th>
                     </tr>
                 </thead>
-                <tbody>${rows || `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">해당 조건의 내역이 없습니다.</td></tr>`}</tbody>
+                <tbody>${rows || `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">공제 기준을 초과한 실손 청구 대상 건이 없습니다.</td></tr>`}</tbody>
             </table>
         </div>
     `;

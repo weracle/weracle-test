@@ -1,4 +1,6 @@
 const HC_API_URL = '/api/hidden_claim';
+// 업로드하신 가이드 이미지 URL(Supabase Storage 또는 프로젝트 내 경로)로 교체해 주세요.
+const HC_AUTH_GUIDE_IMAGE_URL = './assets/hc_auth_guide.jpg';
 
 let _hcPlanner = { id: '', name: '담당 설계사', company: '', phone: '' };
 let _hcQueue = [];
@@ -39,6 +41,80 @@ function cleanInstitutionDisplayName(name) {
 
 function isPharmacyItem(item) {
     return item.institutionType === '약국' || item.treatmentType === '처방조제';
+}
+
+function renderPlannerOnboardingGuide() {
+    const emptyEl = document.getElementById('emptyReportState');
+    if (!emptyEl) return;
+
+    emptyEl.innerHTML = `
+        <div style="text-align:left; max-width:960px; margin:0 auto; padding:6px 4px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
+                <div>
+                    <span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#e0f7fa; color:#113f67; font-size:11px; font-weight:800; margin-bottom:5px;">설계사 실무 가이드</span>
+                    <div style="font-size:16.5px; font-weight:800; color:#113f67;">숨은보험금 찾기 · 고객 인증 및 데이터 연동 안내</div>
+                </div>
+                <span style="font-size:12px; color:#64748b;">좌측 목록에서 고객을 선택하면 상세 리포트가 열립니다.</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; align-items:start;">
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:14px; text-align:center;">
+                    <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:8px; text-align:left;">
+                        <i class="fa-solid fa-mobile-screen-button"></i> 고객 링크 접속 시 실제 입력 화면
+                    </div>
+                    <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면 가이드"
+                         style="width:100%; max-width:410px; border-radius:10px; border:1px solid #cbd5e1; display:block; margin:0 auto;"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <div style="display:none; padding:24px 12px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:10px; font-size:12px; color:#64748b;">
+                        가이드 이미지 경로(<code>HC_AUTH_GUIDE_IMAGE_URL</code>)를 연결하면 고객 입력 예시 화면이 표시됩니다.
+                    </div>
+                    <div style="font-size:11.5px; color:#64748b; margin-top:8px; line-height:1.45;">
+                        좌측: 본인확인 및 간편인증 수단 선택 · 우측: 내보험다보여 연동(선택) 및 동의
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #113f67; border-radius:10px; padding:12px 14px;">
+                        <div style="font-size:13px; font-weight:800; color:#113f67; margin-bottom:4px;">1. 고객 간편인증은 총 2회 진행됩니다</div>
+                        <div style="font-size:12px; color:#334155; line-height:1.55;">
+                            건보공단과 국세청 홈택스 자료를 각각 조회하므로 카카오톡·네이버·PASS 인증 알림이 <b>2번</b> 발송됩니다. 고객에게 <b>"인증 요청이 두 번 오니 끝까지 승인해 주세요"</b>라고 미리 안내해 주세요.
+                        </div>
+                    </div>
+
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #0284c7; border-radius:10px; padding:12px 14px;">
+                        <div style="font-size:13px; font-weight:800; color:#113f67; margin-bottom:4px;">2. 신정원(내보험다보여) 연동 결과 안내</div>
+                        <div style="font-size:12px; color:#334155; line-height:1.55;">
+                            고객이 내보험다보여 아이디·비밀번호를 입력하면 이미 지급받은 보험금 내역이 함께 조회됩니다. 리포트에서는 <b>기지급 추정</b>으로 표시되며, <b>[신정원 지급내역]</b> 탭에서 전체 지급 이력을 확인할 수 있습니다. (아이디가 없어도 건보·홈택스만으로 분석 가능)
+                        </div>
+                    </div>
+
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #059669; border-radius:10px; padding:12px 14px;">
+                        <div style="font-size:13px; font-weight:800; color:#113f67; margin-bottom:4px;">3. 국세청 홈택스 자료 조회 대상</div>
+                        <div style="font-size:12px; color:#334155; line-height:1.55;">
+                            국세청 자료는 <b>연말정산 간소화 의료비·실손 수령액 자료가 제공되는 근로소득자 등</b>을 기준으로 조회됩니다. 비대상자이거나 제출 내역이 없는 경우에도 건보공단 진료·약제 이력 기준으로 미청구 추정이 정상 산출됩니다.
+                        </div>
+                    </div>
+
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 13px; font-size:11.5px; color:#475569; line-height:1.5;">
+                        <b>보안 안내:</b> 입력된 주민등록번호와 신정원 비밀번호는 조회 직후 서버에 저장되지 않고 즉시 폐기되며, 분석 리포트는 <b>7일 보관 후 자동 영구 파기</b>됩니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function showOnboardingGuidePanel() {
+    _hcSelectedId = null;
+    _hcCurrentReport = null;
+    renderHcQueue();
+    const emptyEl = document.getElementById('emptyReportState');
+    const activeEl = document.getElementById('activeReportContent');
+    if (activeEl) activeEl.style.display = 'none';
+    if (emptyEl) {
+        renderPlannerOnboardingGuide();
+        emptyEl.style.display = 'block';
+    }
 }
 
 function resolvePlannerInfo() {
@@ -316,10 +392,7 @@ async function deleteHcRequest(requestId) {
     try {
         await callHcApi({ action: 'hc_delete_request', requestId });
         if (_hcSelectedId === requestId) {
-            _hcSelectedId = null;
-            _hcCurrentReport = null;
-            document.getElementById('emptyReportState').style.display = 'block';
-            document.getElementById('activeReportContent').style.display = 'none';
+            showOnboardingGuidePanel();
         }
         await loadHcRequestList(false);
         showHcToast('삭제되었습니다.');
@@ -802,7 +875,8 @@ function renderFullReport() {
     document.getElementById('repSourceBadges').innerHTML = [
         renderAgencyStatusBadge('nhis', nhisStatus),
         renderAgencyStatusBadge('nts', ntsStatus, merged.ntsError || rep.summary_meta?.ntsError || ''),
-        renderAgencyStatusBadge('kcis', kcisStatus, merged.kcisError || rep.summary_meta?.kcisError || '')
+        renderAgencyStatusBadge('kcis', kcisStatus, merged.kcisError || rep.summary_meta?.kcisError || ''),
+        `<button type="button" class="btn-mini" style="margin-left:4px;" onclick="showOnboardingGuidePanel()">고객 인증·조회 안내</button>`
     ].join('');
 
     const genBar = document.querySelector('.gen-bar');
@@ -1230,6 +1304,7 @@ function copyCustomerBriefing() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+    renderPlannerOnboardingGuide();
     loadHcRequestList(false);
 });
 

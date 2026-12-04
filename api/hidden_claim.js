@@ -333,7 +333,16 @@ function scanFixedBenefitCandidates(item) {
     return Array.from(new Set(candidates));
 }
 
-function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [], kcisRaw = null }) {
+function mergeClaimDatasets({
+    clientName,
+    nhisRawList = [],
+    hometaxRawList = [],
+    kcisRaw = null,
+    kcisTried = false,
+    kcisError = '',
+    ntsTried = false,
+    ntsError = ''
+}) {
     const toArr = (v) => (!v ? [] : Array.isArray(v) ? v : [v]);
     const itemMap = new Map();
     let totalClaimedPayoutFromNTS = 0;
@@ -643,11 +652,44 @@ function mergeClaimDatasets({ clientName, nhisRawList = [], hometaxRawList = [],
 
     medicalExpenses.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
+    const nhisStatus = nhisMatched ? 'matched' : (nhisRawList.length > 0 ? 'empty' : 'error');
+
+    let ntsStatus = 'not_tried';
+    if (ntsMatched) {
+        ntsStatus = 'matched';
+    } else if (ntsError) {
+        ntsStatus = 'error';
+    } else if (ntsTried || hometaxRawList.length > 0) {
+        ntsStatus = 'empty';
+    }
+
+    let kcisStatus = 'not_tried';
+    let resolvedKcisError = String(kcisError || '').trim();
+    if (kcisRaw) {
+        const kErrYn = kcisRaw?.common?.errYn || kcisRaw?.errYn;
+        const kErrMsg = kcisRaw?.common?.errMsg || kcisRaw?.errMsg || '';
+        if (kErrYn === 'Y') {
+            kcisStatus = 'error';
+            if (!resolvedKcisError) resolvedKcisError = kErrMsg || '신정원 조회 오류';
+        } else {
+            kcisStatus = kcisMatched ? 'matched' : 'empty';
+        }
+    } else if (resolvedKcisError) {
+        kcisStatus = 'error';
+    } else if (kcisTried) {
+        kcisStatus = 'error';
+    }
+
     return {
         clientName: cleanClientName,
         nhisMatched,
         ntsMatched,
         kcisMatched,
+        nhisStatus,
+        ntsStatus,
+        kcisStatus,
+        ntsError: String(ntsError || '').trim(),
+        kcisError: resolvedKcisError,
         medicalExpenses,
         totalClaimedPayoutFromNTS,
         claimReceipts,
@@ -672,7 +714,9 @@ async function generateHiddenClaimAiBriefing({ customerName, silsonGeneration, k
         customerName,
         silsonGeneration,
         ntsMatched: Boolean(mergedData?.ntsMatched),
+        ntsStatus: mergedData?.ntsStatus || 'not_tried',
         kcisMatched: Boolean(kcisMatched),
+        kcisStatus: mergedData?.kcisStatus || 'not_tried',
         selfCount: targetItems.length,
         familyCount: familyItems.length,
         urgentCount: urgentItems.length,
@@ -709,7 +753,7 @@ async function generateHiddenClaimAiBriefing({ customerName, silsonGeneration, k
 아래 데이터를 보고 설계사가 5초 만에 파악할 수 있도록 아주 짧고 직관적인 JSON만 출력하세요. 긴 줄글 금지.
 규칙:
 1. 제공된 숫자 외 새 금액 계산 금지.
-2. ntsMatched가 false면 건보공단·신정원 기준 추정치임을 짧게 반영.
+2. ntsStatus가 'empty'면 국세청 조회 완료 기준 등록 내역 없음, 'not_tried' 또는 'error'면 건보공단·신정원 기준 추정치임을 짧게 반영.
 3. 각 항목은 한 줄(25~45자 내외)로 핵심만 작성.
 
 [데이터]
@@ -758,6 +802,7 @@ async function runHometaxComplete(reqRow) {
 
     const loginOrgCd = sess.loginOrgCd || 'kakao';
     const hometaxRawList = [];
+    const ntsYearErrors = [];
 
     const extractCookie = (respObj) => {
         const d = respObj?.data || respObj || {};
@@ -806,9 +851,16 @@ async function runHometaxComplete(reqRow) {
                 savedCookie = extractCookie(yrResp) || savedCookie;
             }
             if (yrResp) {
-                hometaxRawList.push(yrResp);
+                const yErrYn = yrResp?.common?.errYn || yrResp?.errYn;
+                const yErrMsg = yrResp?.common?.errMsg || yrResp?.errMsg || '';
+                if (yErrYn === 'Y') {
+                    ntsYearErrors.push(`${yr}년: ${yErrMsg || '조회 오류'}`);
+                } else {
+                    hometaxRawList.push(yrResp);
+                }
             }
         } catch (yrErr) {
+            ntsYearErrors.push(`${yr}년: ${yrErr.message}`);
             console.warn(`[HC Hometax Year ${yr} Warning]`, yrErr.message);
         }
     }
@@ -818,7 +870,11 @@ async function runHometaxComplete(reqRow) {
         clientName,
         nhisRawList: sess.nhisRawList || [],
         hometaxRawList,
-        kcisRaw: sess.kcisRaw || null
+        kcisRaw: sess.kcisRaw || null,
+        kcisTried: Boolean(sess.kcisTried),
+        kcisError: sess.kcisError || '',
+        ntsTried: true,
+        ntsError: hometaxRawList.length === 0 && ntsYearErrors.length > 0 ? ntsYearErrors[0] : ''
     });
 
     const aiResult = await generateHiddenClaimAiBriefing({
@@ -846,7 +902,11 @@ async function runHometaxComplete(reqRow) {
             totalExpense,
             urgentCount,
             benefitCount,
-            kcisError: sess.kcisError || ''
+            nhisStatus: merged.nhisStatus,
+            ntsStatus: merged.ntsStatus,
+            kcisStatus: merged.kcisStatus,
+            ntsError: merged.ntsError || '',
+            kcisError: merged.kcisError || ''
         },
         merged_data: merged,
         ai_result: aiResult
@@ -855,6 +915,7 @@ async function runHometaxComplete(reqRow) {
     await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, updated);
     return updated;
 }
+
 module.exports = async function handler(req, res) {
     setCors(req, res);
     if (req.method === 'OPTIONS') {
@@ -999,7 +1060,7 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // [3] 고객 인증 페이지 토큰 조회 (hc_get_request_by_token / hc_get_auth_info 모두 지원)
+    // [3] 고객 인증 페이지 토큰 조회
     if (action === 'hc_get_request_by_token' || action === 'hc_get_auth_info') {
         try {
             const token = String(reqBody.token || req.query?.token || '').trim();
@@ -1022,7 +1083,7 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // [4] 고객 인증 제출 (hc_submit_auth / hc_auth_start 모두 지원)
+    // [4] 고객 인증 제출
     if (action === 'hc_submit_auth' || action === 'hc_auth_start') {
         try {
             const token = String(reqBody.token || '').trim();
@@ -1090,7 +1151,8 @@ module.exports = async function handler(req, res) {
 
             let kcisRaw = null;
             let kcisError = null;
-            if (kcisId && kcisPw) {
+            const kcisTried = Boolean(kcisId && kcisPw);
+            if (kcisTried) {
                 try {
                     kcisRaw = await callHyphen(EP_KCIS_PAYOUT, {
                         userId: kcisId,
@@ -1135,6 +1197,7 @@ module.exports = async function handler(req, res) {
                         hometaxYears,
                         nhisRawList: [nhisResp],
                         kcisRaw,
+                        kcisTried,
                         kcisError,
                         hometaxStepData: stepData,
                         hometaxInit: hometaxInitData
@@ -1147,7 +1210,7 @@ module.exports = async function handler(req, res) {
                     needHometaxConfirm: true,
                     kcisError,
                     initResult: hometaxInitData,
-                    message: '카카오톡에서 [건보공단]과 [국세청 홈택스] 서명을 완료한 뒤 아래 버튼을 눌러주세요.'
+                    message: '선택하신 인증 앱에서 서명을 완료해 주세요. 서명이 확인되면 자동으로 분석이 마무리됩니다.'
                 });
             }
 
@@ -1155,7 +1218,11 @@ module.exports = async function handler(req, res) {
                 clientName: customerName,
                 nhisRawList: [nhisResp],
                 hometaxRawList: [],
-                kcisRaw
+                kcisRaw,
+                kcisTried,
+                kcisError: kcisError || '',
+                ntsTried: false,
+                ntsError: ''
             });
 
             const aiResult = await generateHiddenClaimAiBriefing({
@@ -1182,7 +1249,10 @@ module.exports = async function handler(req, res) {
                     totalExpense,
                     urgentCount,
                     benefitCount,
-                    kcisError: kcisError || ''
+                    nhisStatus: merged.nhisStatus,
+                    ntsStatus: merged.ntsStatus,
+                    kcisStatus: merged.kcisStatus,
+                    kcisError: merged.kcisError || ''
                 },
                 merged_data: merged,
                 ai_result: aiResult
@@ -1198,7 +1268,10 @@ module.exports = async function handler(req, res) {
                     totalExpense,
                     urgentCount,
                     benefitCount,
-                    kcisMatched: merged.kcisMatched
+                    kcisMatched: merged.kcisMatched,
+                    nhisStatus: merged.nhisStatus,
+                    ntsStatus: merged.ntsStatus,
+                    kcisStatus: merged.kcisStatus
                 }
             });
         } catch (err) {
@@ -1213,7 +1286,7 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // [5] 홈택스 서명 완료 (hc_complete_hometax / hc_auth_complete_hometax 모두 지원)
+    // [5] 홈택스 서명 완료
     if (action === 'hc_complete_hometax' || action === 'hc_auth_complete_hometax') {
         try {
             const token = String(reqBody.token || '').trim();
@@ -1234,7 +1307,10 @@ module.exports = async function handler(req, res) {
                     urgentCount: completedRow.summary_meta.urgentCount,
                     benefitCount: completedRow.summary_meta.benefitCount,
                     ntsMatched: merged.ntsMatched,
-                    kcisMatched: merged.kcisMatched
+                    kcisMatched: merged.kcisMatched,
+                    nhisStatus: merged.nhisStatus,
+                    ntsStatus: merged.ntsStatus,
+                    kcisStatus: merged.kcisStatus
                 }
             });
         } catch (err) {
@@ -1249,7 +1325,7 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // [6] 리포트 단건 조회 (requestId 또는 id 모두 지원, report / request 둘 다 반환)
+    // [6] 리포트 단건 조회
     if (action === 'hc_get_report') {
         try {
             const id = String(reqBody.requestId || reqBody.id || req.query?.requestId || req.query?.id || '').trim();
@@ -1277,7 +1353,7 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // [7] 실손 세대 / 기수령 체크 저장 (hc_update_generation / hc_toggle_manual_check / hc_update_state 모두 지원)
+    // [7] 실손 세대 / 기수령 체크 저장
     if (action === 'hc_update_generation' || action === 'hc_toggle_manual_check' || action === 'hc_update_state') {
         try {
             const id = String(reqBody.requestId || reqBody.id || '').trim();

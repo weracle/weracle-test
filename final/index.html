@@ -5282,9 +5282,23 @@ async function checkSession() {
                 }
             }
             
+            // [계정 전환 시 이전 사용자 구글 토큰/시트 캐시 즉시 격리·파기]
+            try {
+                const curUid = window.currentUser.id;
+                const prevOwnerUid = localStorage.getItem('g_token_owner_uid');
+                if (prevOwnerUid && prevOwnerUid !== curUid) {
+                    ['g_access_token', 'g_token_time', 'g_sheet_id', 'user_spreadsheet_id', 'g_agent_name', 'g_agent_email', 'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_cache_user_id'].forEach(k => {
+                        try { localStorage.removeItem(k); } catch(e) {}
+                    });
+                }
+                localStorage.setItem('g_token_owner_uid', curUid);
+            } catch(e) {}
+
             if (data.session.provider_token) {
                 try {
                     localStorage.setItem('g_access_token', data.session.provider_token);
+                    localStorage.setItem('g_access_token_' + window.currentUser.id, data.session.provider_token);
+                    localStorage.setItem('g_token_owner_uid', window.currentUser.id);
                     localStorage.setItem('g_token_time', Date.now().toString()); 
                     if (window.sb && window.currentUser) {
                         await window.sb.from('profiles').update({ google_access_token: data.session.provider_token }).eq('id', window.currentUser.id);
@@ -5313,7 +5327,7 @@ async function checkSession() {
                     nickname: meta.full_name || meta.name || meta.user_name || emailPrefix,
                     avatar_url: meta.avatar_url || meta.picture || ('https://api.dicebear.com/7.x/bottts/svg?seed=' + window.currentUser.id),
                     user_grade: 'basic',
-                    google_access_token: data.session.provider_token || localStorage.getItem('g_access_token') || '',
+                    google_access_token: data.session.provider_token || '',
                     created_at: new Date().toISOString()
                 };
                 try {
@@ -5376,9 +5390,19 @@ async function checkSession() {
                 document.getElementById('w-onboarding-modal').style.display = 'flex';
             }
             
-            const latestGToken = localStorage.getItem('g_access_token') || (profile ? profile.google_access_token : null);
+            const _tokUid = window.currentUser ? window.currentUser.id : '';
+            const _tokOwner = localStorage.getItem('g_token_owner_uid');
+            const latestGToken = (_tokUid ? localStorage.getItem('g_access_token_' + _tokUid) : null)
+                || ((!_tokOwner || _tokOwner === _tokUid) ? localStorage.getItem('g_access_token') : null)
+                || (profile ? profile.google_access_token : null);
             if (latestGToken) {
-                try { localStorage.setItem('g_access_token', latestGToken); } catch(e){}
+                try {
+                    localStorage.setItem('g_access_token', latestGToken);
+                    if (_tokUid) {
+                        localStorage.setItem('g_access_token_' + _tokUid, latestGToken);
+                        localStorage.setItem('g_token_owner_uid', _tokUid);
+                    }
+                } catch(e){}
                 const iframe = document.getElementById('mainFrame');
                 if (iframe && iframe.contentWindow) {
                     iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken }, '*');
@@ -5919,11 +5943,14 @@ async function handleLogout() {
         'weracle_preview_login', 'weracle_shop_admin', 'weracle_is_admin',
         'cached_profile', 'weracle_current_profile', 'weracle_user_profile', 'user_profile', 'weracle_profile',
         'weracle_user_logo', 'weracle_user_avatar', 'user_logo',
-        'g_sheet_id', 'user_spreadsheet_id', 'g_access_token', 'google_access_token'
+        'g_sheet_id', 'user_spreadsheet_id', 'g_access_token', 'google_access_token',
+        'g_token_owner_uid', 'g_token_time', 'g_agent_name', 'g_agent_email',
+        'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_cache_user_id'
       ];
       keysToClear.forEach(k => { try { localStorage.removeItem(k); } catch(err) {} });
       if (window.currentUser) {
           localStorage.removeItem('g_sheet_id_' + window.currentUser.id);
+          localStorage.removeItem('g_access_token_' + window.currentUser.id);
       }
       // Supabase 세션 토큰 키도 완전히 정리
       try {

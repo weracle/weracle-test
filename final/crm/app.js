@@ -709,17 +709,30 @@ window.currentProfile = profile;
 agentPhone = profile.phone || user.phone || "";
 try { localStorage.setItem("crm_agent_phone", agentPhone); } catch(e) {}
 
-// DB 에러를 우회하기 위해 무조건 로컬 캐시(localStorage)를 최우선으로 신뢰합니다.
-const localToken = (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })();
-if (localToken && localToken !== "undefined" && localToken !== "null") {
-    memoryAccessToken = localToken;
-} else if (profile.google_access_token) {
-    memoryAccessToken = profile.google_access_token;
-    try { localStorage.setItem("g_access_token", profile.google_access_token); } catch(e) {}
+// [계정별 구글 토큰 완전 격리] 다른 계정이 사용하던 브라우저 공용 토큰 교차 오염 차단
+const syncUid = (profile && profile.id) || (user && user.id) || "";
+const prevTokOwner = (function() { try { return localStorage.getItem("g_token_owner_uid"); } catch(e) { return null; } })();
+if (syncUid && prevTokOwner && prevTokOwner !== syncUid) {
+    console.warn("[Sheet Isolation] 계정 전환 감지(" + prevTokOwner + " -> " + syncUid + "): 이전 계정 구글 토큰/시트 캐시 즉시 파기");
+    memoryAccessToken = "";
+    spreadsheetId = "";
+    ["g_access_token", "g_token_time", "g_sheet_id", "user_spreadsheet_id", "g_agent_name", "g_agent_email", "weracle_crm_customers_cache", "weracle_crm_insurance_cache"].forEach(k => {
+        try { localStorage.removeItem(k); } catch(e) {}
+    });
 }
+if (syncUid) try { localStorage.setItem("g_token_owner_uid", syncUid); } catch(e) {}
 
-if (memoryAccessToken) {
-    syncCredentialsToSupabase(memoryAccessToken, null);
+const scopedToken = syncUid ? (function() { try { return localStorage.getItem("g_access_token_" + syncUid); } catch(e) { return null; } })() : null;
+const sharedToken = (!prevTokOwner || prevTokOwner === syncUid) ? (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })() : null;
+const cleanTok = (v) => (v && v !== "undefined" && v !== "null") ? v : null;
+
+const resolvedToken = cleanTok(scopedToken) || cleanTok(sharedToken) || cleanTok(profile && profile.google_access_token);
+if (resolvedToken) {
+    memoryAccessToken = resolvedToken;
+    try { localStorage.setItem("g_access_token", resolvedToken); } catch(e) {}
+    if (syncUid) try { localStorage.setItem("g_access_token_" + syncUid, resolvedToken); } catch(e) {}
+} else {
+    memoryAccessToken = "";
 }
 if (profile && profile.google_sheet_id) {
     const uId = profile.id || (window.currentUser && window.currentUser.id);
@@ -803,17 +816,28 @@ return;
 agentPhone = profile.phone || session.user.phone || "";
 try { localStorage.setItem("crm_agent_phone", agentPhone); } catch(e) {}
 
-// DB 에러를 우회하기 위해 무조건 로컬 캐시(localStorage)를 최우선으로 신뢰합니다.
-const localToken = (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })();
-if (localToken && localToken !== "undefined" && localToken !== "null") {
-    memoryAccessToken = localToken;
-} else if (profile.google_access_token) {
-    memoryAccessToken = profile.google_access_token;
-    try { localStorage.setItem("g_access_token", profile.google_access_token); } catch(e) {}
+// [계정별 구글 토큰 완전 격리] 단독 실행 시에도 타 계정 공용 캐시 오염 차단
+const stUid = (profile && profile.id) || (session && session.user && session.user.id) || "";
+const stPrevOwner = (function() { try { return localStorage.getItem("g_token_owner_uid"); } catch(e) { return null; } })();
+if (stUid && stPrevOwner && stPrevOwner !== stUid) {
+    memoryAccessToken = "";
+    spreadsheetId = "";
+    ["g_access_token", "g_token_time", "g_sheet_id", "user_spreadsheet_id", "g_agent_name", "g_agent_email", "weracle_crm_customers_cache", "weracle_crm_insurance_cache"].forEach(k => {
+        try { localStorage.removeItem(k); } catch(e) {}
+    });
 }
+if (stUid) try { localStorage.setItem("g_token_owner_uid", stUid); } catch(e) {}
 
-if (memoryAccessToken) {
-    syncCredentialsToSupabase(memoryAccessToken, null);
+const stScopedTok = stUid ? (function() { try { return localStorage.getItem("g_access_token_" + stUid); } catch(e) { return null; } })() : null;
+const stSharedTok = (!stPrevOwner || stPrevOwner === stUid) ? (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })() : null;
+const stClean = (v) => (v && v !== "undefined" && v !== "null") ? v : null;
+const stResolved = stClean(stScopedTok) || stClean(stSharedTok) || stClean(profile && profile.google_access_token);
+if (stResolved) {
+    memoryAccessToken = stResolved;
+    try { localStorage.setItem("g_access_token", stResolved); } catch(e) {}
+    if (stUid) try { localStorage.setItem("g_access_token_" + stUid, stResolved); } catch(e) {}
+} else {
+    memoryAccessToken = "";
 }
 if (profile && profile.google_sheet_id) {
     const uId = profile.id || (window.currentUser && window.currentUser.id);
@@ -1007,8 +1031,15 @@ async function ensureValidToken() {
 async function checkAuthInited() {
 if (gapiInited && gisInited) {
 console.log("Google Libraries Successfully Initialized.");
-const savedToken = memoryAccessToken || (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })();
-const savedSheetId = spreadsheetId || (function() { try { return localStorage.getItem("g_sheet_id"); } catch(e) { return null; } })();
+const _authUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || "";
+const _tokOwner = (function() { try { return localStorage.getItem("g_token_owner_uid"); } catch(e) { return null; } })();
+const savedToken = memoryAccessToken
+  || (_authUid ? (function() { try { return localStorage.getItem("g_access_token_" + _authUid); } catch(e) { return null; } })() : null)
+  || ((!_authUid || !_tokOwner || _tokOwner === _authUid) ? (function() { try { return localStorage.getItem("g_access_token"); } catch(e) { return null; } })() : null);
+const savedSheetId = spreadsheetId
+  || (window.currentProfile && window.currentProfile.google_sheet_id)
+  || (_authUid ? (function() { try { return localStorage.getItem("g_sheet_id_" + _authUid); } catch(e) { return null; } })() : null)
+  || (!_authUid ? (function() { try { return localStorage.getItem("g_sheet_id"); } catch(e) { return null; } })() : null);
 if (savedToken) {
 memoryAccessToken = savedToken;
 gapi.client.setToken({ access_token: savedToken });
@@ -1065,9 +1096,12 @@ isSilentAuthAttempted = false;
 
     if (!memoryAccessToken || (typeof gapi !== 'undefined' && gapi.client && gapi.client.getToken() === null)) {
         if (!isSilentAuthAttempted && typeof tokenClient !== 'undefined' && tokenClient) {
-            console.log("Attempting silent Google Auth refresh...");
+            console.log("Requesting Google Auth with explicit account selection...");
             isSilentAuthAttempted = true;
-            tokenClient.requestAccessToken({ prompt: '' });
+            const userEmail = (window.currentUser && window.currentUser.email) || (window.currentProfile && window.currentProfile.email) || "";
+            const authReq = { prompt: 'select_account' };
+            if (userEmail && userEmail.includes('@')) authReq.login_hint = userEmail;
+            tokenClient.requestAccessToken(authReq);
         } else {
             showExpiredAuthUI();
         }
@@ -1094,7 +1128,15 @@ isSilentAuthAttempted = false;
 console.log(' Token received. Scope:', tokenResponse.scope || 'N/A');
 
 memoryAccessToken = tokenResponse.access_token;
-try { localStorage.setItem('g_access_token', tokenResponse.access_token); } catch(e) {}
+const _tUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || "";
+try {
+    localStorage.setItem('g_access_token', tokenResponse.access_token);
+    localStorage.setItem('g_token_time', Date.now().toString());
+    if (_tUid) {
+        localStorage.setItem('g_access_token_' + _tUid, tokenResponse.access_token);
+        localStorage.setItem('g_token_owner_uid', _tUid);
+    }
+} catch(e) {}
 
 //  GAPI 클라이언트에 토큰 설정
 if (typeof gapi !== 'undefined' && gapi.client) {
@@ -1127,6 +1169,9 @@ headers: { Authorization: `Bearer ${accessToken}` }
 const profile = await resp.json();
 if (profile && profile.name) {
 localStorage.setItem("g_agent_name", profile.name);
+}
+if (profile && profile.email) {
+try { localStorage.setItem("g_agent_email", profile.email); } catch(e) {}
 }
 } catch (err) {
 console.warn("Failed to fetch Google profile info:", err);
@@ -1494,29 +1539,34 @@ if (!token) { window.isSubmittingCrm = false; return; }
       }
   }
 
-  // 0.5. 검증: 시트가 유효한지 (휴지통에 있거나 삭제되지 않았는지) 확인
+  // 0.5. 검증: 시트가 유효한지 (휴지통/삭제/타인 소유 공유시트 여부) 엄격 확인
   if (spreadsheetId) {
       try {
           const verifyResp = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: spreadsheetId });
-          // 시트가 휴지통에 있으면 수정이 불가능하므로 무조건 버림
-          const dResp = await fetch("https://www.googleapis.com/drive/v3/files/" + spreadsheetId + "?fields=trashed", {
+          // 시트가 휴지통에 있거나 타인 소유(공유받은 시트)이면 즉시 분리 후 본인 시트로 재연결
+          const dResp = await fetch("https://www.googleapis.com/drive/v3/files/" + spreadsheetId + "?fields=trashed,ownedByMe", {
               headers: { Authorization: "Bearer " + token }
           });
           if (dResp.ok) {
               const dJson = await dResp.json();
               if (dJson.trashed) throw new Error("Trashed sheet");
+              if (dJson.ownedByMe === false) throw new Error("Shared sheet owned by another user");
           }
       } catch (verifyErr) {
-          console.warn(" 저장된 시트가 유효하지 않거나 휴지통에 있습니다. 초기화합니다.", verifyErr);
+          console.warn(" [Sheet Isolation] 저장된 시트가 유효하지 않거나 타인 소유 공유 시트입니다. 본인 전용 시트로 재탐색합니다.", verifyErr);
           spreadsheetId = null;
           try { localStorage.removeItem("g_sheet_id"); } catch(e) {}
+          if (currentUserId) try { localStorage.removeItem("g_sheet_id_" + currentUserId); } catch(e) {}
+          if (window.currentProfile) window.currentProfile.google_sheet_id = null;
       }
   }
 
-  // 1. 시트ID가 여전히 없으면 드라이브에서 탐색/생성
+  // 1. 시트ID가 여전히 없으면 드라이브에서 본인 소유('me' in owners) 시트만 탐색/생성
 if (!spreadsheetId) {
 spreadsheetId = await findOrCreateClientSheet();
+if (currentUserId) try { localStorage.setItem("g_sheet_id_" + currentUserId, spreadsheetId); } catch(e) {}
 try { localStorage.setItem("g_sheet_id", spreadsheetId); } catch(e) {}
+if (window.currentProfile) window.currentProfile.google_sheet_id = spreadsheetId;
 await syncCredentialsToSupabase(null, spreadsheetId);
 
 // 부모 창으로 업데이트된 시트 ID 전송
@@ -2017,21 +2067,22 @@ const token = memoryAccessToken || (function() { try { return localStorage.getIt
 
 // 1단계: Drive API로 기존 시트 다각도 검색 (시트명 다양성 지원 & 휴지통 제외)
 try {
-const qStr = encodeURIComponent("(name = '위라클_고객관리' or name = '워라클_통합' or name contains '고객관리' or name contains 'weracle' or name contains '위라클' or name contains '워라클') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
-const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + qStr + "&fields=files(id,name,createdTime,modifiedTime)&orderBy=modifiedTime desc";
-console.log(" 기존 고객관리 시트 검색 중...");
+const qStr = encodeURIComponent("(name = '위라클_고객관리' or name = '워라클_통합' or name contains '고객관리' or name contains 'weracle' or name contains '위라클' or name contains '워라클') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and 'me' in owners");
+const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + qStr + "&fields=files(id,name,createdTime,modifiedTime,ownedByMe)&orderBy=modifiedTime desc";
+console.log(" [Sheet Isolation] 본인 소유('me' in owners) 고객관리 시트만 검색 중...");
 const resp = await fetch(listUrl, {
 headers: { Authorization: `Bearer ${token}` }
 });
 
 if (resp.ok) {
 const result = await resp.json();
-if (result.files && result.files.length > 0) {
-    console.log(` 후보 시트 ${result.files.length}개 발견:`, result.files.map(f => f.name + '(' + f.id + ')'));
+const ownedFiles = (result.files || []).filter(f => f.ownedByMe !== false);
+if (ownedFiles.length > 0) {
+    console.log(` 본인 소유 후보 시트 ${ownedFiles.length}개 발견:`, ownedFiles.map(f => f.name + '(' + f.id + ')'));
     
-    // 데이터가 있는 원본 시트를 우선적으로 선택 (빈 시트가 새로 만들어졌더라도 데이터가 있는 시트 자동 감지)
-    let selectedFile = result.files[0];
-    for (const f of result.files) {
+    // 본인 소유 시트 중 데이터가 있는 원본 시트를 우선 선택 (타인 공유 시트 100% 제외)
+    let selectedFile = ownedFiles[0];
+    for (const f of ownedFiles) {
         try {
             const check = await gapi.client.sheets.spreadsheets.values.get({
                 spreadsheetId: f.id,

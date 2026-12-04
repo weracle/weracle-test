@@ -21,7 +21,9 @@
   const DB_VERSION = 1;
   const STORE_SNAP = 'snapshots';
   const STORE_QUEUE = 'write_queue';
-  const FLUSH_DEBOUNCE_MS = 700;
+  const FLUSH_DEBOUNCE_MS = 250;
+  const FETCH_TIMEOUT_MS = 12000;
+  const MAX_RETRY_ATTEMPTS = 3;
 
   let activeUid = '';
   let activeDb = null;
@@ -51,7 +53,17 @@
     }
   }
 
+  function isTokenExpiredLocally() {
+    try {
+      const savedTime = parseInt(localStorage.getItem('g_token_time') || '0', 10);
+      return savedTime > 0 && Date.now() > savedTime + 3540000;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function resolveAccessToken() {
+    if (isTokenExpiredLocally()) return '';
     try {
       if (typeof window.memoryAccessToken === 'string' && window.memoryAccessToken) return window.memoryAccessToken;
     } catch (e) {}
@@ -70,6 +82,19 @@
       );
     } catch (e) {
       return '';
+    }
+  }
+
+  async function fetchWithTimeout(url, options) {
+    if (typeof AbortController === 'undefined') {
+      return await fetch(url, options);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -217,6 +242,17 @@
         else if (typeof window.handleAuthClick === 'function') window.handleAuthClick();
       };
       el.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#e11d48;"></span>미반영 ${pendingCount}건 · 클릭하여 구글 재연동`;
+    } else if (state === 'retry_error') {
+      el.style.display = 'inline-flex';
+      el.style.background = '#fffbeb';
+      el.style.color = '#b45309';
+      el.style.border = '1px solid #fde68a';
+      el.style.cursor = 'pointer';
+      el.onclick = () => {
+        retryCount = 0;
+        flushQueue();
+      };
+      el.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#f59e0b;"></span>시트 반영 지연 (${pendingCount}건) · 클릭하여 재시도`;
     } else if (state === 'syncing' || pendingCount > 0) {
       el.style.display = 'inline-flex';
       el.style.background = '#f0f9ff';
@@ -289,8 +325,8 @@
   function isQueueableUpdate(params) {
     if (!params || !params.spreadsheetId || !params.range) return false;
     if (!params.resource || !Array.isArray(params.resource.values)) return false;
-    // 헤더 초기화(A1:...)는 즉시 실행
-    if (/!A1(?::[A-Z]+1)?$/i.test(String(params.range).trim())) return false;
+    // 1행 헤더 초기화/확장(A1, A1:Z1, AM1:AO1 등)은 즉시 실행하여 데이터 배치 오염 차단
+    if (/![A-Z]+1(?::[A-Z]+1)?$/i.test(String(params.range).trim())) return false;
     return true;
   }
 
@@ -381,12 +417,69 @@
         groups.get(gKey).items.push(it);
       }
 
+      const putSingleItem = async (sheetId, valueInputOption, item) => {
+        if (!sheetId || !item || !item.range || !Array.isArray(item.values)) {
+          await idbDelete(STORE_QUEUE, item.opKey, uid);
+          return 'ok';
+        }
+        const putUrl =
+          'https://sheets.googleapis.com/v4/spreadsheets/' +
+          encodeURIComponent(sheetId) +
+          '/values/' +
+          encodeURIComponent(item.range) +
+          '?valueInputOption=' +
+          encodeURIComponent(valueInputOption || 'USER_ENTERED');
+        const r = await fetchWithTimeout(putUrl, {
+          method: 'PUT',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ range: item.range, values: item.values })
+        });
+        if (r.ok) {
+          await idbDelete(STORE_QUEUE, item.opKey, uid);
+          return 'ok';
+        }
+        if (r.status === 401 || r.status === 403) {
+          authBlocked = true;
+          return 'auth';
+        }
+        if (r.status === 400 || r.status === 404) {
+          const errTxt = await r.text().catch(() => '');
+          console.warn('[SheetSync] Dropping permanently invalid 400/404 item (' + item.range + '):', errTxt.slice(0, 220));
+          await idbDelete(STORE_QUEUE, item.opKey, uid);
+          return 'dropped';
+        }
+        const errTxt = await r.text().catch(() => '');
+        console.warn('[SheetSync] Single PUT failed (' + r.status + ') for ' + item.range + ':', errTxt.slice(0, 180));
+        return 'retry';
+      };
+
       for (const grp of groups.values()) {
+        let groupTouched = false;
         // 30건 단위 청크
         for (let i = 0; i < grp.items.length; i += 30) {
           const chunk = grp.items.slice(i, i + 30);
+
+          // 1건 단독 수정은 직접 PUT 전송 (배치 오버헤드 0 + 그리드 자동확장 호환)
+          if (chunk.length === 1) {
+            const st = await putSingleItem(grp.spreadsheetId, grp.valueInputOption, chunk[0]);
+            if (st === 'ok') {
+              groupTouched = true;
+              retryCount = 0;
+              authBlocked = false;
+            } else if (st === 'dropped') {
+              // 잘못된 기존 대기열 항목 제거 후 계속 진행
+            } else {
+              allOk = false;
+              break;
+            }
+            continue;
+          }
+
           const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(grp.spreadsheetId) + '/values:batchUpdate';
-          const resp = await fetch(url, {
+          const resp = await fetchWithTimeout(url, {
             method: 'POST',
             headers: {
               'Authorization': 'Bearer ' + token,
@@ -402,14 +495,28 @@
             for (const c of chunk) {
               await idbDelete(STORE_QUEUE, c.opKey, uid);
             }
+            groupTouched = true;
             retryCount = 0;
             authBlocked = false;
-            refreshSnapshotModifiedTime(uid, grp.spreadsheetId, token);
           } else if (resp.status === 401 || resp.status === 403) {
             authBlocked = true;
             allOk = false;
             console.warn('[SheetSync] Auth error during flush:', resp.status);
             break;
+          } else if (resp.status === 400 || resp.status === 404) {
+            // 배치 중 일부 범위 오류(예: 1행 헤더 범위 초과 등) → 즉시 건별 PUT 폴백으로 정상 항목 구출 + 오류 항목 격리
+            const errTxt = await resp.text().catch(() => '');
+            console.warn('[SheetSync] Batch 400/404, falling back to per-item PUT:', errTxt.slice(0, 220));
+            for (const c of chunk) {
+              const st = await putSingleItem(grp.spreadsheetId, grp.valueInputOption, c);
+              if (st === 'ok') {
+                groupTouched = true;
+              } else if (st === 'auth' || st === 'retry') {
+                allOk = false;
+                break;
+              }
+            }
+            if (!allOk) break;
           } else {
             allOk = false;
             const errTxt = await resp.text().catch(() => '');
@@ -417,11 +524,14 @@
             break;
           }
         }
+        if (groupTouched) {
+          refreshSnapshotModifiedTime(uid, grp.spreadsheetId, token);
+        }
         if (!allOk) break;
       }
     } catch (err) {
       allOk = false;
-      console.warn('[SheetSync] Network error during flush, will retry:', err && err.message);
+      console.warn('[SheetSync] Network/Timeout error during flush, will retry:', err && err.message);
     } finally {
       isFlushing = false;
     }
@@ -429,6 +539,7 @@
     const remaining = await idbGetAll(STORE_QUEUE, uid);
     if (remaining.length === 0) {
       authBlocked = false;
+      retryCount = 0;
       updateSyncBadge('saved', 0);
       return true;
     }
@@ -438,9 +549,14 @@
       return false;
     }
 
-    // 지수 백오프 재시도 (2s -> 5s -> 15s)
+    if (retryCount >= MAX_RETRY_ATTEMPTS) {
+      updateSyncBadge('retry_error', remaining.length);
+      return false;
+    }
+
+    // 짧은 백오프 재시도 (1.5s -> 4s -> 10s, 최대 3회 후 수동 재시도 버튼 전환)
     updateSyncBadge('syncing', remaining.length);
-    const delays = [2000, 5000, 15000, 30000];
+    const delays = [1500, 4000, 10000];
     const nextDelay = delays[Math.min(retryCount, delays.length - 1)];
     retryCount++;
     if (retryTimer) clearTimeout(retryTimer);

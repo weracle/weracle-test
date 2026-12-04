@@ -2698,8 +2698,19 @@ async function saveClientToServer(clientObj, insRows) {
 
         let existingSheets = [];
         try {
-            const sheetMeta = await gapi.client.sheets.spreadsheets.get({ spreadsheetId });
-            existingSheets = sheetMeta.result.sheets.map(s => s.properties.title);
+            const _cacheHit = window._knownSheetTitlesCache &&
+                window._knownSheetTitlesCache.spreadsheetId === spreadsheetId &&
+                (Date.now() - window._knownSheetTitlesCache.ts < 120000);
+            if (_cacheHit) {
+                existingSheets = [...window._knownSheetTitlesCache.titles];
+            } else {
+                const sheetMeta = await gapi.client.sheets.spreadsheets.get({
+                    spreadsheetId,
+                    fields: 'sheets.properties.title'
+                });
+                existingSheets = (sheetMeta.result.sheets || []).map(s => s.properties.title);
+                window._knownSheetTitlesCache = { spreadsheetId, titles: [...existingSheets], ts: Date.now() };
+            }
             if (!existingSheets.includes(insSheetName)) {
                 await gapi.client.sheets.spreadsheets.batchUpdate({
                     spreadsheetId,
@@ -2712,6 +2723,7 @@ async function saveClientToServer(clientObj, insRows) {
                     resource: { values: [insHeaders] }
                 });
                 existingSheets.push(insSheetName);
+                window._knownSheetTitlesCache = { spreadsheetId, titles: [...existingSheets], ts: Date.now() };
             }
         } catch (e) { console.warn("시트 동기화 오류:", e); }
 

@@ -604,6 +604,36 @@ function switchReportTab(tabName) {
     });
 }
 
+function enrichScopeItems(list, gen, kcisPayouts, yearlyKcisMap) {
+    return list.map(item => {
+        const calc = calcItemSilson(item, gen);
+        const vInfo = buildFallbackVisitInfo(item);
+        const pharm = isPharmacyItem(item);
+
+        const match = evaluateKcisMatch(item, kcisPayouts, yearlyKcisMap);
+        const exactDeduct = match.status === 'exact' ? Number(match.payoutAmount || 0) : 0;
+        const netItemClaimable = Math.max(0, calc.claimable - exactDeduct);
+
+        const enriched = {
+            ...item,
+            isPharm: pharm,
+            displayName: cleanInstitutionDisplayName(item.institutionName),
+            visitSummary: vInfo.visitSummary,
+            deductible: calc.deductible,
+            calcClaimable: calc.claimable,
+            kcisStatusFlag: match.status,
+            kcisReason: match.reason,
+            exactDeduct,
+            netItemClaimable
+        };
+
+        const prio = calcPriorityScore(enriched);
+        enriched.priorityScore = prio.score;
+        enriched.primaryBadge = prio.primaryBadge;
+        return enriched;
+    });
+}
+
 function computeReportData(rep) {
     const gen = Number(rep.silson_generation || 3);
     const merged = rep.merged_data || {};
@@ -657,58 +687,36 @@ function computeReportData(rep) {
     let hospitalExpectedCount = 0;
     let pharmacyExpectedCount = 0;
 
-    const computedItems = items.map(item => {
-        const calc = calcItemSilson(item, gen);
-        const vInfo = buildFallbackVisitInfo(item);
-        const pharm = isPharmacyItem(item);
-
-        totalExpense += Number(item.amount || 0);
-        rawClaimable += calc.claimable;
-
-        const match = evaluateKcisMatch(item, kcisPayouts, yearlyKcisMap);
-        const exactDeduct = match.status === 'exact' ? Number(match.payoutAmount || 0) : 0;
-        const netItemClaimable = Math.max(0, calc.claimable - exactDeduct);
-        exactMatchedPaidTotal += exactDeduct;
-
-        if (netItemClaimable > 0) {
-            if (pharm) {
-                pharmacyClaimable += netItemClaimable;
+    const computedItems = enrichScopeItems(items, gen, kcisPayouts, yearlyKcisMap);
+    computedItems.forEach(enriched => {
+        totalExpense += Number(enriched.amount || 0);
+        rawClaimable += enriched.calcClaimable;
+        exactMatchedPaidTotal += enriched.exactDeduct;
+        if (enriched.netItemClaimable > 0) {
+            if (enriched.isPharm) {
+                pharmacyClaimable += enriched.netItemClaimable;
                 pharmacyExpectedCount += 1;
             } else {
-                hospitalClaimable += netItemClaimable;
+                hospitalClaimable += enriched.netItemClaimable;
                 hospitalExpectedCount += 1;
             }
         }
-
-        const enriched = {
-            ...item,
-            isPharm: pharm,
-            displayName: cleanInstitutionDisplayName(item.institutionName),
-            visitSummary: vInfo.visitSummary,
-            deductible: calc.deductible,
-            calcClaimable: calc.claimable,
-            kcisStatusFlag: match.status,
-            kcisReason: match.reason,
-            exactDeduct,
-            netItemClaimable
-        };
-
-        const prio = calcPriorityScore(enriched);
-        enriched.priorityScore = prio.score;
-        enriched.primaryBadge = prio.primaryBadge;
-        return enriched;
     });
 
-    const calcScopeExpectedCount = (list) => list.filter(item => {
-        const c = calcItemSilson(item, gen);
-        const m = evaluateKcisMatch(item, kcisPayouts, yearlyKcisMap);
-        const net = Math.max(0, c.claimable - (m.status === 'exact' ? Number(m.payoutAmount || 0) : 0));
-        return net > 0;
-    }).length;
+    const enrichedFamilyItems = enrichScopeItems(familyItems, gen, kcisPayouts, yearlyKcisMap);
+    const familyExpectedItems = enrichedFamilyItems
+        .filter(x => x.netItemClaimable > 0)
+        .sort((a, b) => b.priorityScore - a.priorityScore);
+    const familyClaimableTotal = familyExpectedItems.reduce((s, x) => s + x.netItemClaimable, 0);
 
     const selfBaseList = selfItems.length > 0 ? selfItems : active3YrItems;
-    const selfExpectedCount = calcScopeExpectedCount(selfBaseList);
-    const familyExpectedCount = calcScopeExpectedCount(familyItems);
+    const selfExpectedCount = selfBaseList.filter(item => {
+        const c = calcItemSilson(item, gen);
+        const m = evaluateKcisMatch(item, kcisPayouts, yearlyKcisMap);
+        return Math.max(0, c.claimable - (m.status === 'exact' ? Number(m.payoutAmount || 0) : 0)) > 0;
+    }).length;
+
+    const familyExpectedCount = familyExpectedItems.length;
     const currentExpectedCount = computedItems.filter(x => x.netItemClaimable > 0).length;
     const suspectedCount = computedItems.filter(x => x.netItemClaimable > 0 && x.kcisStatusFlag === 'suspected').length;
 
@@ -732,6 +740,9 @@ function computeReportData(rep) {
         rawItems,
         selfItems,
         familyItems,
+        enrichedFamilyItems,
+        familyExpectedItems,
+        familyClaimableTotal,
         selfBaseList,
         selfExpectedCount,
         familyExpectedCount,
@@ -1230,7 +1241,8 @@ function buildFullReportPrintHtml() {
     const {
         gen, activeScope, computedItems, suspectedCount,
         hospitalClaimable, pharmacyClaimable, hospitalExpectedCount, pharmacyExpectedCount,
-        totalExpense, totalClaimable, benefitItems, expiringItems, kcisPayouts
+        totalExpense, totalClaimable, benefitItems, expiringItems, kcisPayouts, kcisRecent3Yr, kcisTotal,
+        familyExpectedItems, familyClaimableTotal
     } = data;
 
     const expectedItems = computedItems
@@ -1268,8 +1280,13 @@ function buildFullReportPrintHtml() {
         ? `<li class="full"><strong>기지급 추정 확인:</strong> 신정원 지급내역과 시점·금액이 겹치는 <b>기지급 추정 ${suspectedCount}건</b>은 수령 여부를 먼저 확인하고, 미겹침·고액·특약 후보 건부터 우선 살펴봅니다.</li>`
         : `<li class="full"><strong>우선 검토 포인트:</strong> 이미 수령하신 내역은 제외하고 살펴보며, 소멸시효가 임박했거나 추정 금액이 큰 건${topLikelyNames.length ? `(${escapeHtml(topLikelyNames.join(' · '))})` : ''}부터 먼저 확인합니다.</li>`;
 
+    const familySummaryLi = (activeScope === 'self' && familyExpectedItems.length > 0)
+        ? `<li class="full"><strong>가족 지급 예상:</strong> 가족 추정 미청구 <b>${familyExpectedItems.length}건</b> (추정 합계 <b>${formatWon(familyClaimableTotal)}</b>) 내역도 아래 함께 정리했습니다.</li>`
+        : '';
+
     const summaryLines = [
         suspectedLi,
+        familySummaryLi,
         `<li><strong>병원 준비 서류:</strong> 진료비 영수증 + 진료비 세부내역서</li>`,
         `<li><strong>약국 준비 서류:</strong> 약제비 영수증 또는 조제내역서</li>`,
         `<li class="full"><strong>발급 실익 안내:</strong> 추정 수령액이 적은 소액 건은 <strong>병원서류발급비용 고려 후 선택</strong>하시는 것이 유리합니다.</li>`
@@ -1300,12 +1317,81 @@ function buildFullReportPrintHtml() {
         }).join('')
         : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:16px;">미청구 실손 추정 대상 건이 없습니다.</td></tr>`;
 
-    const kcisSectionHtml = (Array.isArray(kcisPayouts) && kcisPayouts.length > 0)
+    const familySectionHtml = (activeScope === 'self' && familyExpectedItems.length > 0)
         ? `
-            <div class="doc-note" style="margin-top:14px;">
-                <strong>신정원 보험금 지급내역 (${kcisPayouts.length}건):</strong>
-                ${kcisPayouts.slice(0, 8).map(p => `${escapeHtml(p.accidentDate || p.payoutDate || '-')} ${escapeHtml(p.company || '')} ${formatWon(p.payoutAmount)}`).join(' · ')}${kcisPayouts.length > 8 ? ` 외 ${kcisPayouts.length - 8}건` : ''}
+            <div class="sec-head" style="margin-top:16px;">
+                <div class="sec-title">가족 미청구 지급 예상 내역</div>
+                <div class="sec-sub">${familyExpectedItems.length}건 · 추정 ${formatWon(familyClaimableTotal)}</div>
             </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>날짜</th>
+                        <th>대상 · 기관명</th>
+                        <th>지출액</th>
+                        <th>실손추정</th>
+                        <th>남은기한</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${familyExpectedItems.map(it => {
+                        const isUrgent = it.remainingDays > 0 && it.remainingDays <= 120;
+                        return `
+                            <tr>
+                                <td style="white-space:nowrap;">${escapeHtml(it.date)}</td>
+                                <td>
+                                    <div class="inst-name">${it.patientName ? `<span class="fam-tag" style="margin-left:0; margin-right:5px;">${escapeHtml(it.patientName)}</span>` : ''}${escapeHtml(it.displayName)}</div>
+                                    <div class="inst-sub">${escapeHtml(it.visitSummary || '')}</div>
+                                </td>
+                                <td style="white-space:nowrap;">${formatWon(it.amount)}</td>
+                                <td class="amt-main">+${formatWon(it.netItemClaimable)}</td>
+                                <td class="${isUrgent ? 'd-urgent' : 'd-normal'}">${isUrgent ? `D-${it.remainingDays}` : `${it.remainingDays}일`}</td>
+                            </tr>
+                        `;
+                    }).join('')}
+                </tbody>
+            </table>
+        `
+        : '';
+
+    const sortedPayouts = [...(kcisPayouts || [])].sort((a, b) => {
+        const da = a.payoutDate || a.accidentDate || '';
+        const db = b.payoutDate || b.accidentDate || '';
+        return db.localeCompare(da);
+    });
+
+    const kcisSectionHtml = sortedPayouts.length > 0
+        ? `
+            <div class="sec-head" style="margin-top:16px;">
+                <div class="sec-title">신정원 보험금 지급내역 전체</div>
+                <div class="sec-sub">총 ${sortedPayouts.length}건 · 3년내 ${formatWon(kcisRecent3Yr)} / 전체 ${formatWon(kcisTotal)}</div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>사고일</th>
+                        <th>지급일</th>
+                        <th>보험사 · 상품/지급구분</th>
+                        <th>지급금액</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sortedPayouts.map(p => {
+                        const subInfo = [p.productName, p.payoutClass].filter(Boolean).join(' · ') || '보험금지급';
+                        return `
+                            <tr>
+                                <td style="white-space:nowrap;">${escapeHtml(p.accidentDate || '-')}</td>
+                                <td style="white-space:nowrap;">${escapeHtml(p.payoutDate || '-')}</td>
+                                <td>
+                                    <div class="inst-name">${escapeHtml(p.company || '보험회사')}</div>
+                                    <div class="inst-sub">${escapeHtml(subInfo)}</div>
+                                </td>
+                                <td class="amt-main">${formatWon(p.payoutAmount)}</td>
+                            </tr>
+                        `;
+                    }).join('')}
+                </tbody>
+            </table>
         `
         : '';
 
@@ -1518,6 +1604,8 @@ function buildFullReportPrintHtml() {
       </thead>
       <tbody>${printRowsHtml}</tbody>
     </table>
+
+    ${familySectionHtml}
 
     <div class="sec-head" style="margin-top:16px;">
       <div class="sec-title">서류 발급 대상 기관 요약</div>

@@ -2840,8 +2840,19 @@ async function saveClientToServer(clientObj, insRows) {
         }
 
         try {
+            const hasIncomingIns = Array.isArray(insRows) && insRows.length > 0;
             const targetInsTab = (existingSheets && existingSheets.find(t => t.replace(/\s+/g, '').includes("보험관리") || t.replace(/\s+/g, '').includes("보험") || t.replace(/\s+/g, '').includes("계약"))) || insSheetName;
             
+            // 신규 등록인데 보험 가입내역이 0건이면 보험관리 탭을 건드리지 않음 (빈 줄 방지 + API 절약)
+            if (!curEditMode && !hasIncomingIns) {
+                if (window.familyState && window.familyState.length > 0) {
+                    const targetF0 = window.familyState.find(f => String(f.data["고객번호"] || f.id).trim() === String(clientObj["고객번호"] || "").trim());
+                    if (targetF0) {
+                        targetF0.data["가입내역"] = "";
+                        targetF0.data["보험가입리스트"] = [];
+                    }
+                }
+            } else {
             let allInsRows = [];
             if (window.isFamilySubmitInProgress && window.familyInsRowsCache) {
                 allInsRows = window.familyInsRowsCache;
@@ -2849,6 +2860,7 @@ async function saveClientToServer(clientObj, insRows) {
                 const insResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId, range: `'${targetInsTab}'!A2:AC` });
                 allInsRows = insResp.result.values || [];
             }
+            const prevInsRowCount = allInsRows.length;
             
             const cleanCustName = (n) => String(n || '').replace(/\s*\([^)]*\)/g, '').trim();
 
@@ -2861,6 +2873,7 @@ async function saveClientToServer(clientObj, insRows) {
                     return rowId !== targetCustId;
                 });
             }
+            const removedAnyIns = allInsRows.length !== prevInsRowCount;
             
             // 2. Properly route and format each insurance contract based on its actual policyholder (계약자)
             let formattedInsRows = [];
@@ -2923,14 +2936,17 @@ async function saveClientToServer(clientObj, insRows) {
             } catch(e) {}
 
             if (window.isFamilySubmitInProgress) { window.familyInsRowsCache = allInsRows; }
-            await gapi.client.sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${targetInsTab}'!A2:AC` });
-            if (allInsRows.length > 0) {
-                await gapi.client.sheets.spreadsheets.values.update({
-                    spreadsheetId,
-                    range: `'${targetInsTab}'!A2`,
-                    valueInputOption: "USER_ENTERED",
-                    resource: { values: allInsRows }
-                });
+            if (hasIncomingIns || removedAnyIns) {
+                await gapi.client.sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${targetInsTab}'!A2:AC` });
+                if (allInsRows.length > 0) {
+                    await gapi.client.sheets.spreadsheets.values.update({
+                        spreadsheetId,
+                        range: `'${targetInsTab}'!A2`,
+                        valueInputOption: "USER_ENTERED",
+                        resource: { values: allInsRows }
+                    });
+                }
+            }
             }
         } catch (e) { console.error("보험 탭 저장 실패:", e); }
 
@@ -4269,6 +4285,25 @@ const findUidByNameOrId = (name, idVal) => {
 
 let cUid = findUidByNameOrId(curContractor, insData['계약자_id'] || insData['차_계약자_id']) || (cleanCustName(curContractor) === myCustName ? myCustUid : ("UID_" + (cleanCustName(curContractor) || "계약자")));
 let iUid = findUidByNameOrId(curInsured, insData['피보험자_id'] || insData['차_피보험자_id']) || (cleanCustName(curInsured) === myCustName ? myCustUid : ("UID_" + (cleanCustName(curInsured) || "피보험자")));
+
+// 실제 보험 내용이 하나도 없는 빈 입력 카드는 보험관리 시트에 등록하지 않음
+const hasRealInsContent = Boolean(
+    (insData['보험사명'] && String(insData['보험사명']).trim()) ||
+    (insData['차_보험사명'] && String(insData['차_보험사명']).trim()) ||
+    (insData['상품명'] && String(insData['상품명']).trim()) ||
+    (insData['차_상품명'] && String(insData['차_상품명']).trim()) ||
+    (insData['가입내역'] && String(insData['가입내역']).trim()) ||
+    (insData['보험료'] && String(insData['보험료']).trim()) ||
+    (insData['차_보험료'] && String(insData['차_보험료']).trim()) ||
+    (insData['차종'] && String(insData['차종']).trim()) ||
+    (insData['차량번호'] && String(insData['차량번호']).trim()) ||
+    (insData['체결일'] && String(insData['체결일']).trim()) ||
+    (insData['책임개시일'] && String(insData['책임개시일']).trim()) ||
+    (insData['만기일'] && String(insData['만기일']).trim()) ||
+    (insData['갱신일'] && String(insData['갱신일']).trim()) ||
+    (Array.isArray(insData['알릴의무사항']) && insData['알릴의무사항'].length > 0)
+);
+if (!hasRealInsContent) return;
 
 // Form base composite UID: [계약자UID]_[피보험자UID]
 let basePairUid = `${cUid}_${iUid}`;

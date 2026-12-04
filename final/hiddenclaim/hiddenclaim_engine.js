@@ -1,6 +1,6 @@
 const HC_API_URL = '/api/hidden_claim';
 // 업로드하신 가이드 이미지 URL(Supabase Storage 또는 프로젝트 내 경로)로 교체해 주세요.
-const HC_AUTH_GUIDE_IMAGE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co/storage/v1/object/public/mata%20image/a47966ee-bd8d-47e9-a9df-511c77a915ae.jpeg';
+const HC_AUTH_GUIDE_IMAGE_URL = './assets/hc_auth_guide.jpg';
 
 let _hcPlanner = { id: '', name: '담당 설계사', company: '', phone: '' };
 let _hcQueue = [];
@@ -73,17 +73,17 @@ function renderPlannerOnboardingGuide() {
                 <span style="font-size:11.5px; color:#64748b;">고객 선택 시 리포트 보기</span>
             </div>
 
-            <div style="display:grid; grid-template-columns:minmax(340px, 1.25fr) minmax(240px, 0.9fr); gap:16px; align-items:center;">
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px;">
+            <div style="display:grid; grid-template-columns:minmax(360px, 1.25fr) minmax(240px, 0.9fr); gap:16px; align-items:stretch;">
+                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:0; overflow:hidden; min-height:430px; display:flex;">
                     <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면"
-                         style="width:100%; max-height:460px; object-fit:contain; border-radius:8px; display:block; margin:0 auto;"
-                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <div style="display:none; padding:28px 12px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:8px; font-size:12px; color:#64748b; text-align:center;">
+                         style="width:100%; height:100%; object-fit:cover; display:block;"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div style="display:none; width:100%; padding:28px 12px; align-items:center; justify-content:center; background:#f8fafc; font-size:12px; color:#64748b; text-align:center;">
                         가이드 이미지(<code>HC_AUTH_GUIDE_IMAGE_URL</code>)를 연결해 주세요.
                     </div>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:9px;">
+                <div style="display:flex; flex-direction:column; gap:9px; justify-content:space-between;">
                     <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #113f67; border-radius:9px; padding:10px 12px;">
                         <div style="font-size:12.5px; font-weight:800; color:#113f67; margin-bottom:2px;">간편인증 2회 진행</div>
                         <div style="font-size:11.5px; color:#334155; line-height:1.45;">

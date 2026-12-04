@@ -55,7 +55,98 @@
     .animate-spin-slow {
       animation: spin 1s linear infinite;
     }
+  
+    /* ============================================================ */
+    /* Mobile App-like Responsive Comparison UI (< 768px or preview) */
+    /* ============================================================ */
+    #mobileApp {
+      display: none;
+    }
+    @media (max-width: 767px) {
+      body { padding: 0 !important; background: #f8fafc !important; }
+      #mainContainer { display: none !important; }
+      #mobileApp { display: flex !important; width: 100%; height: 100dvh; max-width: 100%; border-radius: 0; border: none; box-shadow: none; }
+    }
+    body.force-mobile-preview {
+      padding: 16px !important;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 25%, #e2edf7 0%, #cbd5e1 100%) !important;
+    }
+    body.force-mobile-preview #mainContainer { display: none !important; }
+    body.force-mobile-preview #mobileApp {
+      display: flex !important;
+      width: 430px;
+      max-width: 100%;
+      height: calc(100vh - 32px);
+      max-height: 880px;
+      border-radius: 28px;
+      border: 6px solid #0f172a;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    }
+    .m-chip-scroll {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .m-subtag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-right: 4px;
+    }
+    .m-spec-val .txt-red { color: #dc2626; font-weight: 700; }
+    .m-spec-val .txt-blue { color: #2563eb; font-weight: 700; }
+    .m-spec-val .txt-magenta { color: #db2777; font-weight: 700; }
+    .m-spec-val .txt-green { color: #15803d; font-weight: 700; }
+    .m-spec-val .txt-bold { font-weight: 700; color: #0f172a; }
+    .m-spec-val .status-circle {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 999px; font-weight: 800; font-size: 11px;
+    }
+    .m-spec-val .status-yes { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .m-spec-val .status-no { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .m-spec-val .status-triangle { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .m-cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11.5px; }
+    .m-cmp-table th, .m-cmp-table td {
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      padding: 8px 7px;
+      vertical-align: top;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      line-height: 1.42;
+    }
+    .m-cmp-table th:first-child, .m-cmp-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      background: #f1f5f9;
+      font-weight: 800;
+      color: #0f172a;
+      width: 86px;
+      min-width: 86px;
+      max-width: 96px;
+      border-right: 1.5px solid #cbd5e1;
+      text-align: center;
+    }
+    .m-cmp-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #ffffff;
+      border-bottom: 2px solid #cbd5e1;
+      text-align: center;
+      font-weight: 800;
+    }
+    .m-cmp-table thead th:first-child { z-index: 30; background: #e2e8f0; }
+
   </style>
+  <script src="mobile_data.js"></script>
 </head>
 <body class="p-3 sm:p-5 flex flex-col h-screen overflow-hidden">
 
@@ -97,6 +188,13 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
           </svg>
         </div>
+
+        
+        <!-- Mobile Preview Toggle -->
+        <button onclick="toggleMobilePreview(true)" title="모바일 전용 화면으로 보기" class="px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#bae6fd] bg-[#f0f9ff] hover:bg-[#e0f2fe] text-xs font-bold text-[#0369a1] shadow-xs cursor-pointer transition-all flex items-center gap-1 whitespace-nowrap">
+          <span>📱</span>
+          <span class="hidden md:inline">모바일 뷰</span>
+        </button>
 
         <!-- Guide Button -->
         <button onclick="openGuideModal()" title="한장비교표 기능 사용 가이드" class="px-2.5 sm:px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-bold text-red-600 hover:text-red-700 shadow-xs cursor-pointer transition-all flex items-center gap-1.5 whitespace-nowrap">
@@ -202,120 +300,614 @@
         <span>손·생보 한장 비교표 데이터맵</span>
       </div>
       <div class="flex items-center gap-4 text-slate-400 text-xs">
-        <span>총 70개 핵심 담보 비교 데이터 구축 완료</span>
+        <span>총 72개 핵심 담보 비교 데이터 구축 완료 (2026.12 최신)</span>
       </div>
     </footer>
 
   </div>
 
+  
+  <!-- ============================================================== -->
+  <!-- MOBILE APP SHELL (자동 모바일 반응형 & PC 모바일 미리보기 겸용) -->
+  <!-- ============================================================== -->
+  <div id="mobileApp" class="flex-col bg-[#f8fafc] overflow-hidden relative">
+    <!-- Mobile Top Header -->
+    <header class="bg-white border-b border-slate-200 px-3.5 py-3 flex items-center justify-between gap-2 flex-shrink-0 z-30" style="background: linear-gradient(180deg, #f0f8ff 0%, #ffffff 100%);">
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="mBackBtn" onclick="mGoBack()" class="hidden w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center font-black text-sm flex-shrink-0 cursor-pointer">←</button>
+        <div class="min-w-0">
+          <div id="mHeaderSub" class="text-[10px] font-extrabold text-[#0284c7] tracking-tight">WERACLE INSIGHT</div>
+          <h2 id="mHeaderTitle" class="text-[15px] font-black text-[#113f67] truncate">손·생보 한장 비교표</h2>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button id="mOpenFullBtn" onclick="mOpenOriginalSheet()" class="hidden px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-600 cursor-pointer">원본표 ↗</button>
+        <button id="mExitPreviewBtn" onclick="toggleMobilePreview(false)" class="hidden px-2.5 py-1.5 rounded-xl bg-[#113f67] text-white text-[11px] font-bold cursor-pointer">PC 뷰</button>
+      </div>
+    </header>
+
+    <!-- STEP 1: HOME (검색 + 4대 탭 + 17개 카테고리 목록) -->
+    <section id="mViewHome" class="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-3.5">
+      <!-- Search Input -->
+      <div class="relative">
+        <input type="text" id="mSearchInput" oninput="mOnSearch()" placeholder="담보명·보험사 검색 (예: 간병인, 레켐비, 삼성)" class="w-full text-sm bg-white border border-slate-300 rounded-2xl px-4 py-2.5 pl-10 text-slate-800 placeholder-slate-400 shadow-xs focus:outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15">
+        <svg class="w-4 h-4 absolute left-3.5 top-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+        <button id="mSearchClear" onclick="mClearSearch()" class="hidden absolute right-3 top-2.5 w-6 h-6 rounded-full bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Search Results Area (shown when typing) -->
+      <div id="mSearchResultsBox" class="hidden space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
+          <span>검색 결과 <strong id="mSearchCount" class="text-[#0284c7]">0</strong>건</span>
+          <span class="text-[11px] text-slate-400">터치하여 회사별 비교</span>
+        </div>
+        <div id="mSearchResultsList" class="space-y-2"></div>
+      </div>
+
+      <!-- Browse Categories Area -->
+      <div id="mBrowseArea" class="space-y-3.5">
+        <!-- 4대 대분류 필터 칩 -->
+        <div id="mGroupTabs" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- 소분류 카드 그리드 -->
+        <div id="mCategoryGrid" class="grid grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- STEP 2: CATEGORY SHEET LIST (예: 간병인 클릭 시 표 리스트) -->
+    <section id="mViewList" class="hidden flex-1 overflow-y-auto px-3.5 py-3.5 space-y-2.5">
+      <div class="flex items-center justify-between px-1">
+        <span id="mListSubtitle" class="text-xs font-bold text-slate-500">비교표를 선택하세요</span>
+        <span class="text-[11px] text-slate-400">2026.12 최신</span>
+      </div>
+      <div id="mSheetListContainer" class="space-y-2"></div>
+    </section>
+
+    <!-- STEP 3: SHEET DETAIL + COMPANY MULTI-SELECT FILTER -->
+    <section id="mViewSheet" class="hidden flex-1 flex flex-col overflow-hidden">
+      <!-- Sticky Company Selector Bar -->
+      <div class="bg-white border-b border-slate-200 px-3.5 py-2.5 space-y-2 flex-shrink-0 shadow-xs z-20">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11.5px] font-extrabold text-[#113f67] flex items-center gap-1.5">
+            <span>보험사 선택</span>
+            <span id="mSelectedBadge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-bold">전체 보기</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="mViewModeToggle" onclick="mToggleMultiMode()" class="hidden px-2.5 py-1 rounded-lg bg-[#eff6ff] border border-[#bfdbfe] text-[#0369a1] text-[11px] font-extrabold cursor-pointer">카드 보기</button>
+            <button id="mClearCompsBtn" onclick="mClearCompanies()" class="hidden px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold cursor-pointer">초기화</button>
+          </div>
+        </div>
+        <div id="mCompanyChips" class="m-chip-scroll max-h-28 overflow-y-auto pr-0.5"></div>
+      </div>
+
+      <!-- Dynamic Filtered Comparison Body -->
+      <div id="mSheetBody" class="flex-1 overflow-y-auto px-3.5 py-3 space-y-3"></div>
+    </section>
+  </div>
+
   <!-- JavaScript Application Logic -->
   <script>
-    // 70종 비교표 원본 데이터셋 (위라클랩 표준 1:1 연결)
+    // 72종 비교표 원본 데이터셋 (2026년 12월 최신 · 업권/회사 배지 + 간결 담보명 + 구분 통일)
     const menuData = [
-      { category: '3대진단비', items: [
-        { name: '뇌혈관 진단비 비교 (손보·표준체)', url: 'sheets/06_뇌혈관 진단비 비교 (손보·표준체).html' },
-        { name: '뇌혈관 진단비 비교 (손보·간편 3.5.5)', url: 'sheets/05_뇌혈관 진단비 비교 (손보·간편 3.5.5).html' },
-        { name: '뇌혈관 진단비 비교 (생보·표준체)', url: 'sheets/04_뇌혈관 진단비 비교 (생보·표준체).html' },
-        { name: '뇌혈관 진단비 비교 (생보·간편 3.5.5)', url: 'sheets/03_뇌혈관 진단비 비교 (생보·간편 3.5.5).html' },
-        { name: '암 진단비 삭감·면책 없는 바로보장 (손보)', url: 'sheets/07_암 진단비 삭감·면책 없는 바로보장 (손보).html' },
-        { name: '암 진단비 삭감·면책 없는 바로보장 (생보)', url: 'sheets/08_암 진단비 삭감·면책 없는 바로보장 (생보).html' },
-        { name: '바로보장 2대(뇌·심) 진단비 성인기준', url: 'sheets/09_바로보장 2대(뇌·심) 진단비 성인기준.html' },
-        { name: '바로보장 암 진단비 성인기준', url: 'sheets/10_바로보장 암 진단비 성인기준.html' },
-        { name: '통합암 및 통합전이암 비교 (손보)', url: 'sheets/22_통합암 및 통합전이암 비교 (손보).html' },
-        { name: '통합암 및 통합전이암 비교 (생보)', url: 'sheets/23_통합암 및 통합전이암 비교 (생보).html' }
-      ]},
-      { category: '3대 치료비/생활비', items: [
-        { name: '순환계질환 주요치료비 보장범위 및 질병코드 정리', url: 'sheets/11_순환계질환 주요치료비 보장범위 및 질병코드 정리.html' },
-        { name: '2대 순환계 주요치료비 비교 (손보)', url: 'sheets/13_2대 순환계 주요치료비 비교 (손보).html' },
-        { name: '2대 순환계 주요치료비 비교 (생보)', url: 'sheets/12_2대 순환계 주요치료비 비교 (생보).html' },
-        { name: '암 후유장해 3~100% 비교', url: 'sheets/14_암 후유장해 3~100퍼센트 비교.html' },
-        { name: '암생활비 보험사 비교', url: 'sheets/15_암생활비 보험사 비교.html' },
-        { name: '항암방사선 중입자치료비 비교', url: 'sheets/16_항암방사선 중입자치료비 비교.html' },
-        { name: '주요치료 생활비(복합치료) 비교', url: 'sheets/17_주요치료 생활비(복합치료) 비교.html' },
-        { name: '선지급 암치료비 비교 (생보)', url: 'sheets/18_선지급 암치료비 비교 (생보).html' },
-        { name: '암주요치료비 비교 (생보)', url: 'sheets/19_암주요치료비 비교 (생보).html' },
-        { name: '암주요치료비 비교 (손보)', url: 'sheets/20_암주요치료비 비교 (손보).html' },
-        { name: '통합 항암약물방사선 치료 특약 비교 (손보)', url: 'sheets/21_통합 항암약물방사선 치료 특약 비교 (손보).html' }
-      ]},
-      { category: '수술비', items: [
-        { name: '무릎관절증 및 질병후유장해 비교', url: 'sheets/60_무릎관절증 및 질병후유장해 비교.html' },
-        { name: '질병수술·종수술 감액 및 연계조건 비교 (손보)', url: 'sheets/37_질병수술·종수술 감액 및 연계조건 비교 (손보).html' },
-        { name: '질병수술·종수술 감액 및 연계조건 비교 (생보)', url: 'sheets/38_질병수술·종수술 감액 및 연계조건 비교 (생보).html' }
-      ]},
-      { category: '치아', items: [
-        { name: '치아보험 비교 (손보)', url: 'sheets/56_치아보험 비교 (손보).html' },
-        { name: '치아보험 비교 (생보)', url: 'sheets/57_치아보험 비교 (생보).html' }
-      ]},
-      { category: '치매간병', items: [
-        { name: '표적치매약물치료비(레켐비) 비교 (손보)', url: 'sheets/01_표적치매약물치료비(레켐비) 비교 (손보).html' },
-        { name: '표적치매약물치료비(레켐비) 비교 (생보)', url: 'sheets/02_표적치매약물치료비(레켐비) 비교 (생보).html' },
-        { name: '장기요양보장 비교 (손보)', url: 'sheets/69_장기요양보장 비교 (손보).html' },
-        { name: '장기요양보장 비교 (생보)', url: 'sheets/70_장기요양보장 비교 (생보).html' }
-      ]},
-      { category: '종신', items: [
-        { name: '단기납 종신보험 비교 (5년납)', url: 'sheets/51_단기납 종신보험 비교 (5년납).html' },
-        { name: '단기납 종신보험 비교 (7년납)', url: 'sheets/50_단기납 종신보험 비교 (7년납).html' },
-        { name: '단기납 종신보험 비교 (10년납)', url: 'sheets/49_단기납 종신보험 비교 (10년납).html' },
-        { name: '단기납 달러종신 비교 (메트라이프 3년납)', url: 'sheets/48_단기납 달러종신 비교 (메트라이프 3년납).html' },
-        { name: '상속 종신보험 납입기간별 최고가입나이 비교', url: 'sheets/46_상속 종신보험 납입기간별 최고가입나이 비교.html' },
-        { name: '상속 종신보험 비교', url: 'sheets/47_상속 종신보험 비교.html' },
-        { name: '선지급 종신보험 비교', url: 'sheets/45_선지급 종신보험 비교.html' },
-        { name: '연금·종신보험 일시납 상품 비교', url: 'sheets/42_연금·종신보험 일시납 상품 비교.html' },
-        { name: '정기보험 비교', url: 'sheets/43_정기보험 비교.html' },
-        { name: '경영인 정기보험 비교', url: 'sheets/44_경영인 정기보험 비교.html' }
-      ]},
-      { category: '연금', items: [
-        { name: '7년 100% 연금보험 비교', url: 'sheets/39_7년 100퍼센트 연금보험 비교.html' },
-        { name: '최저연금보증형 연금보험 비교', url: 'sheets/40_최저연금보증형 연금보험 비교.html' },
-        { name: '최저연금보증형 변액연금보험 비교', url: 'sheets/41_최저연금보증형 변액연금보험 비교.html' }
-      ]},
-      { category: '운전자', items: [
-        { name: '영업용(택시 등) 운전자 자부상 비교', url: 'sheets/27_영업용(택시 등) 운전자 자부상 비교.html' },
-        { name: '교통사고처리지원금 및 변호사선임비용 비교', url: 'sheets/24_교통사고처리지원금 및 변호사선임비용 비교.html' },
-        { name: '운전자 자부상(14급) 가입한도 비교', url: 'sheets/28_운전자 자부상(14급) 가입한도 비교.html' },
-        { name: '운전자보험 고연령(70세 이상) 비용담보 비교', url: 'sheets/26_운전자보험 고연령(70세 이상) 비용담보 비교.html' },
-        { name: '이륜차 운전자보험 비교', url: 'sheets/25_이륜차 운전자보험 비교.html' }
-      ]},
-      { category: '입원일당', items: [
-        { name: '상급종합병원 입원일당 한도 비교 (1인실·2~3인실·4~5인실)', url: 'sheets/61_상급종합병원 입원일당 한도 비교 (1인실·2~3인실·4~5인실).html' }
-      ]},
-      { category: '간병인', items: [
-        { name: '간병인지원 비교 (손보)', url: 'sheets/62_간병인지원 비교 (손보).html' },
-        { name: '8090 간병인 한도 비교 (손보·355 유병자)', url: 'sheets/63_8090 간병인 한도 비교 (손보·355 유병자).html' },
-        { name: '어린이 간병인 사용일당 비교 (손보·0세)', url: 'sheets/64_어린이 간병인 사용일당 비교 (손보·0세).html' },
-        { name: '간병인 사용일당 비교 (손보·간편 3.5.5)', url: 'sheets/65_간병인 사용일당 비교 (손보·간편 3.5.5).html' },
-        { name: '간병인 사용일당 비교 (손보·표준체)', url: 'sheets/66_간병인 사용일당 비교 (손보·표준체).html' },
-        { name: '간병인 사용일당 비교 (생보·간편 3.5.5)', url: 'sheets/67_간병인 사용일당 비교 (생보·간편 3.5.5).html' },
-        { name: '간병인 사용일당 비교 (생보·표준체)', url: 'sheets/68_간병인 사용일당 비교 (생보·표준체).html' }
-      ]},
-      { category: '단독실손', items: [
-        { name: '단독실손 의료비보험 가입여부 비교 (손보)', url: 'sheets/54_단독실손 의료비보험 가입여부 비교 (손보).html' }
-      ]},
-      { category: '종합질병&상해', items: [
-        { name: '상해통합주요치료비 가입한도 비교 (11월 초)', url: 'sheets/29_상해통합주요치료비 가입한도 비교 (11월 초).html' },
-        { name: '상해통합주요치료비 가입한도 비교 (11월 중순)', url: 'sheets/30_상해통합주요치료비 가입한도 비교 (11월 중순).html' },
-        { name: '80세·90세 만기 무사고 전환 비교', url: 'sheets/36_80세·90세 만기 무사고 전환 비교.html' }
-      ]},
-      { category: '기타 치료비', items: [
-        { name: '고고당대통(고혈압·당뇨·통풍) 진단비 비교 (손보)', url: 'sheets/58_고고당대통(고혈압·당뇨·통풍) 진단비 비교 (손보).html' },
-        { name: '고고당대통(고혈압·당뇨·통풍) 진단비 비교 (생보)', url: 'sheets/59_고고당대통(고혈압·당뇨·통풍) 진단비 비교 (생보).html' }
-      ]},
-      { category: '간편보험', items: [
-        { name: '초간편보험 알릴의무 비교 (5년 이내 암)', url: 'sheets/31_초간편보험 알릴의무 비교 (5년 이내 암).html' },
-        { name: '간편보험(유병자) 원수사별 라인업 현황 (손·생보)', url: 'sheets/32_간편보험(유병자) 원수사별 라인업 현황 (손·생보).html' },
-        { name: '원수사별 분리심사 운영 현황', url: 'sheets/33_원수사별 분리심사 운영 현황.html' },
-        { name: '유병자 고·당·지 고지할인 비교 (손보)', url: 'sheets/34_유병자 고·당·지 고지할인 비교 (손보).html' },
-        { name: '유병자 고·당·지 고지할인 비교 (생보)', url: 'sheets/35_유병자 고·당·지 고지할인 비교 (생보).html' }
-      ]},
-      { category: '태아플랜', items: [
-        { name: '태아보험 주요 담보별 현황 비교', url: 'sheets/55_태아보험 주요 담보별 현황 비교.html' }
-      ]},
-      { category: '주택화재', items: [
-        { name: '주택화재보험 급배수누출손해 담보 비교', url: 'sheets/53_주택화재보험 급배수누출손해 담보 비교.html' }
-      ]},
-      { category: '골프보험', items: [
-        { name: '골프(홀인원) 보험사별 담보 비교', url: 'sheets/52_골프(홀인원) 보험사별 담보 비교.html' }
-      ]}
+          {
+                "category": "3대진단비",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "뇌혈관 진단비",
+                            "sub": "표준체",
+                            "url": "sheets/33_손보_뇌혈관 진단비 (표준체).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "뇌혈관 진단비",
+                            "sub": "간편 3.5.5",
+                            "url": "sheets/34_손보_뇌혈관 진단비 (간편 3.5.5).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "뇌혈관 진단비",
+                            "sub": "표준체",
+                            "url": "sheets/35_생보_뇌혈관 진단비 (표준체).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "뇌혈관 진단비",
+                            "sub": "간편 3.5.5",
+                            "url": "sheets/36_생보_뇌혈관 진단비 (간편 3.5.5).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "삭감없는 암 진단비",
+                            "sub": "바로보장",
+                            "url": "sheets/32_손보_삭감없는 암 진단비 (바로보장).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "삭감없는 암 진단비",
+                            "sub": "바로보장",
+                            "url": "sheets/31_생보_삭감없는 암 진단비 (바로보장).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "바로보장 2대(뇌·심) 진단비",
+                            "sub": "성인기준",
+                            "url": "sheets/30_통합_바로보장 2대(뇌·심) 진단비 (성인기준).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "바로보장 암 진단비",
+                            "sub": "성인기준",
+                            "url": "sheets/29_통합_바로보장 암 진단비 (성인기준).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "통합암·통합전이암",
+                            "sub": "",
+                            "url": "sheets/17_손보_통합암·통합전이암.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "통합암·통합전이암",
+                            "sub": "",
+                            "url": "sheets/16_생보_통합암·통합전이암.html"
+                      }
+                ]
+          },
+          {
+                "category": "3대 치료비/생활비",
+                "items": [
+                      {
+                            "badge": "통합",
+                            "name": "순환계 주요치료비 보장범위",
+                            "sub": "질병코드",
+                            "url": "sheets/28_통합_순환계 주요치료비 보장범위 (질병코드).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "2대·순환계 주요치료비",
+                            "sub": "",
+                            "url": "sheets/26_손보_2대·순환계 주요치료비.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "2대·순환계 주요치료비",
+                            "sub": "",
+                            "url": "sheets/27_생보_2대·순환계 주요치료비.html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "암 후유장해",
+                            "sub": "3~100%",
+                            "url": "sheets/25_통합_암 후유장해 (3~100퍼센트).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "암생활비",
+                            "sub": "7사",
+                            "url": "sheets/24_생보_암생활비 (7사).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "항암방사선 중입자치료",
+                            "sub": "27사",
+                            "url": "sheets/23_통합_항암방사선 중입자치료 (27사).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "주요치료 생활비",
+                            "sub": "복합치료",
+                            "url": "sheets/22_통합_주요치료 생활비 (복합치료).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "선지급 치료비",
+                            "sub": "17사",
+                            "url": "sheets/21_통합_선지급 치료비 (17사).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "암주요치료비",
+                            "sub": "",
+                            "url": "sheets/20_생보_암주요치료비.html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "암주요치료비",
+                            "sub": "",
+                            "url": "sheets/19_손보_암주요치료비.html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "통합 항암약물·방사선 특약",
+                            "sub": "",
+                            "url": "sheets/18_통합_통합 항암약물·방사선 특약.html"
+                      }
+                ]
+          },
+          {
+                "category": "수술비",
+                "items": [
+                      {
+                            "badge": "통합",
+                            "name": "무릎관절증·질병후유장해",
+                            "sub": "",
+                            "url": "sheets/49_통합_무릎관절증·질병후유장해.html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "질병수술·종수술",
+                            "sub": "감액·연계",
+                            "url": "sheets/72_손보_질병수술·종수술 (감액·연계).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "질병수술·종수술",
+                            "sub": "감액·연계",
+                            "url": "sheets/71_생보_질병수술·종수술 (감액·연계).html"
+                      }
+                ]
+          },
+          {
+                "category": "치아",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "치아보험",
+                            "sub": "",
+                            "url": "sheets/53_손보_치아보험.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "치아보험",
+                            "sub": "",
+                            "url": "sheets/52_생보_치아보험.html"
+                      }
+                ]
+          },
+          {
+                "category": "치매간병",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "표적치매약물치료비",
+                            "sub": "레켐비",
+                            "url": "sheets/38_손보_표적치매약물치료비 (레켐비).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "표적치매약물치료비",
+                            "sub": "레켐비",
+                            "url": "sheets/37_생보_표적치매약물치료비 (레켐비).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "장기요양보장",
+                            "sub": "",
+                            "url": "sheets/40_손보_장기요양보장.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "장기요양보장",
+                            "sub": "",
+                            "url": "sheets/39_생보_장기요양보장.html"
+                      }
+                ]
+          },
+          {
+                "category": "종신",
+                "items": [
+                      {
+                            "badge": "생보",
+                            "name": "단기납 종신보험",
+                            "sub": "5년납",
+                            "url": "sheets/58_생보_단기납 종신보험 (5년납).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "단기납 종신보험",
+                            "sub": "7년납",
+                            "url": "sheets/59_생보_단기납 종신보험 (7년납).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "단기납 종신보험",
+                            "sub": "10년납",
+                            "url": "sheets/60_생보_단기납 종신보험 (10년납).html"
+                      },
+                      {
+                            "badge": "메트",
+                            "name": "단기납 달러종신",
+                            "sub": "3년납",
+                            "url": "sheets/61_메트_단기납 달러종신 (3년납).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "상속 종신보험",
+                            "sub": "납기별 가입나이",
+                            "url": "sheets/63_생보_상속 종신보험 (납기별 가입나이).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "상속 종신보험",
+                            "sub": "",
+                            "url": "sheets/62_생보_상속 종신보험.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "선지급 종신보험",
+                            "sub": "",
+                            "url": "sheets/64_생보_선지급 종신보험.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "연금·종신 일시납",
+                            "sub": "",
+                            "url": "sheets/67_생보_연금·종신 일시납.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "정기보험",
+                            "sub": "",
+                            "url": "sheets/66_생보_정기보험.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "경영인 정기보험",
+                            "sub": "",
+                            "url": "sheets/65_생보_경영인 정기보험.html"
+                      }
+                ]
+          },
+          {
+                "category": "연금",
+                "items": [
+                      {
+                            "badge": "생보",
+                            "name": "7년 100% 연금보험",
+                            "sub": "",
+                            "url": "sheets/70_생보_7년 100퍼센트 연금보험.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "최저연금보증형 연금",
+                            "sub": "",
+                            "url": "sheets/69_생보_최저연금보증형 연금.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "최저연금보증형 변액연금",
+                            "sub": "",
+                            "url": "sheets/68_생보_최저연금보증형 변액연금.html"
+                      }
+                ]
+          },
+          {
+                "category": "운전자",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "운전자 자부상",
+                            "sub": "영업용·택시",
+                            "url": "sheets/12_손보_운전자 자부상 (영업용·택시).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "교사처·변호사선임",
+                            "sub": "현물급부",
+                            "url": "sheets/15_손보_교사처·변호사선임 (현물급부).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "운전자 자부상",
+                            "sub": "14급 한도",
+                            "url": "sheets/11_손보_운전자 자부상 (14급 한도).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "운전자 비용담보",
+                            "sub": "고연령 70세+",
+                            "url": "sheets/13_손보_운전자 비용담보 (고연령 70세이상).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "이륜차 운전자보험",
+                            "sub": "",
+                            "url": "sheets/14_손보_이륜차 운전자보험.html"
+                      }
+                ]
+          },
+          {
+                "category": "입원일당",
+                "items": [
+                      {
+                            "badge": "통합",
+                            "name": "상급종합병원 입원일당",
+                            "sub": "1~5인실",
+                            "url": "sheets/48_통합_상급종합병원 입원일당 (1~5인실).html"
+                      }
+                ]
+          },
+          {
+                "category": "간병인",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "간병인지원",
+                            "sub": "",
+                            "url": "sheets/47_손보_간병인지원.html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "8090 간병인 한도",
+                            "sub": "355 유병자",
+                            "url": "sheets/46_통합_8090 간병인 한도 (355 유병자).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "어린이 간병인 사용일당",
+                            "sub": "0세 표준체",
+                            "url": "sheets/45_통합_어린이 간병인 사용일당 (0세 표준체).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "간병인 사용일당",
+                            "sub": "간편 3.5.5",
+                            "url": "sheets/44_손보_간병인 사용일당 (간편 3.5.5).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "간병인 사용일당",
+                            "sub": "표준체",
+                            "url": "sheets/43_손보_간병인 사용일당 (표준체).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "간병인 사용일당",
+                            "sub": "간편 3.5.5",
+                            "url": "sheets/42_생보_간병인 사용일당 (간편 3.5.5).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "간병인 사용일당",
+                            "sub": "표준체",
+                            "url": "sheets/41_생보_간병인 사용일당 (표준체).html"
+                      }
+                ]
+          },
+          {
+                "category": "단독실손",
+                "items": [
+                      {
+                            "badge": "통합",
+                            "name": "단독실손 가입여부",
+                            "sub": "33사",
+                            "url": "sheets/55_통합_단독실손 가입여부 (33사).html"
+                      }
+                ]
+          },
+          {
+                "category": "종합질병&상해",
+                "items": [
+                      {
+                            "badge": "생보",
+                            "name": "통합상해·상해통합주요치료",
+                            "sub": "한도",
+                            "url": "sheets/09_생보_통합상해·상해통합주요치료 (한도).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "통합상해·상해통합주요치료",
+                            "sub": "한도",
+                            "url": "sheets/10_손보_통합상해·상해통합주요치료 (한도).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "무사고 종전환",
+                            "sub": "80·90세만기",
+                            "url": "sheets/01_생보_무사고 종전환 (80·90세만기).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "무사고 종전환",
+                            "sub": "80·90세만기",
+                            "url": "sheets/02_손보_무사고 종전환 (80·90세만기).html"
+                      }
+                ]
+          },
+          {
+                "category": "기타 치료비",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "고고당대통 진단비",
+                            "sub": "",
+                            "url": "sheets/51_손보_고고당대통 진단비.html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "고고당대통 진단비",
+                            "sub": "",
+                            "url": "sheets/50_생보_고고당대통 진단비.html"
+                      }
+                ]
+          },
+          {
+                "category": "간편보험",
+                "items": [
+                      {
+                            "badge": "통합",
+                            "name": "초간편보험 알릴의무",
+                            "sub": "5년이내 암",
+                            "url": "sheets/08_통합_초간편보험 알릴의무 (5년이내 암).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "간편보험 원수사 라인업",
+                            "sub": "24사",
+                            "url": "sheets/07_통합_간편보험 원수사 라인업 (24사).html"
+                      },
+                      {
+                            "badge": "통합",
+                            "name": "분리심사 운영 현황",
+                            "sub": "33사",
+                            "url": "sheets/05_통합_분리심사 운영 현황 (33사).html"
+                      },
+                      {
+                            "badge": "신한·미래",
+                            "name": "분리심사 제외질병·예외질환",
+                            "sub": "암 기왕력",
+                            "url": "sheets/06_신한·미래_분리심사 제외질병·예외질환 (암 기왕력).html"
+                      },
+                      {
+                            "badge": "손보",
+                            "name": "고·당·지 고지할인",
+                            "sub": "유병자",
+                            "url": "sheets/04_손보_고·당·지 고지할인 (유병자).html"
+                      },
+                      {
+                            "badge": "생보",
+                            "name": "고·당·지 고지할인",
+                            "sub": "유병자",
+                            "url": "sheets/03_생보_고·당·지 고지할인 (유병자).html"
+                      }
+                ]
+          },
+          {
+                "category": "태아플랜",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "태아보험 담보별 현황",
+                            "sub": "",
+                            "url": "sheets/54_손보_태아보험 담보별 현황.html"
+                      }
+                ]
+          },
+          {
+                "category": "주택화재",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "주택화재 급배수누출손해",
+                            "sub": "",
+                            "url": "sheets/56_손보_주택화재 급배수누출손해.html"
+                      }
+                ]
+          },
+          {
+                "category": "골프보험",
+                "items": [
+                      {
+                            "badge": "손보",
+                            "name": "골프(홀인원) 담보",
+                            "sub": "",
+                            "url": "sheets/57_손보_골프(홀인원) 담보.html"
+                      }
+                ]
+          }
     ];
 
     const groups = [
@@ -325,10 +917,24 @@
       { name: "생활/레저", cats: ["운전자", "주택화재", "골프보험"] }
     ];
 
+    function getBadgeClass(badge, isActive) {
+      if (isActive) return 'bg-white/25 text-white border border-white/30';
+      if (badge === '손보') return 'bg-[#e0f2fe] text-[#0369a1] border border-[#bae6fd]';
+      if (badge === '생보') return 'bg-[#d1fae5] text-[#047857] border border-[#a7f3d0]';
+      if (badge === '통합') return 'bg-[#e0e7ff] text-[#4338ca] border border-[#c7d2fe]';
+      if (badge === '메트') return 'bg-[#e0f2fe] text-[#0077b6] border border-[#7dd3fc]';
+      return 'bg-[#fef3c7] text-[#b45309] border border-[#fde68a]';
+    }
+
+    function formatDisplayTitle(item) {
+      return '[' + item.badge + '] ' + item.name + (item.sub ? ' (' + item.sub + ')' : '');
+    }
+
     let currentGroup = groups[0].name;
     let currentCat = groups[0].cats[0];
-    let currentUrl = menuData.find(c => c.category === currentCat).items[0].url;
-    let currentItemName = menuData.find(c => c.category === currentCat).items[0].name;
+    let currentItemObj = menuData.find(c => c.category === currentCat).items[0];
+    let currentUrl = currentItemObj.url;
+    let currentItemName = formatDisplayTitle(currentItemObj);
     let isMapOpen = false;
 
     function getGroupItemCount(groupName) {
@@ -342,7 +948,6 @@
       return count;
     }
 
-    // Toggle Category Map Popover
     function toggleCategoryMap(groupName) {
       if (currentGroup === groupName && isMapOpen) {
         isMapOpen = false;
@@ -360,17 +965,20 @@
       }
     }
 
-    function selectSheetItem(cat, name, url) {
+    function selectSheetItem(cat, url) {
+      const catObj = menuData.find(c => c.category === cat);
+      const found = catObj ? catObj.items.find(it => it.url === url) : null;
+      if (!found) return;
       currentCat = cat;
       const g = groups.find(x => x.cats.includes(cat));
       if (g) currentGroup = g.name;
-      currentItemName = name;
-      currentUrl = url;
+      currentItemObj = found;
+      currentItemName = formatDisplayTitle(found);
+      currentUrl = found.url;
       isMapOpen = false;
       renderUI();
     }
 
-    // Main Render Function
     function renderUI() {
       // 1. Render Header Category Tabs
       const tabsContainer = document.getElementById('headerTabsContainer');
@@ -407,7 +1015,7 @@
       document.getElementById('activeBadgeName').innerText = currentItemName;
       document.getElementById('currentPathText').innerText = `${currentGroup} > ${currentCat} > ${currentItemName}`;
 
-      // 3. Render Mega Overlay (선택된 카테고리의 소분류들만 벤토 그리드로 정돈)
+      // 3. Render Mega Overlay
       const overlay = document.getElementById('categoryMegaOverlay');
       if (isMapOpen) {
         overlay.classList.remove('hidden');
@@ -419,7 +1027,6 @@
         document.getElementById('popoverGroupBadge').innerText = currentGroup;
         document.getElementById('popoverGroupTitle').innerText = `한장비교표 세부 맵 (${totalCount}개 담보)`;
 
-        // In-popover fast group switchers
         const switchers = document.getElementById('popoverGroupSwitchers');
         switchers.innerHTML = '';
         groups.forEach(g => {
@@ -438,10 +1045,13 @@
           switchers.appendChild(sBtn);
         });
 
-        // Grid Columns based on count of subcategories
         const grid = document.getElementById('popoverBentoGrid');
         grid.innerHTML = '';
-        const colCount = activeGroupObj.cats.length <= 4 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6';
+        const colCount = activeGroupObj.cats.length <= 3
+          ? 'grid-cols-1 md:grid-cols-3'
+          : activeGroupObj.cats.length === 5
+            ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
+            : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6';
         grid.className = `grid ${colCount} gap-3.5`;
 
         activeGroupObj.cats.forEach(c => {
@@ -449,14 +1059,19 @@
           const isSelectedCat = (c === currentCat);
 
           const card = document.createElement('div');
-          card.className = `rounded-2xl border ${isSelectedCat ? 'border-[#bfdbfe] bg-[#eff6ff]/35 shadow-sm' : 'border-slate-200/90 bg-slate-50/70'} p-3.5 flex flex-col gap-2 transition-all`;
+          card.className = `rounded-2xl border ${isSelectedCat ? 'border-[#bfdbfe] bg-[#eff6ff]/35 shadow-sm' : 'border-slate-200/90 bg-slate-50/70'} p-3 flex flex-col gap-2 transition-all`;
 
           let itemsHtml = catObj.items.map(item => {
             const isItemActive = (item.url === currentUrl);
+            const bCls = getBadgeClass(item.badge, isItemActive);
+            const safeUrlArg = item.url.replace(/'/g, "\\'");
+            const fullTitle = formatDisplayTitle(item);
             return `
-              <button onclick="selectSheetItem('${c}', '${item.name}', '${item.url}')" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs truncate cursor-pointer transition-all flex items-center justify-between ${isItemActive ? 'bg-[#0284c7] text-white font-extrabold shadow-xs' : 'text-slate-600 hover:bg-white hover:text-[#0284c7] hover:shadow-2xs'}">
-                <span class="truncate">${item.name}</span>
-                ${isItemActive ? '<span class="text-[9px] font-black">열람중</span>' : ''}
+              <button onclick="selectSheetItem('${c}', '${safeUrlArg}')" title="${fullTitle}" class="w-full text-left px-2 py-1.5 rounded-lg text-xs leading-snug cursor-pointer transition-all flex items-start gap-1.5 ${isItemActive ? 'bg-[#0284c7] text-white font-extrabold shadow-xs' : 'text-slate-700 hover:bg-white hover:text-[#0284c7] hover:shadow-2xs'}">
+                <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-extrabold flex-shrink-0 mt-[1px] leading-none ${bCls}">${item.badge}</span>
+                <span class="flex-1 break-keep min-w-0">
+                  <span class="${isItemActive ? 'font-extrabold' : 'font-semibold'}">${item.name}</span>${item.sub ? ` <span class="text-[11px] ${isItemActive ? 'text-white/85 font-semibold' : 'text-slate-400 font-medium'}">(${item.sub})</span>` : ''}
+                </span>
               </button>
             `;
           }).join('');
@@ -487,7 +1102,6 @@
       }
     }
 
-    // Frame Helpers
     function showLoader() {
       const loader = document.getElementById('frameLoader');
       if (loader) {
@@ -520,7 +1134,6 @@
       }
     }
 
-    // Quick Search Logic
     function onQuickSearch() {
       const input = document.getElementById('quickSearchInput');
       const overlay = document.getElementById('searchResultsOverlay');
@@ -537,14 +1150,9 @@
       const matches = [];
       menuData.forEach(catObj => {
         catObj.items.forEach(item => {
-          if (item.name.toLowerCase().includes(query) || catObj.category.toLowerCase().includes(query)) {
-            const grp = groups.find(g => g.cats.includes(catObj.category));
-            matches.push({
-              group: grp ? grp.name : '',
-              category: catObj.category,
-              name: item.name,
-              url: item.url
-            });
+          const hay = (item.badge + ' ' + item.name + ' ' + (item.sub || '') + ' ' + catObj.category).toLowerCase();
+          if (hay.includes(query)) {
+            matches.push({ category: catObj.category, item });
           }
         });
       });
@@ -557,10 +1165,11 @@
       } else {
         matches.forEach(m => {
           const btn = document.createElement('button');
-          btn.className = "px-2.5 py-1 rounded-md bg-white border border-[#bfdbfe] text-xs font-semibold text-[#113f67] hover:bg-[#0284c7] hover:text-white transition-all cursor-pointer flex items-center gap-1 shadow-xs";
-          btn.innerHTML = `<span class="text-[10px] text-slate-400 font-normal">[${m.category}]</span> <span>${m.name}</span>`;
+          const bCls = getBadgeClass(m.item.badge, false);
+          btn.className = "px-2.5 py-1 rounded-lg bg-white border border-[#bfdbfe] text-xs font-semibold text-[#113f67] hover:bg-[#0284c7] hover:text-white transition-all cursor-pointer flex items-center gap-1.5 shadow-xs";
+          btn.innerHTML = `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none ${bCls}">${m.item.badge}</span><span>${m.item.name}${m.item.sub ? ' (' + m.item.sub + ')' : ''}</span>`;
           btn.onclick = () => {
-            selectSheetItem(m.category, m.name, m.url);
+            selectSheetItem(m.category, m.item.url);
             clearQuickSearch();
           };
           listEl.appendChild(btn);
@@ -577,13 +1186,11 @@
       overlay.classList.add('hidden');
     }
 
-    // Event Listener for Frame Loading
     const frameEl = document.getElementById('insightFrame');
     if (frameEl) {
       frameEl.addEventListener('load', onFrameLoaded);
     }
 
-    // Guide Modal Controls
     function openGuideModal() {
       const modal = document.getElementById('guideModalOverlay');
       if (modal) {
@@ -600,7 +1207,6 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    // iframe 가이드 닫기 메시지 수신 (file:/// CORS 환경 완벽 대응)
     window.addEventListener('message', (event) => {
       try {
         const data = event.data;
@@ -622,8 +1228,431 @@
       }
     });
 
-    // Initial render
     renderUI();
+
+    // =====================================================================
+    // MOBILE APP CONTROLLER (검색 → 목록 → 표 선택 → 회사 단수/복수 비교)
+    // =====================================================================
+    const mState = {
+      step: 'home',         // 'home' | 'list' | 'sheet'
+      groupFilter: '전체',
+      selectedCat: null,
+      selectedSheet: null,  // { badge, name, sub, url, category }
+      selectedComps: [],    // ordered list of company indices
+      multiViewMode: 'table', // 'table' (나란히 비교표) | 'cards' (카드 모아보기)
+      fromSearch: false,
+    };
+
+    function toggleMobilePreview(on) {
+      if (on) {
+        document.body.classList.add('force-mobile-preview');
+        document.getElementById('mExitPreviewBtn').classList.remove('hidden');
+        mRender();
+      } else {
+        document.body.classList.remove('force-mobile-preview');
+        document.getElementById('mExitPreviewBtn').classList.add('hidden');
+      }
+    }
+
+    function mGetSheetData(url) {
+      return (window.MOBILE_SHEETS_DATA && window.MOBILE_SHEETS_DATA[url]) || null;
+    }
+
+    function mGoBack() {
+      if (mState.step === 'sheet') {
+        if (mState.fromSearch) {
+          mState.step = 'home';
+          mState.fromSearch = false;
+        } else {
+          mState.step = 'list';
+        }
+        mState.selectedComps = [];
+      } else if (mState.step === 'list') {
+        mState.step = 'home';
+      }
+      mRender();
+    }
+
+    function mSelectGroupFilter(grpName) {
+      mState.groupFilter = grpName;
+      mRenderHome();
+    }
+
+    function mOpenCategory(catName) {
+      mState.selectedCat = catName;
+      mState.step = 'list';
+      mState.fromSearch = false;
+      mRender();
+      const el = document.getElementById('mViewList');
+      if (el) el.scrollTop = 0;
+    }
+
+    function mOpenSheet(catName, url, fromSearch) {
+      const catObj = menuData.find(c => c.category === catName);
+      const item = catObj ? catObj.items.find(i => i.url === url) : null;
+      if (!item) return;
+      mState.selectedCat = catName;
+      mState.selectedSheet = { ...item, category: catName };
+      mState.selectedComps = [];
+      mState.multiViewMode = 'table';
+      mState.fromSearch = !!fromSearch;
+      mState.step = 'sheet';
+      // Sync PC state too
+      currentCat = catName;
+      const g = groups.find(x => x.cats.includes(catName));
+      if (g) currentGroup = g.name;
+      currentItemObj = item;
+      currentItemName = formatDisplayTitle(item);
+      currentUrl = item.url;
+      mRender();
+      const el = document.getElementById('mSheetBody');
+      if (el) el.scrollTop = 0;
+    }
+
+    function mToggleCompany(idx) {
+      const pos = mState.selectedComps.indexOf(idx);
+      if (pos >= 0) {
+        mState.selectedComps.splice(pos, 1);
+      } else {
+        mState.selectedComps.push(idx);
+      }
+      mRenderSheet();
+    }
+
+    function mClearCompanies() {
+      mState.selectedComps = [];
+      mRenderSheet();
+    }
+
+    function mToggleMultiMode() {
+      mState.multiViewMode = (mState.multiViewMode === 'table') ? 'cards' : 'table';
+      mRenderSheet();
+    }
+
+    function mOpenOriginalSheet() {
+      if (mState.selectedSheet && mState.selectedSheet.url) {
+        const safeUrl = mState.selectedSheet.url.replace(/%(?![0-9A-Fa-f]{2})/g, '%25');
+        window.open(safeUrl, '_blank');
+      }
+    }
+
+    function mOnSearch() {
+      const input = document.getElementById('mSearchInput');
+      const q = (input.value || '').trim().toLowerCase();
+      const clearBtn = document.getElementById('mSearchClear');
+      const resBox = document.getElementById('mSearchResultsBox');
+      const browseArea = document.getElementById('mBrowseArea');
+      const listEl = document.getElementById('mSearchResultsList');
+      const cntEl = document.getElementById('mSearchCount');
+
+      if (!q) {
+        clearBtn.classList.add('hidden');
+        resBox.classList.add('hidden');
+        browseArea.classList.remove('hidden');
+        return;
+      }
+      clearBtn.classList.remove('hidden');
+      resBox.classList.remove('hidden');
+      browseArea.classList.add('hidden');
+
+      const matches = [];
+      menuData.forEach(catObj => {
+        catObj.items.forEach(item => {
+          const d = mGetSheetData(item.url);
+          const compNames = d ? d.companies.map(c => c.name).join(' ') : '';
+          const hay = (catObj.category + ' ' + item.badge + ' ' + item.name + ' ' + (item.sub || '') + ' ' + compNames).toLowerCase();
+          if (hay.includes(q)) {
+            matches.push({ category: catObj.category, item, d });
+          }
+        });
+      });
+
+      cntEl.innerText = matches.length;
+      if (matches.length === 0) {
+        listEl.innerHTML = '<div class="text-center py-10 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">일치하는 비교표가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = matches.map(m => {
+        const bCls = getBadgeClass(m.item.badge, false);
+        const compCnt = m.d ? m.d.companies.length : 0;
+        const safeUrl = m.item.url.replace(/'/g, "\\'");
+        return `
+          <button onclick="mOpenSheet('${m.category}', '${safeUrl}', true)" class="w-full text-left bg-white border border-slate-200 hover:border-[#0284c7] rounded-2xl p-3 flex items-center justify-between gap-2.5 shadow-2xs cursor-pointer transition-all">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none ${bCls}">${m.item.badge}</span>
+                <span class="text-[10.5px] font-bold text-slate-400">${m.category}</span>
+                ${compCnt ? `<span class="text-[10px] text-slate-400">· ${compCnt}사</span>` : ''}
+              </div>
+              <div class="text-[13.5px] font-extrabold text-slate-800 leading-snug">${m.item.name}${m.item.sub ? ` <span class="text-xs font-semibold text-slate-500">(${m.item.sub})</span>` : ''}</div>
+            </div>
+            <span class="text-slate-300 font-bold text-base">›</span>
+          </button>`;
+      }).join('');
+    }
+
+    function mClearSearch() {
+      const input = document.getElementById('mSearchInput');
+      input.value = '';
+      mOnSearch();
+    }
+
+    function mRenderHome() {
+      const tabsEl = document.getElementById('mGroupTabs');
+      const gridEl = document.getElementById('mCategoryGrid');
+      const totalAll = menuData.reduce((s, c) => s + c.items.length, 0);
+
+      const tabDefs = [{ name: '전체', count: totalAll }, ...groups.map(g => ({ name: g.name, count: getGroupItemCount(g.name) }))];
+      tabsEl.innerHTML = tabDefs.map(t => {
+        const on = mState.groupFilter === t.name;
+        return `<button onclick="mSelectGroupFilter('${t.name}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap flex-shrink-0 cursor-pointer transition-all ${on ? 'bg-[#0284c7] text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600'}">${t.name} <span class="text-[10px] opacity-80">${t.count}</span></button>`;
+      }).join('');
+
+      const targetCats = mState.groupFilter === '전체'
+        ? groups.flatMap(g => g.cats.map(c => ({ group: g.name, cat: c })))
+        : (groups.find(g => g.name === mState.groupFilter)?.cats || []).map(c => ({ group: mState.groupFilter, cat: c }));
+
+      const grpAccent = {
+        '건강/질병': 'border-l-[#0284c7]',
+        '생애/간병': 'border-l-[#059669]',
+        '실손/간편': 'border-l-[#7c3aed]',
+        '생활/레저': 'border-l-[#ea580c]'
+      };
+
+      gridEl.innerHTML = targetCats.map(({ group, cat }) => {
+        const catObj = menuData.find(x => x.category === cat);
+        const cnt = catObj ? catObj.items.length : 0;
+        const preview = catObj ? catObj.items.slice(0, 2).map(i => i.name).join(', ') : '';
+        return `
+          <button onclick="mOpenCategory('${cat}')" class="text-left bg-white border border-slate-200 border-l-4 ${grpAccent[group] || 'border-l-[#113f67]'} rounded-2xl p-3.5 shadow-2xs hover:border-[#0284c7] active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[13.5px] font-black text-slate-800 leading-tight">${cat}</span>
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[#113f67] text-[11px] font-extrabold">${cnt}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate">${preview}</div>
+          </button>`;
+      }).join('');
+    }
+
+    function mRenderList() {
+      const catObj = menuData.find(x => x.category === mState.selectedCat);
+      const box = document.getElementById('mSheetListContainer');
+      const sub = document.getElementById('mListSubtitle');
+      if (!catObj) return;
+      sub.innerText = `${catObj.category} 비교표 총 ${catObj.items.length}종`;
+
+      box.innerHTML = catObj.items.map(item => {
+        const bCls = getBadgeClass(item.badge, false);
+        const d = mGetSheetData(item.url);
+        const compNames = d ? d.companies.slice(0, 5).map(c => c.name).join(' · ') + (d.companies.length > 5 ? ` 외 ${d.companies.length - 5}사` : '') : '';
+        const safeUrl = item.url.replace(/'/g, "\\'");
+        return `
+          <button onclick="mOpenSheet('${catObj.category}', '${safeUrl}', false)" class="w-full text-left bg-white border border-slate-200 hover:border-[#0284c7] rounded-2xl p-3.5 shadow-2xs active:scale-[0.99] transition-all cursor-pointer flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none ${bCls}">${item.badge}</span>
+                ${d ? `<span class="text-[10.5px] font-bold text-slate-400">${d.date} · ${d.companies.length}개사</span>` : ''}
+              </div>
+              <div class="text-[14px] font-extrabold text-slate-800 leading-snug">${item.name}${item.sub ? ` <span class="text-xs font-semibold text-[#0284c7]">(${item.sub})</span>` : ''}</div>
+              ${compNames ? `<div class="text-[11px] text-slate-400 mt-1 truncate">${compNames}</div>` : ''}
+            </div>
+            <span class="text-slate-300 font-bold text-lg flex-shrink-0">›</span>
+          </button>`;
+      }).join('');
+    }
+
+    function mRenderSheet() {
+      const sheet = mState.selectedSheet;
+      if (!sheet) return;
+      const d = mGetSheetData(sheet.url);
+      const chipsEl = document.getElementById('mCompanyChips');
+      const bodyEl = document.getElementById('mSheetBody');
+      const badgeEl = document.getElementById('mSelectedBadge');
+      const clearBtn = document.getElementById('mClearCompsBtn');
+      const modeBtn = document.getElementById('mViewModeToggle');
+
+      if (!d || !d.companies || d.companies.length === 0) {
+        chipsEl.innerHTML = '';
+        bodyEl.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-3"><p class="text-sm font-bold text-slate-600">모바일 요약 데이터가 없는 표입니다.</p><button onclick="mOpenOriginalSheet()" class="px-4 py-2 rounded-xl bg-[#0284c7] text-white text-xs font-bold">원본 전체표 열기 ↗</button></div>';
+        return;
+      }
+
+      const sel = mState.selectedComps;
+      const selCount = sel.length;
+
+      // Update selection status controls
+      if (selCount === 0) {
+        badgeEl.innerText = `전체 ${d.companies.length}사`;
+        badgeEl.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-bold';
+        clearBtn.classList.add('hidden');
+        modeBtn.classList.add('hidden');
+      } else if (selCount === 1) {
+        badgeEl.innerText = `1사 단독 보기`;
+        badgeEl.className = 'px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#0369a1] text-[10.5px] font-extrabold';
+        clearBtn.classList.remove('hidden');
+        modeBtn.classList.add('hidden');
+      } else {
+        badgeEl.innerText = `${selCount}사 맞춤 비교`;
+        badgeEl.className = 'px-2 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] text-[10.5px] font-extrabold';
+        clearBtn.classList.remove('hidden');
+        modeBtn.classList.remove('hidden');
+        modeBtn.innerText = mState.multiViewMode === 'table' ? '카드 모아보기' : '나란히 비교표';
+      }
+
+      // Render company multi-select chips
+      const allChipOn = selCount === 0;
+      let chipsHtml = `<button onclick="mClearCompanies()" class="px-2.5 py-1.5 rounded-xl text-[11.5px] font-extrabold cursor-pointer transition-all ${allChipOn ? 'bg-[#113f67] text-white shadow-xs' : 'bg-slate-100 text-slate-600'}">전체</button>`;
+      chipsHtml += d.companies.map((c, idx) => {
+        const isSel = sel.includes(idx);
+        const style = isSel
+          ? `background:${c.color};color:#ffffff;border:1.5px solid ${c.color};box-shadow:0 2px 6px rgba(15,23,42,0.16);`
+          : `background:#ffffff;color:#334155;border:1.5px solid #e2e8f0;`;
+        return `<button onclick="mToggleCompany(${idx})" style="${style}" class="px-2.5 py-1.5 rounded-xl text-[11.5px] font-extrabold cursor-pointer transition-all flex items-center gap-1">${isSel ? '<span>✓</span>' : `<span style="width:7px;height:7px;border-radius:50%;background:${c.color};display:inline-block;"></span>`}<span>${c.name}</span></button>`;
+      }).join('');
+      chipsEl.innerHTML = chipsHtml;
+
+      // Helper to render one company's full mobile vertical detail card
+      const renderCompanyCard = (c, idx, compactToggle) => {
+        const isSel = sel.includes(idx);
+        const prodLine = c.products && c.products.length ? `<div class="text-[11.5px] font-semibold text-slate-500 mt-0.5 leading-snug">${c.products.join(' · ')}</div>` : '';
+        const rowsHtml = c.specs.map(sp => {
+          if (sp.label.startsWith('━━')) {
+            return `<tr class="bg-slate-100"><td colspan="2" class="px-3 py-1.5 text-[11.5px] font-extrabold text-[#113f67] text-left">${sp.val}</td></tr>`;
+          }
+          return `
+            <tr class="border-t border-slate-100">
+              <th class="w-[34%] bg-slate-50/90 px-2.5 py-2 text-left text-[11px] font-extrabold text-slate-600 align-top break-keep">${sp.label}</th>
+              <td class="px-3 py-2 text-left text-[12px] font-semibold text-slate-800 align-top break-keep m-spec-val">${sp.val}</td>
+            </tr>`;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs" style="border-top: 3.5px solid ${c.color};">
+            <div class="px-3.5 py-3 flex items-start justify-between gap-2 bg-white">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[15px] font-black" style="color:${c.color};">${c.name}</span>
+                  <span class="text-[10.5px] font-bold text-slate-400">${d.date}</span>
+                </div>
+                ${prodLine}
+              </div>
+              ${compactToggle ? `<button onclick="mToggleCompany(${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex-shrink-0 cursor-pointer ${isSel ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#eff6ff] text-[#0284c7] border border-[#bfdbfe]'}">${isSel ? '선택해제' : '+ 비교담기'}</button>` : ''}
+            </div>
+            <table class="w-full border-collapse">
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>`;
+      };
+
+      let bodyHtml = '';
+
+      if (selCount === 1) {
+        // 1사 단독 상세 카드
+        const c = d.companies[sel[0]];
+        bodyHtml = renderCompanyCard(c, sel[0], false);
+      } else if (selCount >= 2 && mState.multiViewMode === 'table') {
+        // 선택한 N개사 나란히 비교표
+        const picked = sel.map(i => d.companies[i]);
+        // Collect ordered union of spec labels across picked companies
+        const labelOrder = [];
+        picked.forEach(c => {
+          c.specs.forEach(sp => {
+            if (!sp.label.startsWith('━━') && !labelOrder.includes(sp.label)) {
+              labelOrder.push(sp.label);
+            }
+          });
+        });
+
+        const colMinW = picked.length === 2 ? 'min-w-[130px]' : 'min-w-[115px]';
+        const ths = picked.map(c => `
+          <th class="${colMinW}" style="border-top: 3px solid ${c.color};">
+            <div class="text-[12.5px] font-black" style="color:${c.color};">${c.name}</div>
+            ${c.products && c.products[0] ? `<div class="text-[10px] font-semibold text-slate-400 mt-0.5 font-normal leading-tight">${c.products.join(' / ')}</div>` : ''}
+          </th>`).join('');
+
+        const trs = labelOrder.map(lbl => {
+          const tds = picked.map(c => {
+            const matched = c.specs.filter(sp => sp.label === lbl).map(sp => sp.val);
+            const val = matched.length ? matched.join('<br><hr class="my-1 border-slate-200">') : '<span class="text-slate-300">-</span>';
+            return `<td class="m-spec-val bg-white text-center">${val}</td>`;
+          }).join('');
+          return `<tr><td>${lbl}</td>${tds}</tr>`;
+        }).join('');
+
+        bodyHtml = `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="m-cmp-table">
+                <thead><tr><th>항목</th>${ths}</tr></thead>
+                <tbody>${trs}</tbody>
+              </table>
+            </div>
+          </div>`;
+      } else if (selCount >= 2) {
+        // 선택한 N개사 카드 모아보기
+        bodyHtml = sel.map(i => renderCompanyCard(d.companies[i], i, true)).join('');
+      } else {
+        // 전체 보기 (회사 선택 유도 배너 + 전체 회사 카드)
+        bodyHtml = `
+          <div class="bg-[#eff6ff] border border-[#bfdbfe] rounded-2xl px-3.5 py-2.5 text-[11.5px] font-bold text-[#0369a1] flex items-center justify-between gap-2">
+            <span>👆 위에서 보험사를 <strong>1개 또는 여러 개</strong> 누르면 선택한 회사만 딱 비교할 수 있어요!</span>
+          </div>` +
+          d.companies.map((c, idx) => renderCompanyCard(c, idx, true)).join('');
+      }
+
+      // Notices footer inside mobile view
+      if (d.notices && d.notices.length) {
+        bodyHtml += `
+          <div class="bg-slate-100 border border-slate-200 rounded-2xl p-3 text-[11px] text-slate-600 space-y-1">
+            <div class="font-extrabold text-[#113f67]">참고사항 (${d.date} 기준)</div>
+            ${d.notices.map(n => `<div>• ${n}</div>`).join('')}
+          </div>`;
+      }
+
+      bodyEl.innerHTML = bodyHtml;
+    }
+
+    function mRender() {
+      const vHome = document.getElementById('mViewHome');
+      const vList = document.getElementById('mViewList');
+      const vSheet = document.getElementById('mViewSheet');
+      const backBtn = document.getElementById('mBackBtn');
+      const fullBtn = document.getElementById('mOpenFullBtn');
+      const hTitle = document.getElementById('mHeaderTitle');
+      const hSub = document.getElementById('mHeaderSub');
+
+      vHome.classList.add('hidden');
+      vList.classList.add('hidden');
+      vSheet.classList.add('hidden');
+      backBtn.classList.add('hidden');
+      fullBtn.classList.add('hidden');
+
+      if (mState.step === 'home') {
+        vHome.classList.remove('hidden');
+        hSub.innerText = 'WERACLE INSIGHT · 2026.12 최신 (72종)';
+        hTitle.innerText = '손·생보 한장 비교표';
+        mRenderHome();
+      } else if (mState.step === 'list') {
+        vList.classList.remove('hidden');
+        backBtn.classList.remove('hidden');
+        const g = groups.find(x => x.cats.includes(mState.selectedCat));
+        hSub.innerText = g ? g.name : '카테고리';
+        hTitle.innerText = mState.selectedCat;
+        mRenderList();
+      } else if (mState.step === 'sheet') {
+        vSheet.classList.remove('hidden');
+        backBtn.classList.remove('hidden');
+        fullBtn.classList.remove('hidden');
+        hSub.innerText = `${mState.selectedSheet.category} · [${mState.selectedSheet.badge}]`;
+        hTitle.innerText = mState.selectedSheet.name + (mState.selectedSheet.sub ? ' (' + mState.selectedSheet.sub + ')' : '');
+        mRenderSheet();
+      }
+    }
+
+    // Initialize mobile home view on load
+    mRender();
+
   </script>
 </body>
 </html>

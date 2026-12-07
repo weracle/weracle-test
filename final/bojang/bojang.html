@@ -11,9 +11,12 @@
   <script src="bojang_bridge.js?v=20261203_v2"></script>
   <style>
     :root {
-      --navy: #113f67;
-      --navy-dark: #0b2944;
-      --navy-soft: #f2f6fa;
+      --brand-navy: #113f67;
+      --brand-navy-dark: #0b2944;
+      --brand-navy-soft: #f2f6fa;
+      --navy: #0284c7;
+      --navy-dark: #0369a1;
+      --navy-soft: #f0f9ff;
       --mint: #00e6f6;
       --mint-dark: #0099a8;
       --border: #dfe6ee;
@@ -24,6 +27,57 @@
       --t-soft: #f2f6fa;
       --t-bdr: #c5d7ea;
       --t-txt: #00e6f6;
+
+      --t-page-bg: #f4f7fb;
+      --t-logo-grad: linear-gradient(135deg, #0284c7, #2563eb);
+      --t-accent: #0284c7;
+      --t-pill-bg: #eff6ff;
+      --t-pill-bdr: #bfdbfe;
+      --t-hero-bg: #ffffff;
+      --t-hero-bdr: 1px solid #e2e8f0;
+      --t-hero-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+      --t-hero-title: #0f172a;
+      --t-hero-sub: #64748b;
+      --t-ghost-bg: #f8fafc;
+      --t-ghost-text: #334155;
+      --t-ghost-bdr: #e2e8f0;
+      --t-ghost-hover: #f1f5f9;
+      --t-track-bg: #edf2f7;
+      --t-track-bdr: 1px solid #e2e8f0;
+      --t-track-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
+      --t-inact-opacity: 0.72;
+      --t-inact-hover: rgba(255, 255, 255, 0.55);
+      --t-inact-dot-bg: #cbd5e1;
+      --t-inact-dot-txt: #475569;
+      --t-inact-title: #334155;
+      --t-inact-sub: #64748b;
+      --t-inact-pill-bg: rgba(100, 116, 139, 0.12);
+      --t-inact-pill-txt: #64748b;
+      --t-act-shadow: 0 8px 22px rgba(2, 132, 199, 0.14);
+      --t-act-ring: #0284c7;
+      --t-act2-ring: #0284c7;
+      --t-act-dot-bg: linear-gradient(135deg, #0284c7, #38bdf8);
+      --t-act-dot-glow: rgba(2, 132, 199, 0.28);
+      --t-act2-dot-bg: linear-gradient(135deg, #0284c7, #38bdf8);
+      --t-act2-dot-glow: rgba(2, 132, 199, 0.28);
+      --t-act-pill-bg: #e0f2fe;
+      --t-act-pill-txt: #0284c7;
+      --t-act2-pill-bg: #e0f2fe;
+      --t-act2-pill-txt: #0284c7;
+      --t-card-bdr: #e2e8f0;
+      --t-drop-bg: #f8fafc;
+      --t-drop-bdr: #cbd5e1;
+      --t-file-bdr: #cbd5e1;
+      --t-file-btn-bg: #0284c7;
+      --t-mode-act-bg: #f0f9ff;
+      --t-mode-act-glow: rgba(2, 132, 199, 0.10);
+      --t-cta-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+      --t-cta-shadow: 0 8px 20px rgba(2, 132, 199, 0.24);
+      --t-studio-btn-bg: #f0f9ff;
+      --t-studio-btn-txt: #0284c7;
+      --t-studio-btn-bdr: #bae6fd;
+      --t-feat-ico-bg: #eff6ff;
+      --t-feat-ico-txt: #0284c7;
     }
 
     .theme-navy   { --t-main:#113f67; --t-soft:#f2f6fa; --t-bdr:#c5d7ea; --t-txt:#00e6f6; }
@@ -36,89 +90,157 @@
     .theme-fire   { --t-main:#c2410c; --t-soft:#fff7ed; --t-bdr:#fed7aa; --t-txt:#ffedd5; }
 
     * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); }
+    body { margin: 0; background: var(--t-page-bg); color: var(--text); min-height: 100vh; }
 
-    .top-brand-bar {
-      background: #fff; border-bottom: 1px solid var(--border); padding: 12px 28px;
-      display: flex; align-items: center; justify-content: space-between;
-    }
+    .top-brand-bar { display: none !important; }
     .brand-left { display: flex; align-items: center; gap: 10px; }
-    .brand-logo-text { font-size: 16px; font-weight: 900; color: var(--navy); letter-spacing: -0.3px; }
-    .brand-pill { font-size: 11px; font-weight: 700; color: var(--mint-dark); background: #ecfeff; border: 1px solid #a5f3fc; padding: 2px 8px; border-radius: 999px; }
-    .brand-right-note { font-size: 12px; color: var(--sub); font-weight: 600; }
+    .brand-logo-text {
+      background: var(--t-logo-grad);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      font-size: 16.5px; font-weight: 900; letter-spacing: -0.3px;
+    }
+    .brand-pill { font-size: 11px; font-weight: 800; color: var(--t-accent); background: var(--t-pill-bg); border: 1px solid var(--t-pill-bdr); padding: 2px 8px; border-radius: 999px; }
 
-    .page-shell { max-width: 1180px; margin: 20px auto 0; padding: 0 20px 60px; }
+    .page-shell { max-width: 1360px; margin: 16px auto 0; padding: 0 22px 52px; }
 
-    .hero-banner {
-      background: linear-gradient(120deg, #0d3254 0%, #164e80 65%, #1d639e 100%);
-      color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 16px;
-      box-shadow: 0 6px 20px rgba(17,63,103,0.12);
-    }
-    .hero-kicker {
-      display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px;
-      color: var(--mint); background: rgba(255,255,255,0.12); padding: 3px 9px; border-radius: 4px; margin-bottom: 7px;
-    }
-    .hero-title { margin: 0 0 5px; font-size: 21px; font-weight: 800; letter-spacing: -0.3px; }
-    .hero-desc { margin: 0; font-size: 12.8px; color: rgba(255,255,255,0.88); line-height: 1.45; }
+    .hero-banner { display: none; }
 
-    .main-category-tabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+    .vd-hero-box {
+      background: var(--t-hero-bg);
+      border: var(--t-hero-bdr);
+      border-radius: 24px; padding: 22px 26px 20px; margin-bottom: 18px;
+      box-shadow: var(--t-hero-shadow); overflow: hidden;
     }
-    .main-cat-btn {
-      background: #fff; border: 1.5px solid var(--border); border-radius: 11px;
-      padding: 12px 16px; text-align: left; cursor: pointer; display: flex;
-      justify-content: space-between; align-items: center; transition: 0.15s;
+    .vd-hero-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 14px;
+      margin: -22px -26px 16px; padding: 20px 26px 17px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #eff7ff 65%, #e9f5ff 100%);
+      border-bottom: 1px solid #cbe3fa; border-radius: 23px 23px 0 0; flex-wrap: wrap;
     }
-    .main-cat-btn.active {
-      border-color: var(--navy); background: var(--navy-soft); box-shadow: 0 2px 8px rgba(17,63,103,0.08);
+    .vd-hero-top h1 { margin: 0; font-size: 21px; font-weight: 900; color: var(--t-hero-title); letter-spacing: -0.4px; }
+    .vd-hero-top p { margin: 3px 0 0; font-size: 12.5px; color: var(--t-hero-sub); font-weight: 500; }
+    .vd-hero-actions { display: flex; gap: 8px; }
+    .vd-ghost-btn {
+      background: #ffffff; color: #0369a1; border: 1px solid #cfe4fa;
+      border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
+      transition: 0.15s; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.06);
     }
-    .main-cat-title { font-size: 14px; font-weight: 800; color: var(--navy); }
-    .main-cat-sub { font-size: 11.5px; color: var(--sub); margin-top: 2px; }
-    .main-cat-tag {
-      font-size: 10.5px; font-weight: 800; color: var(--navy); background: #e2e8f0;
-      padding: 3px 8px; border-radius: 999px; white-space: nowrap;
-    }
-    .main-cat-btn.active .main-cat-tag { background: var(--navy); color: var(--mint); }
+    .vd-ghost-btn:hover { background: #f0f9ff; border-color: #7dd3fc; }
 
-    .workspace-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
+    .vd-hero-box .main-category-tabs.seg2-track {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--t-track-bg); border: var(--t-track-bdr);
+      border-radius: 20px; padding: 7px; margin: 0;
+      box-shadow: var(--t-track-shadow);
+    }
+    .vd-hero-box .main-cat-btn.seg2-btn {
+      border: none; border-radius: 15px; padding: 15px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: transparent; opacity: var(--t-inact-opacity); box-shadow: none;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: left; cursor: pointer;
+    }
+    .vd-hero-box .main-cat-btn.seg2-btn:hover:not(.active) {
+      opacity: 1; background: var(--t-inact-hover);
+    }
+    .vd-hero-box .main-cat-btn.seg2-btn.active {
+      background: #ffffff; opacity: 1;
+      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act-ring);
+    }
+    .vd-hero-box #catBtnAnalysis.seg2-btn.active {
+      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act2-ring);
+    }
+    .seg2-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .seg2-dot {
+      width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px; font-weight: 900;
+      background: var(--t-inact-dot-bg); color: var(--t-inact-dot-txt);
+      transition: all 0.2s ease;
+    }
+    #catBtnProposal.seg2-btn.active .seg2-dot {
+      background: var(--t-act-dot-bg); color: #ffffff;
+      box-shadow: 0 4px 12px var(--t-act-dot-glow);
+    }
+    #catBtnAnalysis.seg2-btn.active .seg2-dot {
+      background: var(--t-act2-dot-bg); color: #ffffff;
+      box-shadow: 0 4px 12px var(--t-act2-dot-glow);
+    }
+    .seg2-texts { min-width: 0; }
+    .seg2-title { font-size: 16.5px !important; font-weight: 900 !important; color: var(--t-inact-title) !important; line-height: 1.25; }
+    .seg2-sub { font-size: 12px !important; color: var(--t-inact-sub) !important; margin-top: 2px; font-weight: 600; }
+    .seg2-btn.active .seg2-title { color: #0f172a !important; }
+    .seg2-btn.active .seg2-sub { color: #64748b !important; }
+    .seg2-pill {
+      font-size: 11.5px; font-weight: 900; padding: 6px 13px; border-radius: 999px;
+      white-space: nowrap; flex-shrink: 0;
+      background: var(--t-inact-pill-bg); color: var(--t-inact-pill-txt);
+      transition: all 0.18s ease;
+    }
+    .seg2-btn .seg2-on { display: none; }
+    .seg2-btn .seg2-off { display: inline; }
+    .seg2-btn.active .seg2-on { display: inline; }
+    .seg2-btn.active .seg2-off { display: none; }
+    #catBtnProposal.seg2-btn.active .seg2-pill { background: var(--t-act-pill-bg); color: var(--t-act-pill-txt); }
+    #catBtnAnalysis.seg2-btn.active .seg2-pill { background: var(--t-act2-pill-bg); color: var(--t-act2-pill-txt); }
+
+    .vd-layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
     .panel-card {
-      background: #fff; border: 1px solid var(--border); border-radius: 14px;
-      padding: 18px 20px; box-shadow: 0 3px 12px rgba(15,23,42,0.05);
+      background: #ffffff; border: 1px solid var(--t-card-bdr); border-radius: 14px;
+      padding: 18px 20px; box-shadow: 0 12px 32px rgba(17, 63, 103, 0.05);
     }
     .panel-head {
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
       padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #edf2f7;
     }
-    .panel-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--navy); }
+    .panel-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--brand-navy); }
     .panel-sub { font-size: 11.5px; color: var(--sub); font-weight: 500; }
+
+    .vd-sidebar .panel-card { border-radius: 20px; padding: 18px; position: sticky; top: 16px; }
+    .vd-sidebar .panel-head {
+      flex-direction: column; align-items: flex-start; gap: 8px;
+      margin: -18px -18px 14px; padding: 15px 18px 13px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
+      border-bottom: 1px solid #cbe3fa; border-radius: 19px 19px 0 0;
+    }
+    .vd-sidebar .panel-title { color: #0f172a; font-weight: 900; }
+    .vd-sidebar .panel-sub { color: #475569; margin-top: 2px; }
+    .vd-sidebar .cover-preview-frame-box { max-width: 190px; }
+    .vd-sidebar .cover-action-footer { flex-direction: column; gap: 7px; }
+    .vd-sidebar .btn-studio-link {
+      background: var(--t-studio-btn-bg); color: var(--t-studio-btn-txt);
+      border: 1.5px solid var(--t-studio-btn-bdr); border-radius: 11px; padding: 10px 12px;
+    }
+    .vd-sidebar .btn-studio-link:hover { filter: brightness(0.97); }
+    .vd-sidebar .btn-vault-link { border-radius: 11px; font-weight: 800; background: #f8fafc; }
 
     .sample-toolbar { display: flex; gap: 5px; flex-wrap: wrap; }
     .sample-tab-btn {
       border: 1px solid #cbd5e1; background: #f8fafc; color: var(--sub);
       font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; cursor: pointer;
     }
-    .sample-tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .sample-tab-btn.active { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
 
     .sample-stage {
       background: #f4f7fb; border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px; min-height: 410px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 14px; min-height: 320px; display: flex; flex-direction: column; justify-content: center; align-items: center;
     }
     .sample-placeholder {
-      width: 100%; min-height: 376px; background: #fff; border: 1.5px dashed #cbd5e1; border-radius: 8px;
+      width: 100%; min-height: 290px; background: #fff; border: 1.5px dashed #cbd5e1; border-radius: 8px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 24px; gap: 8px;
+      text-align: center; padding: 20px; gap: 8px;
     }
     .sample-placeholder-badge {
-      font-size: 11px; font-weight: 800; color: var(--navy); background: var(--navy-soft);
+      font-size: 11px; font-weight: 800; color: var(--brand-navy); background: var(--brand-navy-soft);
       padding: 4px 10px; border-radius: 999px;
     }
-    .sample-placeholder-title { font-size: 15px; font-weight: 800; color: var(--text); }
+    .sample-placeholder-title { font-size: 14.5px; font-weight: 800; color: var(--text); }
     .sample-placeholder-desc { font-size: 12px; color: var(--sub); line-height: 1.45; max-width: 340px; }
-    .sample-img-preview { width: 100%; max-height: 380px; object-fit: contain; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; }
+    .sample-img-preview { width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; }
 
     .form-stack { display: flex; flex-direction: column; gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 5px; }
-    label { font-size: 12px; font-weight: 700; color: var(--navy); }
+    label { font-size: 12px; font-weight: 700; color: var(--brand-navy); }
     input[type="password"], input[type="file"] {
       padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
       font-size: 12.5px; background: #fff; width: 100%;
@@ -131,40 +253,121 @@
       background: #fff; border: 1px solid #dbe2ea; border-radius: 8px; padding: 10px 12px;
       display: flex; flex-direction: column; gap: 6px;
     }
-    .split-upload-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: var(--navy); }
-    .split-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--navy-soft); color: var(--navy); }
+    .split-upload-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: var(--brand-navy); }
+    .split-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--brand-navy-soft); color: var(--brand-navy); }
 
-    .queued-files-box { display: none; flex-direction: column; gap: 6px; background: var(--navy-soft); border: 1px solid #c5d7ea; border-radius: 9px; padding: 9px 12px; }
-    .queued-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; color: var(--navy); }
+    .queued-files-box { display: none; flex-direction: column; gap: 6px; background: var(--brand-navy-soft); border: 1px solid #c5d7ea; border-radius: 9px; padding: 9px 12px; }
+    .queued-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; color: var(--brand-navy); }
     .clear-all-btn { background: none; border: none; color: #dc2626; font-size: 11px; font-weight: 700; cursor: pointer; padding: 2px 4px; }
     .file-badge-list { display: flex; flex-wrap: wrap; gap: 6px; }
     .file-pill { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: var(--text); font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 16px; }
     .pill-del { background: #fee2e2; color: #dc2626; border: none; width: 16px; height: 16px; border-radius: 50%; font-size: 11px; line-height: 16px; padding: 0; cursor: pointer; }
 
-    .mode-selector { display: none; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .mode-card {
-      border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px 11px; background: #fff;
-      cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    #analysisModeSelector { order: -1; }
+    .mode-selector {
+      display: none; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: #edf2f7; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 6px; box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
     }
-    .mode-card.active { border-color: var(--navy); background: var(--navy-soft); }
+    .mode-card {
+      position: relative; border-radius: 12px; padding: 14px 16px;
+      border: 1.5px solid transparent; background: rgba(255, 255, 255, 0.58);
+      gap: 6px; cursor: pointer; user-select: none; display: flex; flex-direction: column;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .mode-card:hover:not(.active):not(.disabled) {
+      background: #ffffff; border-color: #bae6fd;
+      transform: translateY(-1.5px); box-shadow: 0 6px 14px rgba(2, 132, 199, 0.10);
+    }
+    .mode-card:active:not(.disabled) { transform: translateY(1px) scale(0.986); }
+    .mode-card.active {
+      background: #ffffff; border: 2px solid #0284c7;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.16), 0 2px 6px rgba(2, 132, 199, 0.08);
+    }
     .mode-card.disabled { opacity: 0.5; cursor: not-allowed; background: #f1f5f9; }
-    .mode-card-title { font-size: 12.5px; font-weight: 800; color: var(--navy); display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-    .limit-chip { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 8px; background: #e2e8f0; color: #334155; white-space: nowrap; }
-    .mode-card.active .limit-chip { background: var(--navy); color: #fff; }
-    .mode-card-desc { font-size: 11px; color: var(--sub); line-height: 1.32; }
+    .mode-card-title {
+      font-size: 14px; font-weight: 900; color: #334155;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .mode-card.active .mode-card-title { color: #0f172a; }
+    .mode-card-title > span:first-child { display: inline-flex; align-items: center; gap: 9px; }
+    .mode-card-title > span:first-child::before {
+      content: ''; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid #cbd5e1; background: #ffffff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: #ffffff; transition: all 0.18s ease;
+    }
+    .mode-card:hover:not(.active):not(.disabled) .mode-card-title > span:first-child::before { border-color: #38bdf8; }
+    .mode-card.active .mode-card-title > span:first-child::before {
+      content: '✓'; border-color: #0284c7;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      box-shadow: 0 3px 8px rgba(2, 132, 199, 0.34);
+    }
+    .mode-card .limit-chip {
+      font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      background: rgba(100, 116, 139, 0.13); color: #64748b; white-space: nowrap; transition: all 0.18s ease;
+    }
+    .mode-card.active .limit-chip {
+      background: linear-gradient(135deg, #0284c7, #2563eb); color: #ffffff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+    }
+    .mode-card-desc { font-size: 11.5px; color: #64748b; line-height: 1.4; padding-left: 29px; }
+    .mode-card.active .mode-card-desc { color: #475569; }
+
+    .vd-main { display: flex; flex-direction: column; gap: 16px; }
+    .vd-main .panel-card { border-radius: 22px; padding: 26px 28px; border: 1px solid #e2e8f0; }
+    .vd-main .panel-head {
+      margin: -26px -28px 18px; padding: 18px 28px 15px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
+      border-bottom: 1px solid #cbe3fa; border-radius: 21px 21px 0 0;
+    }
+    .vd-main .panel-title { font-size: 16.5px; font-weight: 900; color: #0f172a; }
+    .vd-main .panel-sub { color: #475569; margin-top: 2px; }
+    #rightPanelSub:empty { display: none; }
+    .vd-main .drop-hint-box {
+      background: var(--t-drop-bg); border: 2px dashed var(--t-drop-bdr);
+      border-radius: 16px; padding: 24px; min-height: 190px; justify-content: center;
+    }
+    .vd-main input[type="file"] {
+      border: 1.5px solid var(--t-file-bdr); border-radius: 12px; padding: 12px 14px; font-size: 13px; background: #fff;
+    }
+    .vd-main input[type="file"]::file-selector-button {
+      background: var(--t-file-btn-bg); color: #ffffff; border: none; border-radius: 9px;
+      padding: 9px 17px; margin-right: 12px; font-size: 12px; font-weight: 800; cursor: pointer; transition: 0.15s;
+    }
+    .vd-main input[type="file"]::file-selector-button:hover { filter: brightness(1.08); }
 
     .btn-row { display: flex; gap: 10px; margin-top: 2px; }
+    .vd-main .btn-row { justify-content: flex-end; gap: 10px; margin-top: 6px; }
     .btn-primary {
-      background: var(--navy); color: #fff; border: none; border-radius: 8px;
+      background: var(--brand-navy); color: #fff; border: none; border-radius: 8px;
       padding: 12px 16px; font-size: 14px; font-weight: 800; cursor: pointer; flex: 1;
     }
-    .btn-primary:hover { background: var(--navy-dark); }
-    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .vd-main .btn-primary {
+      flex: 0 0 auto; min-width: 280px; padding: 15px 28px; font-size: 15.5px; font-weight: 900; border-radius: 13px;
+      background: var(--t-cta-bg); box-shadow: var(--t-cta-shadow); transition: 0.18s;
+    }
+    .vd-main .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; box-shadow: none; transform: none; }
     .btn-reopen {
-      background: var(--navy-soft); color: var(--navy); border: 1.5px solid var(--navy); border-radius: 8px;
+      background: var(--brand-navy-soft); color: var(--brand-navy); border: 1.5px solid var(--brand-navy); border-radius: 11px;
       padding: 12px 14px; font-size: 13px; font-weight: 800; cursor: pointer; display: none;
     }
     #status { font-size: 12.5px; font-weight: 600; color: #0369a1; white-space: pre-line; line-height: 1.4; }
+
+    .vd-feature-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .vd-feat {
+      background: #ffffff; border: 1px solid var(--t-card-bdr); border-radius: 16px; padding: 14px 16px;
+      display: flex; align-items: flex-start; gap: 11px; box-shadow: 0 6px 18px rgba(17, 63, 103, 0.04);
+    }
+    .vd-feat-ico {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 900;
+      background: var(--t-feat-ico-bg); color: var(--t-feat-ico-txt);
+    }
+    .vd-feat h4 { margin: 0 0 3px; font-size: 13px; font-weight: 800; color: #0f172a; }
+    .vd-feat p { margin: 0; font-size: 11.3px; color: #64748b; line-height: 1.4; }
 
     .progress-modal-backdrop {
       display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
@@ -174,15 +377,15 @@
     .progress-modal-card {
       width: 100%; max-width: 430px; background: #fff; border-radius: 14px;
       padding: 24px 24px 20px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
-      border-top: 5px solid var(--navy);
+      border-top: 5px solid var(--brand-navy);
     }
     .modal-kicker { font-size: 11px; font-weight: 800; color: var(--mint-dark); letter-spacing: 0.4px; }
-    .modal-title { margin: 4px 0 6px; font-size: 18px; font-weight: 800; color: var(--navy); }
+    .modal-title { margin: 4px 0 6px; font-size: 18px; font-weight: 800; color: var(--brand-navy); }
     .modal-step-text { font-size: 12.5px; color: var(--sub); font-weight: 600; line-height: 1.4; min-height: 36px; }
     .progress-track-wrap { margin: 14px 0 10px; }
-    .progress-meta-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+    .progress-meta-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--brand-navy); margin-bottom: 6px; }
     .progress-bar-bg { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
-    .progress-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--navy) 0%, var(--mint-dark) 100%); transition: width 0.25s ease; border-radius: 999px; }
+    .progress-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--brand-navy) 0%, var(--mint-dark) 100%); transition: width 0.25s ease; border-radius: 999px; }
     .modal-close-btn {
       display: none; width: 100%; margin-top: 12px; background: #f1f5f9; color: var(--text);
       border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer;
@@ -202,11 +405,11 @@
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
     }
     .result-modal-title-wrap { display: flex; flex-direction: column; gap: 2px; }
-    .result-modal-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--navy); }
+    .result-modal-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--brand-navy); }
     .result-modal-tip { font-size: 11.5px; color: var(--sub); }
     .result-modal-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .btn-modal-add {
-      background: var(--navy-soft); color: var(--navy); border: 1.5px solid var(--navy); border-radius: 8px;
+      background: var(--brand-navy-soft); color: var(--brand-navy); border: 1.5px solid var(--brand-navy); border-radius: 8px;
       padding: 8px 11px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
     .btn-modal-undo {
@@ -230,171 +433,171 @@
     #audit-banner { display: none; width: 794px; padding: 10px 16px; border-radius: 9px; font-size: 12px; font-weight: 700; justify-content: space-between; align-items: center; background: #ecfdf5; border: 1.5px solid #10b981; color: #065f46; }
     #pages-stack { display: flex; flex-direction: column; gap: 22px; }
 
-    .a4-page { width: 794px; min-height: 1123px; background: #fff; padding: 34px 38px; box-shadow: 0 10px 28px rgba(15,23,42,0.12); position: relative; display: flex; flex-direction: column; border-top: 6px solid var(--t-main); }
-    .page-del-btn { position: absolute; top: 12px; right: 14px; background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; opacity: 0; cursor: pointer; }
+    .a4-page {
+      width: 794px; height: 1123px; min-height: 1123px; max-height: 1123px;
+      overflow: hidden; background: #fff; padding: 28px 36px 24px;
+      box-shadow: 0 10px 28px rgba(15,23,42,0.12); position: relative;
+      display: flex; flex-direction: column; border-top: 6px solid var(--t-main);
+    }
+    .page-del-btn { position: absolute; top: 10px; right: 14px; background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; opacity: 0; cursor: pointer; z-index: 5; }
     .a4-page:hover .page-del-btn { opacity: 1; }
     .capturing .page-del-btn, .capturing .row-del-btn, .capturing .row-insert-btn, .capturing .custom-add-panel, .capturing .ba-sim-panel { display: none !important; }
 
-    .p-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2.5px solid var(--t-main); padding-bottom: 10px; margin-bottom: 14px; gap: 16px; }
-    .p-step-tag { display: inline-block; background: var(--t-main); color: var(--t-txt); font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; margin-bottom: 5px; }
-    .p-title { font-size: 20px; font-weight: 800; color: var(--t-main); margin: 0; letter-spacing: -0.4px; }
-    .p-sub { font-size: 12px; color: var(--sub); margin-top: 3px; font-weight: 500; }
+    .p-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid var(--t-main); padding-bottom: 8px; margin-bottom: 10px; gap: 16px; flex-shrink: 0; }
+    .p-step-tag { display: inline-block; background: var(--t-main); color: var(--t-txt); font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; margin-bottom: 4px; }
+    .p-title { font-size: 19px; font-weight: 800; color: var(--t-main); margin: 0; letter-spacing: -0.4px; }
+    .p-sub { font-size: 11.5px; color: var(--sub); margin-top: 2px; font-weight: 500; }
     .p-page-num { font-size: 11.5px; font-weight: 800; color: #64748b; white-space: nowrap; }
-    .sec-caption { font-size: 12.5px; font-weight: 800; color: var(--t-main); margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
-    .sec-caption::before { content: ''; width: 4px; height: 13px; background: var(--t-main); border-radius: 2px; display: inline-block; }
+    .sec-caption { font-size: 12px; font-weight: 800; color: var(--t-main); margin-bottom: 6px; display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .sec-caption::before { content: ''; width: 4px; height: 12px; background: var(--t-main); border-radius: 2px; display: inline-block; }
 
-    .plan-list-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 5px 14px; margin-bottom: 14px; }
-    .plan-list-row { display: grid; grid-template-columns: 108px 1fr auto; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; }
+    .plan-list-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 4px 12px; margin-bottom: 10px; flex-shrink: 0; }
+    .plan-list-row { display: grid; grid-template-columns: 108px 1fr auto; align-items: center; gap: 10px; padding: 4.5px 0; border-bottom: 1px dashed #e2e8f0; }
     .plan-list-row:last-child { border-bottom: none; }
-    .plan-insurer-badge { background: var(--navy); color: #fff; font-size: 10.5px; font-weight: 800; padding: 4px 7px; border-radius: 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .plan-prod-name { font-size: 11.8px; font-weight: 800; color: var(--text); line-height: 1.25; word-break: keep-all; }
-    .plan-prod-sub { font-size: 10px; color: var(--sub); margin-top: 1px; }
+    .plan-insurer-badge { background: var(--brand-navy); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 6px; border-radius: 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .plan-prod-name { font-size: 11.5px; font-weight: 800; color: var(--text); line-height: 1.25; word-break: keep-all; }
+    .plan-prod-sub { font-size: 9.8px; color: var(--sub); margin-top: 1px; }
     .plan-prod-meta { text-align: right; white-space: nowrap; }
-    .plan-meta-prem { font-size: 12px; font-weight: 800; color: var(--navy); }
-    .plan-meta-period { font-size: 10px; font-weight: 600; color: #64748b; margin-top: 1px; }
+    .plan-meta-prem { font-size: 11.5px; font-weight: 800; color: var(--brand-navy); }
+    .plan-meta-period { font-size: 9.8px; font-weight: 600; color: #64748b; margin-top: 1px; }
 
-    .spec-grid-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .spec-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
-    .spec-box.highlight-box { background: var(--navy-soft); border-color: #c5d7ea; }
-    .spec-label { font-size: 10.8px; font-weight: 700; color: #64748b; margin-bottom: 4px; }
-    .spec-line1 { font-size: 14.8px; font-weight: 800; color: var(--text); line-height: 1.25; margin-bottom: 3px; word-break: keep-all; }
-    .spec-box.highlight-box .spec-line1 { color: var(--navy); font-size: 15.8px; }
-    .spec-line2 { font-size: 11px; color: var(--sub); line-height: 1.32; word-break: keep-all; }
+    .spec-grid-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; flex-shrink: 0; }
+    .spec-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .spec-box.highlight-box { background: var(--brand-navy-soft); border-color: #c5d7ea; }
+    .spec-label { font-size: 10.5px; font-weight: 700; color: #64748b; margin-bottom: 3px; }
+    .spec-line1 { font-size: 14px; font-weight: 800; color: var(--text); line-height: 1.25; margin-bottom: 2px; word-break: keep-all; }
+    .spec-box.highlight-box .spec-line1 { color: var(--brand-navy); font-size: 15px; }
+    .spec-line2 { font-size: 10.5px; color: var(--sub); line-height: 1.3; word-break: keep-all; }
 
-    .waiver-banner { background: #fff; border: 1.5px solid var(--navy); border-radius: 9px; padding: 9px 14px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 10px; }
-    .waiver-badge { background: var(--navy); color: #fff; font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 4px; flex-shrink: 0; }
-    .waiver-text { font-size: 11.8px; font-weight: 600; line-height: 1.42; }
+    .waiver-banner { background: #fff; border: 1.5px solid var(--brand-navy); border-radius: 9px; padding: 8px 12px; margin-bottom: 12px; display: flex; align-items: flex-start; gap: 10px; flex-shrink: 0; }
+    .waiver-badge { background: var(--brand-navy); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 4px; flex-shrink: 0; }
+    .waiver-text { font-size: 11.5px; font-weight: 600; line-height: 1.4; }
 
-    .overview-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 16px; }
-    .ov-card { border: 1px solid var(--t-bdr); border-top: 3.5px solid var(--t-main); border-radius: 10px; padding: 12px 14px; background: #fff; }
-    .ov-card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eef2f6; padding-bottom: 5px; margin-bottom: 5px; }
-    .ov-domain { font-size: 13px; font-weight: 800; color: var(--t-main); }
-    .ov-headline { font-size: 10.2px; font-weight: 800; color: var(--t-main); background: var(--t-soft); padding: 2px 7px; border-radius: 4px; }
-    .ov-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-    .ov-points li { font-size: 11.6px; color: #334155; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+    .overview-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .ov-card { border: 1px solid var(--t-bdr); border-top: 3.5px solid var(--t-main); border-radius: 10px; padding: 10px 12px; background: #fff; }
+    .ov-card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eef2f6; padding-bottom: 4px; margin-bottom: 4px; }
+    .ov-domain { font-size: 12.5px; font-weight: 800; color: var(--t-main); }
+    .ov-headline { font-size: 10px; font-weight: 800; color: var(--t-main); background: var(--t-soft); padding: 2px 7px; border-radius: 4px; }
+    .ov-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+    .ov-points li { font-size: 11.2px; color: #334155; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
     .ov-points li span.amt { color: var(--t-main); font-weight: 800; white-space: nowrap; }
-    .point-summary-box { margin-top: auto; background: var(--t-soft); border-radius: 10px; padding: 13px 16px; border-left: 4px solid var(--t-main); }
-    .point-summary-title { font-size: 11.8px; font-weight: 800; color: var(--t-main); margin-bottom: 4px; }
-    .point-summary-desc { font-size: 11.8px; color: #334155; line-height: 1.48; }
+    .point-summary-box { margin-top: auto; background: var(--t-soft); border-radius: 10px; padding: 11px 14px; border-left: 4px solid var(--t-main); flex-shrink: 0; }
+    .point-summary-title { font-size: 11.5px; font-weight: 800; color: var(--t-main); margin-bottom: 3px; }
+    .point-summary-desc { font-size: 11.4px; color: #334155; line-height: 1.45; }
 
-    .st-card { border: 1.5px solid var(--t-main); border-radius: 9px; overflow: hidden; background: #fff; margin-bottom: 12px; }
-    .st-head { background: var(--t-main); color: #fff; padding: 6px 13px; display: flex; justify-content: space-between; align-items: center; }
-    .st-title { font-size: 11.8px; font-weight: 800; }
+    .st-card { border: 1.5px solid var(--t-main); border-radius: 9px; overflow: hidden; background: #fff; margin-bottom: 10px; flex-shrink: 0; }
+    .st-head { background: var(--t-main); color: #fff; padding: 5px 12px; display: flex; justify-content: space-between; align-items: center; }
+    .st-title { font-size: 11.5px; font-weight: 800; }
     .st-badge { font-size: 10px; font-weight: 700; color: var(--t-txt); }
-    .layer-flow { display: flex; align-items: stretch; gap: 7px; padding: 9px 11px; background: var(--t-soft); }
-    .layer-step { flex: 1; background: #fff; border: 1px solid var(--t-bdr); border-radius: 7px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; }
-    .layer-tag { display: inline-block; font-size: 9.5px; font-weight: 800; color: var(--t-main); background: var(--t-soft); padding: 1px 6px; border-radius: 4px; margin-bottom: 3px; width: fit-content; }
-    .layer-name { font-size: 11.3px; font-weight: 800; margin-bottom: 2px; }
-    .layer-desc { font-size: 10px; color: var(--sub); line-height: 1.28; margin-bottom: 4px; }
-    .layer-limit { font-size: 10.8px; font-weight: 800; color: var(--t-main); border-top: 1px dashed #e2e8f0; padding-top: 4px; }
-    .layer-plus { display: flex; align-items: center; font-size: 15px; font-weight: 900; color: var(--t-main); }
-    .bd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 7px 13px; }
-    .bd-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 4.5px 0; font-size: 11px; }
+    .layer-flow { display: flex; align-items: stretch; gap: 6px; padding: 8px 10px; background: var(--t-soft); }
+    .layer-step { flex: 1; background: #fff; border: 1px solid var(--t-bdr); border-radius: 7px; padding: 7px 9px; display: flex; flex-direction: column; justify-content: space-between; }
+    .layer-tag { display: inline-block; font-size: 9.5px; font-weight: 800; color: var(--t-main); background: var(--t-soft); padding: 1px 6px; border-radius: 4px; margin-bottom: 2px; width: fit-content; }
+    .layer-name { font-size: 11px; font-weight: 800; margin-bottom: 2px; }
+    .layer-desc { font-size: 9.8px; color: var(--sub); line-height: 1.25; margin-bottom: 3px; }
+    .layer-limit { font-size: 10.5px; font-weight: 800; color: var(--t-main); border-top: 1px dashed #e2e8f0; padding-top: 3px; }
+    .layer-plus { display: flex; align-items: center; font-size: 14px; font-weight: 900; color: var(--t-main); }
+    .bd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; padding: 6px 12px; }
+    .bd-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 4px 0; font-size: 10.8px; }
     .bd-label { font-weight: 700; color: #1e293b; }
-    .bd-sub { display: block; font-size: 9.8px; font-weight: 500; color: #64748b; }
+    .bd-sub { display: block; font-size: 9.5px; font-weight: 500; color: #64748b; }
     .bd-val { font-weight: 800; color: var(--t-main); white-space: nowrap; }
 
-    .subgroup-block { margin-bottom: 10px; }
-    .subgroup-bar { background: var(--t-soft); border-left: 4px solid var(--t-main); padding: 5px 11px; display: flex; justify-content: space-between; align-items: center; }
-    .subgroup-name { font-size: 11.5px; font-weight: 800; color: var(--t-main); }
-    .subgroup-desc { font-size: 10.2px; font-weight: 600; color: var(--sub); }
-    table.detail-table { width: 100%; border-collapse: collapse; font-size: 10.5px; border-top: 1px solid var(--t-bdr); }
-    table.detail-table th { color: #64748b; font-size: 9.6px; padding: 4px 6px; text-align: left; border-bottom: 1px solid #cbd5e1; background: #f8fafc; }
-    table.detail-table td { padding: 4.5px 6px; border-bottom: 1px solid #e2e8f0; line-height: 1.28; }
+    .subgroup-block { margin-bottom: 8px; }
+    .subgroup-bar { background: var(--t-soft); border-left: 4px solid var(--t-main); padding: 4px 10px; display: flex; justify-content: space-between; align-items: center; }
+    .subgroup-name { font-size: 11px; font-weight: 800; color: var(--t-main); }
+    .subgroup-desc { font-size: 10px; font-weight: 600; color: var(--sub); }
+    table.detail-table { width: 100%; border-collapse: collapse; font-size: 10.2px; border-top: 1px solid var(--t-bdr); }
+    table.detail-table th { color: #64748b; font-size: 9.5px; padding: 3.5px 6px; text-align: left; border-bottom: 1px solid #cbd5e1; background: #f8fafc; }
+    table.detail-table td { padding: 3.8px 6px; border-bottom: 1px solid #e2e8f0; line-height: 1.24; }
     .td-cov-name { font-weight: 700; }
     .td-cov-amt { font-weight: 800; color: var(--t-main); white-space: nowrap; }
-    .td-cov-mat { font-size: 9.8px; color: var(--sub); white-space: nowrap; }
-    .td-cov-note { font-size: 10px; color: var(--sub); position: relative; padding-right: 34px !important; }
+    .td-cov-mat { font-size: 9.6px; color: var(--sub); white-space: nowrap; }
+    .td-cov-note { font-size: 9.8px; color: var(--sub); position: relative; padding-right: 32px !important; }
     .tag-merged { display: inline-block; padding: 1px 5px; border-radius: 3px; background: var(--t-soft); color: var(--t-main); border: 1px solid var(--t-bdr); font-size: 9px; font-weight: 800; margin-right: 4px; }
     .tag-renew { display: inline-block; padding: 1px 4px; border-radius: 3px; background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; font-size: 9px; font-weight: 800; margin-right: 4px; }
     .tag-80 { display: inline-block; padding: 1px 4px; border-radius: 3px; background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; font-size: 9px; font-weight: 800; margin-right: 4px; }
+    .tag-excl { display: inline-block; padding: 1px 5px; border-radius: 3px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-size: 9px; font-weight: 800; margin-left: 4px; }
 
-    table.comp-table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 8px; border: 1px solid var(--border); }
+    table.comp-table { width: 100%; border-collapse: collapse; font-size: 9.8px; margin-bottom: 6px; border: 1px solid var(--border); }
     table.comp-table.analysis-grid { table-layout: fixed; width: 100%; }
-    table.comp-table th { color: #fff; padding: 6px 4px; text-align: center; font-weight: 800; font-size: 10px; border-right: 1px solid rgba(255,255,255,.2); vertical-align: middle; }
+    table.comp-table th { color: #fff; padding: 5px 4px; text-align: center; font-weight: 800; font-size: 9.8px; border-right: 1px solid rgba(255,255,255,.2); vertical-align: middle; }
     table.comp-table th.col-item { text-align: left; background: #1e293b; }
     table.comp-table th.col-a { background: #113f67; }
     table.comp-table th.col-b { background: #0f766e; }
     table.comp-table th.col-c { background: #4338ca; }
 
     .prod-th-insurer {
-      display: block; font-size: 9.8px; font-weight: 800; line-height: 1.25;
+      display: block; font-size: 9.6px; font-weight: 800; line-height: 1.22;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px;
     }
     .prod-th-name {
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden; font-size: 8.8px; font-weight: 600; color: rgba(255,255,255,.92);
-      line-height: 1.28; min-height: 22.5px; word-break: keep-all;
+      overflow: hidden; font-size: 8.6px; font-weight: 600; color: rgba(255,255,255,.92);
+      line-height: 1.25; min-height: 21.5px; word-break: keep-all;
     }
-    table.comp-table th .th-sub { display: block; font-size: 8.8px; font-weight: 500; color: rgba(255,255,255,.85); margin-top: 2px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    table.comp-table th .th-sub { display: block; font-size: 8.6px; font-weight: 500; color: rgba(255,255,255,.85); margin-top: 2px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    table.comp-table td { padding: 4.5px 4px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); text-align: center; font-weight: 600; vertical-align: middle; }
+    table.comp-table td { padding: 3.8px 4px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); text-align: center; font-weight: 600; vertical-align: middle; }
     table.comp-table.analysis-grid td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    table.comp-table.analysis-grid td.cov-name-cell { white-space: normal; word-break: keep-all; line-height: 1.22; text-align: left; }
+    table.comp-table.analysis-grid td.cov-name-cell { white-space: normal; word-break: keep-all; line-height: 1.2; text-align: left; }
     table.comp-table.analysis-grid td.cat-merged-cell { white-space: normal; word-break: keep-all; }
 
     table.comp-table td.cat-merged-cell {
-      text-align: center; font-weight: 800; background: #eef3f8; color: var(--navy);
-      vertical-align: middle; line-height: 1.22; border-right: 1.5px solid #cbd5e1;
+      text-align: center; font-weight: 800; background: #eef3f8; color: var(--brand-navy);
+      vertical-align: middle; line-height: 1.2; border-right: 1.5px solid #cbd5e1;
       cursor: grab; user-select: none;
     }
+    table.comp-table td.cat-merged-cell.cat-unmatched-old { background: #fffbeb; color: #92400e; }
+    table.comp-table td.cat-merged-cell.cat-unmatched-new { background: #eff6ff; color: #1d4ed8; }
     table.comp-table td.cat-merged-cell:active { cursor: grabbing; }
-    table.comp-table td.cat-merged-cell.drag-over { outline: 2px dashed var(--navy); background: #dbeafe; }
+    table.comp-table td.cat-merged-cell.drag-over { outline: 2px dashed var(--brand-navy); background: #dbeafe; }
     table.comp-table td.cov-name-cell { text-align: left; font-weight: 700; background: #f8fafc; color: #1e293b; }
-    table.comp-table tr.comp-cat-row td { background: #f1f5f9; color: var(--navy); font-weight: 800; text-align: left; padding: 5px 8px; border-top: 1.5px solid #94a3b8; }
-    table.comp-table tr.comp-premium-row td { font-size: 11.5px; font-weight: 800; }
+    table.comp-table tr.comp-cat-row td { background: #f1f5f9; color: var(--brand-navy); font-weight: 800; text-align: left; padding: 4px 8px; border-top: 1.5px solid #94a3b8; }
+    table.comp-table tr.comp-premium-row td { font-size: 11px; font-weight: 800; }
     table.comp-table td.best-col-0 { background: #eef5fc; color: #113f67; font-weight: 800; }
     table.comp-table td.best-col-1 { background: #f0fdfa; color: #0f766e; font-weight: 800; }
     table.comp-table td.best-col-2 { background: #eef2ff; color: #4338ca; font-weight: 800; }
     table.comp-table td.plus-cell { background: #ecfdf5; color: #047857; font-weight: 800; }
     table.comp-table td.none-cell { color: #cbd5e1; font-weight: 400; }
-    .comp-sub-note { display: block; font-size: 9px; font-weight: 500; color: #64748b; margin-top: 1px; }
+    .comp-sub-note { display: block; font-size: 8.8px; font-weight: 500; color: #64748b; margin-top: 1px; }
 
     .ba-sim-panel {
       background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px;
-      padding: 10px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px;
+      padding: 8px 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
     }
-    .ba-sim-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    }
-    .ba-sim-title { font-size: 11.5px; font-weight: 800; color: var(--navy); }
-    .ba-sim-note { font-size: 10px; color: #b45309; font-weight: 700; background: #fffbeb; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 999px; }
-    .ba-policy-list {
-      display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto;
-    }
+    .ba-sim-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ba-sim-title { font-size: 11px; font-weight: 800; color: var(--brand-navy); }
+    .ba-sim-note { font-size: 9.8px; color: #b45309; font-weight: 700; background: #fffbeb; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 999px; }
+    .ba-policy-list { display: flex; flex-direction: column; gap: 4px; max-height: 112px; overflow-y: auto; }
     .ba-policy-item {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 9px;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10.8px;
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 4px 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10.4px;
     }
-    .ba-policy-item.surrendered {
-      background: #fef2f2; border-color: #fecaca; opacity: 0.85;
-    }
-    .ba-policy-left { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; }
+    .ba-policy-item.surrendered { background: #fef2f2; border-color: #fecaca; opacity: 0.85; }
+    .ba-policy-left { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
     .ba-policy-name { font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ba-policy-prem { font-weight: 700; color: var(--navy); white-space: nowrap; }
+    .ba-policy-prem { font-weight: 700; color: var(--brand-navy); white-space: nowrap; }
     .ba-rider-toggle-btn {
-      background: var(--navy-soft); color: var(--navy); border: 1px solid #93c5fd;
-      border-radius: 5px; padding: 3px 7px; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap;
+      background: var(--brand-navy-soft); color: var(--brand-navy); border: 1px solid #93c5fd;
+      border-radius: 5px; padding: 2px 7px; font-size: 9.8px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
     .ba-rider-drawer {
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px;
-      display: none; flex-direction: column; gap: 5px;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 9px;
+      display: none; flex-direction: column; gap: 4px;
     }
     .ba-rider-drawer.open { display: flex; }
-    .ba-rider-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; max-height: 130px; overflow-y: auto;
-    }
+    .ba-rider-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px 10px; max-height: 108px; overflow-y: auto; }
     .ba-rider-chk-label {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      font-size: 10.3px; font-weight: 600; color: #334155; padding: 2px 4px; border-radius: 4px; cursor: pointer;
+      font-size: 10px; font-weight: 600; color: #334155; padding: 2px 4px; border-radius: 4px; cursor: pointer;
     }
     .ba-rider-chk-label:hover { background: #f1f5f9; }
-    .ba-rider-amt { font-weight: 800; color: var(--navy); white-space: nowrap; }
+    .ba-rider-amt { font-weight: 800; color: var(--brand-navy); white-space: nowrap; }
 
     .mark-badge {
       display: inline-flex; align-items: center; justify-content: center;
-      min-width: 21px; height: 21px; padding: 0 4px; border-radius: 999px;
-      font-size: 11px; font-weight: 900; cursor: pointer; user-select: none;
+      min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 900; cursor: pointer; user-select: none;
     }
     .mark-o   { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
     .mark-tri { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
@@ -403,28 +606,24 @@
 
     .custom-add-panel {
       background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
-      padding: 8px 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px;
+      padding: 7px 9px; margin-bottom: 7px; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0;
     }
-    .custom-add-title { font-size: 11px; font-weight: 800; color: var(--navy); }
-    .custom-add-grid {
-      display: grid; grid-template-columns: repeat(6, 1fr) auto; gap: 5px; align-items: center;
-    }
-    .ba-add-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 5px; align-items: center;
-    }
+    .custom-add-title { font-size: 10.5px; font-weight: 800; color: var(--brand-navy); }
+    .custom-add-grid { display: grid; grid-template-columns: repeat(6, 1fr) auto; gap: 5px; align-items: center; }
+    .ba-add-grid { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 5px; align-items: center; }
     .custom-add-grid input, .custom-add-grid select, .ba-add-grid input {
-      padding: 5px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 10.5px; background: #fff; width: 100%;
+      padding: 4.5px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 10.2px; background: #fff; width: 100%;
     }
     .btn-apply-custom {
-      background: var(--navy); color: #fff; border: none; border-radius: 6px;
-      padding: 5px 9px; font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+      background: var(--brand-navy); color: #fff; border: none; border-radius: 6px;
+      padding: 4.5px 9px; font-size: 10.2px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
-    .btn-apply-custom:hover { background: var(--navy-dark); }
+    .btn-apply-custom:hover { background: var(--brand-navy-dark); }
 
-    .prod-detail-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 12px; background: #fff; }
-    .prod-detail-head { background: var(--navy-soft); border-bottom: 1px solid #c5d7ea; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .prod-detail-title { font-size: 12px; font-weight: 800; color: var(--navy); }
-    .prod-detail-meta { font-size: 10.5px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+    .prod-detail-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 8px; background: #fff; }
+    .prod-detail-head { background: var(--brand-navy-soft); border-bottom: 1px solid #c5d7ea; padding: 6px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .prod-detail-title { font-size: 11.5px; font-weight: 800; color: var(--brand-navy); }
+    .prod-detail-meta { font-size: 10.2px; font-weight: 700; color: var(--sub); white-space: nowrap; }
 
     .row-actions-wrap { position: relative; padding-right: 32px !important; }
     .row-insert-btn {
@@ -439,14 +638,9 @@
     }
     tr:hover .row-insert-btn, tr:hover .row-del-btn { opacity: 1; }
 
-    .p-disclaimer { margin-top: auto; padding-top: 8px; font-size: 9.8px; color: #94a3b8; text-align: right; }
+    .p-disclaimer { margin-top: auto; padding-top: 6px; font-size: 9.5px; color: #94a3b8; text-align: right; flex-shrink: 0; }
     [contenteditable="true"]:hover { background: #fefce8; outline: 1px dashed #eab308; border-radius: 3px; }
 
-    @media (max-width: 920px) {
-      .workspace-grid, .main-category-tabs, .custom-add-grid, .ba-add-grid, .ba-rider-grid { grid-template-columns: 1fr; }
-    }
-
-    /* ===== 마이페이지 로고/프로필 헤더 & 스튜디오 표지 보관함 UI ===== */
     .brand-right-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .brand-sync-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
@@ -457,12 +651,12 @@
       display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
       font-size: 11px; font-weight: 800; border: 1px solid #86efac; background: #ecfdf5; color: #166534;
     }
-    .left-stage-tabs { display: flex; gap: 5px; }
+    .left-stage-tabs { display: flex; gap: 5px; flex-shrink: 0; }
     .left-stage-tab-btn {
-      border: 1px solid #cbd5e1; background: #f8fafc; color: var(--sub);
-      font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+      border: 1px solid #cbd5e1; background: #ffffff; color: var(--sub);
+      font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;
     }
-    .left-stage-tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .left-stage-tab-btn.active { background: var(--t-accent); color: #fff; border-color: var(--t-accent); }
     .cover-control-bar {
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
       background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%); border: 1px solid #e2e8f0;
@@ -479,31 +673,22 @@
       transition: transform 0.2s ease;
     }
     .cover-switch-input { position: absolute; opacity: 0; width: 0; height: 0; }
-    .cover-switch-input:checked + .cover-switch-track { background: #0284c7; }
+    .cover-switch-input:checked + .cover-switch-track { background: var(--t-accent); }
     .cover-switch-input:checked + .cover-switch-track::after { transform: translateX(17px); }
     .cover-switch-text { font-size: 12.2px; font-weight: 800; color: #0f172a; }
     .cover-status-chip {
       font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
-      background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; white-space: nowrap;
+      background: var(--t-pill-bg); color: var(--t-accent); border: 1px solid var(--t-pill-bdr); white-space: nowrap;
     }
-    .vault-drawer-box {
-      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;
-      padding: 11px 12px 10px; margin-bottom: 12px;
-    }
+    .vault-drawer-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 11px 12px; margin-bottom: 12px; }
     .vault-filter-row {
       display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      margin-bottom: 10px; flex-wrap: wrap;
+      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap;
     }
-    .vault-filter-bar { display: flex; gap: 4px; flex-wrap: wrap; background: #f1f5f9; padding: 3px; border-radius: 9px; }
-    .vault-filter-btn {
-      border: none; background: transparent; color: #64748b; font-size: 10.8px; font-weight: 700;
-      padding: 4px 9px; border-radius: 6px; cursor: pointer; transition: 0.15s;
-    }
-    .vault-filter-btn:hover { color: #0f172a; }
-    .vault-filter-btn.active {
-      background: #ffffff; color: var(--navy); font-weight: 800;
-      box-shadow: 0 1px 3px rgba(15,23,42,0.1);
-    }
+    .vault-filter-bar { display: flex; gap: 4px; flex-wrap: wrap; background: transparent; padding: 0; }
+    .vault-active-cat-label { display: inline-flex; align-items: center; gap: 7px; font-size: 12.2px; font-weight: 800; color: #0f172a; }
+    .vault-cat-dot { width: 8px; height: 8px; border-radius: 50%; background: #0284c7; flex-shrink: 0; }
+    .vault-cat-cnt { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #e0f2fe; color: #0284c7; }
     .vault-refresh-btn {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px;
       font-size: 10.5px; color: #475569; cursor: pointer; font-weight: 700;
@@ -567,43 +752,46 @@
     .vault-add-card:hover .vault-add-plus { background: #0284c7; color: #fff; }
     .vault-add-label { font-size: 10px; font-weight: 800; text-align: center; line-height: 1.25; }
     .vault-empty-card {
-      width: 100%; padding: 16px 14px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 10px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: #475569;
+      width: 100%; padding: 14px 12px; background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 11px;
+      display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: left; font-size: 12px; color: #475569;
     }
     .btn-go-studio-sm {
-      background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border: none; border-radius: 7px;
-      padding: 7px 12px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+      background: var(--t-cta-bg); color: #fff; border: none; border-radius: 8px;
+      padding: 8px 12px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; width: 100%; text-align: center;
     }
     .cover-preview-stage {
-      background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%); border: 1px solid #e2e8f0;
-      border-radius: 12px; padding: 14px 14px 16px; display: flex; flex-direction: column; align-items: center;
+      background: #f8fbff; border: 1px solid #dbeafe; border-radius: 12px;
+      padding: 0 14px 16px; display: flex; flex-direction: column; align-items: center; overflow: hidden;
     }
     .cover-preview-meta {
-      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;
+      width: calc(100% + 28px); margin: 0 -14px 14px; padding: 10px 14px;
+      background: linear-gradient(135deg, #dfeffe 0%, #eef7ff 100%);
+      border-bottom: 1px solid #c5e0fa; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .cover-preview-meta-title { font-size: 11.5px; font-weight: 800; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cover-preview-meta-pill { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #fff; border: 1px solid #cbd5e1; color: #475569; white-space: nowrap; }
+    .cover-preview-meta-title { font-size: 12px; font-weight: 800; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cover-preview-meta-pill {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: #ffffff; border: 1px solid #bae6fd; color: #0284c7; white-space: nowrap;
+    }
     .cover-preview-frame-box {
-      width: 100%; max-width: 232px; aspect-ratio: 210 / 297; margin: 0 auto; border-radius: 9px;
+      width: 100%; max-width: 190px; aspect-ratio: 210 / 297; margin: 0 auto; border-radius: 9px;
       overflow: hidden; border: 1px solid #cbd5e1; background: #e2e8f0;
       box-shadow: 0 12px 26px rgba(15,23,42,0.14);
     }
     .cover-preview-frame-box iframe { width: 100%; height: 100%; border: none; display: block; background: #fff; }
-    .cover-action-footer { display: flex; gap: 8px; margin-top: 12px; }
+    .cover-action-footer { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
     .btn-studio-link {
-      flex: 1; padding: 9px 12px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer;
-      border: 1.5px solid #0284c7; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); color: #0369a1;
+      width: 100%; padding: 10px 12px; border-radius: 11px; font-size: 12px; font-weight: 800; cursor: pointer;
+      border: 1.5px solid var(--t-studio-btn-bdr); background: var(--t-studio-btn-bg); color: var(--t-studio-btn-txt);
       transition: 0.15s;
     }
-    .btn-studio-link:hover { background: #dbeafe; }
+    .btn-studio-link:hover { filter: brightness(0.97); }
     .btn-vault-link {
-      padding: 9px 14px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
-      border: 1px solid #cbd5e1; background: #fff; color: #334155; transition: 0.15s;
+      width: 100%; padding: 9px 14px; border-radius: 11px; font-size: 12px; font-weight: 800; cursor: pointer;
+      border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; transition: 0.15s;
     }
-    .btn-vault-link:hover { background: #f8fafc; border-color: #94a3b8; }
-    /* A4 상단 우측 브랜드 로고 / 프로필 사진 로고 대체 영역 */
-    .p-header { align-items: center !important; }
+    .btn-vault-link:hover { background: #f1f5f9; border-color: #94a3b8; }
+
     .p-header-right {
       display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
       gap: 4px; flex-shrink: 0; max-width: 210px;
@@ -626,376 +814,10 @@
       background: var(--t-soft); border: 1px solid var(--t-bdr); padding: 2px 7px; border-radius: 5px;
     }
 
-    /* ===== 4번 레이아웃 · 컬러 2 화이트 미니멀 & 아이스 블루 + 2번 빅 세그먼트 토글 ===== */
-    :root {
-      --navy: #0284c7;
-      --navy-dark: #0369a1;
-      --navy-soft: #f0f9ff;
-      --t-page-bg: #f4f7fb;
-      --t-logo-grad: linear-gradient(135deg, #0284c7, #2563eb);
-      --t-accent: #0284c7;
-      --t-pill-bg: #eff6ff;
-      --t-pill-bdr: #bfdbfe;
-      --t-hero-bg: #ffffff;
-      --t-hero-bdr: 1px solid #e2e8f0;
-      --t-hero-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
-      --t-hero-title: #0f172a;
-      --t-hero-sub: #64748b;
-      --t-ghost-bg: #f8fafc;
-      --t-ghost-text: #334155;
-      --t-ghost-bdr: #e2e8f0;
-      --t-ghost-hover: #f1f5f9;
-      --t-track-bg: #edf2f7;
-      --t-track-bdr: 1px solid #e2e8f0;
-      --t-track-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
-      --t-inact-opacity: 0.72;
-      --t-inact-hover: rgba(255, 255, 255, 0.55);
-      --t-inact-dot-bg: #cbd5e1;
-      --t-inact-dot-txt: #475569;
-      --t-inact-title: #334155;
-      --t-inact-sub: #64748b;
-      --t-inact-pill-bg: rgba(100, 116, 139, 0.12);
-      --t-inact-pill-txt: #64748b;
-      --t-act-shadow: 0 8px 22px rgba(2, 132, 199, 0.14);
-      --t-act-ring: #0284c7;
-      --t-act2-ring: #0284c7;
-      --t-act-dot-bg: linear-gradient(135deg, #0284c7, #38bdf8);
-      --t-act-dot-glow: rgba(2, 132, 199, 0.28);
-      --t-act2-dot-bg: linear-gradient(135deg, #0284c7, #38bdf8);
-      --t-act2-dot-glow: rgba(2, 132, 199, 0.28);
-      --t-act-pill-bg: #e0f2fe;
-      --t-act-pill-txt: #0284c7;
-      --t-act2-pill-bg: #e0f2fe;
-      --t-act2-pill-txt: #0284c7;
-      --t-card-bdr: #e2e8f0;
-      --t-drop-bg: #f8fafc;
-      --t-drop-bdr: #cbd5e1;
-      --t-file-bdr: #cbd5e1;
-      --t-file-btn-bg: #0284c7;
-      --t-mode-act-bg: #f0f9ff;
-      --t-mode-act-glow: rgba(2, 132, 199, 0.10);
-      --t-cta-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-      --t-cta-shadow: 0 8px 20px rgba(2, 132, 199, 0.24);
-      --t-studio-btn-bg: #f0f9ff;
-      --t-studio-btn-txt: #0284c7;
-      --t-studio-btn-bdr: #bae6fd;
-      --t-feat-ico-bg: #eff6ff;
-      --t-feat-ico-txt: #0284c7;
-    }
-    .hero-banner { display: none; }
     #manualApiKeyWrap { display: none !important; }
-    body { background: var(--t-page-bg); min-height: 100vh; }
-    .top-brand-bar { display: none !important; }
-    .brand-logo-text {
-      background: var(--t-logo-grad);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      font-size: 16.5px; font-weight: 900;
-    }
-    .brand-pill { background: var(--t-pill-bg); color: var(--t-accent); border: 1px solid var(--t-pill-bdr); font-weight: 800; }
-    .left-stage-tabs { flex-shrink: 0; }
-    .left-stage-tab-btn { white-space: nowrap; border-radius: 8px; padding: 5px 10px; }
-    .left-stage-tab-btn.active { background: var(--t-accent); border-color: var(--t-accent); color: #fff; }
-
-    .page-shell { max-width: 1360px; margin: 16px auto 0; padding: 0 22px 52px; }
-
-    /* 상단 일체형 히어로 카드 + 2번 빅 토글 */
-    .vd-hero-box {
-      background: var(--t-hero-bg);
-      border: var(--t-hero-bdr);
-      border-radius: 24px; padding: 22px 26px 20px; margin-bottom: 18px;
-      box-shadow: var(--t-hero-shadow);
-    }
-    .vd-hero-top {
-      display: flex; justify-content: space-between; align-items: center; gap: 14px;
-      margin-bottom: 16px; flex-wrap: wrap;
-    }
-    .vd-hero-top h1 { margin: 0; font-size: 21px; font-weight: 900; color: var(--t-hero-title); letter-spacing: -0.4px; }
-    .vd-hero-top p { margin: 3px 0 0; font-size: 12.5px; color: var(--t-hero-sub); font-weight: 500; }
-    .vd-hero-actions { display: flex; gap: 8px; }
-    .vd-ghost-btn {
-      background: var(--t-ghost-bg); color: var(--t-ghost-text); border: 1px solid var(--t-ghost-bdr);
-      border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
-      transition: 0.15s;
-    }
-    .vd-ghost-btn:hover { background: var(--t-ghost-hover); border-color: #cbd5e1; }
-
-    /* 2번 빅 세그먼트 토글 스위치 */
-    .vd-hero-box .main-category-tabs.seg2-track {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      background: var(--t-track-bg); border: var(--t-track-bdr);
-      border-radius: 20px; padding: 7px; margin: 0;
-      box-shadow: var(--t-track-shadow);
-    }
-    .vd-hero-box .main-cat-btn.seg2-btn {
-      border: none; border-radius: 15px; padding: 15px 20px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: transparent; opacity: var(--t-inact-opacity); box-shadow: none;
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-      text-align: left; cursor: pointer;
-    }
-    .vd-hero-box .main-cat-btn.seg2-btn:hover:not(.active) {
-      opacity: 1; background: var(--t-inact-hover);
-    }
-    .vd-hero-box .main-cat-btn.seg2-btn.active {
-      background: #ffffff; opacity: 1;
-      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act-ring);
-    }
-    .vd-hero-box #catBtnAnalysis.seg2-btn.active {
-      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act2-ring);
-    }
-    .seg2-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-    .seg2-dot {
-      width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 19px; font-weight: 900;
-      background: var(--t-inact-dot-bg); color: var(--t-inact-dot-txt);
-      transition: all 0.2s ease;
-    }
-    #catBtnProposal.seg2-btn.active .seg2-dot {
-      background: var(--t-act-dot-bg); color: #ffffff;
-      box-shadow: 0 4px 12px var(--t-act-dot-glow);
-    }
-    #catBtnAnalysis.seg2-btn.active .seg2-dot {
-      background: var(--t-act2-dot-bg); color: #ffffff;
-      box-shadow: 0 4px 12px var(--t-act2-dot-glow);
-    }
-    .seg2-texts { min-width: 0; }
-    .seg2-title { font-size: 16.5px !important; font-weight: 900 !important; color: var(--t-inact-title) !important; line-height: 1.25; }
-    .seg2-sub { font-size: 12px !important; color: var(--t-inact-sub) !important; margin-top: 2px; font-weight: 600; }
-    .seg2-btn.active .seg2-title { color: #0f172a !important; }
-    .seg2-btn.active .seg2-sub { color: #64748b !important; }
-    .seg2-pill {
-      font-size: 11.5px; font-weight: 900; padding: 6px 13px; border-radius: 999px;
-      white-space: nowrap; flex-shrink: 0;
-      background: var(--t-inact-pill-bg); color: var(--t-inact-pill-txt);
-      transition: all 0.18s ease;
-    }
-    .seg2-btn .seg2-on { display: none; }
-    .seg2-btn .seg2-off { display: inline; }
-    .seg2-btn.active .seg2-on { display: inline; }
-    .seg2-btn.active .seg2-off { display: none; }
-    #catBtnProposal.seg2-btn.active .seg2-pill { background: var(--t-act-pill-bg); color: var(--t-act-pill-txt); }
-    #catBtnAnalysis.seg2-btn.active .seg2-pill { background: var(--t-act2-pill-bg); color: var(--t-act2-pill-txt); }
-
-    /* 하단 2단: 좌측 표지 사이드바(360px) + 우측 와이드 작업대 */
-    .vd-layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
-    .panel-card {
-      background: #ffffff; border: 1px solid var(--t-card-bdr);
-      box-shadow: 0 12px 32px rgba(17, 63, 103, 0.05);
-    }
-    .vd-sidebar .panel-card { border-radius: 20px; padding: 18px; position: sticky; top: 16px; }
-    .vd-sidebar .panel-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-    .vd-sidebar .cover-preview-frame-box { max-width: 190px; }
-    .vd-sidebar .cover-action-footer { flex-direction: column; gap: 7px; }
-    .vd-sidebar .btn-studio-link {
-      background: var(--t-studio-btn-bg); color: var(--t-studio-btn-txt);
-      border: 1.5px solid var(--t-studio-btn-bdr); border-radius: 11px; padding: 10px 12px;
-    }
-    .vd-sidebar .btn-studio-link:hover { filter: brightness(0.97); }
-    .vd-sidebar .btn-vault-link { border-radius: 11px; font-weight: 800; background: #f8fafc; }
-    .cover-switch-input:checked + .cover-switch-track { background: var(--t-accent); }
-    .cover-status-chip { background: var(--t-pill-bg); color: var(--t-accent); border-color: var(--t-pill-bdr); }
-    .btn-go-studio-sm { background: var(--t-cta-bg); border-radius: 8px; }
-
-    /* 깔끔한 단일 보관함 헤더 (가입제안서 보관함 / 보장분석 보관함 전용) */
-    .vault-drawer-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 11px 12px; }
-    .vault-filter-row { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
-    .vault-filter-bar { background: transparent !important; padding: 0 !important; }
-    .vault-active-cat-label {
-      display: inline-flex; align-items: center; gap: 7px;
-      font-size: 12.2px; font-weight: 800; color: #0f172a;
-    }
-    .vault-cat-dot { width: 8px; height: 8px; border-radius: 50%; background: #0284c7; flex-shrink: 0; }
-    .vault-active-cat-label.is-analysis .vault-cat-dot { background: #0284c7; }
-    .vault-cat-cnt {
-      font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
-      background: #e0f2fe; color: #0284c7;
-    }
-    .vault-active-cat-label.is-analysis .vault-cat-cnt { background: #e0f2fe; color: #0284c7; }
-    .vault-empty-card {
-      background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 11px;
-      padding: 14px 12px; flex-direction: column; align-items: stretch; gap: 10px; text-align: left;
-    }
-    .vault-empty-card .btn-go-studio-sm { width: 100%; padding: 8px 12px; text-align: center; }
-
-    .vd-main { display: flex; flex-direction: column; gap: 16px; }
-    .vd-main .panel-card { border-radius: 22px; padding: 26px 28px; border: 1px solid #e2e8f0; }
-    .vd-main .drop-hint-box {
-      background: var(--t-drop-bg);
-      border: 2px dashed var(--t-drop-bdr); border-radius: 16px; padding: 28px 24px; min-height: 220px; justify-content: center;
-    }
-    .vd-main input[type="file"] {
-      border: 1.5px solid var(--t-file-bdr); border-radius: 12px; padding: 12px 14px; font-size: 13px; background: #fff;
-    }
-    .vd-main input[type="file"]::file-selector-button {
-      background: var(--t-file-btn-bg); color: #ffffff; border: none; border-radius: 9px;
-      padding: 9px 17px; margin-right: 12px; font-size: 12px; font-weight: 800; cursor: pointer;
-      transition: 0.15s;
-    }
-    .vd-main input[type="file"]::file-selector-button:hover { filter: brightness(1.08); }
-    /* 서브 모드 선택 스위치 (위라클랩 보장분석지 / 기존+신규 전·후 비교 / 복합·비교) — 누르는 맛 강화 */
-    #analysisModeSelector { order: -1; }
-    .mode-selector {
-      background: #edf2f7; border: 1px solid #e2e8f0; border-radius: 16px;
-      padding: 6px; gap: 8px;
-      box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
-    }
-    .mode-card {
-      position: relative; border-radius: 12px; padding: 14px 16px;
-      border: 1.5px solid transparent; background: rgba(255, 255, 255, 0.58);
-      gap: 6px; cursor: pointer; user-select: none;
-      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-                  box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-    }
-    .mode-card:hover:not(.active):not(.disabled) {
-      background: #ffffff; border-color: #bae6fd;
-      transform: translateY(-1.5px);
-      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.10);
-    }
-    .mode-card:active:not(.disabled) {
-      transform: translateY(1px) scale(0.986);
-    }
-    .mode-card.active {
-      background: #ffffff; border: 2px solid #0284c7;
-      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.16), 0 2px 6px rgba(2, 132, 199, 0.08);
-    }
-    .mode-card-title {
-      font-size: 14px; font-weight: 900; color: #334155;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-    .mode-card.active .mode-card-title { color: #0f172a; }
-    .mode-card-title > span:first-child {
-      display: inline-flex; align-items: center; gap: 9px;
-    }
-    .mode-card-title > span:first-child::before {
-      content: ''; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
-      border: 2px solid #cbd5e1; background: #ffffff;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 900; color: #ffffff;
-      transition: all 0.18s ease;
-    }
-    .mode-card:hover:not(.active):not(.disabled) .mode-card-title > span:first-child::before {
-      border-color: #38bdf8;
-    }
-    .mode-card.active .mode-card-title > span:first-child::before {
-      content: '✓'; border-color: #0284c7;
-      background: linear-gradient(135deg, #0284c7, #38bdf8);
-      box-shadow: 0 3px 8px rgba(2, 132, 199, 0.34);
-    }
-    .mode-card .limit-chip {
-      font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
-      background: rgba(100, 116, 139, 0.13); color: #64748b; transition: all 0.18s ease;
-    }
-    .mode-card.active .limit-chip {
-      background: linear-gradient(135deg, #0284c7, #2563eb); color: #ffffff;
-      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
-    }
-    .mode-card-desc {
-      font-size: 11.5px; color: #64748b; line-height: 1.4; padding-left: 29px;
-    }
-    .mode-card.active .mode-card-desc { color: #475569; }
-
-    .vd-main .btn-row { justify-content: flex-end; gap: 10px; margin-top: 6px; }
-    .vd-main .btn-primary {
-      flex: 0 0 auto; min-width: 280px; padding: 15px 28px; font-size: 15.5px; font-weight: 900; border-radius: 13px;
-      background: var(--t-cta-bg); box-shadow: var(--t-cta-shadow); transition: 0.18s;
-    }
-    .vd-main .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
-
-    .vd-feature-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .vd-feat {
-      background: #ffffff; border: 1px solid var(--t-card-bdr); border-radius: 16px; padding: 14px 16px;
-      display: flex; align-items: flex-start; gap: 11px;
-      box-shadow: 0 6px 18px rgba(17, 63, 103, 0.04);
-    }
-    .vd-feat-ico {
-      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 900;
-      background: var(--t-feat-ico-bg); color: var(--t-feat-ico-txt);
-    }
-    .vd-feat h4 { margin: 0 0 3px; font-size: 13px; font-weight: 800; color: #0f172a; }
-    .vd-feat p { margin: 0; font-size: 11.3px; color: #64748b; line-height: 1.4; }
-
-    /* ===== 섹션 제목 바(연한 아이스 블루 배경) — 제목과 본문 영역 명확 구분 ===== */
-    .vd-hero-box { overflow: hidden; }
-    .vd-hero-top {
-      margin: -22px -26px 16px;
-      padding: 20px 26px 17px;
-      background: linear-gradient(135deg, #e2f1fe 0%, #eff7ff 65%, #e9f5ff 100%);
-      border-bottom: 1px solid #cbe3fa;
-      border-radius: 23px 23px 0 0;
-    }
-    .vd-hero-top .vd-ghost-btn {
-      background: #ffffff;
-      border-color: #cfe4fa;
-      color: #0369a1;
-      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.06);
-    }
-    .vd-hero-top .vd-ghost-btn:hover {
-      background: #f0f9ff;
-      border-color: #7dd3fc;
-    }
-
-    /* 좌측 '표지 선택 & 미리보기' 헤더 바 */
-    .vd-sidebar .panel-head {
-      margin: -18px -18px 14px;
-      padding: 15px 18px 13px;
-      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
-      border-bottom: 1px solid #cbe3fa;
-      border-radius: 19px 19px 0 0;
-    }
-    .vd-sidebar .panel-title { color: #0f172a; font-weight: 900; }
-    .vd-sidebar .panel-sub { color: #475569; margin-top: 2px; }
-    .vd-sidebar .left-stage-tab-btn:not(.active) {
-      background: #ffffff;
-      border-color: #cfe4fa;
-    }
-
-    /* 좌측 하단 '표지 미리보기' 제목 바 */
-    .cover-preview-stage {
-      background: #f8fbff;
-      border: 1px solid #dbeafe;
-      padding: 0 14px 16px;
-      overflow: hidden;
-    }
-    .cover-preview-meta {
-      width: calc(100% + 28px);
-      margin: 0 -14px 14px;
-      padding: 10px 14px;
-      background: linear-gradient(135deg, #dfeffe 0%, #eef7ff 100%);
-      border-bottom: 1px solid #c5e0fa;
-    }
-    .cover-preview-meta-title {
-      color: #0f172a;
-      font-size: 12px;
-      font-weight: 800;
-    }
-    .cover-preview-meta-pill {
-      background: #ffffff;
-      border-color: #bae6fd;
-      color: #0284c7;
-    }
-
-    /* 우측 '제안서 파일 담기 / 보장분석 파일 담기' 헤더 바 */
-    .vd-main .panel-head {
-      margin: -26px -28px 18px;
-      padding: 18px 28px 15px;
-      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
-      border-bottom: 1px solid #cbe3fa;
-      border-radius: 21px 21px 0 0;
-    }
-    .vd-main .panel-title {
-      font-size: 16.5px;
-      font-weight: 900;
-      color: #0f172a;
-    }
-    .vd-main .panel-sub {
-      color: #475569;
-      margin-top: 2px;
-    }
-    #rightPanelSub:empty { display: none; }
 
     @media (max-width: 980px) {
+      .workspace-grid, .main-category-tabs, .custom-add-grid, .ba-add-grid, .ba-rider-grid,
       .vd-layout, .vd-feature-strip, .vd-hero-box .main-category-tabs.seg2-track { grid-template-columns: 1fr; }
       .vd-main .btn-primary { width: 100%; }
     }
@@ -1018,7 +840,7 @@
   <div class="page-shell">
     <div class="hero-banner">
       <div class="hero-kicker">WERACLE SIGNATURE WORKSPACE</div>
-      <h1 class="hero-title">가입제안서 요약 & 비교 · 보장분석</h1>
+      <h1 class="hero-title">가입제안서 요약 &amp; 비교 · 보장분석</h1>
       <p class="hero-desc">신규 가입제안서 요약·통합·비교는 물론, 위라클랩 전용 보장분석지와 기존 보장+신규 제안 전·후 비교까지 한 곳에서 처리합니다.</p>
     </div>
 
@@ -1032,193 +854,192 @@
           <button type="button" class="vd-ghost-btn" onclick="WeracleBojangBridge.openCoverVault()">📁 표지 보관함</button>
         </div>
       </div>
-    <div class="main-category-tabs seg2-track">
-      <button type="button" class="main-cat-btn seg2-btn active" id="catBtnProposal" onclick="selectMainCategory('proposal')">
-        <div class="seg2-left">
-          <div class="seg2-dot">1</div>
-          <div class="seg2-texts">
-            <div class="main-cat-title seg2-title">가입제안서 요약 &amp; 비교</div>
-            <div class="main-cat-sub seg2-sub">단일/복합 요약·합산 및 각사 A·B·C 비교</div>
+      <div class="main-category-tabs seg2-track">
+        <button type="button" class="main-cat-btn seg2-btn active" id="catBtnProposal" onclick="selectMainCategory('proposal')">
+          <div class="seg2-left">
+            <div class="seg2-dot">1</div>
+            <div class="seg2-texts">
+              <div class="main-cat-title seg2-title">가입제안서 요약 &amp; 비교</div>
+              <div class="main-cat-sub seg2-sub">단일/복합 요약·합산 및 각사 A·B·C 비교</div>
+            </div>
           </div>
-        </div>
-        <span class="seg2-pill">
-          <span class="seg2-on">✓ 선택됨</span>
-          <span class="seg2-off">선택하기</span>
-        </span>
-      </button>
+          <span class="seg2-pill">
+            <span class="seg2-on">✓ 선택됨</span>
+            <span class="seg2-off">선택하기</span>
+          </span>
+        </button>
 
-      <button type="button" class="main-cat-btn seg2-btn" id="catBtnAnalysis" onclick="selectMainCategory('analysis')">
-        <div class="seg2-left">
-          <div class="seg2-dot">2</div>
-          <div class="seg2-texts">
-            <div class="main-cat-title seg2-title">위라클랩 보장분석 &amp; 전·후 비교</div>
-            <div class="main-cat-sub seg2-sub">위라클랩 보장분석지(단일 파일) 및 기존+신규 전·후 비교(2개 첨부)</div>
+        <button type="button" class="main-cat-btn seg2-btn" id="catBtnAnalysis" onclick="selectMainCategory('analysis')">
+          <div class="seg2-left">
+            <div class="seg2-dot">2</div>
+            <div class="seg2-texts">
+              <div class="main-cat-title seg2-title">위라클랩 보장분석 &amp; 전·후 비교</div>
+              <div class="main-cat-sub seg2-sub">위라클랩 보장분석지(단일 파일) 및 기존+신규 전·후 비교(2개 첨부)</div>
+            </div>
           </div>
-        </div>
-        <span class="seg2-pill">
-          <span class="seg2-on">✓ 선택됨</span>
-          <span class="seg2-off">선택하기</span>
-        </span>
-      </button>
+          <span class="seg2-pill">
+            <span class="seg2-on">✓ 선택됨</span>
+            <span class="seg2-off">선택하기</span>
+          </span>
+        </button>
+      </div>
     </div>
-    </div>
+
     <div class="vd-layout">
       <aside class="vd-sidebar">
-
-      <div class="panel-card">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">표지 선택 <span id="vaultTotalCount" style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 7px; border-radius:999px; margin-left:4px;">0개</span></h2>
-            <div class="panel-sub" id="selectedCoverLabel">디자인 스튜디오 보관함 표지를 PDF 1페이지로 자동 결합합니다</div>
-          </div>
-          <div class="left-stage-tabs">
-            <button type="button" id="leftTabCover" class="left-stage-tab-btn active" onclick="switchLeftStageTab('cover')">🎨 표지 보관함</button>
-            <button type="button" id="leftTabSample" class="left-stage-tab-btn" onclick="switchLeftStageTab('sample')">📄 출력 구성</button>
-          </div>
-        </div>
-
-        <div id="leftCoverPane">
-          <div class="cover-control-bar">
-            <label class="cover-switch-wrap">
-              <input type="checkbox" class="cover-switch-input" id="includeCoverChk" checked onchange="WeracleBojangBridge.toggleIncludeCover(this.checked)" />
-              <span class="cover-switch-track"></span>
-              <span class="cover-switch-text">보관함 표지 사용 체크<span style="display:block; font-size:10.5px; font-weight:600; color:#64748b; margin-top:1px;">사용 안 하면 체크 해제</span></span>
-            </label>
-            <span id="coverIncludeStatusBadge" class="cover-status-chip">PDF 1페이지 포함</span>
-          </div>
-
-          <div id="coverPreviewBody">
-            <div class="vault-drawer-box">
-              <div class="vault-filter-row">
-                <div class="vault-filter-bar" id="vaultFilterBar"></div>
-                <button type="button" class="vault-refresh-btn" onclick="WeracleBojangBridge.loadVaultLibrary()">↻ 새로고침</button>
-              </div>
-              <div class="vault-mini-strip" id="bojangVaultStrip"></div>
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">표지 선택 <span id="vaultTotalCount" style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 7px; border-radius:999px; margin-left:4px;">0개</span></h2>
+              <div class="panel-sub" id="selectedCoverLabel">디자인 스튜디오 보관함 표지를 PDF 1페이지로 자동 결합합니다</div>
             </div>
-
-            <div class="cover-preview-stage">
-              <div class="cover-preview-meta">
-                <span class="cover-preview-meta-title" id="previewStageCoverName">선택된 표지 미리보기</span>
-                <span class="cover-preview-meta-pill" id="previewStageCoverTag">A4 표지</span>
-              </div>
-              <div class="cover-preview-frame-box">
-                <iframe id="bojangCoverPreviewFrame" src="../studio/studio.html?mode=preview" title="표지 실시간 미리보기"></iframe>
-              </div>
+            <div class="left-stage-tabs">
+              <button type="button" id="leftTabCover" class="left-stage-tab-btn active" onclick="switchLeftStageTab('cover')">🎨 표지 보관함</button>
+              <button type="button" id="leftTabSample" class="left-stage-tab-btn" onclick="switchLeftStageTab('sample')">📄 출력 구성</button>
             </div>
           </div>
 
-          <div class="cover-action-footer">
-            <button type="button" class="btn-studio-link" id="btnOpenStudioMatching" onclick="WeracleBojangBridge.openDesignStudio()">🎨 디자인 스튜디오에서 표지 만들기</button>
-            <button type="button" class="btn-vault-link" onclick="WeracleBojangBridge.openCoverVault()">📁 보관함 관리</button>
-          </div>
-        </div>
-
-        <div id="leftSamplePane" style="display:none;">
-          <div class="sample-toolbar" id="sampleToolbar" style="margin-bottom:10px;"></div>
-          <div class="sample-stage" id="sampleStage"></div>
-        </div>
-      </div>
-
-
-      </aside>
-      <main class="vd-main">
-      <div class="panel-card">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title" id="rightPanelTitle">제안서 파일 담기</h2>
-            <div class="panel-sub" id="rightPanelSub">하나씩 차례대로 담아도 누적됩니다</div>
-          </div>
-        </div>
-
-        <div class="form-stack">
-          <div class="field" id="manualApiKeyWrap" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:9px; padding:10px 12px;">
-            <label style="color:#92400e;">🔑 AI 키 수동 입력 (Vercel 환경변수 GEMINI_API_KEY 설정 시 자동 숨김)</label>
-            <input type="password" id="apiKey" placeholder="서버 키 미설정 또는 로컬 테스트 시 Gemini API 키 입력" />
-          </div>
-
-          <div class="drop-hint-box" id="proposalUploadBox">
-            <div class="field" style="margin:0;">
-              <label>가입제안서 PDF 선택 (단일 1건 / 복합 최대 5건 / 비교 최대 3건)</label>
-              <input type="file" id="proposalPdf" accept="application/pdf" multiple />
+          <div id="leftCoverPane">
+            <div class="cover-control-bar">
+              <label class="cover-switch-wrap">
+                <input type="checkbox" class="cover-switch-input" id="includeCoverChk" checked onchange="WeracleBojangBridge.toggleIncludeCover(this.checked)" />
+                <span class="cover-switch-track"></span>
+                <span class="cover-switch-text">보관함 표지 사용 체크<span style="display:block; font-size:10.5px; font-weight:600; color:#64748b; margin-top:1px;">사용 안 하면 체크 해제</span></span>
+              </label>
+              <span id="coverIncludeStatusBadge" class="cover-status-chip">PDF 1페이지 포함</span>
             </div>
 
-            <div class="queued-files-box" id="queuedFilesBox">
-              <div class="queued-top">
-                <span id="queuedCountText">담긴 제안서 (0 / 5건)</span>
-                <button type="button" class="clear-all-btn" onclick="clearProposalFiles()">전체 비우기</button>
-              </div>
-              <div class="file-badge-list" id="proposalBadgeList"></div>
-            </div>
-          </div>
-
-          <div class="drop-hint-box" id="analysisUploadBox" style="display:none;">
-            <div class="split-upload-box" id="analysisSingleBox">
-              <div class="split-upload-head">
-                <span id="analysisBoxTitle">보장분석 파일 첨부 (스캔/이미지 PDF 대응)</span>
-                <span class="split-tag">1건</span>
-              </div>
-              <input type="file" id="analysisPdf" accept="application/pdf" />
-              <div id="analysisFileBadge" style="font-size:11.5px; color:var(--navy); font-weight:700;"></div>
-            </div>
-
-            <div class="split-upload-box" id="newProposalSplitBox" style="display:none;">
-              <div class="split-upload-head">
-                <span>신규 가입제안서 파일 첨부 (전·후 비교용 · 여러 건 누적)</span>
-                <span class="split-tag">신규 제안서</span>
-              </div>
-              <input type="file" id="newProposalPdf" accept="application/pdf" multiple />
-              <div class="queued-files-box" id="newProposalBadgeBox" style="margin-top:4px;">
-                <div class="queued-top">
-                  <span id="newProposalCountText">담긴 신규 제안서 (0건)</span>
-                  <button type="button" class="clear-all-btn" onclick="clearNewProposalFiles()">비우기</button>
+            <div id="coverPreviewBody">
+              <div class="vault-drawer-box">
+                <div class="vault-filter-row">
+                  <div class="vault-filter-bar" id="vaultFilterBar"></div>
+                  <button type="button" class="vault-refresh-btn" onclick="WeracleBojangBridge.loadVaultLibrary()">↻ 새로고침</button>
                 </div>
-                <div class="file-badge-list" id="newProposalBadgeList"></div>
+                <div class="vault-mini-strip" id="bojangVaultStrip"></div>
               </div>
+
+              <div class="cover-preview-stage">
+                <div class="cover-preview-meta">
+                  <span class="cover-preview-meta-title" id="previewStageCoverName">선택된 표지 미리보기</span>
+                  <span class="cover-preview-meta-pill" id="previewStageCoverTag">A4 표지</span>
+                </div>
+                <div class="cover-preview-frame-box">
+                  <iframe id="bojangCoverPreviewFrame" src="../studio/studio.html?mode=preview" title="표지 실시간 미리보기"></iframe>
+                </div>
+              </div>
+            </div>
+
+            <div class="cover-action-footer">
+              <button type="button" class="btn-studio-link" id="btnOpenStudioMatching" onclick="WeracleBojangBridge.openDesignStudio()">🎨 디자인 스튜디오에서 표지 만들기</button>
+              <button type="button" class="btn-vault-link" onclick="WeracleBojangBridge.openCoverVault()">📁 보관함 관리</button>
             </div>
           </div>
 
-          <div class="mode-selector" id="proposalModeSelector">
-            <div class="mode-card active" id="modeCardCombined" onclick="selectProposalMode('combined')">
-              <div class="mode-card-title">
-                <span>복합설계 통합</span>
-                <span class="limit-chip">최대 5건</span>
-              </div>
-              <div class="mode-card-desc">겹치는 담보는 합산하고 실손·운전자·화재 등 다른 상품은 독립 분리</div>
-            </div>
-            <div class="mode-card" id="modeCardCompare" onclick="selectProposalMode('compare')">
-              <div class="mode-card-title">
-                <span>각사 A·B·C 비교</span>
-                <span class="limit-chip">최대 3건</span>
-              </div>
-              <div class="mode-card-desc">2~3개 설계안을 A·B·C 열로 나란히 비교</div>
-            </div>
+          <div id="leftSamplePane" style="display:none;">
+            <div class="sample-toolbar" id="sampleToolbar" style="margin-bottom:10px;"></div>
+            <div class="sample-stage" id="sampleStage"></div>
           </div>
-
-          <div class="mode-selector" id="analysisModeSelector" style="display:none;">
-            <div class="mode-card active" id="modeCardAnalysisOnly" onclick="selectAnalysisMode('analysis')">
-              <div class="mode-card-title">
-                <span>위라클랩 보장분석지</span>
-                <span class="limit-chip">파일 1개</span>
-              </div>
-              <div class="mode-card-desc">보장분석 파일 1개로 전체현황(○/△/□/×)·상품별진단·가입담보상세 생성</div>
-            </div>
-            <div class="mode-card" id="modeCardBeforeAfter" onclick="selectAnalysisMode('before_after')">
-              <div class="mode-card-title">
-                <span>기존 + 신규 전·후 비교</span>
-                <span class="limit-chip">보장분석+제안서</span>
-              </div>
-              <div class="mode-card-desc">보장분석과 신규 제안서를 각각 첨부해 전·후 비교 및 상세 분류</div>
-            </div>
-          </div>
-
-          <div class="btn-row">
-            <button type="button" class="btn-primary" id="analyzeBtn" onclick="runAnalysis()">맞춤 요약 브리핑 생성하기</button>
-            <button type="button" class="btn-reopen" id="reopenResultBtn" onclick="openResultModal()">생성 결과 팝업 열기</button>
-          </div>
-
-          <div id="status">대기 중... 파일을 선택해주세요.</div>
         </div>
-      </div>
+      </aside>
+
+      <main class="vd-main">
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="rightPanelTitle">제안서 파일 담기</h2>
+              <div class="panel-sub" id="rightPanelSub">하나씩 차례대로 담아도 누적됩니다</div>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <div class="field" id="manualApiKeyWrap" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:9px; padding:10px 12px;">
+              <label style="color:#92400e;">🔑 AI 키 수동 입력 (Vercel 환경변수 GEMINI_API_KEY 설정 시 자동 숨김)</label>
+              <input type="password" id="apiKey" placeholder="서버 키 미설정 또는 로컬 테스트 시 Gemini API 키 입력" />
+            </div>
+
+            <div class="drop-hint-box" id="proposalUploadBox">
+              <div class="field" style="margin:0;">
+                <label>가입제안서 PDF 선택 (단일 1건 / 복합 최대 5건 / 비교 최대 3건)</label>
+                <input type="file" id="proposalPdf" accept="application/pdf" multiple />
+              </div>
+
+              <div class="queued-files-box" id="queuedFilesBox">
+                <div class="queued-top">
+                  <span id="queuedCountText">담긴 제안서 (0 / 5건)</span>
+                  <button type="button" class="clear-all-btn" onclick="clearProposalFiles()">전체 비우기</button>
+                </div>
+                <div class="file-badge-list" id="proposalBadgeList"></div>
+              </div>
+            </div>
+
+            <div class="drop-hint-box" id="analysisUploadBox" style="display:none;">
+              <div class="split-upload-box" id="analysisSingleBox">
+                <div class="split-upload-head">
+                  <span id="analysisBoxTitle">보장분석 파일 첨부 (스캔/이미지 PDF 대응)</span>
+                  <span class="split-tag">1건</span>
+                </div>
+                <input type="file" id="analysisPdf" accept="application/pdf" />
+                <div id="analysisFileBadge" style="font-size:11.5px; color:var(--brand-navy); font-weight:700;"></div>
+              </div>
+
+              <div class="split-upload-box" id="newProposalSplitBox" style="display:none;">
+                <div class="split-upload-head">
+                  <span>신규 가입제안서 파일 첨부 (전·후 비교용 · 여러 건 누적)</span>
+                  <span class="split-tag">신규 제안서</span>
+                </div>
+                <input type="file" id="newProposalPdf" accept="application/pdf" multiple />
+                <div class="queued-files-box" id="newProposalBadgeBox" style="margin-top:4px;">
+                  <div class="queued-top">
+                    <span id="newProposalCountText">담긴 신규 제안서 (0건)</span>
+                    <button type="button" class="clear-all-btn" onclick="clearNewProposalFiles()">비우기</button>
+                  </div>
+                  <div class="file-badge-list" id="newProposalBadgeList"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mode-selector" id="proposalModeSelector">
+              <div class="mode-card active" id="modeCardCombined" onclick="selectProposalMode('combined')">
+                <div class="mode-card-title">
+                  <span>복합설계 통합</span>
+                  <span class="limit-chip">최대 5건</span>
+                </div>
+                <div class="mode-card-desc">겹치는 담보는 합산하고 실손·운전자·화재 등 다른 상품은 독립 분리</div>
+              </div>
+              <div class="mode-card" id="modeCardCompare" onclick="selectProposalMode('compare')">
+                <div class="mode-card-title">
+                  <span>각사 A·B·C 비교</span>
+                  <span class="limit-chip">최대 3건</span>
+                </div>
+                <div class="mode-card-desc">2~3개 설계안을 A·B·C 열로 나란히 비교</div>
+              </div>
+            </div>
+
+            <div class="mode-selector" id="analysisModeSelector" style="display:none;">
+              <div class="mode-card active" id="modeCardAnalysisOnly" onclick="selectAnalysisMode('analysis')">
+                <div class="mode-card-title">
+                  <span>위라클랩 보장분석지</span>
+                  <span class="limit-chip">파일 1개</span>
+                </div>
+                <div class="mode-card-desc">보장분석 파일 1개로 전체현황(○/△/□/×)·상품별진단·가입담보상세 생성</div>
+              </div>
+              <div class="mode-card" id="modeCardBeforeAfter" onclick="selectAnalysisMode('before_after')">
+                <div class="mode-card-title">
+                  <span>기존 + 신규 전·후 비교</span>
+                  <span class="limit-chip">보장분석+제안서</span>
+                </div>
+                <div class="mode-card-desc">보장분석과 신규 제안서를 각각 첨부해 전·후 비교 및 상세 분류</div>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="analyzeBtn" onclick="runAnalysis()">맞춤 요약 브리핑 생성하기</button>
+              <button type="button" class="btn-reopen" id="reopenResultBtn" onclick="openResultModal()">생성 결과 팝업 열기</button>
+            </div>
+
+            <div id="status">대기 중... 파일을 선택해주세요.</div>
+          </div>
+        </div>
 
         <div class="vd-feature-strip">
           <div class="vd-feat">
@@ -1236,7 +1057,6 @@
         </div>
       </main>
     </div>
-
   </div>
 
   <div class="progress-modal-backdrop" id="progressModal">
@@ -1261,7 +1081,7 @@
     <div class="result-modal-shell">
       <div class="result-modal-header">
         <div class="result-modal-title-wrap">
-          <h3 class="result-modal-title" id="resultModalTitle">생성된 브리핑 미리보기 & 수정</h3>
+          <h3 class="result-modal-title" id="resultModalTitle">생성된 브리핑 미리보기 &amp; 수정</h3>
           <div class="result-modal-tip">기호 클릭 변경(○/△/□/×) · 대분류 드래그 이동 · [+] 행 삽입 · [×] 삭제 · 되돌리기(Ctrl+Z) 지원</div>
         </div>
         <div class="result-modal-actions">
@@ -1299,6 +1119,10 @@
 
     // 한 페이지당 표시할 상품 수 (3개)
     const POLICIES_PER_PAGE = 3;
+
+    // A4 높이 기준 실제 채움 여유 마진(px)
+    const A4_HEIGHT_LIMIT = 1123;
+    const A4_SAFE_MARGIN = 18;
 
     const THEME_MAP = {
       cancer: 'theme-cancer',
@@ -1401,7 +1225,8 @@
       });
       return {
         surrendered: Array.from(baSimState.surrenderedPolicyIndices || []),
-        excluded: excl
+        excluded: excl,
+        activeDrawerPolicyIdx: baSimState.activeDrawerPolicyIdx ?? null
       };
     }
 
@@ -1435,10 +1260,16 @@
           Object.entries(snap.sim.excluded || {}).forEach(([k, arr]) => {
             baSimState.excludedRidersByPolicy[k] = new Set(arr || []);
           });
+          baSimState.activeDrawerPolicyIdx = null;
           (baSimState.policies || []).forEach(pl => {
             const chk = document.getElementById('baSurrenderChk_' + pl.idx);
             if (chk) chk.checked = baSimState.surrenderedPolicyIndices.has(pl.idx);
           });
+          if (snap.sim.activeDrawerPolicyIdx != null) {
+            openRiderDrawer(snap.sim.activeDrawerPolicyIdx, true);
+          } else {
+            closeRiderDrawer();
+          }
         }
         bindCategoryDragAndDrop();
         renumber();
@@ -1722,7 +1553,6 @@
             textChars += tc.items.map(it => it.str || '').join('').trim().length;
           }
 
-          // 1) 스캔/이미지 PDF -> 경량 JPEG 변환 (504 타임아웃 방지 최적화)
           if (textChars < 80 && numPages > 0) {
             const parts = [{ text: `[${labelText} : ${file.name} - 스캔/이미지 기반 PDF, 총 ${numPages}쪽]` }];
             const maxImgPages = Math.min(numPages, 12);
@@ -1747,20 +1577,19 @@
             return parts;
           }
 
-          // 2) 텍스트형 PDF -> 표 행/열 구조 보존 텍스트 추출 (AI 처리 속도 4~6배 향상 · 504 방지)
           if (textChars >= 80 && numPages > 0) {
-            const maxTextPages = Math.min(numPages, 35);
+            const maxTextPages = Math.min(numPages, 40);
             let fullText = `[${labelText} : ${file.name} - 총 ${numPages}쪽 표 구조 텍스트 추출본]\n`;
             for (let p = 1; p <= maxTextPages; p++) {
               const pg = await pdfDoc.getPage(p);
               const tc = await pg.getTextContent();
               const pgStr = extractStructuredPageText(tc).trim();
               if (pgStr) fullText += `\n--- [Page ${p}] ---\n` + pgStr;
-              if (fullText.length > 36000) break;
+              if (fullText.length > 60000) break;
             }
             if (fullText.length > 150) {
-              if (fullText.length > 36000) {
-                fullText = fullText.slice(0, 36000) + '\n...(핵심 보장 내역 앞부분 기준 추출)';
+              if (fullText.length > 60000) {
+                fullText = fullText.slice(0, 60000) + '\n...(추가 페이지 본문 계속)';
               }
               return [{ text: fullText }];
             }
@@ -1791,12 +1620,10 @@
       try {
         return JSON.parse(candidate);
       } catch (_) {}
-      // 1) Remove trailing commas before } or ]
       const cleaned = candidate.replace(/,\s*([}\]])/g, '$1');
       try {
         return JSON.parse(cleaned);
       } catch (_) {}
-      // 2) Auto-repair truncated JSON output (close open string/array/object cleanly)
       let fixed = c.replace(/,\s*$/, '');
       let inStr = false, esc = false;
       const stack = [];
@@ -1827,7 +1654,6 @@
         ? overrideModels
         : (cachedWorkingModel ? [cachedWorkingModel, ...defaultModels] : defaultModels);
 
-      // 1) 위라클 서버 공용 AI 프록시 (/api/gemini) 우선 사용 (별도 키 입력 불필요)
       if (window.location.protocol !== 'file:' && window.WeracleBojangBridge && window.WeracleBojangBridge.state.serverGeminiReady !== false) {
         try {
           const msg = `${stepPrefix} 위라클 공용 AI 분석 중...`;
@@ -1845,7 +1671,7 @@
         } catch (proxyErr) {
           if (proxyErr && proxyErr.code === 'GEMINI_API_KEY_NOT_CONFIGURED') {
             if (!apiKey) {
-              throw new Error('서버에 공용 GEMINI_API_KEY가 아직 등록되지 않았습니다.\nVercel 환경변수(GEMINI_API_KEY)를 등록하시거나, 우측 상단 키 입력칸에 임시로 키를 입력해 주세요.');
+              throw new Error('서버에 공용 GEMINI_API_KEY가 아직 등록되지 않았습니다.\nVercel 환경변수(GEMINI_API_KEY)를 등록하시거나, 키 입력칸에 임시로 키를 입력해 주세요.');
             }
           } else if (/504|502|시간 초과|timeout/i.test(String(proxyErr.message || ''))) {
             const retryMsg = `${stepPrefix} 고속 경량 모델로 재시도 중...`;
@@ -1870,7 +1696,6 @@
         throw new Error('AI 연결을 위해 Vercel 환경변수(GEMINI_API_KEY)를 설정하거나 키를 입력해 주세요.');
       }
 
-      // 2) Fallback: 로컬 테스트 또는 수동 키 입력 시 직접 호출
       const models = [...new Set(preferred)];
       const errs = [];
       for (const m of models) {
@@ -1997,25 +1822,80 @@
   "overallOpinion": "보장분석 종합 의견 요약"
 }`;
 
+    // 전·후 비교용 보장분석 추출: 계약별 특약 개수 제한 없이 전체 특약을 모두 담도록 구성
     const BA_ANALYSIS_EXTRACT_PROMPT = `
-보험 보장분석 보고서(텍스트 또는 이미지)에서 [전·후 비교용 핵심 데이터]를 빠르고 정확하게 JSON으로 추출하세요.
-[규칙]
-1. policies 배열에는 계약별 기본정보(no, insurer, productName, monthlyPremium, monthlyPremiumWon)와 핵심 주요 담보(계약당 최대 6개, coverages:[{name,amount}])만 간결하게 담으세요.
-2. coverageList 배열에는 전체 담보현황표의 모든 담보(category, coverageName, currentAmount)를 누락 없이 담으세요(byPolicyAmounts·recommended·gapAmount 생략).
+보험 보장분석 보고서(텍스트 또는 이미지)에서 [전·후 비교용 핵심 데이터]를 빠짐없이 JSON으로 추출하세요.
+[절대 누락 금지 규칙]
+1. policies 배열에는 전체 계약별 기본정보(no, insurer, productName, monthlyPremium, monthlyPremiumWon)와 각 계약의 가입담보 상세에 기재된 가입특약(coverages:[{name,amount}])을 개수 제한 없이 모두 담으세요! 임의로 4~6개만 추리지 마세요.
+2. coverageList 배열에는 전체 담보현황표의 모든 담보(category, coverageName, currentAmount)를 누락 없이 담으세요.
 3. 응답은 반드시 유효한 JSON 객체 1개만 출력하세요.
 
 출력 JSON:
-{"customerName":"고객명","customerSummary":"(성별·나이)","activeCount":0,"monthlyPremiumText":"월 0원","policies":[{"no":1,"insurer":"보험사","productName":"상품명","monthlyPremium":"월 0원","monthlyPremiumWon":0,"coverages":[{"name":"담보명","amount":"금액"}]}],"coverageList":[{"category":"사망/장해 · 치매/간병 · 암 진단 · 뇌/심장진단 · 실손의료비 · 수술·입원 · 운전자·기타","coverageName":"담보명","currentAmount":"현재가입금액"}]}`;
+{"customerName":"고객명","customerSummary":"(성별·나이)","activeCount":0,"monthlyPremiumText":"월 0원","policies":[{"no":1,"insurer":"보험사","productName":"상품명","monthlyPremium":"월 0원","monthlyPremiumWon":0,"coverages":[{"name":"특약명","amount":"금액"}]}],"coverageList":[{"category":"사망/장해 · 치매/간병 · 암 진단 · 뇌/심장진단 · 실손의료비 · 수술·입원 · 운전자·기타","coverageName":"담보명","currentAmount":"현재가입금액"}]}`;
 
     const BA_PROPOSAL_EXTRACT_PROMPT = `
-신규 가입제안서 PDF에서 [전·후 비교용 상품·특약 목록]만 간결하게 JSON으로 추출하세요.
+신규 가입제안서 PDF에서 [전·후 비교용 상품·특약 목록]을 빠짐없이 JSON으로 추출하세요.
 [규칙]
-1. 핵심 특약(암/유사암/뇌/심장/수술/종수술/N대수술/치료비/간병/실손/운전자/배상/기타 주요 특약)을 빠짐없이 sections[].items에 담으세요.
-2. 연속 시리즈(1~5종 종수술비, 부위별 항암 등)는 1줄로 묶고 note에 요약하세요.
+1. 핵심 특약 및 개별 특약(암/유사암/뇌/심장/수술/종수술/N대수술/치료비/간병/실손/운전자/배상/기타 주요 특약)을 빠뜨리지 말고 sections[].items에 담으세요.
+2. 연속 시리즈(26종 부위별 항암 등 과도한 반복 시리즈)만 1줄로 묶고 note에 요약하세요.
 3. themeKey는 cancer, major2, surg, care, silson, driver, fire 중 선택하세요.
 
 출력 JSON:
 {"customerName":"고객명","insurer":"보험사명","productName":"핵심 상품명","period":"납기/만기","monthlyPremiumWon":0,"sections":[{"themeKey":"cancer","sectionTitle":"영역 제목","items":[{"coverageName":"특약명","coverageAmount":"가입금액","maturity":"납기/만기","note":"핵심요약"}]}]}`;
+
+    function splitItemsByActualA4Height(items, buildPageFn, attachRowsFn) {
+      if (!items || !items.length) {
+        return [buildPageFn([], 0, 1)];
+      }
+
+      const measureHost = document.createElement('div');
+      measureHost.style.position = 'fixed';
+      measureHost.style.left = '-99999px';
+      measureHost.style.top = '0';
+      measureHost.style.visibility = 'hidden';
+      measureHost.style.pointerEvents = 'none';
+      document.body.appendChild(measureHost);
+
+      const pageChunks = [];
+      let cursor = 0;
+
+      while (cursor < items.length) {
+        const testPage = buildPageFn([], pageChunks.length, 99);
+        measureHost.innerHTML = '';
+        measureHost.appendChild(testPage);
+
+        const accepted = [];
+        let tempCursor = cursor;
+
+        while (tempCursor < items.length) {
+          const candidateList = [...accepted, items[tempCursor]];
+          attachRowsFn(testPage, candidateList);
+
+          const actualH = testPage.scrollHeight;
+          if (actualH > A4_HEIGHT_LIMIT - A4_SAFE_MARGIN) {
+            if (accepted.length === 0) {
+              accepted.push(items[tempCursor]);
+              tempCursor++;
+            }
+            break;
+          }
+
+          accepted.push(items[tempCursor]);
+          tempCursor++;
+        }
+
+        pageChunks.push(accepted);
+        cursor = tempCursor;
+      }
+
+      measureHost.remove();
+
+      return pageChunks.map((chunkRows, idx) => {
+        const pageEl = buildPageFn(chunkRows, idx, pageChunks.length);
+        attachRowsFn(pageEl, chunkRows);
+        return pageEl;
+      });
+    }
 
     function cycleMarkBadge(el) {
       if (!el) return;
@@ -2063,6 +1943,11 @@
       return Math.round(total);
     }
 
+    function formatExactWon(numVal) {
+      const n = Math.round(Number(numVal) || 0);
+      return `${n.toLocaleString()}원`;
+    }
+
     function formatAmountFromNumber(numVal) {
       const n = Number(numVal);
       if (isNaN(n) || n === 0) return '0원';
@@ -2079,11 +1964,12 @@
       return `${sign}${absN.toLocaleString()}원`;
     }
 
-    function formatDiffAmount(diffVal) {
+    function formatDiffAmount(diffVal, exact = false) {
       const n = Number(diffVal);
       if (isNaN(n) || n === 0) return '변동 없음';
-      const prefix = n > 0 ? '+' : '';
-      return `${prefix}${formatAmountFromNumber(n)}`;
+      const prefix = n > 0 ? '+' : '-';
+      const absStr = exact ? formatExactWon(Math.abs(n)) : formatAmountFromNumber(Math.abs(n));
+      return `${prefix}${absStr}`;
     }
 
     function mergeAnalysisRowsWithBase(extractedRows, policies) {
@@ -2215,9 +2101,12 @@
       let html = '';
       groups.forEach(g => {
         const span = g.items.length;
+        const extraCatCls = g.category === '미분류 기존 특약'
+          ? ' cat-unmatched-old'
+          : (g.category === '신규 추가 특약' ? ' cat-unmatched-new' : '');
         g.items.forEach((r, i) => {
           const catTd = i === 0
-            ? `<td class="cat-merged-cell" rowspan="${span}" draggable="true" title="드래그하여 다른 대분류 위·아래로 이동">${g.category}</td>`
+            ? `<td class="cat-merged-cell${extraCatCls}" rowspan="${span}" draggable="true" title="드래그하여 다른 대분류 위·아래로 이동">${g.category}</td>`
             : '';
           html += `<tr data-cat="${encodeURIComponent(g.category)}">${catTd}${renderCellsFn(r, g.category, i)}</tr>`;
         });
@@ -2246,8 +2135,11 @@
       });
 
       groups.forEach(g => {
+        const extraCatCls = g.cat === '미분류 기존 특약'
+          ? ' cat-unmatched-old'
+          : (g.cat === '신규 추가 특약' ? ' cat-unmatched-new' : '');
         const td = document.createElement('td');
-        td.className = 'cat-merged-cell';
+        td.className = `cat-merged-cell${extraCatCls}`;
         td.rowSpan = g.trs.length;
         td.draggable = true;
         td.title = '드래그하여 다른 대분류 위·아래로 이동';
@@ -2393,8 +2285,6 @@
 
           let analysisData = null;
           const newProposalList = new Array(Math.max(0, jobs.length - 1));
-
-          // 고속 추출 모델 우선 (gemini-3-flash-preview 11초 / gemini-3.5-flash 15초 — 502 타임아웃 원천 차단!)
           const fastBaModels = ['gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.8-flash'];
 
           if (jobs.length === 1) {
@@ -2405,14 +2295,14 @@
             try {
               analysisData = await callGeminiStandard(apiKey, [...baseParts, { text: ANALYSIS_EXTRACT_PROMPT }], statusEl, '[보장분석 해독]', 12, 82);
             } catch (heavyErr) {
-              console.warn('[analysis] 상세 해독 지연 -> 고속 핵심 해독으로 자동 전환:', heavyErr);
-              updateProgressModal('분량이 큰 파일이라 고속 핵심 해독으로 전환 중...', 52);
-              analysisData = await callGeminiStandard(apiKey, [...baseParts, { text: BA_ANALYSIS_EXTRACT_PROMPT }], statusEl, '[보장분석 고속 해독]', 52, 84, fastBaModels);
+              console.warn('[analysis] 상세 해독 지연 -> 전체 특약 해독으로 전환:', heavyErr);
+              updateProgressModal('분량이 큰 파일이라 전·후 비교용 전체 특약 해독으로 전환 중...', 52);
+              analysisData = await callGeminiStandard(apiKey, [...baseParts, { text: BA_ANALYSIS_EXTRACT_PROMPT }], statusEl, '[보장분석 전체 특약 해독]', 52, 84, fastBaModels);
             }
           } else {
             let doneCount = 0;
             const totalJobs = jobs.length;
-            const startMsg = `보장분석 1건 + 신규 제안서 ${totalJobs - 1}건 고속 동시 해독 중...`;
+            const startMsg = `보장분석 1건 + 신규 제안서 ${totalJobs - 1}건 전체 특약 동시 해독 중...`;
             statusEl.innerText = startMsg;
             updateProgressModal(startMsg, 18);
 
@@ -2420,10 +2310,10 @@
               const parts = await fileToAiParts(job.file, job.label);
               if (job.type === 'analysis') {
                 parts.push({ text: BA_ANALYSIS_EXTRACT_PROMPT });
-                analysisData = await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 고속 해독]', 18, 76, fastBaModels);
+                analysisData = await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 전체 특약 해독]', 18, 76, fastBaModels);
               } else {
                 parts.push({ text: BA_PROPOSAL_EXTRACT_PROMPT });
-                const pJson = await callGeminiStandard(apiKey, parts, statusEl, `[${job.label} 고속 분석]`, 18, 76, fastBaModels);
+                const pJson = await callGeminiStandard(apiKey, parts, statusEl, `[${job.label} 특약 분석]`, 18, 76, fastBaModels);
                 newProposalList[idx - 1] = pJson;
               }
               doneCount++;
@@ -2443,7 +2333,7 @@
               amt: c.currentAmount || '0원'
             }));
             const flatNewItems = [];
-            cleanNewProposals.forEach((np, npIdx) => {
+            cleanNewProposals.forEach((np) => {
               const catMap = { cancer: '암 진단', major2: '뇌/심장진단', surg: '수술·입원', care: '치매/간병', silson: '실손의료비', driver: '운전자·기타', fire: '운전자·기타' };
               (np.sections || []).forEach(sec => {
                 const secCat = catMap[sec.themeKey] || '기타';
@@ -2462,7 +2352,6 @@
               });
             });
 
-            // 초고속 델타 매칭 프롬프트 (기존 전체 행을 재출력하지 않고 매칭 인덱스만 반환 -> 2~4초 완료!)
             const deltaPrompt = `기존보장 배열(i)과 신규특약 배열(j)을 의미 기준으로 매칭하세요.
 규칙:
 1. 신규특약 j가 기존보장 i와 동일·유사 담보(일반암/암진단, 유사암, 뇌혈관/뇌졸중, 허혈성/심근경색, 질병수술/종수술, 상해수술/종수술, 암치료비, 순환계치료비, N대수술비, 간병, 실손, 운전자, 배상 등)면 matches에 {i, js:[j,...]}로 묶으세요.
@@ -2612,14 +2501,6 @@
         }
       }
 
-      const rowChunks = [];
-      let curRows = [], usedRows = 0;
-      covList.forEach(item => {
-        if (usedRows + 1 > 19 && curRows.length) { rowChunks.push(curRows); curRows = []; usedRows = 0; }
-        curRows.push(item); usedRows += 1;
-      });
-      if (curRows.length) rowChunks.push(curRows);
-
       let tablePanelSeq = 0;
       policyGroups.forEach((pgGroup, gIdx) => {
         const pCols = Math.max(1, pgGroup.items.length);
@@ -2627,12 +2508,71 @@
           ? `(${pgGroup.startIdx + 1} ~ ${pgGroup.startIdx + pgGroup.items.length}번 상품 · 총 ${policies.length}개 중)`
           : '';
         const prodColWidth = (36 / pCols).toFixed(2);
+        const panelId = tablePanelSeq++;
 
-        rowChunks.forEach((rows, cIdx) => {
-          const panelId = tablePanelSeq++;
+        const buildAnalysisShell = (pageIndex, totalPages) => {
           const pEl = document.createElement('div');
           pEl.className = 'a4-page theme-navy';
-          const mergedBodyHtml = buildMergedCategoryRows(rows, (r) => {
+          const pageSuffix = totalPages > 1 ? ` · ${pageIndex + 1}/${totalPages}p` : '';
+          pEl.innerHTML = `
+            <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
+            <div class="p-header">
+              <div>
+                <div class="p-step-tag">02 · 담보별 보장 &amp; 상품별 진단 현황 ${rangeLabel}</div>
+                <h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 보장 및 상품별 진단${policyGroups.length > 1 ? ` (${gIdx + 1}/${policyGroups.length}차)` : ''}${pageSuffix}</h2>
+                <div class="p-sub" contenteditable="true">페이지당 상품 ${POLICIES_PER_PAGE}개 표기 · 기호 클릭 변경(○/△/□/×) · 대분류 드래그 이동 · [+] 행 삽입 / [×] 삭제</div>
+              </div>
+            </div>
+
+            <div class="custom-add-panel">
+              <div class="custom-add-title">+ 새 대분류 / 담보 추가 (기존 대분류명 입력 시 해당 분류에 합치기, 새 이름 입력 시 새 대분류 생성)</div>
+              <div class="custom-add-grid">
+                <input type="text" id="newCatInput_${panelId}_${pageIndex}" placeholder="대분류 (예: 암 진단)" />
+                <input type="text" id="newCovInput_${panelId}_${pageIndex}" placeholder="담보명 (예: 암치료비)" />
+                <input type="text" id="newRecInput_${panelId}_${pageIndex}" placeholder="권장 (예: 3,000만)" />
+                <input type="text" id="newGapInput_${panelId}_${pageIndex}" placeholder="과부족 (예: -1,000만)" />
+                <select id="newMarkSelect_${panelId}_${pageIndex}">
+                  <option value="O">진단: ○</option>
+                  <option value="TRI">진단: △</option>
+                  <option value="SQ">진단: □</option>
+                  <option value="X">진단: ×</option>
+                </select>
+                <input type="number" id="newAmtNum_${panelId}_${pageIndex}" placeholder="가입금액 숫자(원)" step="10000" />
+                <button type="button" class="btn-apply-custom" onclick="addCustomCategoryRow('analysisTable_${panelId}_${pageIndex}', '${panelId}_${pageIndex}', ${pCols})">추가</button>
+              </div>
+            </div>
+
+            <table class="comp-table analysis-grid" id="analysisTable_${panelId}_${pageIndex}">
+              <thead>
+                <tr>
+                  <th class="col-item" style="width:10%;">대분류</th>
+                  <th class="col-item" style="width:18%;">담보명</th>
+                  <th class="col-item" style="width:8%;">권장</th>
+                  <th class="col-a" style="width:10%;">전체 가입</th>
+                  <th class="col-item" style="width:11%;">과부족</th>
+                  <th class="col-item" style="width:7%;">진단</th>
+                  ${pgGroup.items.length ? pgGroup.items.map((pl, localIdx) => {
+                    const absIdx = pgGroup.startIdx + localIdx;
+                    return `
+                      <th class="${localIdx % 2 === 0 ? 'col-b' : 'col-c'}" style="width:${prodColWidth}%;">
+                        <span class="prod-th-insurer" contenteditable="true">(${absIdx + 1}) ${pl.insurer || ''}</span>
+                        <span class="prod-th-name" contenteditable="true">${pl.productName || ''}</span>
+                      </th>
+                    `;
+                  }).join('') : `<th class="col-b" style="width:36%;"><span class="prod-th-insurer">상품 가입금액</span><span class="prod-th-name">-</span></th>`}
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div class="p-disclaimer" contenteditable="true">※ 정확한 보장 내용은 해당 보험증권 및 약관을 확인하시기 바랍니다.</div>
+          `;
+          return pEl;
+        };
+
+        const attachAnalysisRows = (pageEl, rows) => {
+          const tbody = pageEl.querySelector('tbody');
+          if (!tbody) return;
+          tbody.innerHTML = buildMergedCategoryRows(rows, (r) => {
             const pAmts = r.byPolicyAmounts || [];
             return `
               <td class="cov-name-cell" contenteditable="true">${r.coverageName || ''}</td>
@@ -2657,61 +2597,10 @@
               `}
             `;
           });
+        };
 
-          pEl.innerHTML = `
-            <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
-            <div class="p-header">
-              <div>
-                <div class="p-step-tag">02 · 담보별 보장 & 상품별 진단 현황 ${rangeLabel}</div>
-                <h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 보장 및 상품별 진단${policyGroups.length > 1 ? ` (${gIdx + 1}/${policyGroups.length}차)` : ''}${rowChunks.length > 1 ? ` · ${cIdx + 1}/${rowChunks.length}p` : ''}</h2>
-                <div class="p-sub" contenteditable="true">페이지당 상품 ${POLICIES_PER_PAGE}개 표기 · 기호 클릭 변경(○/△/□/×) · 대분류 드래그 이동 · [+] 행 삽입 / [×] 삭제</div>
-              </div>
-            </div>
-
-            <div class="custom-add-panel">
-              <div class="custom-add-title">+ 새 대분류 / 담보 추가 (기존 대분류명 입력 시 해당 분류에 합치기, 새 이름 입력 시 새 대분류 생성)</div>
-              <div class="custom-add-grid">
-                <input type="text" id="newCatInput_${panelId}" placeholder="대분류 (예: 암 진단)" />
-                <input type="text" id="newCovInput_${panelId}" placeholder="담보명 (예: 암치료비)" />
-                <input type="text" id="newRecInput_${panelId}" placeholder="권장 (예: 3,000만)" />
-                <input type="text" id="newGapInput_${panelId}" placeholder="과부족 (예: -1,000만)" />
-                <select id="newMarkSelect_${panelId}">
-                  <option value="O">진단: ○</option>
-                  <option value="TRI">진단: △</option>
-                  <option value="SQ">진단: □</option>
-                  <option value="X">진단: ×</option>
-                </select>
-                <input type="number" id="newAmtNum_${panelId}" placeholder="가입금액 숫자(원)" step="10000" />
-                <button type="button" class="btn-apply-custom" onclick="addCustomCategoryRow('analysisTable_${panelId}', ${panelId}, ${pCols})">추가</button>
-              </div>
-            </div>
-
-            <table class="comp-table analysis-grid" id="analysisTable_${panelId}">
-              <thead>
-                <tr>
-                  <th class="col-item" style="width:10%;">대분류</th>
-                  <th class="col-item" style="width:18%;">담보명</th>
-                  <th class="col-item" style="width:8%;">권장</th>
-                  <th class="col-a" style="width:10%;">전체 가입</th>
-                  <th class="col-item" style="width:11%;">과부족</th>
-                  <th class="col-item" style="width:7%;">진단</th>
-                  ${pgGroup.items.length ? pgGroup.items.map((pl, localIdx) => {
-                    const absIdx = pgGroup.startIdx + localIdx;
-                    return `
-                      <th class="${localIdx % 2 === 0 ? 'col-b' : 'col-c'}" style="width:${prodColWidth}%;">
-                        <span class="prod-th-insurer" contenteditable="true">(${absIdx + 1}) ${pl.insurer || ''}</span>
-                        <span class="prod-th-name" contenteditable="true">${pl.productName || ''}</span>
-                      </th>
-                    `;
-                  }).join('') : `<th class="col-b" style="width:36%;"><span class="prod-th-insurer">상품 가입금액</span><span class="prod-th-name">-</span></th>`}
-                </tr>
-              </thead>
-              <tbody>${mergedBodyHtml}</tbody>
-            </table>
-            <div class="p-disclaimer" contenteditable="true">※ 정확한 보장 내용은 해당 보험증권 및 약관을 확인하시기 바랍니다.</div>
-          `;
-          stack.appendChild(pEl);
-        });
+        const fittedPages = splitItemsByActualA4Height(covList, buildAnalysisShell, attachAnalysisRows);
+        fittedPages.forEach(p => stack.appendChild(p));
       });
 
       policies.forEach((pl, idx) => {
@@ -2862,7 +2751,9 @@
           addedWon,
           rawBeforeText: beforeText,
           rawAddedText: addedText,
-          isAdded: addedWon > 0
+          isAdded: addedWon > 0,
+          isUnmatchedExisting: false,
+          isUnmatchedNew: false
         });
       }
 
@@ -2965,6 +2856,38 @@
       return details;
     }
 
+    // 기존 계약의 전체 특약 중 표준 대분류(coverageList)에 반영되지 않은 특약 수집(중복 제거)
+    function collectUnmatchedExistingRiders(analysisData) {
+      const covList = analysisData?.coverageList || [];
+      const policies = analysisData?.policies || [];
+      const seen = new Set();
+      const unmatched = [];
+
+      policies.forEach((pl, pIdx) => {
+        (pl.coverages || []).forEach((cv, rIdx) => {
+          const name = String(cv.name || '').trim();
+          if (!name) return;
+          const isMatched = covList.some(c => matchCoverageRowToRider(c.coverageName, name));
+          if (!isMatched) {
+            const amtWon = parseWonAmount(cv.amount);
+            const dedupKey = `${name.replace(/\s+/g, '').toLowerCase()}__${amtWon}`;
+            if (!seen.has(dedupKey)) {
+              seen.add(dedupKey);
+              unmatched.push({
+                policyIdx: pIdx,
+                riderIdx: rIdx,
+                coverageName: name,
+                amountText: cv.amount || formatAmountFromNumber(amtWon),
+                amountWon: amtWon
+              });
+            }
+          }
+        });
+      });
+
+      return unmatched;
+    }
+
     function assembleBeforeAfterFromDelta(analysisData, newProposalList, flatNewItems, deltaRes) {
       const custName = analysisData?.customerName || (newProposalList[0] && newProposalList[0].customerName) || '고객';
       const beforeWon = (analysisData?.policies || []).reduce((s, p) => s + (p.monthlyPremiumWon != null ? Number(p.monthlyPremiumWon) : parseWonAmount(p.monthlyPremium)), 0)
@@ -3003,43 +2926,73 @@
           addedAmount: isAdded ? (addWonSum > 0 ? formatAmountFromNumber(addWonSum) : addTexts.join(' + ')) : '-',
           afterAmount: isAdded ? (afterWon > 0 ? formatAmountFromNumber(afterWon) : addTexts.join(' + ')) : (c.currentAmount || '0원'),
           diffText: isAdded ? (addWonSum > 0 ? formatDiffAmount(addWonSum) : '신규 보완') : '-',
-          isAdded
+          isAdded,
+          isUnmatchedExisting: false,
+          isUnmatchedNew: false
         };
       });
 
-      // 미매칭 신규 특약 모두 추가 (AI extraJs 우선 + 누락분 자동 보완)
+      // 대분류에 반영되지 않은 기존 특약을 별도 분류('미분류 기존 특약')로 분리 표시
+      const unmatchedExisting = collectUnmatchedExistingRiders(analysisData);
+      unmatchedExisting.forEach(ue => {
+        comparisonRows.push({
+          category: '미분류 기존 특약',
+          coverageName: ue.coverageName,
+          beforeAmount: ue.amountText,
+          addedAmount: '-',
+          afterAmount: ue.amountText,
+          diffText: '기존 별도',
+          isAdded: false,
+          isUnmatchedExisting: true,
+          isUnmatchedNew: false
+        });
+      });
+
+      // 대분류에 포함되지 않은 신규 제안 특약을 별도 분류('신규 추가 특약')로 분리 표시(중복 제거)
       const orderedExtra = [];
+      const seenNewExtra = new Set();
       (deltaRes?.extraJs || []).forEach(j => {
         if (typeof j === 'number' && flatNewItems[j] && !usedJ.has(j)) {
           usedJ.add(j);
-          orderedExtra.push(flatNewItems[j]);
+          const ni = flatNewItems[j];
+          const k = `${ni.name.replace(/\s+/g, '').toLowerCase()}__${parseWonAmount(ni.amt)}`;
+          if (!seenNewExtra.has(k)) {
+            seenNewExtra.add(k);
+            orderedExtra.push(ni);
+          }
         }
       });
       flatNewItems.forEach((ni, j) => {
         if (!usedJ.has(j)) {
           usedJ.add(j);
-          orderedExtra.push(ni);
+          const k = `${ni.name.replace(/\s+/g, '').toLowerCase()}__${parseWonAmount(ni.amt)}`;
+          if (!seenNewExtra.has(k)) {
+            seenNewExtra.add(k);
+            orderedExtra.push(ni);
+          }
         }
       });
       orderedExtra.forEach(ni => {
         const w = parseWonAmount(ni.amt);
         comparisonRows.push({
-          category: ni.cat || '기타',
+          category: '신규 추가 특약',
           coverageName: ni.name,
           beforeAmount: '0원',
           addedAmount: ni.amt || formatAmountFromNumber(w),
           afterAmount: ni.amt || formatAmountFromNumber(w),
           diffText: w > 0 ? formatDiffAmount(w) : '신규 추가',
-          isAdded: true
+          isAdded: true,
+          isUnmatchedExisting: false,
+          isUnmatchedNew: true
         });
       });
 
       return {
         customerName: custName,
         summaryLine: `기존 ${(analysisData?.policies || []).length}건 + 신규 제안 ${(newProposalList || []).length}건 비교`,
-        beforeMonthly: analysisData?.monthlyPremiumText || formatAmountFromNumber(beforeWon),
-        afterMonthly: formatAmountFromNumber(beforeWon + addedWon),
-        diffMonthly: formatDiffAmount(addedWon),
+        beforeMonthly: formatExactWon(beforeWon),
+        afterMonthly: formatExactWon(beforeWon + addedWon),
+        diffMonthly: formatDiffAmount(addedWon, true),
         newProposalsSummary: (newProposalList || []).map((np, i) => ({
           insurer: np.insurer || '보험사',
           productName: np.productName || `신규 제안 ${i + 1}`,
@@ -3048,7 +3001,7 @@
         })),
         comparisonRows,
         newProposalDetails: buildNewProposalDetailsFromList(newProposalList),
-        adviceSummary: deltaRes?.adviceSummary || '기존 보장분석 담보와 신규 가입제안서를 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
+        adviceSummary: deltaRes?.adviceSummary || '기존 보장분석 담보와 신규 가입제안서를 대조하고, 대분류 미포함 기존/신규 특약도 별도로 분리해 정리했습니다.'
       };
     }
 
@@ -3061,14 +3014,12 @@
       const newItems = [];
       (newProposalList || []).forEach(np => {
         (np.sections || []).forEach(sec => {
-          const catMap = { cancer: '암 진단', major2: '뇌/심장진단', surg: '수술·입원', care: '치매/간병', silson: '실손의료비', driver: '운전자·기타', fire: '운전자·기타' };
-          const cat = catMap[sec.themeKey] || '기타';
           (sec.items || []).forEach(it => {
-            newItems.push({ cat, name: it.coverageName || '', amt: it.coverageAmount || '0원', won: parseWonAmount(it.coverageAmount), used: false });
+            newItems.push({ name: it.coverageName || '', amt: it.coverageAmount || '0원', won: parseWonAmount(it.coverageAmount), used: false });
           });
           (sec.subGroups || []).forEach(sg => {
             (sg.items || []).forEach(it => {
-              newItems.push({ cat, name: it.coverageName || '', amt: it.coverageAmount || '0원', won: parseWonAmount(it.coverageAmount), used: false });
+              newItems.push({ name: it.coverageName || '', amt: it.coverageAmount || '0원', won: parseWonAmount(it.coverageAmount), used: false });
             });
           });
         });
@@ -3094,28 +3045,51 @@
           addedAmount: isAdded ? (addWonSum > 0 ? formatAmountFromNumber(addWonSum) : matchedTexts.join(' + ')) : '-',
           afterAmount: isAdded ? (afterWon > 0 ? formatAmountFromNumber(afterWon) : matchedTexts.join(' + ')) : (c.currentAmount || '0원'),
           diffText: isAdded ? (addWonSum > 0 ? formatDiffAmount(addWonSum) : '신규 보완') : '-',
-          isAdded
+          isAdded,
+          isUnmatchedExisting: false,
+          isUnmatchedNew: false
         };
       });
 
-      newItems.filter(ni => !ni.used && ni.name).forEach(ni => {
+      const unmatchedExisting = collectUnmatchedExistingRiders(analysisData);
+      unmatchedExisting.forEach(ue => {
         comparisonRows.push({
-          category: ni.cat,
+          category: '미분류 기존 특약',
+          coverageName: ue.coverageName,
+          beforeAmount: ue.amountText,
+          addedAmount: '-',
+          afterAmount: ue.amountText,
+          diffText: '기존 별도',
+          isAdded: false,
+          isUnmatchedExisting: true,
+          isUnmatchedNew: false
+        });
+      });
+
+      const seenNewExtra = new Set();
+      newItems.filter(ni => !ni.used && ni.name).forEach(ni => {
+        const k = `${ni.name.replace(/\s+/g, '').toLowerCase()}__${ni.won}`;
+        if (seenNewExtra.has(k)) return;
+        seenNewExtra.add(k);
+        comparisonRows.push({
+          category: '신규 추가 특약',
           coverageName: ni.name,
           beforeAmount: '0원',
           addedAmount: ni.amt || formatAmountFromNumber(ni.won),
           afterAmount: ni.amt || formatAmountFromNumber(ni.won),
           diffText: ni.won > 0 ? formatDiffAmount(ni.won) : '신규 추가',
-          isAdded: true
+          isAdded: true,
+          isUnmatchedExisting: false,
+          isUnmatchedNew: true
         });
       });
 
       return {
         customerName: custName,
         summaryLine: `기존 ${(analysisData?.policies || []).length}건 + 신규 제안 ${(newProposalList || []).length}건 비교`,
-        beforeMonthly: analysisData?.monthlyPremiumText || formatAmountFromNumber(beforeWon),
-        afterMonthly: formatAmountFromNumber(beforeWon + addedWon),
-        diffMonthly: formatDiffAmount(addedWon),
+        beforeMonthly: formatExactWon(beforeWon),
+        afterMonthly: formatExactWon(beforeWon + addedWon),
+        diffMonthly: formatDiffAmount(addedWon, true),
         newProposalsSummary: (newProposalList || []).map((np, i) => ({
           insurer: np.insurer || '보험사',
           productName: np.productName || `신규 제안 ${i + 1}`,
@@ -3124,7 +3098,7 @@
         })),
         comparisonRows,
         newProposalDetails: buildNewProposalDetailsFromList(newProposalList),
-        adviceSummary: '기존 보장분석 담보와 신규 가입제안서 담보를 자동 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
+        adviceSummary: '기존 보장분석 담보와 신규 가입제안서 담보를 자동 대조하고, 대분류 미포함 기존/신규 특약도 별도로 분리해 정리했습니다.'
       };
     }
 
@@ -3137,12 +3111,26 @@
 
       const policies = (analysisData?.policies || []).map((pl, idx) => {
         const pWon = pl.monthlyPremiumWon != null ? Number(pl.monthlyPremiumWon) : parseWonAmount(pl.monthlyPremium);
+        // 계약 내 중복 특약 제거 후 전체 특약 유지
+        const rawCovs = Array.isArray(pl.coverages) ? pl.coverages : [];
+        const dedupCovs = [];
+        const seenCov = new Set();
+        rawCovs.forEach(cv => {
+          const n = String(cv.name || '').trim();
+          const a = String(cv.amount || '').trim();
+          if (!n) return;
+          const key = `${n.replace(/\s+/g, '').toLowerCase()}__${parseWonAmount(a)}`;
+          if (!seenCov.has(key)) {
+            seenCov.add(key);
+            dedupCovs.push(cv);
+          }
+        });
         return {
           idx,
           label: `(${pl.no || idx + 1}) ${pl.insurer || ''} ${pl.productName || ''}`.trim(),
           monthlyPremiumWon: pWon,
-          monthlyPremiumText: pl.monthlyPremium || formatAmountFromNumber(pWon),
-          coverages: pl.coverages || []
+          monthlyPremiumText: pl.monthlyPremium || formatExactWon(pWon),
+          coverages: dedupCovs
         };
       });
 
@@ -3183,7 +3171,9 @@
           addedWon,
           rawBeforeText: r.beforeAmount || '0원',
           rawAddedText: r.addedAmount || '-',
-          isAdded: !!r.isAdded
+          isAdded: !!r.isAdded,
+          isUnmatchedExisting: !!r.isUnmatchedExisting,
+          isUnmatchedNew: !!r.isUnmatchedNew
         };
       });
 
@@ -3199,50 +3189,42 @@
 
       const audit = document.getElementById('audit-banner');
       audit.style.display = 'flex';
-      audit.innerHTML = `<span>✅ <b>기존 보장 기준 전·후 비교 완료! (신규 제안 ${resolvedNewList.length}건 반영)</b></span><span id="baAuditRight">월 보험료: <b>${data.beforeMonthly || formatAmountFromNumber(baseBeforeWon)} → ${data.afterMonthly || formatAmountFromNumber(baseBeforeWon + newAddedWon)}</b></span>`;
+      audit.innerHTML = `<span>✅ <b>기존 보장 기준 전·후 비교 완료! (신규 제안 ${resolvedNewList.length}건 반영)</b></span><span id="baAuditRight">월 보험료: <b>${formatExactWon(baseBeforeWon)} → ${formatExactWon(baseBeforeWon + newAddedWon)}</b></span>`;
 
       const rows = data.comparisonRows || [];
-      const chunks = [];
-      let cur = [], used = 0, lim = 14;
-      rows.forEach(r => {
-        if (used + 1 > lim && cur.length) { chunks.push(cur); cur = []; used = 0; lim = 24; }
-        cur.push(r); used += 1;
-      });
-      if (cur.length) chunks.push(cur);
+      const newPlansBoxHtml = resolvedNewList.length > 0 ? `
+        <div class="sec-caption">반영된 신규 가입제안서 목록 (총 ${resolvedNewList.length}건)</div>
+        <div class="plan-list-box" style="margin-bottom:8px;">
+          ${resolvedNewList.map((np, idx) => `
+            <div class="plan-list-row">
+              <div class="plan-insurer-badge" contenteditable="true">${np.insurer || '보험사'}</div>
+              <div>
+                <div class="plan-prod-name" contenteditable="true">${idx + 1}. ${np.productName || ''}</div>
+                ${np.insuredName ? `<div class="plan-prod-sub" contenteditable="true">피보험자: ${np.insuredName}</div>` : ''}
+              </div>
+              <div class="plan-prod-meta">
+                <div class="plan-meta-prem" contenteditable="true">${np.monthlyPremiumText || '-'}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
 
-      chunks.forEach((cRows, pIdx) => {
+      const buildBaShell = (pageIndex, totalPages) => {
         const pEl = document.createElement('div');
         pEl.className = 'a4-page theme-navy';
 
-        const newPlansBoxHtml = (pIdx === 0 && resolvedNewList.length > 0) ? `
-          <div class="sec-caption">반영된 신규 가입제안서 목록 (총 ${resolvedNewList.length}건)</div>
-          <div class="plan-list-box" style="margin-bottom:10px;">
-            ${resolvedNewList.map((np, idx) => `
-              <div class="plan-list-row">
-                <div class="plan-insurer-badge" contenteditable="true">${np.insurer || '보험사'}</div>
-                <div>
-                  <div class="plan-prod-name" contenteditable="true">${idx + 1}. ${np.productName || ''}</div>
-                  ${np.insuredName ? `<div class="plan-prod-sub" contenteditable="true">피보험자: ${np.insuredName}</div>` : ''}
-                </div>
-                <div class="plan-prod-meta">
-                  <div class="plan-meta-prem" contenteditable="true">${np.monthlyPremiumText || '-'}</div>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        ` : '';
-
-        const topSummary = pIdx === 0 ? `
-          <div class="spec-grid-6" style="margin-bottom:10px;">
+        const topSummary = pageIndex === 0 ? `
+          <div class="spec-grid-6" style="margin-bottom:8px;">
             <div class="spec-box">
               <div class="spec-label">기존 월 보험료</div>
-              <div class="spec-line1" id="baBeforePremVal" contenteditable="true">${data.beforeMonthly || formatAmountFromNumber(baseBeforeWon)}</div>
-              <div class="spec-line2" id="baBeforePremSub">전체 해지 선택 시 차감</div>
+              <div class="spec-line1" id="baBeforePremVal" contenteditable="true">${formatExactWon(baseBeforeWon)}</div>
+              <div class="spec-line2" id="baBeforePremSub">기존 총 납입 보험료 기준</div>
             </div>
             <div class="spec-box highlight-box">
               <div class="spec-label">합산 후 월 보험료</div>
-              <div class="spec-line1" id="baAfterPremVal" contenteditable="true">${data.afterMonthly || formatAmountFromNumber(baseBeforeWon + newAddedWon)}</div>
-              <div class="spec-line2" id="baDiffPremSub">증감 ${data.diffMonthly || formatDiffAmount(newAddedWon)}</div>
+              <div class="spec-line1" id="baAfterPremVal" contenteditable="true">${formatExactWon(baseBeforeWon + newAddedWon)}</div>
+              <div class="spec-line2" id="baDiffPremSub">신규 합산 ${formatDiffAmount(newAddedWon, true)}</div>
             </div>
             <div class="spec-box">
               <div class="spec-label">신규 반영 건수</div>
@@ -3256,7 +3238,7 @@
           <div class="ba-sim-panel">
             <div class="ba-sim-head">
               <span class="ba-sim-title">기존 계약 해지 조건 / 일부 특약 선택 제외 시뮬레이션</span>
-              <span class="ba-sim-note">※ 특약 선택 제외는 보장금액만 반영(특약별 보험료 미제공으로 보험료 별도 미추산)</span>
+              <span class="ba-sim-note">※ 해지 선택 시 월 보험료 차감+신규 합산 · 특약 제외는 보장금액만 반영(특약별 보험료 미추산)</span>
             </div>
             <div class="ba-policy-list">
               ${policies.map(pl => {
@@ -3284,19 +3266,58 @@
           <div class="custom-add-panel">
             <div class="custom-add-title">+ 새 대분류 / 담보 추가 (기존 대분류명 입력 시 해당 분류에 합치기, 새 이름 입력 시 새 대분류 생성)</div>
             <div class="ba-add-grid">
-              <input type="text" id="baNewCat_${pIdx}" placeholder="대분류 (예: 암 진단 / 운전자·기타)" />
-              <input type="text" id="baNewCov_${pIdx}" placeholder="담보명 (예: 암치료비)" />
-              <input type="text" id="baNewBefore_${pIdx}" placeholder="기존 보장 (예: 1,000만 또는 10000000)" />
-              <input type="text" id="baNewAdded_${pIdx}" placeholder="신규 추가 (예: 2,000만 또는 20000000)" />
-              <button type="button" class="btn-apply-custom" onclick="addBeforeAfterCategoryRow('baTable_${pIdx}', ${pIdx})">추가</button>
+              <input type="text" id="baNewCat_${pageIndex}" placeholder="대분류 (예: 암 진단 / 운전자·기타)" />
+              <input type="text" id="baNewCov_${pageIndex}" placeholder="담보명 (예: 암치료비)" />
+              <input type="text" id="baNewBefore_${pageIndex}" placeholder="기존 보장 (예: 1,000만 또는 10000000)" />
+              <input type="text" id="baNewAdded_${pageIndex}" placeholder="신규 추가 (예: 2,000만 또는 20000000)" />
+              <button type="button" class="btn-apply-custom" onclick="addBeforeAfterCategoryRow('baTable_${pageIndex}', ${pageIndex})">추가</button>
             </div>
           </div>
         `;
 
-        const mergedBaHtml = buildMergedCategoryRows(cRows, (r) => {
+        const isLast = pageIndex === totalPages - 1;
+        pEl.innerHTML = `
+          ${pageIndex > 0 ? '<button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest(\'.a4-page\').remove(); renumber();">이 페이지 제외 ×</button>' : ''}
+          <div class="p-header">
+            <div>
+              <div class="p-step-tag">BEFORE &amp; AFTER COMPARISON</div>
+              <h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 기존 보장 대비 전·후 비교${totalPages > 1 ? ` (${pageIndex + 1}/${totalPages})` : ''}</h2>
+              <div class="p-sub" contenteditable="true">기존 보장 리스트 기준 · 신규 제안 ${resolvedNewList.length}건 반영 · 미분류 기존/신규 특약 별도 분리</div>
+            </div>
+          </div>
+          ${topSummary}
+          ${addBaPanelHtml}
+          <table class="comp-table" id="baTable_${pageIndex}">
+            <thead>
+              <tr>
+                <th class="col-item" style="width:14%;">대분류</th>
+                <th class="col-item" style="width:26%;">담보명</th>
+                <th class="col-a" style="width:15%;">기존 보장</th>
+                <th class="col-b" style="width:15%;">신규 추가</th>
+                <th class="col-c" style="width:16%;">합산 후</th>
+                <th class="col-item" style="width:14%;">증감</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          ${isLast && data.adviceSummary ? `
+            <div class="point-summary-box">
+              <div class="point-summary-title">전·후 비교 핵심 포인트</div>
+              <div class="point-summary-desc" contenteditable="true">${data.adviceSummary}</div>
+            </div>
+          ` : ''}
+          <div class="p-disclaimer" contenteditable="true">※ 기존 보장분석 리스트를 기준으로 신규 제안 반영 내역을 비교한 자료입니다.</div>
+        `;
+        return pEl;
+      };
+
+      const attachBaRows = (pageEl, cRows) => {
+        const tbody = pageEl.querySelector('tbody');
+        if (!tbody) return;
+        tbody.innerHTML = buildMergedCategoryRows(cRows, (r) => {
           const globalIdx = rows.indexOf(r);
           return `
-            <td class="cov-name-cell" contenteditable="true">${r.coverageName || ''}</td>
+            <td class="cov-name-cell" contenteditable="true"><span class="ba-cov-name-text">${r.coverageName || ''}</span><span class="ba-excl-badge-slot"></span></td>
             <td class="ba-cell-before" data-row-idx="${globalIdx}" contenteditable="true">${r.beforeAmount || '0원'}</td>
             <td class="ba-cell-added ${r.isAdded ? 'best-col-1' : 'none-cell'}" contenteditable="true">${r.addedAmount || '-'}</td>
             <td class="ba-cell-after ${r.isAdded ? 'best-col-2' : ''}" data-row-idx="${globalIdx}" contenteditable="true">${r.afterAmount || '-'}</td>
@@ -3307,85 +3328,65 @@
             </td>
           `;
         });
+      };
 
-        pEl.innerHTML = `
-          ${pIdx > 0 ? '<button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest(\'.a4-page\').remove(); renumber();">이 페이지 제외 ×</button>' : ''}
-          <div class="p-header">
-            <div>
-              <div class="p-step-tag">BEFORE & AFTER COMPARISON</div>
-              <h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 기존 보장 대비 전·후 비교${chunks.length > 1 ? ` (${pIdx + 1}/${chunks.length})` : ''}</h2>
-              <div class="p-sub" contenteditable="true">기존 보장 리스트 기준 · 신규 제안 ${resolvedNewList.length}건 반영 · 대분류 추가/드래그 및 해지/특약 시뮬레이션</div>
-            </div>
-          </div>
-          ${topSummary}
-          ${addBaPanelHtml}
-          <table class="comp-table" id="baTable_${pIdx}">
-            <thead>
-              <tr>
-                <th class="col-item" style="width:13%;">대분류</th>
-                <th class="col-item" style="width:27%;">담보명</th>
-                <th class="col-a" style="width:15%;">기존 보장</th>
-                <th class="col-b" style="width:15%;">신규 추가</th>
-                <th class="col-c" style="width:16%;">합산 후</th>
-                <th class="col-item" style="width:14%;">증감</th>
-              </tr>
-            </thead>
-            <tbody>${mergedBaHtml}</tbody>
-          </table>
-          ${pIdx === chunks.length - 1 && data.adviceSummary ? `
-            <div class="point-summary-box">
-              <div class="point-summary-title">전·후 비교 핵심 포인트</div>
-              <div class="point-summary-desc" contenteditable="true">${data.adviceSummary}</div>
-            </div>
-          ` : ''}
-          <div class="p-disclaimer" contenteditable="true">※ 기존 보장분석 리스트를 기준으로 신규 제안 반영 내역을 비교한 자료입니다.</div>
-        `;
-        stack.appendChild(pEl);
-      });
+      const baPages = splitItemsByActualA4Height(rows, buildBaShell, attachBaRows);
+      baPages.forEach(p => stack.appendChild(p));
 
       const details = data.newProposalDetails || [];
       details.forEach((sec, idx) => {
         const tCls = THEME_MAP[sec.themeKey] || 'theme-navy';
-        const pEl = document.createElement('div');
-        pEl.className = `a4-page ${tCls}`;
-        pEl.innerHTML = `
-          <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
-          <div class="p-header">
-            <div>
-              <div class="p-step-tag">NEW PROPOSAL DETAIL · 0${idx + 1}</div>
-              <h2 class="p-title" contenteditable="true">${sec.topicTitle || '신규 추가 계약 상세 분류'}</h2>
-              <div class="p-sub" contenteditable="true">${sec.topicSubtitle || ''}</div>
+        const secItems = sec.items || [];
+
+        const buildNewDetailShell = (pageIndex, totalPages) => {
+          const pEl = document.createElement('div');
+          pEl.className = `a4-page ${tCls}`;
+          pEl.innerHTML = `
+            <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
+            <div class="p-header">
+              <div>
+                <div class="p-step-tag">NEW PROPOSAL DETAIL · 0${idx + 1}${totalPages > 1 ? ` (${pageIndex + 1}/${totalPages})` : ''}</div>
+                <h2 class="p-title" contenteditable="true">${sec.topicTitle || '신규 추가 계약 상세 분류'}</h2>
+                <div class="p-sub" contenteditable="true">${sec.topicSubtitle || ''}</div>
+              </div>
             </div>
-          </div>
-          <div class="subgroup-block">
-            <table class="detail-table" id="newDetailTable_${idx}">
-              <thead>
-                <tr>
-                  <th style="width:36%;">신규 특약(담보)명</th>
-                  <th style="width:18%;">보장금액</th>
-                  <th style="width:14%;">납기/만기</th>
-                  <th style="width:32%;">세부 내용</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(sec.items || []).map(it => `
+            <div class="subgroup-block">
+              <table class="detail-table" id="newDetailTable_${idx}_${pageIndex}">
+                <thead>
                   <tr>
-                    <td class="td-cov-name" contenteditable="true">${it.coverageName || ''}</td>
-                    <td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td>
-                    <td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td>
-                    <td class="td-cov-note row-actions-wrap">
-                      <span contenteditable="true">${it.note || ''}</span>
-                      <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button>
-                      <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
-                    </td>
+                    <th style="width:36%;">신규 특약(담보)명</th>
+                    <th style="width:18%;">보장금액</th>
+                    <th style="width:14%;">납기/만기</th>
+                    <th style="width:32%;">세부 내용</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-          <div class="p-disclaimer" contenteditable="true">※ 신규 가입제안서 내역은 해당 상품 설명서 및 약관을 따릅니다.</div>
-        `;
-        stack.appendChild(pEl);
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="p-disclaimer" contenteditable="true">※ 신규 가입제안서 내역은 해당 상품 설명서 및 약관을 따릅니다.</div>
+          `;
+          return pEl;
+        };
+
+        const attachNewDetailRows = (pageEl, cItems) => {
+          const tbody = pageEl.querySelector('tbody');
+          if (!tbody) return;
+          tbody.innerHTML = cItems.map(it => `
+            <tr>
+              <td class="td-cov-name" contenteditable="true">${it.coverageName || ''}</td>
+              <td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td>
+              <td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td>
+              <td class="td-cov-note row-actions-wrap">
+                <span contenteditable="true">${it.note || ''}</span>
+                <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button>
+                <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
+              </td>
+            </tr>
+          `).join('');
+        };
+
+        const newDetailPages = splitItemsByActualA4Height(secItems, buildNewDetailShell, attachNewDetailRows);
+        newDetailPages.forEach(p => stack.appendChild(p));
       });
 
       bindCategoryDragAndDrop();
@@ -3405,12 +3406,12 @@
       recalculateBeforeAfterSimulation(true);
     }
 
-    function openRiderDrawer(policyIdx) {
+    function openRiderDrawer(policyIdx, skipToggleClose = false) {
       if (!baSimState) return;
       const drawer = document.getElementById('baRiderDrawer');
       if (!drawer) return;
 
-      if (baSimState.activeDrawerPolicyIdx === policyIdx && drawer.classList.contains('open')) {
+      if (!skipToggleClose && baSimState.activeDrawerPolicyIdx === policyIdx && drawer.classList.contains('open')) {
         drawer.classList.remove('open');
         baSimState.activeDrawerPolicyIdx = null;
         return;
@@ -3428,7 +3429,7 @@
 
       drawer.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
-          <strong style="font-size:11px; color:var(--navy);">[${pl.label}] 제외할 특약 선택 (보장금액만 반영)</strong>
+          <strong style="font-size:11px; color:var(--brand-navy);">[${pl.label}] 제외할 특약 선택 (보장금액만 반영 · 총 ${covs.length}개)</strong>
           <button type="button" style="background:none; border:none; font-size:11px; font-weight:800; color:#64748b; cursor:pointer;" onclick="closeRiderDrawer()">닫기 ×</button>
         </div>
         ${covs.length ? `
@@ -3481,27 +3482,44 @@
       const hasRiderExclusion = Object.values(excludedRidersByPolicy).some(set => set && set.size > 0);
       const hasSurrender = surrenderedPolicyIndices.size > 0;
 
-      if (recalcPremium && baseBeforeWon > 0) {
-        const nextBeforeWon = Math.max(0, baseBeforeWon - surrenderedPremWon);
-        const nextAfterWon = Math.max(0, nextBeforeWon + newAddedWon);
-        const diffWon = nextAfterWon - baseBeforeWon;
+      // 기존 월 보험료는 원래 기준 총액 유지, 합산 후 월 보험료는 (기존 - 해지 차감 + 신규 추가) 계산
+      const keptBeforeWon = Math.max(0, baseBeforeWon - surrenderedPremWon);
+      const nextAfterWon = Math.max(0, keptBeforeWon + newAddedWon);
+      const netDiffWon = nextAfterWon - baseBeforeWon;
 
-        const beforeEl = document.getElementById('baBeforePremVal');
-        const afterEl = document.getElementById('baAfterPremVal');
-        const diffSubEl = document.getElementById('baDiffPremSub');
-        const auditRight = document.getElementById('baAuditRight');
+      const beforeEl = document.getElementById('baBeforePremVal');
+      const beforeSubEl = document.getElementById('baBeforePremSub');
+      const afterEl = document.getElementById('baAfterPremVal');
+      const diffSubEl = document.getElementById('baDiffPremSub');
+      const auditRight = document.getElementById('baAuditRight');
 
-        if (beforeEl) beforeEl.innerText = formatAmountFromNumber(nextBeforeWon);
-        if (afterEl) afterEl.innerText = formatAmountFromNumber(nextAfterWon);
-        if (diffSubEl) diffSubEl.innerText = `증감 ${formatDiffAmount(diffWon)}`;
-        if (auditRight) auditRight.innerHTML = `월 보험료: <b>${formatAmountFromNumber(nextBeforeWon)} → ${formatAmountFromNumber(nextAfterWon)}</b>`;
-      } else if (hasRiderExclusion && !hasSurrender) {
-        const diffSubEl = document.getElementById('baDiffPremSub');
-        if (diffSubEl) diffSubEl.innerText = '특약 제외 시 보험료 별도 미추산';
+      if (beforeEl && recalcPremium) {
+        beforeEl.innerText = formatExactWon(baseBeforeWon);
+      }
+      if (beforeSubEl) {
+        beforeSubEl.innerText = hasSurrender
+          ? `해지 차감 ${formatExactWon(-surrenderedPremWon)} → 유지 ${formatExactWon(keptBeforeWon)}`
+          : '기존 총 납입 보험료 기준';
+      }
+      if (afterEl) {
+        afterEl.innerText = formatExactWon(nextAfterWon);
+      }
+      if (diffSubEl) {
+        if (hasSurrender) {
+          diffSubEl.innerText = `전·후 차이 ${formatDiffAmount(netDiffWon, true)} (신규 ${formatExactWon(newAddedWon)})`;
+        } else if (hasRiderExclusion) {
+          diffSubEl.innerText = `신규 합산 ${formatDiffAmount(newAddedWon, true)} · 특약 제외 보험료 미추산`;
+        } else {
+          diffSubEl.innerText = `신규 합산 ${formatDiffAmount(newAddedWon, true)}`;
+        }
+      }
+      if (auditRight) {
+        auditRight.innerHTML = `월 보험료: <b>${formatExactWon(baseBeforeWon)} → ${formatExactWon(nextAfterWon)}</b>`;
       }
 
       baseRows.forEach(row => {
         let deductedWon = 0;
+        let wasExcludedByRider = false;
 
         surrenderedPolicyIndices.forEach(pIdx => {
           const pl = policies[pIdx];
@@ -3522,6 +3540,7 @@
             const cv = (pl.coverages || [])[rIdx];
             if (cv && matchCoverageRowToRider(row.coverageName, cv.name)) {
               deductedWon += parseWonAmount(cv.amount);
+              wasExcludedByRider = true;
             }
           });
         });
@@ -3533,6 +3552,7 @@
         const beforeCells = document.querySelectorAll(`.ba-cell-before[data-row-idx="${row.rIdx}"]`);
         const afterCells = document.querySelectorAll(`.ba-cell-after[data-row-idx="${row.rIdx}"]`);
         const diffCells = document.querySelectorAll(`.ba-cell-diff[data-row-idx="${row.rIdx}"] span`);
+        const badgeSlots = document.querySelectorAll(`tr:has(.ba-cell-before[data-row-idx="${row.rIdx}"]) .ba-excl-badge-slot`);
 
         beforeCells.forEach(td => {
           td.innerText = curBeforeWon === 0 && !/\d/.test(row.rawBeforeText) ? row.rawBeforeText : formatAmountFromNumber(curBeforeWon);
@@ -3541,7 +3561,22 @@
           td.innerText = formatAmountFromNumber(curAfterWon);
         });
         diffCells.forEach(sp => {
-          sp.innerText = formatDiffAmount(totalDiffWon);
+          if (deductedWon > 0) {
+            sp.innerText = `${formatDiffAmount(totalDiffWon)} (차감 ${formatAmountFromNumber(-deductedWon)})`;
+          } else if (wasExcludedByRider) {
+            sp.innerText = '특약 제외됨';
+          } else if (row.isAdded) {
+            sp.innerText = row.addedWon > 0 ? formatDiffAmount(row.addedWon) : '신규 보완';
+          } else if (row.isUnmatchedExisting) {
+            sp.innerText = '기존 별도';
+          } else {
+            sp.innerText = '-';
+          }
+        });
+        badgeSlots.forEach(slot => {
+          slot.innerHTML = (deductedWon > 0 || wasExcludedByRider)
+            ? '<span class="tag-excl">제외반영</span>'
+            : '';
         });
       });
     }
@@ -3574,11 +3609,11 @@
         rebuildMergedTableGroup(tbody);
       } else if (kind === 'ba') {
         newTr.innerHTML = `
-          <td class="cov-name-cell" contenteditable="true">추가 담보/특약명 입력</td>
-          <td contenteditable="true">0원</td>
-          <td class="best-col-1" contenteditable="true">-</td>
-          <td class="best-col-2" contenteditable="true">-</td>
-          <td class="plus-cell row-actions-wrap">
+          <td class="cov-name-cell" contenteditable="true"><span class="ba-cov-name-text">추가 담보/특약명 입력</span><span class="ba-excl-badge-slot"></span></td>
+          <td class="ba-cell-before" contenteditable="true">0원</td>
+          <td class="ba-cell-added best-col-1" contenteditable="true">-</td>
+          <td class="ba-cell-after best-col-2" contenteditable="true">-</td>
+          <td class="ba-cell-diff plus-cell row-actions-wrap">
             <span contenteditable="true">+</span>
             <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'ba')">+</button>
             <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
@@ -3742,52 +3777,63 @@
         const tCls = THEME_MAP[sec.themeKey] || 'theme-navy';
         const gb = sec.guideBox;
         const hasGuide = gb && ((gb.boxType === 'layers' && (gb.layers || []).length) || (gb.breakdownItems || []).length);
-        const chunks = [];
-        let cur = [], used = 0, lim = hasGuide ? 22 : 28;
-
+        const flatRows = [];
         (sec.subGroups || []).forEach(sg => {
-          let blk = null;
-          (sg.items || []).forEach((it, idx) => {
-            const cost = ((it.coverageName || '').length + (it.note || '').length > 68) ? 1.2 : 0.85;
-            if (used + (!blk ? 1.0 : 0) + cost > lim && cur.length) { chunks.push(cur); cur = []; used = 0; lim = 28; blk = null; }
-            if (!blk) { blk = { groupTitle: idx > 0 ? `${sg.groupTitle} (계속)` : sg.groupTitle, groupDesc: sg.groupDesc || '', items: [] }; cur.push(blk); used += 1.0; }
-            blk.items.push(it); used += cost;
+          (sg.items || []).forEach(it => {
+            flatRows.push({
+              groupTitle: sg.groupTitle || '',
+              groupDesc: sg.groupDesc || '',
+              item: it
+            });
           });
         });
-        if (cur.length) chunks.push(cur);
 
-        chunks.forEach((cGroups, cIdx) => {
+        const buildSecShell = (pageIndex, totalPages) => {
           const pEl = document.createElement('div');
           pEl.className = `a4-page ${tCls}`;
           let gHtml = '';
-          if (cIdx === 0 && hasGuide) {
+          if (pageIndex === 0 && hasGuide) {
             if (gb.boxType === 'layers' && (gb.layers || []).length) {
               gHtml = `<div class="st-card"><div class="st-head"><span class="st-title" contenteditable="true">${gb.boxTitle || '수술비 중복 합산 지급 구조'}</span><span class="st-badge" contenteditable="true">${gb.boxBadge || '조건 해당 시 각각 중복 지급'}</span></div><div class="layer-flow">${gb.layers.map((ly, i) => `${i > 0 ? '<div class="layer-plus">+</div>' : ''}<div class="layer-step"><div><span class="layer-tag" contenteditable="true">${ly.stepTag || ''}</span><div class="layer-name" contenteditable="true">${ly.title || ''}</div><div class="layer-desc" contenteditable="true">${ly.desc || ''}</div></div><div class="layer-limit" contenteditable="true">${ly.limitText || ''}</div></div>`).join('')}</div></div>`;
             } else if ((gb.breakdownItems || []).length) {
               gHtml = `<div class="st-card"><div class="st-head"><span class="st-title" contenteditable="true">${gb.boxTitle || '세부 보장 지급 기준'}</span><span class="st-badge" contenteditable="true">${gb.boxBadge || ''}</span></div><div class="bd-grid">${gb.breakdownItems.map(r => `<div class="bd-row"><div class="bd-label" contenteditable="true">${r.item || ''}${r.detail ? `<span class="bd-sub">${r.detail}</span>` : ''}</div><div class="bd-val" contenteditable="true">${r.amount || ''}</div></div>`).join('')}</div></div>`;
             }
           }
-          const sgHtml = cGroups.map((sg, gIdx) => {
-            const tblId = `combTbl_${sIdx}_${cIdx}_${gIdx}`;
-            return `
+          pEl.innerHTML = `
+            <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
+            <div class="p-header"><div><div class="p-step-tag" contenteditable="true">${sec.stepLabel || `PART 0${sIdx + 1}`}</div><h2 class="p-title" contenteditable="true">${sec.sectionTitle || ''}${totalPages > 1 ? ` (${pageIndex + 1}/${totalPages})` : ''}</h2><div class="p-sub" contenteditable="true">${sec.sectionSubtitle || ''}</div></div></div>
+            ${gHtml}
+            <div class="sec-body-container"></div>
+            <div class="p-disclaimer" contenteditable="true">※ 본 브리핑 자료는 가입제안서 이해를 돕기 위한 요약본이며, 구체적인 지급 기준은 약관을 따릅니다.</div>
+          `;
+          return pEl;
+        };
+
+        const attachSecRows = (pageEl, cRows) => {
+          const bodyBox = pageEl.querySelector('.sec-body-container');
+          if (!bodyBox) return;
+          const groups = [];
+          cRows.forEach(entry => {
+            const prev = groups[groups.length - 1];
+            if (prev && prev.groupTitle === entry.groupTitle) {
+              prev.items.push(entry.item);
+            } else {
+              groups.push({ groupTitle: entry.groupTitle, groupDesc: entry.groupDesc, items: [entry.item] });
+            }
+          });
+          bodyBox.innerHTML = groups.map((sg, gIdx) => `
             <div class="subgroup-block">
               <div class="subgroup-bar"><span class="subgroup-name" contenteditable="true">${sg.groupTitle}</span><span class="subgroup-desc" contenteditable="true">${sg.groupDesc}</span></div>
-              <table class="detail-table" id="${tblId}">
+              <table class="detail-table" id="combTbl_${sIdx}_${gIdx}">
                 <thead><tr><th style="width:36%;">특약(담보)명</th><th style="width:18%;">가입·합산금액</th><th style="width:13%;">납기/만기</th><th style="width:33%;">핵심 조건 및 세부 구성</th></tr></thead>
                 <tbody>${sg.items.map(it => `<tr><td class="td-cov-name" contenteditable="true">${isMulti && it.isMerged ? '<span class="tag-merged">합산</span>' : ''}${it.isRenewal ? '<span class="tag-renew">갱신</span>' : ''}${it.is80Maturity ? '<span class="tag-80">80세만기</span>' : ''}${it.coverageName || ''}</td><td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td><td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td><td class="td-cov-note row-actions-wrap"><span contenteditable="true">${it.note || ''}</span><button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button></td></tr>`).join('')}</tbody>
               </table>
             </div>
-          `;
-          }).join('');
+          `).join('');
+        };
 
-          pEl.innerHTML = `
-            <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
-            <div class="p-header"><div><div class="p-step-tag" contenteditable="true">${sec.stepLabel || `PART 0${sIdx + 1}`}</div><h2 class="p-title" contenteditable="true">${sec.sectionTitle || ''}${chunks.length > 1 ? ` (${cIdx + 1}/${chunks.length})` : ''}</h2><div class="p-sub" contenteditable="true">${sec.sectionSubtitle || ''}</div></div></div>
-            ${gHtml}${sgHtml}
-            <div class="p-disclaimer" contenteditable="true">※ 본 브리핑 자료는 가입제안서 이해를 돕기 위한 요약본이며, 구체적인 지급 기준은 약관을 따릅니다.</div>
-          `;
-          stack.appendChild(pEl);
-        });
+        const secPages = splitItemsByActualA4Height(flatRows, buildSecShell, attachSecRows);
+        secPages.forEach(p => stack.appendChild(p));
       });
       renumber();
     }
@@ -3807,22 +3853,17 @@
       audit.style.display = 'flex';
       audit.innerHTML = `<span>⚖️ <b>각사 A · B${cols === 3 ? ' · C' : ''} 비교표 완성!</b></span><span><b>${plans.map(p => p.planLabel).join(' vs ')}</b></span>`;
 
-      const chunks = [];
-      let cur = [], used = 0, lim = 16;
+      const flatCompRows = [];
       (data.categories || []).forEach(cat => {
-        let blk = null;
-        (cat.rows || []).forEach((r, idx) => {
-          if (used + (!blk ? 1.1 : 0) + 1 > lim && cur.length) { chunks.push(cur); cur = []; used = 0; lim = 24; blk = null; }
-          if (!blk) { blk = { categoryName: idx > 0 ? `${cat.categoryName} (계속)` : cat.categoryName, rows: [] }; cur.push(blk); used += 1.1; }
-          blk.rows.push(r); used += 1;
+        (cat.rows || []).forEach(r => {
+          flatCompRows.push({ categoryName: cat.categoryName || '', row: r });
         });
       });
-      if (cur.length) chunks.push(cur);
 
-      chunks.forEach((cCats, pIdx) => {
+      const buildCompShell = (pageIndex, totalPages) => {
         const pEl = document.createElement('div');
         pEl.className = 'a4-page theme-navy';
-        const specHtml = pIdx === 0 ? `
+        const specHtml = pageIndex === 0 ? `
           <tr class="comp-cat-row"><td colspan="${cols + 1}">기본 계약 조건 및 보험료 비교</td></tr>
           <tr class="comp-premium-row"><td>월 합계 보험료</td>${plans.map((p, i) => `<td class="${data.bestPremiumColIndex === i ? `best-col-${i}` : ''}" contenteditable="true">${p.monthlyPremium || '-'}</td>`).join('')}</tr>
           <tr><td>납입 · 보장기간</td>${plans.map(p => `<td contenteditable="true">${p.period || '-'}</td>`).join('')}</tr>
@@ -3831,7 +3872,34 @@
           <tr><td>완납 시 예상 환급금</td>${plans.map((p, i) => `<td class="${data.bestSurrenderColIndex === i ? `best-col-${i}` : ''}" contenteditable="true">${p.surrender20yr || '-'}</td>`).join('')}</tr>
           <tr><td>납입면제 조건</td>${plans.map(p => `<td contenteditable="true" style="font-size:10.2px;">${p.waiverShort || '-'}</td>`).join('')}</tr>` : '';
 
-        const rowsHtml = cCats.map(cat => `
+        const isLast = pageIndex === totalPages - 1;
+        pEl.innerHTML = `
+          ${pageIndex > 0 ? '<button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest(\'.a4-page\').remove(); renumber();">이 페이지 제외 ×</button>' : ''}
+          <div class="p-header"><div><div class="p-step-tag">SIDE-BY-SIDE COMPARISON</div><h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 맞춤 설계안 비교${totalPages > 1 ? ` (${pageIndex + 1}/${totalPages})` : ''}</h2><div class="p-sub" contenteditable="true">${data.insuredSummary || ''}</div></div></div>
+          <table class="comp-table">
+            <thead><tr><th class="col-item" style="width:${w1};">비교 보장 항목</th>${plans.map((p, i) => `<th class="${hCls[i]}" style="width:${wP};"><span contenteditable="true">${p.planLabel || ''}</span><span class="th-sub" contenteditable="true">${p.productName || ''}</span></th>`).join('')}</tr></thead>
+            <tbody>${specHtml}</tbody>
+          </table>
+          ${isLast && data.recommendationSummary ? `<div class="point-summary-box"><div class="point-summary-title">설계안별 핵심 강점 및 선택 가이드</div><div class="point-summary-desc" contenteditable="true">${data.recommendationSummary}</div></div>` : ''}
+          <div class="p-disclaimer" contenteditable="true">※ 각 보험사 가입제안서 기준 핵심 및 독립 담보를 대조한 요약본입니다.</div>
+        `;
+        return pEl;
+      };
+
+      const attachCompRows = (pageEl, cEntries) => {
+        const tbody = pageEl.querySelector('table.comp-table tbody');
+        if (!tbody) return;
+        const specPrefix = tbody.innerHTML.includes('기본 계약 조건 및 보험료 비교') ? tbody.innerHTML : '';
+        const groups = [];
+        cEntries.forEach(entry => {
+          const prev = groups[groups.length - 1];
+          if (prev && prev.categoryName === entry.categoryName) {
+            prev.rows.push(entry.row);
+          } else {
+            groups.push({ categoryName: entry.categoryName, rows: [entry.row] });
+          }
+        });
+        const rowsHtml = groups.map(cat => `
           <tr class="comp-cat-row"><td colspan="${cols + 1}" contenteditable="true">${cat.categoryName}</td></tr>
           ${cat.rows.map(r => `<tr><td contenteditable="true">${r.itemName || ''}</td>${plans.map((_, ci) => {
             const v = (r.values || [])[ci] || { amount: '-', subNote: '' };
@@ -3839,18 +3907,11 @@
             return `<td class="${r.bestColIndex === ci && !none ? `best-col-${ci}` : ''} ${none ? 'none-cell' : ''} ${ci === cols - 1 ? 'row-actions-wrap' : ''}"><span contenteditable="true">${v.amount || '-'}</span>${v.subNote ? `<span class="comp-sub-note" contenteditable="true">${v.subNote}</span>` : ''}${ci === cols - 1 ? '<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, \'detail\')">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>' : ''}</td>`;
           }).join('')}</tr>`).join('')}`).join('');
 
-        pEl.innerHTML = `
-          ${pIdx > 0 ? '<button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest(\'.a4-page\').remove(); renumber();">이 페이지 제외 ×</button>' : ''}
-          <div class="p-header"><div><div class="p-step-tag">SIDE-BY-SIDE COMPARISON</div><h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 맞춤 설계안 비교${chunks.length > 1 ? ` (${pIdx + 1}/${chunks.length})` : ''}</h2><div class="p-sub" contenteditable="true">${data.insuredSummary || ''}</div></div></div>
-          <table class="comp-table">
-            <thead><tr><th class="col-item" style="width:${w1};">비교 보장 항목</th>${plans.map((p, i) => `<th class="${hCls[i]}" style="width:${wP};"><span contenteditable="true">${p.planLabel || ''}</span><span class="th-sub" contenteditable="true">${p.productName || ''}</span></th>`).join('')}</tr></thead>
-            <tbody>${specHtml}${rowsHtml}</tbody>
-          </table>
-          ${pIdx === chunks.length - 1 && data.recommendationSummary ? `<div class="point-summary-box"><div class="point-summary-title">설계안별 핵심 강점 및 선택 가이드</div><div class="point-summary-desc" contenteditable="true">${data.recommendationSummary}</div></div>` : ''}
-          <div class="p-disclaimer" contenteditable="true">※ 각 보험사 가입제안서 기준 핵심 및 독립 담보를 대조한 요약본입니다.</div>
-        `;
-        stack.appendChild(pEl);
-      });
+        tbody.innerHTML = specPrefix + rowsHtml;
+      };
+
+      const compPages = splitItemsByActualA4Height(flatCompRows, buildCompShell, attachCompRows);
+      compPages.forEach(p => stack.appendChild(p));
       renumber();
     }
 

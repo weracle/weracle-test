@@ -4378,7 +4378,7 @@ function openLogoDesignModal() {
   const iframe = document.getElementById('logoDesignIframe');
   if (!modal || !iframe) return;
 
-  const targetSrc = 'logo_design.html?from=studio&v=20261208_1';
+  const targetSrc = 'logo_design.html?from=studio&v=20261208_2';
   if (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('logo_design.html')) {
     iframe.onload = () => syncProfileToLogoIframe(iframe);
     iframe.src = targetSrc;
@@ -4394,6 +4394,75 @@ function closeLogoDesignModal() {
     modal.style.display = 'none';
   }
 }
+
+function getDualLogoSlotsForStudio() {
+  const out = { uploaded: '', studio: '', active: '' };
+  const isOk = u => Boolean(u && typeof u === 'string' && u.trim().length > 10 && !isLegacySampleLogoUrl(u));
+  try {
+    const raw = localStorage.getItem('weracle_logo_slots');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (isOk(parsed.uploaded)) out.uploaded = parsed.uploaded;
+        if (isOk(parsed.studio)) out.studio = parsed.studio;
+        if (parsed.active === 'uploaded' || parsed.active === 'studio') out.active = parsed.active;
+      }
+    }
+  } catch (e) {}
+  return out;
+}
+
+function applyDualLogoSlotInStudio(slotKey) {
+  const slots = getDualLogoSlotsForStudio();
+  const url = slotKey === 'studio' ? slots.studio : slots.uploaded;
+  if (!url) {
+    if (slotKey === 'studio') openLogoDesignModal();
+    else showToast('마이페이지에 직접 업로드한 로고가 없습니다.');
+    return;
+  }
+  slots.active = slotKey;
+  try {
+    localStorage.setItem('weracle_logo_slots', JSON.stringify(slots));
+    localStorage.setItem('weracle_user_logo', url);
+  } catch (e) {}
+
+  coverState.logoUrl = url;
+  coverState.logoSource = 'mypage';
+  coverState.showLogo = true;
+  cardState.logoUrl = url;
+  renderCoverCanvas();
+  if (currentMode === 'card') renderCardCanvas();
+  renderToolDrawer();
+  showToast(slotKey === 'studio' ? '스튜디오 제작 로고로 전환되었습니다!' : '마이페이지 업로드 로고로 전환되었습니다!');
+
+  // 클라우드(profiles.logo_url + partners_settings)에도 비동기 반영
+  (async () => {
+    try {
+      const activeSb = (window.parent && window.parent.sb) || window.sb || (typeof getSupabaseClient === 'function' ? await getSupabaseClient() : null);
+      const uid = (window.currentUser && window.currentUser.id) || (window.parent && window.parent.currentUser && window.parent.currentUser.id) || (window.currentProfile && window.currentProfile.id) || '';
+      if (activeSb && uid && !String(uid).startsWith('preview')) {
+        await activeSb.from('profiles').update({ logo_url: url }).eq('id', uid);
+        await activeSb.from('partners_settings').upsert({
+          key: 'logo_slots_' + uid,
+          value: slots,
+          description: `회원 [${uid}] 업로드·스튜디오 듀얼 로고 슬롯`
+        }, { onConflict: 'key' });
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'WERACLE_LOGO_UPDATED', logo_url: url, active_slot: slotKey, slots }, '*');
+      }
+    } catch (e) {}
+  })();
+}
+
+// URL 파라미터 ?open=logo 로 진입 시 로고 디자인 모달 즉시 오픈
+window.addEventListener('DOMContentLoaded', function() {
+  try {
+    if (new URLSearchParams(window.location.search).get('open') === 'logo') {
+      setTimeout(() => openLogoDesignModal(), 150);
+    }
+  } catch (e) {}
+});
 
 function applyCutoutToStudio(dataUrl) {
   if (!dataUrl) {
@@ -5464,6 +5533,34 @@ function renderToolDrawer() {
             </div>
           ` : ''}
           ${s.showLogo ? `
+            ${(() => {
+              const dSlots = getDualLogoSlotsForStudio();
+              if (!dSlots.uploaded && !dSlots.studio) {
+                return `
+                  <div class="tool-group" style="margin-top:8px;">
+                    <button type="button" class="btn-action" style="width:100%; justify-content:center; font-size:12px; background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; border:none;" onclick="openLogoDesignModal()">
+                      <i class="fa-solid fa-pen-nib"></i> 스튜디오에서 새 로고 만들기
+                    </button>
+                  </div>`;
+              }
+              const upActive = dSlots.uploaded && s.logoUrl === dSlots.uploaded;
+              const stActive = dSlots.studio && s.logoUrl === dSlots.studio;
+              return `
+                <div class="tool-group" style="margin-top:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:9px;">
+                  <label class="tool-label" style="margin-bottom:6px;">내 로고 빠른 선택 (업로드 / 스튜디오)</label>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                    <button type="button" onclick="applyDualLogoSlotInStudio('uploaded')" style="cursor:pointer; padding:7px 6px; border-radius:8px; font-size:11px; font-weight:800; border:1.5px solid ${upActive ? '#0284c7' : '#cbd5e1'}; background:${upActive ? '#e0f2fe' : '#ffffff'}; color:${upActive ? '#0369a1' : '#475569'};">
+                      ${upActive ? '✓ ' : ''}업로드 로고
+                    </button>
+                    <button type="button" onclick="applyDualLogoSlotInStudio('studio')" style="cursor:pointer; padding:7px 6px; border-radius:8px; font-size:11px; font-weight:800; border:1.5px solid ${stActive ? '#2563eb' : '#cbd5e1'}; background:${stActive ? '#eff6ff' : '#ffffff'}; color:${stActive ? '#1d4ed8' : '#475569'};">
+                      ${stActive ? '✓ ' : ''}스튜디오 로고
+                    </button>
+                  </div>
+                  <button type="button" onclick="openLogoDesignModal()" style="margin-top:6px; width:100%; cursor:pointer; padding:6px; border-radius:7px; font-size:11px; font-weight:750; border:1px dashed #93c5fd; background:#ffffff; color:#2563eb;">
+                    <i class="fa-solid fa-pen-nib"></i> 스튜디오 로고 편집 / 새로 만들기
+                  </button>
+                </div>`;
+            })()}
             <div class="tool-group" style="margin-top:10px;">
               <label class="tool-label">새 로고 파일 등록</label>
               <label class="btn-action btn-action-ghost" style="width:100%; justify-content:center; cursor:pointer; font-size:12px; margin:0; padding:10px;">

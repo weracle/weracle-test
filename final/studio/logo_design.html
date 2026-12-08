@@ -1398,11 +1398,74 @@
       try {
         const compressedLogo = buildOptimizedMyPageLogoDataUrl();
 
-        // 1. localStorage 전용 키 & 프로필 캐시 동기화 (mypage.html과 동일 규격)
+        // 0. 기존 업로드 로고 보존을 위해 듀얼 로고 슬롯 먼저 조회
+        const { activeSb, userId: initialUserId, scopes } = resolveActiveSupabaseAndUser();
+        let resolvedUserId = initialUserId;
+        if (!resolvedUserId && activeSb && activeSb.auth && typeof activeSb.auth.getUser === 'function') {
+          try {
+            const { data } = await activeSb.auth.getUser();
+            if (data && data.user && data.user.id) resolvedUserId = String(data.user.id);
+          } catch (e) {}
+        }
+
+        const isValidLogo = u => Boolean(u && typeof u === 'string' && u.trim().length > 10 && !u.includes('560fa4f67c898.png'));
+        let slots = { uploaded: '', studio: '', active: 'studio' };
         try {
+          const rawSlots = localStorage.getItem('weracle_logo_slots');
+          if (rawSlots) {
+            const parsed = JSON.parse(rawSlots);
+            if (parsed && typeof parsed === 'object') {
+              if (isValidLogo(parsed.uploaded)) slots.uploaded = parsed.uploaded;
+              if (isValidLogo(parsed.studio)) slots.studio = parsed.studio;
+            }
+          }
+        } catch (e) {}
+
+        // 클라우드 슬롯에서 기존 업로드 로고 복원 (다른 기기에서 업로드한 로고도 유실 방지)
+        if (!slots.uploaded && activeSb && activeSb.from && resolvedUserId && !resolvedUserId.startsWith('preview')) {
+          try {
+            const { data: cloudRow } = await activeSb
+              .from('partners_settings')
+              .select('value')
+              .eq('key', 'logo_slots_' + resolvedUserId)
+              .maybeSingle();
+            if (cloudRow && cloudRow.value && isValidLogo(cloudRow.value.uploaded)) {
+              slots.uploaded = cloudRow.value.uploaded;
+            }
+          } catch (e) {}
+        }
+
+        // 아직 듀얼 슬롯 기록이 없는데 기존에 업로드해둔 마이페이지 로고가 있으면 uploaded 슬롯에 자동 백업
+        if (!slots.uploaded) {
+          let existingLogo = '';
+          for (const sc of scopes) {
+            try {
+              if (sc.currentProfile && isValidLogo(sc.currentProfile.logo_url)) {
+                existingLogo = sc.currentProfile.logo_url;
+                break;
+              }
+            } catch (e) {}
+          }
+          if (!existingLogo) {
+            try {
+              const lsPrev = localStorage.getItem('weracle_user_logo');
+              if (isValidLogo(lsPrev)) existingLogo = lsPrev;
+            } catch (e) {}
+          }
+          if (existingLogo && existingLogo !== slots.studio) {
+            slots.uploaded = existingLogo;
+          }
+        }
+
+        slots.studio = compressedLogo;
+        slots.active = 'studio';
+
+        // 1. localStorage 듀얼 슬롯 + 활성 로고 + 프로필 캐시 동기화
+        try {
+          localStorage.setItem('weracle_logo_slots', JSON.stringify(slots));
           localStorage.setItem('weracle_user_logo', compressedLogo);
         } catch (err) {
-          console.warn('localStorage weracle_user_logo save warning:', err);
+          console.warn('localStorage logo save warning:', err);
         }
 
         const profileKeys = ['cached_profile', 'weracle_current_profile', 'weracle_user_profile'];
@@ -1420,9 +1483,6 @@
         });
 
         // 2. 현재/부모/최상위 창 프로필 메모리 즉시 반영
-        const { activeSb, userId: initialUserId, scopes } = resolveActiveSupabaseAndUser();
-        let resolvedUserId = initialUserId;
-
         scopes.forEach(sc => {
           try {
             sc.currentProfile = sc.currentProfile || {};
@@ -1433,32 +1493,34 @@
           } catch (e) {}
         });
 
-        // 3. Supabase profiles.logo_url 영구 저장 (mypage.html updateProfileField 동일 방식)
+        // 3. Supabase profiles.logo_url + partners_settings(logo_slots) 영구 저장
         let dbSaved = false;
         let dbErrorMsg = '';
-        if (activeSb && activeSb.from) {
-          if (!resolvedUserId && activeSb.auth && typeof activeSb.auth.getUser === 'function') {
-            try {
-              const { data } = await activeSb.auth.getUser();
-              if (data && data.user && data.user.id) resolvedUserId = String(data.user.id);
-            } catch (e) {}
-          }
-          if (resolvedUserId && !resolvedUserId.startsWith('preview')) {
-            try {
-              const { error } = await activeSb
-                .from('profiles')
-                .update({ logo_url: compressedLogo })
-                .eq('id', resolvedUserId);
-              if (error) {
-                dbErrorMsg = error.message || 'DB 저장 오류';
-                console.warn('Supabase logo_url update error:', error);
-              } else {
-                dbSaved = true;
-              }
-            } catch (errDb) {
-              dbErrorMsg = errDb.message || 'DB 연결 오류';
-              console.warn('Supabase logo_url update exception:', errDb);
+        if (activeSb && activeSb.from && resolvedUserId && !resolvedUserId.startsWith('preview')) {
+          try {
+            const { error } = await activeSb
+              .from('profiles')
+              .update({ logo_url: compressedLogo })
+              .eq('id', resolvedUserId);
+            if (error) {
+              dbErrorMsg = error.message || 'DB 저장 오류';
+              console.warn('Supabase logo_url update error:', error);
+            } else {
+              dbSaved = true;
             }
+          } catch (errDb) {
+            dbErrorMsg = errDb.message || 'DB 연결 오류';
+            console.warn('Supabase logo_url update exception:', errDb);
+          }
+
+          try {
+            await activeSb.from('partners_settings').upsert({
+              key: 'logo_slots_' + resolvedUserId,
+              value: slots,
+              description: `회원 [${resolvedUserId}] 업로드·스튜디오 듀얼 로고 슬롯`
+            }, { onConflict: 'key' });
+          } catch (errSlots) {
+            console.warn('Supabase logo_slots upsert warning:', errSlots);
           }
         }
 
@@ -1469,7 +1531,7 @@
           if (window.top && window.top !== window && window.top !== window.parent) targets.push(window.top);
           targets.forEach(t => {
             t.postMessage({ type: 'setLogo', data: compressedLogo }, '*');
-            t.postMessage({ type: 'WERACLE_LOGO_UPDATED', logo_url: compressedLogo }, '*');
+            t.postMessage({ type: 'WERACLE_LOGO_UPDATED', logo_url: compressedLogo, active_slot: 'studio', slots }, '*');
           });
         } catch (e) {}
 
@@ -1478,7 +1540,9 @@
         if (saveMyPageLogoText) saveMyPageLogoText.textContent = dbSaved ? '마이페이지 저장 완료!' : '로고 저장 완료!';
 
         if (dbSaved) {
-          showToast('마이페이지 로고로 저장되었습니다! 전략플랜·타겟관리·표지에 바로 반영됩니다.');
+          showToast(slots.uploaded
+            ? '스튜디오 로고가 적용되었습니다! 마이페이지에서 업로드 로고와 언제든 선택·전환할 수 있습니다.'
+            : '마이페이지 로고로 저장되었습니다! 전략플랜·타겟관리·표지에 바로 반영됩니다.');
         } else if (dbErrorMsg) {
           showToast(`브라우저에는 반영되었으나 서버 동기화 오류(${dbErrorMsg})가 발생했습니다.`);
         } else {

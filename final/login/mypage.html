@@ -427,6 +427,138 @@
         background: #f0f9ff;
         color: #0284c7;
     }
+    .logo-slot-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .logo-slot-card {
+        background: #ffffff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 11px;
+        padding: 9px 10px;
+        transition: all 0.16s ease;
+    }
+    .logo-slot-card.is-active {
+        border-color: #0284c7;
+        background: #f0f9ff;
+        box-shadow: 0 3px 10px rgba(2, 132, 199, 0.12);
+    }
+    .logo-slot-card.is-studio.is-active {
+        border-color: #2563eb;
+        background: #eff6ff;
+        box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12);
+    }
+    .logo-slot-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+    .logo-slot-title {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #1e293b;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .logo-slot-pill {
+        font-size: 10px;
+        font-weight: 800;
+        padding: 2px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+    .logo-slot-pill.active {
+        background: #0284c7;
+        color: #ffffff;
+    }
+    .logo-slot-pill.studio-active {
+        background: #2563eb;
+        color: #ffffff;
+    }
+    .logo-slot-pill.idle {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+    .logo-slot-preview {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 7px 8px;
+        min-height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 7px;
+        cursor: pointer;
+    }
+    .logo-slot-preview img {
+        max-width: 100%;
+        max-height: 40px;
+        object-fit: contain;
+    }
+    .logo-slot-empty {
+        font-size: 11px;
+        color: #94a3b8;
+        font-weight: 600;
+    }
+    .logo-slot-actions {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+    }
+    .logo-slot-btn {
+        flex: 1;
+        padding: 5px 7px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 750;
+        cursor: pointer;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        text-align: center;
+        transition: all 0.15s;
+        box-sizing: border-box;
+    }
+    .logo-slot-btn:hover {
+        border-color: #0284c7;
+        color: #0284c7;
+        background: #f8fafc;
+    }
+    .logo-slot-btn.primary {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #ffffff;
+    }
+    .logo-slot-btn.primary:hover {
+        background: #0369a1;
+        color: #ffffff;
+    }
+    .logo-slot-btn.studio-primary {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+    .logo-slot-btn.studio-primary:hover {
+        background: #1d4ed8;
+        color: #ffffff;
+    }
+    .logo-slot-btn.danger {
+        flex: 0 0 auto;
+        padding: 5px 8px;
+        color: #ef4444;
+        border-color: #fecaca;
+        background: #fff5f5;
+    }
+    .logo-slot-btn.danger:hover {
+        background: #fee2e2;
+        color: #dc2626;
+        border-color: #fca5a5;
+    }
 
     /* 우측 폼 패널 */
     .studio-right-panel {
@@ -1249,7 +1381,7 @@
 
                 const _mpMgrTokens = String(window.currentProfile?.user_grade || '').toLowerCase().split(',').map(s => s.trim());
                 const isManager = _mpMgrTokens.includes('manager') || _mpMgrTokens.includes('admin');
-                const promises = [ this.loadMyOrders() ];
+                const promises = [ this.loadMyOrders(), this.syncLogoSlotsFromCloud(activeSb, window.currentUser.id) ];
                 if (isManager) promises.push(this.loadAllOrders());
                 await Promise.all(promises);
 
@@ -1451,30 +1583,89 @@
                                 </div>
                             </div>
 
-                            <!-- 전용 로고 설정 -->
-                            <div class="studio-logo-slot">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                    <span style="font-size: 12.5px; font-weight: 800; color: #334155;">
-                                        <i class="fa-solid fa-stamp" style="color: #0284c7;"></i> 내 전용 로고
-                                    </span>
-                                    ${profile.logo_url ? `<button type="button" id="btn-remove-logo" style="background:none; border:none; color:#ef4444; font-size:11px; font-weight:700; cursor:pointer;">삭제</button>` : ''}
-                                </div>
-
-                                ${profile.logo_url ? `
-                                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center; margin-bottom: 6px;">
-                                        <img src="${profile.logo_url}" style="max-width: 100%; max-height: 54px; object-fit: contain;" />
+                            <!-- 전용 로고 선택 (직접 업로드 로고 vs 스튜디오 제작 로고) -->
+                            ${(() => {
+                                const slots = this.getLogoSlots(profile);
+                                const hasUploaded = !!slots.uploaded;
+                                const hasStudio = !!slots.studio;
+                                const isUploadedActive = hasUploaded && slots.active === 'uploaded';
+                                const isStudioActive = hasStudio && slots.active === 'studio';
+                                return `
+                                <div class="studio-logo-slot">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                        <span style="font-size: 12.5px; font-weight: 800; color: #334155;">
+                                            <i class="fa-solid fa-stamp" style="color: #0284c7;"></i> 내 전용 로고 선택
+                                        </span>
+                                        <span style="font-size: 10px; font-weight: 700; color: #64748b;">
+                                            ${isStudioActive ? '스튜디오 로고 사용 중' : (isUploadedActive ? '업로드 로고 사용 중' : '미등록')}
+                                        </span>
                                     </div>
-                                    <label for="sb-logo-file-input" id="btn-trigger-logo" class="studio-btn-sm" style="width: 100%; padding: 7px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; display: block; text-align: center; cursor: pointer; box-sizing: border-box;">
-                                        <i class="fa-solid fa-arrow-rotate-right"></i> 로고 변경하기
-                                    </label>
-                                ` : `
-                                    <label for="sb-logo-file-input" class="studio-logo-uploader" id="studio-logo-uploader-btn" style="cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-                                        <i class="fa-regular fa-image" style="font-size: 22px; color: #94a3b8; margin-bottom: 4px;"></i>
-                                        <span style="font-weight: 700;">+ 로고 이미지 등록</span>
-                                        <span style="font-size: 11px; color: #64748b; margin-top: 2px;">클릭하여 이미지 파일(PNG/JPG) 선택</span>
-                                    </label>
-                                `}
-                            </div>
+
+                                    <div class="logo-slot-list">
+                                        <!-- 슬롯 1: 직접 업로드 로고 -->
+                                        <div class="logo-slot-card ${isUploadedActive ? 'is-active' : ''}">
+                                            <div class="logo-slot-head">
+                                                <span class="logo-slot-title">
+                                                    <i class="fa-solid fa-upload" style="color:#0284c7; font-size:10.5px;"></i> 직접 업로드 로고
+                                                </span>
+                                                <span class="logo-slot-pill ${isUploadedActive ? 'active' : 'idle'}">
+                                                    ${isUploadedActive ? '✓ 적용 중' : (hasUploaded ? '보관됨' : '미등록')}
+                                                </span>
+                                            </div>
+                                            <div class="logo-slot-preview" id="preview-logo-uploaded" title="${hasUploaded ? '클릭하여 업로드 로고 적용' : '파일 선택하여 업로드'}">
+                                                ${hasUploaded
+                                                    ? `<img src="${slots.uploaded}" alt="직접 업로드 로고" />`
+                                                    : `<span class="logo-slot-empty"><i class="fa-regular fa-image"></i> PNG / JPG 파일 업로드</span>`
+                                                }
+                                            </div>
+                                            <div class="logo-slot-actions">
+                                                ${hasUploaded && !isUploadedActive
+                                                    ? `<button type="button" class="logo-slot-btn primary" id="btn-select-uploaded-logo">이 로고 선택</button>`
+                                                    : ''
+                                                }
+                                                <label for="sb-logo-file-input" id="btn-trigger-logo" class="logo-slot-btn" style="display:inline-block;">
+                                                    <i class="fa-solid ${hasUploaded ? 'fa-arrow-rotate-right' : 'fa-plus'}"></i> ${hasUploaded ? '변경' : '파일 등록'}
+                                                </label>
+                                                ${hasUploaded
+                                                    ? `<button type="button" class="logo-slot-btn danger" id="btn-remove-uploaded-logo" title="업로드 로고 삭제"><i class="fa-solid fa-trash-can"></i></button>`
+                                                    : ''
+                                                }
+                                            </div>
+                                        </div>
+
+                                        <!-- 슬롯 2: 스튜디오 제작 로고 -->
+                                        <div class="logo-slot-card is-studio ${isStudioActive ? 'is-active' : ''}">
+                                            <div class="logo-slot-head">
+                                                <span class="logo-slot-title">
+                                                    <i class="fa-solid fa-pen-nib" style="color:#2563eb; font-size:10.5px;"></i> 스튜디오 제작 로고
+                                                </span>
+                                                <span class="logo-slot-pill ${isStudioActive ? 'studio-active' : 'idle'}">
+                                                    ${isStudioActive ? '✓ 적용 중' : (hasStudio ? '보관됨' : '제작 전')}
+                                                </span>
+                                            </div>
+                                            <div class="logo-slot-preview" id="preview-logo-studio" title="${hasStudio ? '클릭하여 스튜디오 로고 적용' : '디자인 스튜디오에서 로고 제작'}">
+                                                ${hasStudio
+                                                    ? `<img src="${slots.studio}" alt="스튜디오 제작 로고" />`
+                                                    : `<span class="logo-slot-empty"><i class="fa-solid fa-wand-magic-sparkles"></i> 스튜디오에서 간편 제작</span>`
+                                                }
+                                            </div>
+                                            <div class="logo-slot-actions">
+                                                ${hasStudio && !isStudioActive
+                                                    ? `<button type="button" class="logo-slot-btn studio-primary" id="btn-select-studio-logo">이 로고 선택</button>`
+                                                    : ''
+                                                }
+                                                <button type="button" class="logo-slot-btn" id="btn-open-studio-logo">
+                                                    <i class="fa-solid fa-pen-nib"></i> ${hasStudio ? '다시 만들기' : '로고 만들기'}
+                                                </button>
+                                                ${hasStudio
+                                                    ? `<button type="button" class="logo-slot-btn danger" id="btn-remove-studio-logo" title="스튜디오 로고 삭제"><i class="fa-solid fa-trash-can"></i></button>`
+                                                    : ''
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>`;
+                            })()}
                             <input type="file" id="sb-logo-file-input" accept="image/*" style="opacity: 0; position: absolute; z-index: -1; width: 0.1px; height: 0.1px; overflow: hidden;" />
                         </div>
 
@@ -1893,18 +2084,53 @@
             if (logoUploaderBtn && logoInputTrigger) {
                 logoUploaderBtn.addEventListener('click', () => logoInputTrigger.click());
             }
-            if (btnTriggerLogo && logoInputTrigger) {
-                btnTriggerLogo.addEventListener('click', () => logoInputTrigger.click());
+            // 듀얼 로고 슬롯 선택 / 삭제 / 스튜디오 이동 바인딩
+            const btnSelectUploaded = this.container.querySelector('#btn-select-uploaded-logo');
+            if (btnSelectUploaded) {
+                btnSelectUploaded.addEventListener('click', () => this.selectLogoSlot('uploaded'));
             }
-
-            // 시안 C: 로고 삭제 버튼
-            const btnRemoveLogo = this.container.querySelector('#btn-remove-logo');
-            if (btnRemoveLogo) {
-                btnRemoveLogo.addEventListener('click', async () => {
-                    const ok = await mypageConfirm('등록된 전용 로고를 삭제하시겠습니까?');
-                    if (ok) {
-                        this.updateProfileField('logo_url', '');
+            const btnSelectStudio = this.container.querySelector('#btn-select-studio-logo');
+            if (btnSelectStudio) {
+                btnSelectStudio.addEventListener('click', () => this.selectLogoSlot('studio'));
+            }
+            const prevUploaded = this.container.querySelector('#preview-logo-uploaded');
+            if (prevUploaded) {
+                prevUploaded.addEventListener('click', () => {
+                    const slots = this.getLogoSlots(window.currentProfile);
+                    if (slots.uploaded) {
+                        if (slots.active !== 'uploaded') this.selectLogoSlot('uploaded');
+                    } else if (logoInputTrigger) {
+                        logoInputTrigger.click();
                     }
+                });
+            }
+            const prevStudio = this.container.querySelector('#preview-logo-studio');
+            if (prevStudio) {
+                prevStudio.addEventListener('click', () => {
+                    const slots = this.getLogoSlots(window.currentProfile);
+                    if (slots.studio) {
+                        if (slots.active !== 'studio') this.selectLogoSlot('studio');
+                    } else {
+                        this.openStudioLogoDesigner();
+                    }
+                });
+            }
+            const btnOpenStudioLogo = this.container.querySelector('#btn-open-studio-logo');
+            if (btnOpenStudioLogo) {
+                btnOpenStudioLogo.addEventListener('click', () => this.openStudioLogoDesigner());
+            }
+            const btnRemoveUploaded = this.container.querySelector('#btn-remove-uploaded-logo');
+            if (btnRemoveUploaded) {
+                btnRemoveUploaded.addEventListener('click', async () => {
+                    const ok = await mypageConfirm('직접 업로드한 로고를 삭제하시겠습니까?');
+                    if (ok) this.removeLogoSlot('uploaded');
+                });
+            }
+            const btnRemoveStudio = this.container.querySelector('#btn-remove-studio-logo');
+            if (btnRemoveStudio) {
+                btnRemoveStudio.addEventListener('click', async () => {
+                    const ok = await mypageConfirm('스튜디오에서 만든 로고를 삭제하시겠습니까?');
+                    if (ok) this.removeLogoSlot('studio');
                 });
             }
 
@@ -2021,7 +2247,12 @@
                                 } catch(err) {
                                     console.warn('localStorage logo save warning:', err);
                                 }
-                                
+
+                                const slots = this.getLogoSlots(window.currentProfile);
+                                slots.uploaded = compressedLogo;
+                                slots.active = 'uploaded';
+                                this.saveLogoSlots(slots);
+
                                 window.currentProfile = window.currentProfile || {};
                                 window.currentProfile.logo_url = compressedLogo;
                                 if (window.parent) {
@@ -2124,6 +2355,147 @@
 
 
 
+
+        isValidCustomLogo(url) {
+            return Boolean(url && typeof url === 'string' && url.trim().length > 10 && !url.includes('560fa4f67c898.png'));
+        }
+
+        getLogoSlots(profile) {
+            const p = profile || window.currentProfile || {};
+            let slots = { uploaded: '', studio: '', active: '' };
+            try {
+                const raw = localStorage.getItem('weracle_logo_slots');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        if (this.isValidCustomLogo(parsed.uploaded)) slots.uploaded = parsed.uploaded;
+                        if (this.isValidCustomLogo(parsed.studio)) slots.studio = parsed.studio;
+                        if (parsed.active === 'uploaded' || parsed.active === 'studio') slots.active = parsed.active;
+                    }
+                }
+            } catch (e) {}
+
+            // 기존 사용자 호환: 현재 profile.logo_url이 있으나 슬롯이 비어 있으면 업로드 로고 슬롯으로 자동 보존
+            const curLogo = this.isValidCustomLogo(p.logo_url)
+                ? p.logo_url
+                : (this.isValidCustomLogo(localStorage.getItem('weracle_user_logo')) ? localStorage.getItem('weracle_user_logo') : '');
+            if (curLogo) {
+                if (!slots.uploaded && !slots.studio) {
+                    slots.uploaded = curLogo;
+                    slots.active = 'uploaded';
+                } else if (curLogo === slots.studio) {
+                    slots.active = 'studio';
+                } else if (curLogo === slots.uploaded) {
+                    slots.active = 'uploaded';
+                } else if (!slots.uploaded) {
+                    slots.uploaded = curLogo;
+                    slots.active = 'uploaded';
+                }
+            }
+            if (!slots.active) {
+                if (slots.uploaded) slots.active = 'uploaded';
+                else if (slots.studio) slots.active = 'studio';
+            }
+            return slots;
+        }
+
+        async syncLogoSlotsFromCloud(activeSb, uid) {
+            if (!activeSb || !uid || String(uid).startsWith('preview')) return;
+            try {
+                const { data, error } = await activeSb
+                    .from('partners_settings')
+                    .select('value')
+                    .eq('key', 'logo_slots_' + uid)
+                    .maybeSingle();
+                if (!error && data && data.value && typeof data.value === 'object') {
+                    const localSlots = this.getLogoSlots(window.currentProfile);
+                    const cloud = data.value;
+                    const merged = {
+                        uploaded: this.isValidCustomLogo(cloud.uploaded) ? cloud.uploaded : localSlots.uploaded,
+                        studio: this.isValidCustomLogo(cloud.studio) ? cloud.studio : localSlots.studio,
+                        active: (cloud.active === 'uploaded' || cloud.active === 'studio') ? cloud.active : localSlots.active
+                    };
+                    if (merged.active === 'studio' && !merged.studio && merged.uploaded) merged.active = 'uploaded';
+                    if (merged.active === 'uploaded' && !merged.uploaded && merged.studio) merged.active = 'studio';
+                    try { localStorage.setItem('weracle_logo_slots', JSON.stringify(merged)); } catch (e) {}
+                }
+            } catch (e) {
+                console.warn('syncLogoSlotsFromCloud skipped:', e);
+            }
+        }
+
+        async saveLogoSlots(slots) {
+            const payload = {
+                uploaded: this.isValidCustomLogo(slots.uploaded) ? slots.uploaded : '',
+                studio: this.isValidCustomLogo(slots.studio) ? slots.studio : '',
+                active: (slots.active === 'uploaded' || slots.active === 'studio') ? slots.active : ''
+            };
+            try { localStorage.setItem('weracle_logo_slots', JSON.stringify(payload)); } catch (e) {}
+
+            const activeSb = (window.parent && window.parent.sb) || sb || window.sb;
+            const uid = window.currentUser && window.currentUser.id;
+            if (activeSb && uid && !String(uid).startsWith('preview')) {
+                try {
+                    await activeSb.from('partners_settings').upsert({
+                        key: 'logo_slots_' + uid,
+                        value: payload,
+                        description: `회원 [${uid}] 업로드·스튜디오 듀얼 로고 슬롯`
+                    }, { onConflict: 'key' });
+                } catch (e) {
+                    console.warn('saveLogoSlots cloud warning:', e);
+                }
+            }
+        }
+
+        async selectLogoSlot(slotKey) {
+            const slots = this.getLogoSlots(window.currentProfile);
+            const targetUrl = slotKey === 'studio' ? slots.studio : slots.uploaded;
+            if (!this.isValidCustomLogo(targetUrl)) {
+                this.showToast(slotKey === 'studio' ? '먼저 스튜디오에서 로고를 제작해 주세요.' : '먼저 로고 파일을 업로드해 주세요.');
+                return;
+            }
+            slots.active = slotKey;
+            await this.saveLogoSlots(slots);
+            await this.updateProfileField('logo_url', targetUrl);
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'WERACLE_LOGO_UPDATED', logo_url: targetUrl, active_slot: slotKey }, '*');
+                }
+            } catch (e) {}
+            this.showToast(slotKey === 'studio' ? '스튜디오 제작 로고로 적용되었습니다!' : '직접 업로드 로고로 적용되었습니다!');
+        }
+
+        async removeLogoSlot(slotKey) {
+            const slots = this.getLogoSlots(window.currentProfile);
+            if (slotKey === 'studio') slots.studio = '';
+            else slots.uploaded = '';
+
+            let nextActiveUrl = '';
+            if (slots.active === slotKey) {
+                const otherKey = slotKey === 'studio' ? 'uploaded' : 'studio';
+                if (this.isValidCustomLogo(slots[otherKey])) {
+                    slots.active = otherKey;
+                    nextActiveUrl = slots[otherKey];
+                } else {
+                    slots.active = '';
+                    nextActiveUrl = '';
+                }
+            } else {
+                nextActiveUrl = slots.active ? (slots[slots.active] || '') : '';
+            }
+            await this.saveLogoSlots(slots);
+            await this.updateProfileField('logo_url', nextActiveUrl);
+        }
+
+        openStudioLogoDesigner() {
+            try {
+                if (window.parent && typeof window.parent.loadSubPage === 'function') {
+                    window.parent.loadSubPage('브랜딩', '디자인 스튜디오', 'studio/studio.html?v=20261208_logo2&open=logo');
+                    return;
+                }
+            } catch (e) {}
+            window.location.href = '../studio/logo_design.html';
+        }
 
         showToast(message) {
             let toast = document.getElementById('mypage-toast-alert');

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&display=swap">
-    <script src="../branding/weracle_brand_badge.js"></script>
+    <script src="../branding/weracle_brand_badge.js?v=20261208_logoScale1"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>위라클랩 - 타겟관리 프리미엄 UI</title>
@@ -1266,7 +1266,12 @@
 
       function drawTwoTierNameplateBadge(ctx, imgW, imgH, profile, userImg) {
           if (window.WeracleBrandBadge && typeof window.WeracleBrandBadge.draw === 'function') {
-              return window.WeracleBrandBadge.draw(ctx, imgW, imgH, profile, userImg);
+              // 모든 테마(600px / 1024px / 1792px / 1920px 등) 해상도·비율과 무관하게 가장 큰 표준 비율(긴 변 기준 20%, 가로 최대 25%)로 로고 크기 통일
+              const refDim = Math.max(imgW || 900, imgH || 900);
+              const unifiedScale = Math.min(refDim / 900, ((imgW || 900) * 0.25) / 180);
+              return window.WeracleBrandBadge.draw(ctx, imgW, imgH, profile, userImg, {
+                  scale: unifiedScale
+              });
           }
       }
 

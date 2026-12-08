@@ -2724,7 +2724,7 @@
                         <div class="avatar-crop-tip">마우스로 사진을 드래그해 이동하고, 휠 또는 슬라이더로 크기를 조절하세요</div>
                         <div class="avatar-crop-zoom-row">
                             <button type="button" class="avatar-crop-zoom-btn" id="avatarZoomOutBtn" title="축소"><i class="fa-solid fa-minus"></i></button>
-                            <input type="range" id="avatarZoomSlider" class="avatar-crop-slider" min="100" max="300" step="1" value="100" />
+                            <input type="range" id="avatarZoomSlider" class="avatar-crop-slider" min="50" max="300" step="1" value="100" />
                             <button type="button" class="avatar-crop-zoom-btn" id="avatarZoomInBtn" title="확대"><i class="fa-solid fa-plus"></i></button>
                             <span class="avatar-crop-zoom-val" id="avatarZoomVal">100%</span>
                         </div>
@@ -2774,8 +2774,8 @@
                 if (!state.img) return;
                 const drawW = state.img.naturalWidth * state.baseScale * state.zoom;
                 const drawH = state.img.naturalHeight * state.baseScale * state.zoom;
-                const maxX = Math.max(0, (drawW - CIRCLE_R * 2) / 2);
-                const maxY = Math.max(0, (drawH - CIRCLE_R * 2) / 2);
+                const maxX = Math.max(CIRCLE_R * 0.85, (drawW + CIRCLE_R) / 2);
+                const maxY = Math.max(CIRCLE_R * 0.85, (drawH + CIRCLE_R) / 2);
                 state.offsetX = Math.max(-maxX, Math.min(maxX, state.offsetX));
                 state.offsetY = Math.max(-maxY, Math.min(maxY, state.offsetY));
             };
@@ -2784,7 +2784,7 @@
                 ctx.save();
                 ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
                 ctx.clearRect(0, 0, VIEW_SIZE, VIEW_SIZE);
-                ctx.fillStyle = "#0f172a";
+                ctx.fillStyle = "#ffffff";
                 ctx.fillRect(0, 0, VIEW_SIZE, VIEW_SIZE);
 
                 if (state.img) {
@@ -2814,7 +2814,7 @@
             };
 
             const setZoomPct = (pct) => {
-                const clamped = Math.max(100, Math.min(300, Math.round(pct)));
+                const clamped = Math.max(50, Math.min(300, Math.round(pct)));
                 state.zoom = clamped / 100;
                 slider.value = String(clamped);
                 zoomValEl.textContent = clamped + "%";

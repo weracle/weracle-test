@@ -230,8 +230,9 @@
         }
 
         if (activeLogo) {
-          const maxW = Math.round(180 * scale);
-          const maxH = options.maxH ? options.maxH : Math.round(70 * scale);
+          const logoScale = (Number(options.logoScale) > 0) ? Number(options.logoScale) : 1;
+          const maxW = Math.round(180 * scale * logoScale);
+          const maxH = options.maxH ? options.maxH : Math.round(70 * scale * logoScale);
           const nw = activeLogo.naturalWidth || activeLogo.width;
           const nh = activeLogo.naturalHeight || activeLogo.height;
           const r = Math.min(maxW / nw, maxH / nh);

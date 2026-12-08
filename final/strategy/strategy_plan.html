@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&display=swap">
-    <script src="../branding/weracle_brand_badge.js"></script>
+    <script src="../branding/weracle_brand_badge.js?v=20261208_logoScale1"></script>
     <meta charset="UTF-8">
     <title>Weracle Insight</title>
     <style>
@@ -834,7 +834,10 @@
 
       function drawTwoTierNameplateBadge(ctx, imgW, imgH, profile, userImg) {
           if (window.WeracleBrandBadge && typeof window.WeracleBrandBadge.draw === 'function') {
-              return window.WeracleBrandBadge.draw(ctx, imgW, imgH, profile, userImg);
+              const isPortrait = imgH > imgW * 1.15;
+              return window.WeracleBrandBadge.draw(ctx, imgW, imgH, profile, userImg, {
+                  logoScale: isPortrait ? 1.4 : 1.25
+              });
           }
       }
 

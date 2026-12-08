@@ -345,14 +345,220 @@
         box-shadow: 0 4px 14px rgba(2, 132, 199, 0.06);
         box-sizing: border-box;
     }
+    .studio-avatar-wrap {
+        position: relative;
+        width: 106px;
+        height: 106px;
+        margin: 0 auto 10px auto;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #f1f5f9;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+        cursor: pointer;
+    }
     .studio-avatar-img {
-        width: 100px;
-        height: 100px;
+        width: 100%;
+        height: 100%;
         border-radius: 50%;
         object-fit: cover;
-        border: 3.5px solid #0284c7;
-        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
-        margin-bottom: 10px;
+        display: block;
+        border: none;
+        box-shadow: none;
+        margin: 0;
+        transition: transform 0.2s ease;
+    }
+    .studio-avatar-wrap:hover .studio-avatar-img {
+        transform: scale(1.03);
+    }
+    .studio-avatar-hover-hint {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.44);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+        pointer-events: none;
+    }
+    .studio-avatar-wrap:hover .studio-avatar-hover-hint {
+        opacity: 1;
+    }
+    .studio-btn-sm.ghost {
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+    }
+    .studio-btn-sm.ghost:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+    /* 인스타 스타일 원형 프로필 사진 위치·크기 조절 모달 */
+    .avatar-crop-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .avatar-crop-card {
+        width: 100%;
+        max-width: 380px;
+        background: #ffffff;
+        border-radius: 20px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+    }
+    .avatar-crop-head {
+        padding: 15px 18px;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .avatar-crop-title {
+        font-size: 15px;
+        font-weight: 850;
+        color: #0f172a;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+    }
+    .avatar-crop-close {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: none;
+        background: #f1f5f9;
+        color: #475569;
+        cursor: pointer;
+        font-size: 15px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .avatar-crop-body {
+        padding: 18px 20px 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 13px;
+    }
+    .avatar-crop-stage-wrap {
+        width: 264px;
+        height: 264px;
+        border-radius: 16px;
+        overflow: hidden;
+        position: relative;
+        background: #0f172a;
+        user-select: none;
+        touch-action: none;
+        cursor: grab;
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+    .avatar-crop-stage-wrap.dragging {
+        cursor: grabbing;
+    }
+    .avatar-crop-stage-wrap canvas {
+        width: 264px;
+        height: 264px;
+        display: block;
+    }
+    .avatar-crop-tip {
+        font-size: 11.5px;
+        color: #64748b;
+        font-weight: 650;
+        text-align: center;
+    }
+    .avatar-crop-zoom-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .avatar-crop-zoom-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .avatar-crop-zoom-btn:hover {
+        border-color: #0284c7;
+        color: #0284c7;
+    }
+    .avatar-crop-slider {
+        flex: 1;
+        accent-color: #0284c7;
+        cursor: pointer;
+    }
+    .avatar-crop-zoom-val {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #0284c7;
+        min-width: 38px;
+        text-align: right;
+    }
+    .avatar-crop-sub-actions {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .avatar-crop-link {
+        border: none;
+        background: none;
+        font-size: 11.5px;
+        font-weight: 750;
+        color: #64748b;
+        cursor: pointer;
+        padding: 2px 4px;
+    }
+    .avatar-crop-link:hover {
+        color: #0284c7;
+    }
+    .avatar-crop-foot {
+        padding: 12px 18px 16px;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        gap: 8px;
+    }
+    .avatar-crop-foot button {
+        flex: 1;
+        height: 40px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+    }
+    .avatar-crop-foot button.primary {
+        flex: 1.5;
+        border: none;
+        background: linear-gradient(135deg, #0284c7, #2563eb);
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
     }
     .studio-user-name {
         font-size: 17px;
@@ -1549,20 +1755,33 @@
 
                             <!-- 프로필 미리보기 박스 -->
                             <div class="studio-preview-box">
-                                <div style="position: relative; width: 100px; height: 100px; margin: 0 auto 10px auto;">
-                                    <img src="${profile.avatar_url || 'https://api.dicebear.com/7.x/lorelei/svg?seed=Jack'}" class="studio-avatar-img profile-image" alt="프로필 아바타" />
-                                </div>
-                                <div class="studio-user-name">${this.escapeHtml(profile.nickname || profile.name || '위라클 파트너')}</div>
-                                <div style="margin: 4px 0 6px 0;">${gradeBadge}</div>
-                                <div class="studio-slogan-text" title="${this.escapeHtml(profile.slogan || userMeta.slogan || '등록된 슬로건이 없습니다.')}">
-                                    "${this.escapeHtml(profile.slogan || userMeta.slogan || '나만의 슬로건을 등록해보세요!')}"
-                                </div>
-
-                                <div class="studio-avatar-actions">
-                                    <button type="button" id="btn-trigger-avatar" class="studio-btn-sm">
-                                        <i class="fa-solid fa-camera"></i> 사진 변경
-                                    </button>
-                                </div>
+                                ${(() => {
+                                    const avSrc = profile.avatar_url || 'https://api.dicebear.com/7.x/lorelei/svg?seed=Jack';
+                                    const isCustomPhoto = Boolean(profile.avatar_url && !profile.avatar_url.includes('dicebear.com') && !profile.avatar_url.includes('consultant_model'));
+                                    return `
+                                    <div class="studio-avatar-wrap" id="avatar-preview-wrap" title="${isCustomPhoto ? '클릭하여 사진 위치·크기 조절' : '클릭하여 프로필 사진 등록'}">
+                                        <img src="${avSrc}" class="studio-avatar-img profile-image" alt="프로필 아바타" />
+                                        <div class="studio-avatar-hover-hint">
+                                            <i class="fa-solid ${isCustomPhoto ? 'fa-up-down-left-right' : 'fa-camera'}" style="font-size:14px;"></i>
+                                            <span>${isCustomPhoto ? '위치·크기 조절' : '사진 등록'}</span>
+                                        </div>
+                                    </div>
+                                    <div class="studio-user-name">${this.escapeHtml(profile.nickname || profile.name || '위라클 파트너')}</div>
+                                    <div style="margin: 4px 0 6px 0;">${gradeBadge}</div>
+                                    <div class="studio-slogan-text" title="${this.escapeHtml(profile.slogan || userMeta.slogan || '등록된 슬로건이 없습니다.')}">
+                                        "${this.escapeHtml(profile.slogan || userMeta.slogan || '나만의 슬로건을 등록해보세요!')}"
+                                    </div>
+                                    <div class="studio-avatar-actions">
+                                        <button type="button" id="btn-trigger-avatar" class="studio-btn-sm">
+                                            <i class="fa-solid fa-camera"></i> 사진 변경
+                                        </button>
+                                        ${isCustomPhoto ? `
+                                            <button type="button" id="btn-adjust-avatar" class="studio-btn-sm ghost">
+                                                <i class="fa-solid fa-up-down-left-right"></i> 위치 조절
+                                            </button>
+                                        ` : ''}
+                                    </div>`;
+                                })()}
                             </div>
                             <input type="file" id="sb-avatar-file-input" accept="image/*" style="display: none;" />
 
@@ -2047,11 +2266,27 @@
                 });
             }
 
-            // 시안 C: 아바타 사진 변경 버튼
+            // 시안 C: 아바타 사진 변경 & 위치·크기 조절 버튼
             const btnTriggerAvatar = this.container.querySelector('#btn-trigger-avatar');
+            const btnAdjustAvatar = this.container.querySelector('#btn-adjust-avatar');
+            const avatarPreviewWrap = this.container.querySelector('#avatar-preview-wrap');
             const avatarInputTrigger = this.container.querySelector('#sb-avatar-file-input');
             if (btnTriggerAvatar && avatarInputTrigger) {
                 btnTriggerAvatar.addEventListener('click', () => avatarInputTrigger.click());
+            }
+            if (btnAdjustAvatar) {
+                btnAdjustAvatar.addEventListener('click', () => this.openExistingAvatarCropModal());
+            }
+            if (avatarPreviewWrap) {
+                avatarPreviewWrap.addEventListener('click', () => {
+                    const p = window.currentProfile || {};
+                    const isCustomPhoto = Boolean(p.avatar_url && !p.avatar_url.includes('dicebear.com') && !p.avatar_url.includes('consultant_model'));
+                    if (isCustomPhoto) {
+                        this.openExistingAvatarCropModal();
+                    } else if (avatarInputTrigger) {
+                        avatarInputTrigger.click();
+                    }
+                });
             }
 
             // 시안 C: 로고 업로드 트리거
@@ -2161,38 +2396,19 @@
                 img.addEventListener('mouseout', e => e.target.style.transform = 'scale(1)');
             });
 
-            // Avatar file input handler (클라이언트 캔버스 고압축: 5MB 원본 -> 25KB 안전 변환으로 DB 및 로컬스토리지 영구 보존)
+            // Avatar file input handler -> 인스타 스타일 원형 드래그·확대 크롭 모달 오픈 (원본 비율 100% 유지)
             const avatarInput = this.container.querySelector('#sb-avatar-file-input');
             if (avatarInput) {
                 avatarInput.addEventListener('change', (e) => {
-                    const file = e.target.files[0];
+                    const file = e.target.files && e.target.files[0];
                     if (file) {
                         const reader = new FileReader();
                         reader.onload = (event) => {
-                            const img = new Image();
-                            img.onload = () => {
-                                const canvas = document.createElement('canvas');
-                                const ctx = canvas.getContext('2d');
-                                const maxDim = 320;
-                                let w = img.width;
-                                let h = img.height;
-                                if (w > h) {
-                                    if (w > maxDim) { h = Math.round(h * (maxDim / w)); w = maxDim; }
-                                } else {
-                                    if (h > maxDim) { w = Math.round(w * (maxDim / h)); h = maxDim; }
-                                }
-                                canvas.width = w; canvas.height = h;
-                                ctx.drawImage(img, 0, 0, w, h);
-                                const compressedAvatar = canvas.toDataURL('image/jpeg', 0.85);
-                                try {
-                                    localStorage.setItem('weracle_user_avatar', compressedAvatar);
-                                } catch(e) {}
-                                this.updateProfileField('avatar_url', compressedAvatar);
-                            };
-                            img.src = event.target.result;
+                            this.openAvatarCropModal(event.target.result, true);
                         };
                         reader.readAsDataURL(file);
                     }
+                    e.target.value = '';
                 });
             }
 
@@ -2472,6 +2688,274 @@
                 }
             } catch (e) {}
             window.location.href = '../studio/logo_design.html';
+        }
+
+        openExistingAvatarCropModal() {
+            let src = "";
+            try { src = localStorage.getItem("weracle_user_avatar_orig") || ""; } catch (e) {}
+            if (!src && window.currentProfile && window.currentProfile.avatar_url) {
+                src = window.currentProfile.avatar_url;
+            }
+            if (!src) {
+                const inp = this.container.querySelector("#sb-avatar-file-input");
+                if (inp) inp.click();
+                return;
+            }
+            this.openAvatarCropModal(src, false);
+        }
+
+        openAvatarCropModal(imgSrc, isNewUpload = false) {
+            const existing = document.getElementById("mypageAvatarCropModal");
+            if (existing) existing.remove();
+
+            const overlay = document.createElement("div");
+            overlay.id = "mypageAvatarCropModal";
+            overlay.className = "avatar-crop-overlay";
+            overlay.innerHTML = `
+                <div class="avatar-crop-card">
+                    <div class="avatar-crop-head">
+                        <span class="avatar-crop-title"><i class="fa-solid fa-crop-simple" style="color:#0284c7;"></i> 프로필 사진 위치 · 크기 조절</span>
+                        <button type="button" class="avatar-crop-close" id="avatarCropCloseBtn" title="닫기"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="avatar-crop-body">
+                        <div class="avatar-crop-stage-wrap" id="avatarCropStage">
+                            <canvas id="avatarCropCanvas" width="528" height="528"></canvas>
+                        </div>
+                        <div class="avatar-crop-tip">마우스로 사진을 드래그해 이동하고, 휠 또는 슬라이더로 크기를 조절하세요</div>
+                        <div class="avatar-crop-zoom-row">
+                            <button type="button" class="avatar-crop-zoom-btn" id="avatarZoomOutBtn" title="축소"><i class="fa-solid fa-minus"></i></button>
+                            <input type="range" id="avatarZoomSlider" class="avatar-crop-slider" min="100" max="300" step="1" value="100" />
+                            <button type="button" class="avatar-crop-zoom-btn" id="avatarZoomInBtn" title="확대"><i class="fa-solid fa-plus"></i></button>
+                            <span class="avatar-crop-zoom-val" id="avatarZoomVal">100%</span>
+                        </div>
+                        <div class="avatar-crop-sub-actions">
+                            <button type="button" class="avatar-crop-link" id="avatarCropRepickBtn"><i class="fa-solid fa-image"></i> 다른 사진 선택</button>
+                            <button type="button" class="avatar-crop-link" id="avatarCropResetBtn"><i class="fa-solid fa-rotate-left"></i> 위치·크기 초기화</button>
+                        </div>
+                    </div>
+                    <div class="avatar-crop-foot">
+                        <button type="button" id="avatarCropCancelBtn">취소</button>
+                        <button type="button" class="primary" id="avatarCropApplyBtn"><i class="fa-solid fa-check"></i> 프로필에 적용</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const stageEl = overlay.querySelector("#avatarCropStage");
+            const cvs = overlay.querySelector("#avatarCropCanvas");
+            const ctx = cvs.getContext("2d");
+            const slider = overlay.querySelector("#avatarZoomSlider");
+            const zoomValEl = overlay.querySelector("#avatarZoomVal");
+            const btnZoomOut = overlay.querySelector("#avatarZoomOutBtn");
+            const btnZoomIn = overlay.querySelector("#avatarZoomInBtn");
+            const btnReset = overlay.querySelector("#avatarCropResetBtn");
+            const btnRepick = overlay.querySelector("#avatarCropRepickBtn");
+            const btnClose = overlay.querySelector("#avatarCropCloseBtn");
+            const btnCancel = overlay.querySelector("#avatarCropCancelBtn");
+            const btnApply = overlay.querySelector("#avatarCropApplyBtn");
+
+            const VIEW_SIZE = 264;
+            const CIRCLE_R = 120;
+            const DPR = 2;
+            const state = {
+                img: null,
+                baseScale: 1,
+                zoom: 1,
+                offsetX: 0,
+                offsetY: 0,
+                dragging: false,
+                startX: 0,
+                startY: 0,
+                origOffX: 0,
+                origOffY: 0
+            };
+
+            const clampOffsets = () => {
+                if (!state.img) return;
+                const drawW = state.img.naturalWidth * state.baseScale * state.zoom;
+                const drawH = state.img.naturalHeight * state.baseScale * state.zoom;
+                const maxX = Math.max(0, (drawW - CIRCLE_R * 2) / 2);
+                const maxY = Math.max(0, (drawH - CIRCLE_R * 2) / 2);
+                state.offsetX = Math.max(-maxX, Math.min(maxX, state.offsetX));
+                state.offsetY = Math.max(-maxY, Math.min(maxY, state.offsetY));
+            };
+
+            const drawStage = () => {
+                ctx.save();
+                ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+                ctx.clearRect(0, 0, VIEW_SIZE, VIEW_SIZE);
+                ctx.fillStyle = "#0f172a";
+                ctx.fillRect(0, 0, VIEW_SIZE, VIEW_SIZE);
+
+                if (state.img) {
+                    clampOffsets();
+                    const drawW = state.img.naturalWidth * state.baseScale * state.zoom;
+                    const drawH = state.img.naturalHeight * state.baseScale * state.zoom;
+                    const x = VIEW_SIZE / 2 - drawW / 2 + state.offsetX;
+                    const y = VIEW_SIZE / 2 - drawH / 2 + state.offsetY;
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
+                    ctx.drawImage(state.img, x, y, drawW, drawH);
+                }
+
+                // 인스타 스타일 원형 바깥 딤 마스크 + 얇은 가이드선
+                ctx.fillStyle = "rgba(15, 23, 42, 0.56)";
+                ctx.beginPath();
+                ctx.rect(0, 0, VIEW_SIZE, VIEW_SIZE);
+                ctx.arc(VIEW_SIZE / 2, VIEW_SIZE / 2, CIRCLE_R, 0, Math.PI * 2, true);
+                ctx.fill();
+
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(VIEW_SIZE / 2, VIEW_SIZE / 2, CIRCLE_R, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            };
+
+            const setZoomPct = (pct) => {
+                const clamped = Math.max(100, Math.min(300, Math.round(pct)));
+                state.zoom = clamped / 100;
+                slider.value = String(clamped);
+                zoomValEl.textContent = clamped + "%";
+                drawStage();
+            };
+
+            const cleanup = () => {
+                window.removeEventListener("mousemove", onMouseMove);
+                window.removeEventListener("mouseup", onMouseUp);
+                window.removeEventListener("touchmove", onTouchMove);
+                window.removeEventListener("touchend", onMouseUp);
+                overlay.remove();
+            };
+
+            const onMouseDown = (clientX, clientY) => {
+                state.dragging = true;
+                state.startX = clientX;
+                state.startY = clientY;
+                state.origOffX = state.offsetX;
+                state.origOffY = state.offsetY;
+                stageEl.classList.add("dragging");
+            };
+            const onMouseMove = (e) => {
+                if (!state.dragging) return;
+                state.offsetX = state.origOffX + (e.clientX - state.startX);
+                state.offsetY = state.origOffY + (e.clientY - state.startY);
+                drawStage();
+            };
+            const onTouchMove = (e) => {
+                if (!state.dragging || !e.touches || !e.touches[0]) return;
+                e.preventDefault();
+                state.offsetX = state.origOffX + (e.touches[0].clientX - state.startX);
+                state.offsetY = state.origOffY + (e.touches[0].clientY - state.startY);
+                drawStage();
+            };
+            const onMouseUp = () => {
+                state.dragging = false;
+                stageEl.classList.remove("dragging");
+            };
+
+            stageEl.addEventListener("mousedown", (e) => { e.preventDefault(); onMouseDown(e.clientX, e.clientY); });
+            stageEl.addEventListener("touchstart", (e) => { if (e.touches && e.touches[0]) onMouseDown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+            window.addEventListener("mousemove", onMouseMove);
+            window.addEventListener("mouseup", onMouseUp);
+            window.addEventListener("touchmove", onTouchMove, { passive: false });
+            window.addEventListener("touchend", onMouseUp);
+
+            stageEl.addEventListener("wheel", (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 10 : -10;
+                setZoomPct(Math.round(state.zoom * 100) + delta);
+            }, { passive: false });
+
+            slider.addEventListener("input", (e) => setZoomPct(parseInt(e.target.value, 10) || 100));
+            btnZoomOut.addEventListener("click", () => setZoomPct(Math.round(state.zoom * 100) - 15));
+            btnZoomIn.addEventListener("click", () => setZoomPct(Math.round(state.zoom * 100) + 15));
+            btnReset.addEventListener("click", () => {
+                state.offsetX = 0;
+                state.offsetY = 0;
+                setZoomPct(100);
+            });
+            btnRepick.addEventListener("click", () => {
+                cleanup();
+                const inp = this.container.querySelector("#sb-avatar-file-input");
+                if (inp) inp.click();
+            });
+            btnClose.addEventListener("click", cleanup);
+            btnCancel.addEventListener("click", cleanup);
+
+            btnApply.addEventListener("click", () => {
+                if (!state.img) return;
+                try {
+                    // 1) 원본 비율 그대로 400x400 정방형 1:1 고화질 크롭 (어느 화면에서도 찌그러짐 없음)
+                    const OUT = 400;
+                    const outCvs = document.createElement("canvas");
+                    outCvs.width = OUT;
+                    outCvs.height = OUT;
+                    const octx = outCvs.getContext("2d");
+                    octx.fillStyle = "#ffffff";
+                    octx.fillRect(0, 0, OUT, OUT);
+                    octx.imageSmoothingEnabled = true;
+                    octx.imageSmoothingQuality = "high";
+
+                    const ratio = OUT / (CIRCLE_R * 2);
+                    const drawW = state.img.naturalWidth * state.baseScale * state.zoom * ratio;
+                    const drawH = state.img.naturalHeight * state.baseScale * state.zoom * ratio;
+                    const dx = OUT / 2 - drawW / 2 + state.offsetX * ratio;
+                    const dy = OUT / 2 - drawH / 2 + state.offsetY * ratio;
+                    octx.drawImage(state.img, dx, dy, drawW, drawH);
+                    const croppedAvatar = outCvs.toDataURL("image/jpeg", 0.9);
+
+                    // 2) 나중에 다시 위치·크기 조절할 수 있도록 원본(최대 960px)도 로컬 보관
+                    if (isNewUpload) {
+                        try {
+                            const maxOrig = 960;
+                            let ow = state.img.naturalWidth, oh = state.img.naturalHeight;
+                            if (Math.max(ow, oh) > maxOrig) {
+                                const sc = maxOrig / Math.max(ow, oh);
+                                ow = Math.round(ow * sc); oh = Math.round(oh * sc);
+                            }
+                            const origCvs = document.createElement("canvas");
+                            origCvs.width = ow; origCvs.height = oh;
+                            origCvs.getContext("2d").drawImage(state.img, 0, 0, ow, oh);
+                            localStorage.setItem("weracle_user_avatar_orig", origCvs.toDataURL("image/jpeg", 0.86));
+                        } catch (e) {}
+                    }
+
+                    try { localStorage.setItem("weracle_user_avatar", croppedAvatar); } catch (e) {}
+                    cleanup();
+                    this.updateProfileField("avatar_url", croppedAvatar);
+                } catch (err) {
+                    alert("사진 적용 중 오류가 발생했습니다. 다른 사진으로 다시 시도해 주세요.");
+                    cleanup();
+                }
+            });
+
+            const img = new Image();
+            if (!String(imgSrc).startsWith("data:")) {
+                img.crossOrigin = "anonymous";
+            }
+            img.onload = () => {
+                state.img = img;
+                // 원형 틀(240px)을 찌그러짐 없이 꽉 채우는 최소 원본 비율 배율 계산
+                state.baseScale = Math.max((CIRCLE_R * 2) / img.naturalWidth, (CIRCLE_R * 2) / img.naturalHeight);
+                state.zoom = 1;
+                state.offsetX = 0;
+                // 세로 인물 사진은 기본으로 얼굴이 잘 보이도록 약간 위쪽(상반신 중심) 정렬
+                if (img.naturalHeight > img.naturalWidth * 1.1) {
+                    const drawH = img.naturalHeight * state.baseScale;
+                    state.offsetY = Math.min((drawH - CIRCLE_R * 2) / 2, (drawH - CIRCLE_R * 2) * 0.28);
+                } else {
+                    state.offsetY = 0;
+                }
+                drawStage();
+            };
+            img.onerror = () => {
+                cleanup();
+                const inp = this.container.querySelector("#sb-avatar-file-input");
+                if (inp) inp.click();
+            };
+            img.src = imgSrc;
         }
 
         showToast(message) {

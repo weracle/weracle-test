@@ -14,7 +14,7 @@ function setCors(res) {
 
 function checkIsAdmin(profile, user) {
   const email = ((profile && profile.email) || (user && user.email) || '').toLowerCase().trim();
-  if (email === 'boheomdapda@gmail.com') return true;
+  if (email === 'boheomdapda@gmail.com' || email === 'bohwan5189@gmail.com') return true;
   if (!profile) return false;
   const gradeStr = ((profile.user_grade || '') + ',' + (profile.access_grades || '') + ',' + (profile.role || '')).toLowerCase();
   const grades = gradeStr.split(',').map(s => s.trim()).filter(Boolean);
@@ -59,9 +59,9 @@ async function handleProducts(req, res, supabaseAdmin) {
 
   const { data: adminProfile } = await supabaseAdmin
     .from('profiles')
-    .select('email, role, user_grade, access_grades, team')
+    .select('email, user_grade, access_grades, team')
     .eq('id', user.id)
-    .single();
+    .maybeSingle();
 
   if (!checkIsAdmin(adminProfile, user)) {
     return res.status(403).json({ error: '관리자 권한이 필요합니다.' });
@@ -150,9 +150,9 @@ async function handleImageUpload(req, res, supabaseAdmin) {
 
   const { data: adminProfile } = await supabaseAdmin
     .from('profiles')
-    .select('email, role, user_grade, access_grades, team')
+    .select('email, user_grade, access_grades, team')
     .eq('id', user.id)
-    .single();
+    .maybeSingle();
 
   if (!checkIsAdmin(adminProfile, user)) {
     return res.status(403).json({ error: '관리자 권한이 필요합니다.' });
@@ -180,30 +180,43 @@ async function handleImageUpload(req, res, supabaseAdmin) {
     + String(now.getMonth() + 1).padStart(2, '0')
     + String(now.getDate()).padStart(2, '0');
   const rand = Math.random().toString(36).slice(2, 8);
-  const storagePath = `${folder}/${ymd}_${Date.now()}_${rand}.${ext}`;
-  const bucketName = 'market-images';
+  const fileName = `${ymd}_${Date.now()}_${rand}.${ext}`;
+  let bucketName = 'ad_media';
+  let storagePath = `market/${folder}/${fileName}`;
 
   let uploadRes = await supabaseAdmin.storage
     .from(bucketName)
     .upload(storagePath, buffer, {
       contentType,
       cacheControl: '31536000',
-      upsert: false
+      upsert: true
     });
 
-  if (uploadRes.error && /bucket.*not.*found|not found/i.test(String(uploadRes.error.message || ''))) {
-    await supabaseAdmin.storage.createBucket(bucketName, {
-      public: true,
-      fileSizeLimit: 5 * 1024 * 1024,
-      allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-    });
+  if (uploadRes.error) {
+    // Fallback to dedicated market-images bucket if ad_media fails
+    bucketName = 'market-images';
+    storagePath = `${folder}/${fileName}`;
     uploadRes = await supabaseAdmin.storage
       .from(bucketName)
       .upload(storagePath, buffer, {
         contentType,
         cacheControl: '31536000',
-        upsert: false
+        upsert: true
       });
+    if (uploadRes.error && /bucket.*not.*found|not found/i.test(String(uploadRes.error.message || ''))) {
+      await supabaseAdmin.storage.createBucket(bucketName, {
+        public: true,
+        fileSizeLimit: 10 * 1024 * 1024,
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+      });
+      uploadRes = await supabaseAdmin.storage
+        .from(bucketName)
+        .upload(storagePath, buffer, {
+          contentType,
+          cacheControl: '31536000',
+          upsert: true
+        });
+    }
   }
 
   if (uploadRes.error) {
@@ -237,9 +250,9 @@ async function handleOrders(req, res, supabaseAdmin) {
 
   const { data: userProfile } = await supabaseAdmin
     .from('profiles')
-    .select('id, name, nickname, email, phone, company, role, user_grade, access_grades, team')
+    .select('id, name, nickname, email, phone, company, user_grade, access_grades, team')
     .eq('id', user.id)
-    .single();
+    .maybeSingle();
 
   const isAdmin = checkIsAdmin(userProfile, user);
 

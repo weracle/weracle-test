@@ -123,7 +123,7 @@
       if (urlParams.get('admin') === 'false' || urlParams.get('role') === 'user') return false;
     } catch (e) {}
     const email = ((profile && profile.email) || (user && user.email) || '').toLowerCase().trim();
-    if (email === 'boheomdapda@gmail.com') return true;
+    if (email === 'boheomdapda@gmail.com' || email === 'bohwan5189@gmail.com') return true;
     if (!profile) return false;
     const gradeStr = ((profile.user_grade || '') + ',' + (profile.access_grades || '') + ',' + (profile.role || '')).toLowerCase();
     const grades = gradeStr.split(',').map(s => s.trim()).filter(Boolean);
@@ -485,29 +485,113 @@
     });
   }
 
-  async function compressImageToDataUrl(fileOrDataUrl, opts) {
-    const options = opts || {};
-    const maxWidth = options.maxWidth || 1400;
-    const maxHeight = options.maxHeight || 1400;
-    const quality = options.quality || 0.84;
+  const _uploadedImageCache = new Map();
 
-    const rawDataUrl = (typeof fileOrDataUrl === 'string')
-      ? fileOrDataUrl
-      : await readFileAsDataUrl(fileOrDataUrl);
-
-    if (typeof rawDataUrl !== 'string' || !rawDataUrl.startsWith('data:image/')) {
-      return rawDataUrl;
+  function _quickHash(str) {
+    const s = String(str || '');
+    let h = 5381;
+    const step = Math.max(1, Math.floor(s.length / 256));
+    for (let i = 0; i < s.length; i += step) {
+      h = ((h << 5) + h) ^ s.charCodeAt(i);
     }
-    // GIF 애니메이션이나 SVG는 그대로 유지
-    if (rawDataUrl.startsWith('data:image/gif') || rawDataUrl.startsWith('data:image/svg')) {
-      return rawDataUrl;
+    return s.length + ':' + (h >>> 0).toString(36);
+  }
+
+  function _getSupabaseStorageConfig() {
+    let cfg = null;
+    try { if (window.parent && window.parent !== window && window.parent.SUPABASE_CONFIG) cfg = window.parent.SUPABASE_CONFIG; } catch (e) {}
+    if (!cfg && window.SUPABASE_CONFIG) cfg = window.SUPABASE_CONFIG;
+    return {
+      url: (cfg && cfg.url) || 'https://tjohrovsvgnkrlqhjkwt.supabase.co',
+      anonKey: (cfg && cfg.anonKey) || 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR'
+    };
+  }
+
+  function _dataUrlToBlob(dataUrl) {
+    const match = String(dataUrl || '').match(/^data:([^;]+);base64,([A-Za-z0-9+/=s]+)$/i);
+    if (!match) return null;
+    const mime = match[1].toLowerCase();
+    const binStr = atob(match[2].replace(/s+/g, ''));
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      bytes[i] = binStr.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  }
+
+  function _mimeToExt(mime) {
+    const m = String(mime || '').toLowerCase();
+    if (m.includes('webp')) return 'webp';
+    if (m.includes('png')) return 'png';
+    if (m.includes('gif')) return 'gif';
+    if (m.includes('svg')) return 'svg';
+    return 'jpg';
+  }
+
+  function _canvasToBlob(canvas, mime, quality) {
+    return new Promise((resolve) => {
+      try {
+        canvas.toBlob((blob) => resolve(blob || null), mime, quality);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function compressImageToBlob(fileOrDataUrl, opts) {
+    const options = opts || {};
+    const folder = String(options.folder || 'products').toLowerCase();
+    const isDetailLike = Boolean(options.isDetail || folder === 'detail' || folder === 'policy');
+    const maxWidth = options.maxWidth || 1400;
+    const maxHeight = options.maxHeight || (isDetailLike ? 12000 : 1400);
+    const initialQuality = options.quality || 0.86;
+    const targetMaxBytes = options.targetMaxBytes || (2.5 * 1024 * 1024);
+
+    // 1. 이미 업로드된 URL / 상대경로는 그대로 반환
+    if (typeof fileOrDataUrl === 'string' && !fileOrDataUrl.startsWith('data:image/')) {
+      return { existingUrl: fileOrDataUrl };
+    }
+
+    // 2. GIF / SVG는 애니메이션·벡터 보존을 위해 원본 Blob 유지
+    if (typeof fileOrDataUrl === 'object' && fileOrDataUrl instanceof Blob) {
+      const t = String(fileOrDataUrl.type || '').toLowerCase();
+      if (t === 'image/gif' || t === 'image/svg+xml') {
+        return { blob: fileOrDataUrl, mime: t, ext: _mimeToExt(t) };
+      }
+    } else if (typeof fileOrDataUrl === 'string') {
+      if (fileOrDataUrl.startsWith('data:image/gif') || fileOrDataUrl.startsWith('data:image/svg')) {
+        const b = _dataUrlToBlob(fileOrDataUrl);
+        if (b) return { blob: b, mime: b.type, ext: _mimeToExt(b.type), dataUrl: fileOrDataUrl };
+        return { existingUrl: fileOrDataUrl };
+      }
+    }
+
+    // 3. 이미지 디코드 (File/Blob은 ObjectURL 우선 사용하여 대용량 파일 메모리 절약)
+    let objectUrl = '';
+    let rawSrc = '';
+    if (typeof fileOrDataUrl === 'string') {
+      rawSrc = fileOrDataUrl;
+    } else {
+      try {
+        objectUrl = URL.createObjectURL(fileOrDataUrl);
+        rawSrc = objectUrl;
+      } catch (e) {
+        rawSrc = await readFileAsDataUrl(fileOrDataUrl);
+      }
     }
 
     try {
-      const img = await loadImageFromSrc(rawDataUrl);
-      let w = img.naturalWidth || img.width || 0;
-      let h = img.naturalHeight || img.height || 0;
-      if (!w || !h) return rawDataUrl;
+      const img = await loadImageFromSrc(rawSrc);
+      const w = img.naturalWidth || img.width || 0;
+      const h = img.naturalHeight || img.height || 0;
+      if (!w || !h) {
+        if (fileOrDataUrl instanceof Blob) {
+          const m = fileOrDataUrl.type || 'image/jpeg';
+          return { blob: fileOrDataUrl, mime: m, ext: _mimeToExt(m) };
+        }
+        const b = _dataUrlToBlob(rawSrc);
+        return b ? { blob: b, mime: b.type, ext: _mimeToExt(b.type), dataUrl: rawSrc } : { existingUrl: rawSrc };
+      }
 
       const scale = Math.min(1, maxWidth / w, maxHeight / h);
       const targetW = Math.max(1, Math.round(w * scale));
@@ -517,21 +601,24 @@
       canvas.width = targetW;
       canvas.height = targetH;
       const ctx = canvas.getContext('2d');
-      if (!ctx) return rawDataUrl;
+      if (!ctx) {
+        if (fileOrDataUrl instanceof Blob) {
+          const m = fileOrDataUrl.type || 'image/jpeg';
+          return { blob: fileOrDataUrl, mime: m, ext: _mimeToExt(m) };
+        }
+        const b = _dataUrlToBlob(rawSrc);
+        return b ? { blob: b, mime: b.type, ext: _mimeToExt(b.type), dataUrl: rawSrc } : { existingUrl: rawSrc };
+      }
 
-      // JPEG 변환 대비 흰 배경이 필요한 경우에만 채움 (WebP는 투명 채널 지원)
       ctx.clearRect(0, 0, targetW, targetH);
       ctx.drawImage(img, 0, 0, targetW, targetH);
 
-      let outUrl = '';
-      try {
-        const webpUrl = canvas.toDataURL('image/webp', quality);
-        if (webpUrl && webpUrl.startsWith('data:image/webp')) {
-          outUrl = webpUrl;
-        }
-      } catch (e) {}
+      // WebP 우선 인코딩, 미지원 환경은 흰 배경 JPEG 폴백
+      let outBlob = await _canvasToBlob(canvas, 'image/webp', initialQuality);
+      let outMime = (outBlob && outBlob.type === 'image/webp') ? 'image/webp' : '';
+      let activeCanvas = canvas;
 
-      if (!outUrl) {
+      if (!outMime) {
         const bgCanvas = document.createElement('canvas');
         bgCanvas.width = targetW;
         bgCanvas.height = targetH;
@@ -539,50 +626,230 @@
         bgCtx.fillStyle = '#ffffff';
         bgCtx.fillRect(0, 0, targetW, targetH);
         bgCtx.drawImage(img, 0, 0, targetW, targetH);
-        outUrl = bgCanvas.toDataURL('image/jpeg', quality);
+        activeCanvas = bgCanvas;
+        outMime = 'image/jpeg';
+        outBlob = await _canvasToBlob(activeCanvas, outMime, initialQuality);
       }
 
-      // 리사이즈가 없었고 원본이 더 작으면 원본 유지
-      if (scale === 1 && rawDataUrl.length < outUrl.length) {
-        return rawDataUrl;
+      // 목표 용량 초과 시 화질을 단계적으로 낮춰 안전한 크기로 자동 최적화
+      const qualitySteps = [0.76, 0.66, 0.56];
+      for (const q of qualitySteps) {
+        if (!outBlob || outBlob.size <= targetMaxBytes) break;
+        if (q >= initialQuality) continue;
+        const nextBlob = await _canvasToBlob(activeCanvas, outMime, q);
+        if (nextBlob && nextBlob.size < outBlob.size) {
+          outBlob = nextBlob;
+        }
       }
-      return outUrl;
+
+      // 리사이즈가 없었고 원본 Blob이 더 작으면 원본 유지
+      if (scale === 1 && fileOrDataUrl instanceof Blob && outBlob && fileOrDataUrl.size < outBlob.size && fileOrDataUrl.size <= targetMaxBytes) {
+        const origMime = fileOrDataUrl.type || outMime;
+        return { blob: fileOrDataUrl, mime: origMime, ext: _mimeToExt(origMime) };
+      }
+
+      if (outBlob) {
+        return { blob: outBlob, mime: outMime, ext: _mimeToExt(outMime) };
+      }
+
+      // toBlob 미지원 구형 환경 최종 폴백
+      const dataUrl = activeCanvas.toDataURL(outMime, initialQuality);
+      const fallbackBlob = _dataUrlToBlob(dataUrl);
+      return { blob: fallbackBlob, mime: outMime, ext: _mimeToExt(outMime), dataUrl };
     } catch (e) {
-      return rawDataUrl;
+      if (fileOrDataUrl instanceof Blob) {
+        const m = fileOrDataUrl.type || 'image/jpeg';
+        return { blob: fileOrDataUrl, mime: m, ext: _mimeToExt(m) };
+      }
+      const b = _dataUrlToBlob(rawSrc);
+      return b ? { blob: b, mime: b.type, ext: _mimeToExt(b.type), dataUrl: rawSrc } : { existingUrl: rawSrc };
+    } finally {
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch (e) {}
+      }
     }
+  }
+
+  async function compressImageToDataUrl(fileOrDataUrl, opts) {
+    const res = await compressImageToBlob(fileOrDataUrl, opts);
+    if (res.existingUrl !== undefined) return res.existingUrl;
+    if (res.dataUrl) return res.dataUrl;
+    if (res.blob) return await readFileAsDataUrl(res.blob);
+    return typeof fileOrDataUrl === 'string' ? fileOrDataUrl : '';
   }
 
   async function uploadImage(fileOrDataUrl, opts) {
     const options = opts || {};
-    const folder = options.folder || 'products';
-    const compressedDataUrl = await compressImageToDataUrl(fileOrDataUrl, options);
+    const folder = String(options.folder || 'products').replace(/[^a-zA-Z0-9_-]/g, '') || 'products';
 
-    if (typeof compressedDataUrl !== 'string' || !compressedDataUrl.startsWith('data:image/')) {
-      return { success: true, url: compressedDataUrl, source: 'existing' };
+    // 이미 URL 또는 로컬 정적 자산 경로인 경우 즉시 반환
+    if (typeof fileOrDataUrl === 'string' && !fileOrDataUrl.startsWith('data:image/')) {
+      return { success: true, url: fileOrDataUrl, source: 'existing' };
     }
 
+    // 동일 Base64 중복 업로드 방지 캐시
+    let cacheKey = '';
+    if (typeof fileOrDataUrl === 'string' && fileOrDataUrl.startsWith('data:image/')) {
+      cacheKey = folder + ':' + _quickHash(fileOrDataUrl);
+      if (_uploadedImageCache.has(cacheKey)) {
+        return { success: true, url: _uploadedImageCache.get(cacheKey), source: 'cache' };
+      }
+    }
+
+    const compressed = await compressImageToBlob(fileOrDataUrl, options);
+    if (compressed.existingUrl !== undefined) {
+      return { success: true, url: compressed.existingUrl, source: 'existing' };
+    }
+
+    const blob = compressed.blob;
+    const mime = compressed.mime || (blob && blob.type) || 'image/jpeg';
+    const ext = compressed.ext || _mimeToExt(mime);
+    let lastUploadError = '';
+
+    // 1순위: Supabase Storage (ad_media) 직접 바이너리 업로드 — Vercel 4.5MB 제한 및 Base64 팽창 원천 우회!
+    if (blob && blob.size > 0 && isHttpOrigin()) {
+      try {
+        const { url, anonKey } = _getSupabaseStorageConfig();
+        const now = new Date();
+        const ymd = now.getFullYear().toString()
+          + String(now.getMonth() + 1).padStart(2, '0')
+          + String(now.getDate()).padStart(2, '0');
+        const rand = Math.random().toString(36).slice(2, 8);
+        const objectPath = `market/${folder}/${ymd}_${Date.now()}_${rand}.${ext}`;
+        const upRes = await fetch(`${url}/storage/v1/object/ad_media/${objectPath}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': mime,
+            'apikey': anonKey,
+            'Authorization': 'Bearer ' + anonKey,
+            'x-upsert': 'true'
+          },
+          body: blob
+        });
+        if (upRes.ok) {
+          const publicUrl = `${url}/storage/v1/object/public/ad_media/${objectPath}`;
+          if (cacheKey) _uploadedImageCache.set(cacheKey, publicUrl);
+          return { success: true, url: publicUrl, source: 'storage-direct', path: objectPath, size: blob.size };
+        }
+        const errText = await upRes.text().catch(() => '');
+        lastUploadError = `Storage HTTP ${upRes.status}${errText ? ': ' + errText.slice(0, 120) : ''}`;
+        console.warn('[MarketSync] Direct storage upload failed, trying API backup:', lastUploadError);
+      } catch (e) {
+        lastUploadError = (e && e.message) || 'Direct storage network error';
+        console.warn('[MarketSync] Direct storage upload error, trying API backup:', lastUploadError);
+      }
+    }
+
+    // 2순위: Vercel 서버리스 API (/api/market?resource=upload-image) 백업 업로드
     const ctx = await getAuthContext();
     if (isHttpOrigin() && ctx.token) {
       try {
-        const res = await fetch('/api/market?resource=upload-image', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + ctx.token
-          },
-          body: JSON.stringify({
-            dataUrl: compressedDataUrl,
-            folder: folder
-          })
-        });
-        const json = await res.json().catch(() => ({}));
-        if (res.ok && json && json.success && json.url) {
-          return { success: true, url: json.url, source: 'storage', path: json.path };
+        let apiDataUrl = compressed.dataUrl || (blob ? await readFileAsDataUrl(blob) : '');
+        // Vercel 4.5MB JSON 제한 초과 방지를 위해 3.0MB 초과 시 추가 경량화
+        if (apiDataUrl && apiDataUrl.length > 3.0 * 1024 * 1024) {
+          apiDataUrl = await compressImageToDataUrl(fileOrDataUrl, {
+            folder,
+            isDetail: Boolean(options.isDetail),
+            maxWidth: 1100,
+            maxHeight: options.isDetail ? 6000 : 1100,
+            quality: 0.72,
+            targetMaxBytes: 1.8 * 1024 * 1024
+          });
         }
-      } catch (e) {}
+        if (apiDataUrl && apiDataUrl.startsWith('data:image/')) {
+          const res = await fetch('/api/market?resource=upload-image', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + ctx.token
+            },
+            body: JSON.stringify({
+              dataUrl: apiDataUrl,
+              folder: folder
+            })
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json && json.success && json.url) {
+            if (cacheKey) _uploadedImageCache.set(cacheKey, json.url);
+            return { success: true, url: json.url, source: 'storage-api', path: json.path };
+          }
+          lastUploadError = (json && json.error) || ('Upload API HTTP ' + res.status);
+          console.warn('[MarketSync] API image upload failed:', lastUploadError);
+        }
+      } catch (e) {
+        lastUploadError = (e && e.message) || 'Upload API network error';
+      }
     }
 
-    return { success: true, url: compressedDataUrl, source: 'inline-compressed' };
+    // 3순위: 오프라인/로컬 미리보기 전용 경량 인라인 폴백
+    let fallbackDataUrl = compressed.dataUrl || (blob ? await readFileAsDataUrl(blob) : '');
+    if (fallbackDataUrl && fallbackDataUrl.length > 450 * 1024) {
+      fallbackDataUrl = await compressImageToDataUrl(fileOrDataUrl, {
+        folder,
+        isDetail: false,
+        maxWidth: 960,
+        maxHeight: 1600,
+        quality: 0.70,
+        targetMaxBytes: 320 * 1024
+      });
+    }
+    return {
+      success: true,
+      url: fallbackDataUrl,
+      source: 'inline-compressed',
+      storageError: lastUploadError
+    };
+  }
+
+  async function offloadProductImages(productObj) {
+    const errors = [];
+    const offloadOne = async (val, opts) => {
+      if (typeof val !== 'string' || !val.startsWith('data:image/')) return val;
+      const up = await uploadImage(val, opts);
+      if (up && up.storageError) errors.push(up.storageError);
+      return (up && up.url) ? up.url : val;
+    };
+
+    if (typeof productObj.thumb === 'string' && productObj.thumb.startsWith('data:image/')) {
+      productObj.thumb = await offloadOne(productObj.thumb, { folder: 'products' });
+    }
+    if (Array.isArray(productObj.thumbs)) {
+      for (let i = 0; i < productObj.thumbs.length; i++) {
+        productObj.thumbs[i] = await offloadOne(productObj.thumbs[i], { folder: 'products' });
+      }
+      if (productObj.thumbs[0] && typeof productObj.thumb === 'string' && productObj.thumb.startsWith('data:image/')) {
+        productObj.thumb = productObj.thumbs[0];
+      }
+    }
+    if (Array.isArray(productObj.colorOptions)) {
+      for (let i = 0; i < productObj.colorOptions.length; i++) {
+        const c = productObj.colorOptions[i];
+        if (c && typeof c.image === 'string' && c.image.startsWith('data:image/')) {
+          c.image = await offloadOne(c.image, { folder: 'products' });
+        }
+      }
+    }
+    if (Array.isArray(productObj.detailBlocks)) {
+      for (let i = 0; i < productObj.detailBlocks.length; i++) {
+        const b = productObj.detailBlocks[i];
+        if (b && b.type === 'image' && typeof b.src === 'string' && b.src.startsWith('data:image/')) {
+          b.src = await offloadOne(b.src, { folder: 'detail', isDetail: true });
+        }
+      }
+    }
+    if (Array.isArray(productObj.gallery)) {
+      for (let i = 0; i < productObj.gallery.length; i++) {
+        productObj.gallery[i] = await offloadOne(productObj.gallery[i], { folder: 'detail', isDetail: true });
+      }
+    }
+    if (productObj.id === '__policy_images__') {
+      for (const k of ['shipping', 'payment', 'refund']) {
+        if (typeof productObj[k] === 'string' && productObj[k].startsWith('data:image/')) {
+          productObj[k] = await offloadOne(productObj[k], { folder: 'policy', isDetail: true, maxWidth: 1600, maxHeight: 12000, quality: 0.88 });
+        }
+      }
+    }
+    return errors;
   }
 
   async function fetchProducts() {
@@ -627,6 +894,9 @@
       return { success: true, source: 'local', offline: true };
     }
 
+    // 저장 직전 혹시 남아있는 Base64 이미지를 클라우드 스토리지 URL로 자동 변환
+    const offloadErrors = await offloadProductImages(productObj);
+
     const ctx = await getAuthContext();
     let lastError = '';
     let lastStatus = 0;
@@ -645,11 +915,12 @@
     const bodyJson = JSON.stringify(payloadBody);
     const payloadBytes = new Blob([bodyJson]).size;
     if (payloadBytes > 4.2 * 1024 * 1024) {
+      const storageHint = offloadErrors.length > 0 ? ` (이미지 클라우드 업로드 오류: ${offloadErrors[0]})` : '';
       return {
         success: false,
         status: 413,
         source: 'local',
-        error: `상품 데이터 용량(${(payloadBytes / (1024 * 1024)).toFixed(2)}MB)이 서버 한도(4.2MB)를 초과했습니다. 이미지를 줄이거나 개수를 줄여주세요.`
+        error: `상품 데이터 용량(${(payloadBytes / (1024 * 1024)).toFixed(2)}MB)이 서버 한도(4.2MB)를 초과했습니다.${storageHint} 네트워크 상태를 확인한 뒤 다시 시도해 주세요.`
       };
     }
 

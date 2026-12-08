@@ -9,7 +9,7 @@
   <title>WERACLE SHOP - 보험설계사 맞춤 브랜딩 스토어</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
   <script src="../login/config.js"></script>
-  <script src="market_sync.js?v=20261208_1"></script>
+  <script src="market_sync.js?v=20261208_2"></script>
   <style>
     :root {
       --primary: #0284c7;       /* 위라클 시그니처 블루 */
@@ -5016,7 +5016,7 @@ filteredKeys.forEach(key => {
       if (!currentItem.detailBlocks) currentItem.detailBlocks = [];
       try {
         for (const file of files) {
-          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+          const imgUrl = await processMarketImageFile(file, { folder: 'detail', isDetail: true });
           currentItem.detailBlocks.push({ type: 'image', src: imgUrl });
         }
         renderDetailBlocks();
@@ -5212,8 +5212,9 @@ filteredKeys.forEach(key => {
         const prevImg = commonPolicyImages[key];
         const imgUrl = await processMarketImageFile(file, {
           folder: 'policy',
+          isDetail: true,
           maxWidth: 1600,
-          maxHeight: 2400,
+          maxHeight: 12000,
           quality: 0.88
         });
         commonPolicyImages[key] = imgUrl;
@@ -5937,15 +5938,25 @@ filteredKeys.forEach(key => {
       const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
       if (input) input.value = '';
       if (files.length === 0) return;
+      const submitBtn = document.getElementById('adminRegSubmitBtn');
+      const prevBtnText = submitBtn ? submitBtn.innerText : '';
+      const prevDisabled = submitBtn ? submitBtn.disabled : false;
+      if (submitBtn) submitBtn.disabled = true;
       try {
-        for (const file of files) {
-          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+        for (let i = 0; i < files.length; i++) {
+          if (submitBtn) submitBtn.innerText = `⏳ 대표 사진 업로드 중 (${i + 1}/${files.length})...`;
+          const imgUrl = await processMarketImageFile(files[i], { folder: 'products' });
           adminThumbImages.push(imgUrl);
           regThumbSlideIdx = adminThumbImages.length - 1;
           updateRegThumbSlider();
         }
       } catch (err) {
         alert('❌ 대표 사진 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = prevDisabled;
+          submitBtn.innerText = prevBtnText;
+        }
       }
     }
 
@@ -6308,14 +6319,24 @@ filteredKeys.forEach(key => {
       const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
       if (input) input.value = '';
       if (files.length === 0) return;
+      const submitBtn = document.getElementById('adminRegSubmitBtn');
+      const prevBtnText = submitBtn ? submitBtn.innerText : '';
+      const prevDisabled = submitBtn ? submitBtn.disabled : false;
+      if (submitBtn) submitBtn.disabled = true;
       try {
-        for (const file of files) {
-          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+        for (let i = 0; i < files.length; i++) {
+          if (submitBtn) submitBtn.innerText = `⏳ 상세 이미지 업로드 중 (${i + 1}/${files.length})...`;
+          const imgUrl = await processMarketImageFile(files[i], { folder: 'detail', isDetail: true });
           adminDetailBlocksList.push({ type: 'image', src: imgUrl });
+          renderAdminDetailBlocksList();
         }
-        renderAdminDetailBlocksList();
       } catch (err) {
         alert('❌ 상세 이미지 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = prevDisabled;
+          submitBtn.innerText = prevBtnText;
+        }
       }
     }
 
@@ -6601,9 +6622,9 @@ filteredKeys.forEach(key => {
 
       try {
         // 기존에 Base64로 남아 있던 이미지도 저장 시 자동으로 압축/스토리지 업로드
-        const upgradeIfDataUrl = async (src) => {
+        const upgradeIfDataUrl = async (src, opts) => {
           if (typeof src === 'string' && src.startsWith('data:image/')) {
-            return await processMarketImageFile(src, { folder: 'products' });
+            return await processMarketImageFile(src, opts || { folder: 'products' });
           }
           return src;
         };
@@ -6633,7 +6654,7 @@ filteredKeys.forEach(key => {
         const detailBlocks = [];
         for (const b of rawBlocks) {
           if (b && b.type === 'image') {
-            detailBlocks.push({ type: 'image', src: await upgradeIfDataUrl(b.src) });
+            detailBlocks.push({ type: 'image', src: await upgradeIfDataUrl(b.src, { folder: 'detail', isDetail: true }) });
           } else if (b) {
             detailBlocks.push(Object.assign({}, b));
           }
@@ -6820,7 +6841,8 @@ filteredKeys.forEach(key => {
       } catch(e) {}
 
       // 관리자 이메일 계정 체크 (서버 api/market.js 및 SQL is_weracle_admin 기준과 일치)
-      if (p.email && String(p.email).toLowerCase().trim() === 'boheomdapda@gmail.com') {
+      const adminEmail = p.email ? String(p.email).toLowerCase().trim() : '';
+      if (adminEmail === 'boheomdapda@gmail.com' || adminEmail === 'bohwan5189@gmail.com') {
         return true;
       }
 

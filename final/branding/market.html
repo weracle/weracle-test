@@ -5128,7 +5128,7 @@ filteredKeys.forEach(key => {
       // 수정 모달이 열려 있다면 닫기
       const regModal = document.getElementById('productRegisterModal');
       if (regModal && regModal.classList.contains('open')) {
-        closeProductRegisterModal();
+        closeProductRegisterModal(true);
       }
       editingProductId = null;
 
@@ -5906,7 +5906,29 @@ filteredKeys.forEach(key => {
       switchProductRegTab(0);
     }
 
-    function closeProductRegisterModal() {
+    function hasUnsavedProductRegContent() {
+      try {
+        const t = (document.getElementById('adminProdTitle')?.value || '').trim();
+        const sm = (document.getElementById('adminProdSummary')?.value || '').trim();
+        const pr = (document.getElementById('adminProdPrice')?.value || '').trim();
+        if (t || sm || pr) return true;
+        if (Array.isArray(adminThumbImages) && adminThumbImages.length > 0) return true;
+        if (Array.isArray(adminDetailBlocksList) && adminDetailBlocksList.length > 0) return true;
+        if (Array.isArray(adminColorList) && adminColorList.length > 0) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function closeProductRegisterModal(force = false) {
+      if (!force) {
+        if (isSavingProductFromAdmin) {
+          return;
+        }
+        if (hasUnsavedProductRegContent()) {
+          const ok = confirm('작성 중인 상품 정보가 있습니다. 저장하지 않고 창을 닫으시겠습니까?');
+          if (!ok) return;
+        }
+      }
       closeModalInView('productRegisterModal');
     }
 
@@ -6698,7 +6720,7 @@ filteredKeys.forEach(key => {
         // 최신 업로드 URL로 모달 내부 배열도 동기화
         adminThumbImages = thumbs.slice();
 
-        closeProductRegisterModal();
+        closeProductRegisterModal(true);
         renderProductGrid();
 
         if (currentDetailItemId === targetId) {
@@ -6842,7 +6864,7 @@ filteredKeys.forEach(key => {
       });
     }
 
-    function initShopAuthUI() {
+    function initShopAuthUI(options = {}) {
       const p = getActiveShopProfile();
       const userPill = document.getElementById('userPill');
       const userDisplayName = document.getElementById('userDisplayName');
@@ -6882,7 +6904,11 @@ filteredKeys.forEach(key => {
       const detailDelProdBtn = document.getElementById('adminDeleteProductBtn');
       if (detailDelProdBtn) detailDelProdBtn.style.display = isAdmin ? 'inline-flex' : 'none';
       if (!isAdmin) {
-        ['orderAdminModal', 'productRegisterModal'].forEach(id => {
+        // 상품 등록 모달은 토큰 자동 갱신 등 일시적 동기화 흔들림으로 닫히지 않도록 명시적 로그아웃일 때만 닫기
+        const closeTargets = options && options.explicitLogout
+          ? ['orderAdminModal', 'productRegisterModal']
+          : ['orderAdminModal'];
+        closeTargets.forEach(id => {
           const m = document.getElementById(id);
           if (m && m.classList.contains('open')) closeModalInView(m);
         });
@@ -7618,10 +7644,12 @@ filteredKeys.forEach(key => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function handleExternalAuthSync() {
-      window.currentUser = null;
-      window.currentProfile = null;
-      initShopAuthUI();
+    function handleExternalAuthSync(isExplicitLogout = false) {
+      if (isExplicitLogout) {
+        window.currentUser = null;
+        window.currentProfile = null;
+      }
+      initShopAuthUI({ explicitLogout: isExplicitLogout });
       refreshMyOrdersBadge();
       const myOrdersModal = document.getElementById('myOrdersModal');
       if (myOrdersModal && myOrdersModal.classList.contains('active')) renderMyOrdersModalList();
@@ -7630,14 +7658,16 @@ filteredKeys.forEach(key => {
     }
 
     window.addEventListener('message', (e) => {
-      if (e.data && (e.data.type === 'WERACLE_LOGOUT' || e.data.type === 'setProfile')) {
-        handleExternalAuthSync();
+      if (e.data && e.data.type === 'WERACLE_LOGOUT') {
+        handleExternalAuthSync(true);
+      } else if (e.data && e.data.type === 'setProfile') {
+        handleExternalAuthSync(false);
       }
     });
 
     window.addEventListener('storage', (e) => {
       if (!e.key || e.key === 'cached_profile' || e.key === 'weracle_preview_login' || (e.key.startsWith('sb-') && e.key.endsWith('-auth-token'))) {
-        handleExternalAuthSync();
+        handleExternalAuthSync(false);
       }
     });
 
@@ -8335,14 +8365,30 @@ filteredKeys.forEach(key => {
 
   <script>
     // 모달 배경 딤 영역 클릭 시 자동 닫기 바인딩
-    ['productRegisterModal', 'orderAdminModal', 'cartModal', 'checkoutModal', 'myOrdersModal'].forEach(function(id) {
+    // ※ productRegisterModal은 작성 중 실수·드래그로 닫히는 것을 막기 위해 배경 클릭 닫기 제외 (X / 취소 버튼으로만 닫기)
+    ['orderAdminModal', 'cartModal', 'checkoutModal', 'myOrdersModal'].forEach(function(id) {
       var m = document.getElementById(id);
       if (m) {
+        var mouseDownOnBackdrop = false;
+        m.addEventListener('mousedown', function(e) {
+          mouseDownOnBackdrop = (e.target === m);
+        });
         m.addEventListener('click', function(e) {
-          if (e.target === m) closeModalInView(m);
+          if (mouseDownOnBackdrop && e.target === m) closeModalInView(m);
+          mouseDownOnBackdrop = false;
         });
       }
     });
+
+    // 상품 등록 폼 내 일반 입력칸(INPUT)에서 Enter 키로 의도치 않은 조기 제출/창 닫힘 차단
+    var regFormEl = document.getElementById('pureProductRegisterForm');
+    if (regFormEl) {
+      regFormEl.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+          e.preventDefault();
+        }
+      });
+    }
   </script>
 </body>
 </html>

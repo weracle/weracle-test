@@ -4342,6 +4342,59 @@ function closeCutoutStudioModal() {
   }
 }
 
+// -------------------------------------------------------------------------
+// Logo Design Studio Modal Handlers (Auto-sync MyPage Profile & Logo)
+// -------------------------------------------------------------------------
+function syncProfileToLogoIframe(iframe) {
+  if (!iframe || !iframe.contentWindow) return;
+  try {
+    let prof = window.currentProfile || null;
+    if (!prof) {
+      try {
+        if (window.parent && window.parent !== window && window.parent.currentProfile) {
+          prof = window.parent.currentProfile;
+        }
+      } catch (e) {}
+    }
+    if (!prof) {
+      try {
+        const raw = localStorage.getItem('cached_profile');
+        if (raw) prof = JSON.parse(raw);
+      } catch (e) {}
+    }
+    const usr = window.currentUser || (window.parent && window.parent.currentUser) || null;
+    if (prof || usr) {
+      iframe.contentWindow.postMessage({
+        type: 'setProfile',
+        profile: prof || {},
+        user: usr ? { email: usr.email, user_metadata: usr.user_metadata } : null
+      }, '*');
+    }
+  } catch (e) {}
+}
+
+function openLogoDesignModal() {
+  const modal = document.getElementById('logoDesignModal');
+  const iframe = document.getElementById('logoDesignIframe');
+  if (!modal || !iframe) return;
+
+  const targetSrc = 'logo_design.html?from=studio&v=20261208_1';
+  if (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('logo_design.html')) {
+    iframe.onload = () => syncProfileToLogoIframe(iframe);
+    iframe.src = targetSrc;
+  } else {
+    syncProfileToLogoIframe(iframe);
+  }
+  modal.style.display = 'flex';
+}
+
+function closeLogoDesignModal() {
+  const modal = document.getElementById('logoDesignModal');
+  if (modal) {
+    modal.style.display = 'none';
+  }
+}
+
 function applyCutoutToStudio(dataUrl) {
   if (!dataUrl) {
     dataUrl = localStorage.getItem('weracle_profile_cutout_latest') || localStorage.getItem('weracle_user_photo');
@@ -10136,6 +10189,31 @@ window.addEventListener('message', function(e) {
     coverState.clientSub = cleanName.replace(/\s*고객님$/, '') + '님의 건강한 삶을 위한';
     renderCoverCanvas();
     fitPreviewIframeCanvas();
+  } else if (d.type === 'requestProfile') {
+    const logoIframe = document.getElementById('logoDesignIframe');
+    if (logoIframe && e.source === logoIframe.contentWindow) {
+      syncProfileToLogoIframe(logoIframe);
+    }
+  } else if (d.type === 'WERACLE_LOGO_UPDATED' && d.logo_url) {
+    if (!isLegacySampleLogoUrl(d.logo_url)) {
+      if (!__isStudioPreviewIframeMode) { try { localStorage.setItem('weracle_user_logo', d.logo_url); } catch(err) {} }
+      window.currentProfile = Object.assign({}, window.currentProfile || {}, { logo_url: d.logo_url });
+      coverState.logoUrl = d.logo_url;
+      coverState.logoSource = 'mypage';
+      coverState.showLogo = true;
+      cardState.logoUrl = d.logo_url;
+      renderCoverCanvas();
+      if (currentMode === 'card') renderCardCanvas();
+      if (!__isStudioPreviewIframeMode) renderToolDrawer();
+      if (typeof showToast === 'function') {
+        showToast('마이페이지 로고가 저장되어 표지·명함에도 즉시 반영되었습니다!');
+      }
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'WERACLE_LOGO_UPDATED', logo_url: d.logo_url }, '*');
+        }
+      } catch (err) {}
+    }
   } else if (d.type === 'setLogo' && d.data) {
     if (!isLegacySampleLogoUrl(d.data)) {
       if (!__isStudioPreviewIframeMode && !d.isAvatarFallback) { try { localStorage.setItem('weracle_user_logo', d.data); } catch(err) {} }

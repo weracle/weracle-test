@@ -273,6 +273,25 @@
       box-shadow: 0 6px 20px rgba(2, 132, 199, 0.58);
       filter: brightness(1.07);
     }
+    .btn-logo-hero-header {
+      height: 44px;
+      padding: 0 16px 0 12px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-logo-hero-header:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.52);
+      filter: brightness(1.07);
+    }
     .cutout-hero-icon-sm {
       width: 28px;
       height: 28px;
@@ -1230,6 +1249,48 @@
     .launcher-card.card-cutout:hover::before {
       background: linear-gradient(90deg, #10b981, #06b6d4);
     }
+    .launcher-cards-grid.cols-5-studio {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 18px;
+      max-width: 1020px;
+    }
+    .launcher-cards-grid.cols-5-studio .launcher-card {
+      padding: 22px 22px 20px;
+      grid-column: span 2;
+    }
+    .launcher-cards-grid.cols-5-studio .launcher-card.card-cutout,
+    .launcher-cards-grid.cols-5-studio .launcher-card.card-logo {
+      grid-column: span 3;
+    }
+    .launcher-cards-grid.cols-5-studio .launcher-card-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+    .launcher-cards-grid.cols-5-studio .launcher-card-title {
+      font-size: 18px;
+      margin-bottom: 7px;
+      flex-wrap: wrap;
+      gap: 7px;
+      width: 100%;
+    }
+    .launcher-cards-grid.cols-5-studio .launcher-card-desc {
+      font-size: 12.8px;
+      margin-bottom: 16px;
+      line-height: 1.52;
+    }
+    .launcher-cards-grid.cols-5-studio .launcher-card-btn {
+      padding: 10.5px 14px;
+      font-size: 13px;
+    }
+    .launcher-card.card-logo:hover {
+      border-color: #2563eb;
+      box-shadow: 0 20px 45px rgba(37, 99, 235, 0.16);
+    }
+    .launcher-card.card-logo:hover::before {
+      background: linear-gradient(90deg, #2563eb, #4f46e5);
+    }
     .launcher-card.card-proposal:hover {
       border-color: #0d9488;
       box-shadow: 0 20px 45px rgba(13, 148, 136, 0.16);
@@ -1256,8 +1317,14 @@
     }
     @media (max-width: 768px) {
       .launcher-cards-grid,
-      .launcher-cards-grid.cols-2x2 {
+      .launcher-cards-grid.cols-2x2,
+      .launcher-cards-grid.cols-5-studio {
         grid-template-columns: 1fr;
+      }
+      .launcher-cards-grid.cols-5-studio .launcher-card,
+      .launcher-cards-grid.cols-5-studio .launcher-card.card-cutout,
+      .launcher-cards-grid.cols-5-studio .launcher-card.card-logo {
+        grid-column: span 1;
       }
     }
     .launcher-card {
@@ -2270,10 +2337,10 @@
 
         <h1 class="launcher-title" style="margin: 8px 0 8px 0; text-align: center;">디자인편집 스튜디오</h1>
         <p class="launcher-desc" style="margin-bottom: 24px;">
-          원하시는 작업 유형을 선택하세요. 누끼 제작부터 표지·디지털 명함까지 한 번에 완성할 수 있습니다.
+          원하시는 작업 유형을 선택하세요. 누끼·로고 제작부터 표지·디지털 명함까지 한 번에 완성할 수 있습니다.
         </p>
 
-        <div class="launcher-cards-grid cols-2x2">
+        <div class="launcher-cards-grid cols-5-studio">
           <!-- 1. AI 누끼 제작소 -->
           <div class="launcher-card card-cutout" onclick="openCutoutStudioModal()">
             <div class="launcher-card-icon" style="background: linear-gradient(135deg, #10b981, #06b6d4);">
@@ -2288,6 +2355,24 @@
             </p>
             <button type="button" class="launcher-card-btn btn-launcher-emerald" style="background: linear-gradient(135deg, #059669, #0891b2);">
               <span>누끼 제작소 열기</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+
+          <!-- 2. 로고 디자인 -->
+          <div class="launcher-card card-logo" onclick="openLogoDesignModal()">
+            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #2563eb, #4f46e5);">
+              <i class="fa-solid fa-pen-nib" style="font-size: 22px;"></i>
+            </div>
+            <div class="launcher-card-title">
+              <span>로고 디자인</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(37,99,235,0.14); color: #2563eb; font-weight: 800; white-space: nowrap;">마이페이지 자동 저장</span>
+            </div>
+            <p class="launcher-card-desc">
+              마이페이지 성함·슬로건으로 깔끔한 타이포 로고를 제작하고, 저장 즉시 전략플랜·타겟관리·표지에 자동 반영하세요.
+            </p>
+            <button type="button" class="launcher-card-btn btn-launcher-primary" style="background: linear-gradient(135deg, #2563eb, #4f46e5);">
+              <span>로고 디자인 열기</span>
               <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
@@ -2549,6 +2634,15 @@
         </div>
       </button>
 
+      <!-- [로고 디자인] 마이페이지 자동 저장 로고 제작 버튼 -->
+      <button type="button" class="btn-logo-hero-header" onclick="openLogoDesignModal()" title="로고 디자인 (마이페이지 로고 자동 저장)">
+        <span class="cutout-hero-icon-sm"><i class="fa-solid fa-pen-nib"></i></span>
+        <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15;">
+          <span style="font-size: 14.5px; font-weight: 850; letter-spacing: -0.3px;">로고 디자인</span>
+          <span style="font-size: 10px; opacity: 0.88; font-weight: 600;">마이페이지 자동 등록</span>
+        </div>
+      </button>
+
       <div class="brand" onclick="openLauncher()" style="cursor: pointer; margin-left: 6px;" title="스튜디오 런처 화면 열기">
         <div class="brand-logo"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
         <div class="brand-title">디자인 편집스튜디오</div>
@@ -2661,10 +2755,34 @@
     </div>
   </div>
 
+  <!-- 로고 디자인 (Logo Design Studio) 모달 오버레이 -->
+  <div id="logoDesignModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.72); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#ffffff; border-radius:18px; width:100%; max-width:1240px; height:92vh; max-height:900px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 60px -15px rgba(0,0,0,0.45); border:1px solid #cbd5e1;">
+      <div style="height:56px; padding:0 22px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; background:#ffffff;">
+        <div style="display:flex; align-items:center; gap:10px; font-weight:800; font-size:15px; color:#0f172a;">
+          <span style="display:flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe;">
+            <i class="fa-solid fa-pen-nib"></i>
+          </span>
+          <span>위라클 로고 디자인</span>
+          <span style="font-size:11px; font-weight:700; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:3px 9px; border-radius:12px;">마이페이지 자동 등록</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:12px; color:#64748b;">[마이페이지 로고로 저장]을 누르면 전략플랜·타겟관리·표지에 즉시 반영됩니다</span>
+          <button type="button" onclick="closeLogoDesignModal()" style="border:none; background:#f1f5f9; color:#475569; width:34px; height:34px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:16px; transition:all 0.15s ease;" title="닫기">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div style="flex:1; position:relative; background:#f8fafc;">
+        <iframe id="logoDesignIframe" src="" style="width:100%; height:100%; border:none;" title="위라클 로고 디자인"></iframe>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../login/config.js"></script>
   <script src="../login/auth.js"></script>
   <script src="../shared.js?v=20261204_v12"></script>
-  <script src="studio_logic.js?v=20261204_v12"></script>
+  <script src="studio_logic.js?v=20261208_logo1"></script>
 </body>
 </html>

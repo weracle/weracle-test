@@ -4058,7 +4058,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                         <ul>
                             <li><a onclick="loadSubPage('브랜딩', '위라클 브랜딩', 'branding/branding.html')">위라클 브랜딩</a></li>
                             <li><a onclick="loadSubPage('브랜딩', '디지털 명함', 'card/card_edit.html')">디지털 명함</a></li>
-                            <li><a onclick="loadSubPage('브랜딩', '디자인 스튜디오', 'studio/studio.html')">디자인 스튜디오</a></li>
+                            <li><a onclick="loadSubPage('브랜딩', '디자인 스튜디오', 'studio/studio.html?v=20261208_logo1')">디자인 스튜디오</a></li>
                             <li><a onclick="loadSubPage('브랜딩', '브랜딩 마켓', 'branding/market.html')">브랜딩 마켓</a></li>
                         </ul>
                     </div>
@@ -4476,7 +4476,7 @@ function updatePopbillMenu(element) {
         '고객관리': [{name:'고객관리', href:'crm/crm_test.html'}, {name:'보험금 청구', href:'claim/claim.html?v=20261124_storage_direct_v2'}, {name:'언더라이팅', href:'underwriting/underwriting.html?v=20261124_2'}, {name:'숨은보험금찾기', href:'/final/hiddenclaim/hiddenclaim.html?v=20261204_1'}],
         '보험인사이트': [{name:'영업 소식지', href:'insight/insight_news_v4.html?v=V20261201_1'}, {name:'한장 비교표', href:'insight/insight_compare_v2.html?v=V20261102_2'}, {name:'보험 영상', href:'insight/video.html'}],
         '영업전략': [{name:'타겟 관리', href:'target/target.html?v=20261127_instant_v3'}, {name:'전략 플랜', href:'strategy/strategy_plan.html'}, {name:'보장리포트', href:'bojang/bojang.html'}, {name:'데일리 뉴스', href:'branding/dailynews.html'}],
-        '브랜딩': [{name:'위라클 브랜딩', href:'branding/branding.html'}, {name:'디지털 명함', href:'card/card_edit.html'}, {name:'디자인 스튜디오', href:'studio/studio.html'}, {name:'브랜딩 마켓', href:'branding/market.html'}],
+        '브랜딩': [{name:'위라클 브랜딩', href:'branding/branding.html'}, {name:'디지털 명함', href:'card/card_edit.html'}, {name:'디자인 스튜디오', href:'studio/studio.html?v=20261208_logo1'}, {name:'브랜딩 마켓', href:'branding/market.html'}],
         '커뮤니티': [],
         '광고관리': [{name:'광고관리', href:'meta_ads.html'}, {name:'신청 랜딩페이지', href:'sns_apply.html'}],
         '위라클': [{name:'파트너스', href:'management/management.html'}],
@@ -4846,6 +4846,14 @@ if (event.source) {
     }, '*');
   }
 }
+} else if (event.data && event.data.type === 'WERACLE_LOGO_UPDATED' && event.data.logo_url) {
+  const newLogo = event.data.logo_url;
+  try { localStorage.setItem('weracle_user_logo', newLogo); } catch(e) {}
+  window.currentProfile = Object.assign({}, window.currentProfile || {}, { logo_url: newLogo });
+  try { localStorage.setItem('cached_profile', JSON.stringify(window.currentProfile)); } catch(e) {}
+  if (typeof updateProfileUI === 'function') {
+    updateProfileUI(window.currentUser, window.currentProfile);
+  }
 }
 });
 

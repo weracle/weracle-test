@@ -9,7 +9,7 @@
   <title>WERACLE SHOP - 보험설계사 맞춤 브랜딩 스토어</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
   <script src="../login/config.js"></script>
-  <script src="market_sync.js?v=20261202_1"></script>
+  <script src="market_sync.js?v=20261208_1"></script>
   <style>
     :root {
       --primary: #0284c7;       /* 위라클 시그니처 블루 */
@@ -3808,9 +3808,12 @@
           <span class="current" id="kurlyBreadcrumbTitle">[1:1 각인제작] 프리미엄 사피아노 가죽 보험증권 전달 바인더</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <!-- 관리자 전용 등록창 팝업 수정 버튼 -->
+          <!-- 관리자 전용 등록창 팝업 수정/삭제 버튼 -->
           <button type="button" id="adminEditProductBtn" onclick="openProductEditModal(currentDetailItemId)" style="display: none; height: 34px; padding: 0 14px; font-size: 12.5px; font-weight: 800; border-radius: 8px; border: 1.5px solid #2563eb; background: #eff6ff; color: #1e40af; cursor: pointer; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(37,99,235,0.15);">
             <span>✏️ 상품 정보·단가 수정</span>
+          </button>
+          <button type="button" id="adminDeleteProductBtn" onclick="deleteProductFromAdmin(currentDetailItemId)" style="display: none; height: 34px; padding: 0 12px; font-size: 12.5px; font-weight: 800; border-radius: 8px; border: 1.5px solid #fca5a5; background: #fef2f2; color: #b91c1c; cursor: pointer; align-items: center; gap: 4px;">
+            <span>🗑️ 삭제</span>
           </button>
           <button type="button" class="kurly-btn-back" onclick="showMainCatalogView()">
             <span>←</span>
@@ -4452,8 +4455,11 @@ filteredKeys.forEach(key => {
                     <span>→</span>
                   </button>
                   ${isUserAdmin() ? `
-                  <button type="button" onclick="event.stopPropagation(); openProductEditModal('${p.id || key}');" style="padding: 0 12px; height: 38px; font-size: 12px; font-weight: 800; border-radius: 10px; border: 1.5px solid #2563eb; color: #1e40af; background: #eff6ff; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;" title="상품 정보 및 단가 수정">
+                  <button type="button" onclick="event.stopPropagation(); openProductEditModal('${p.id || key}');" style="padding: 0 10px; height: 38px; font-size: 12px; font-weight: 800; border-radius: 10px; border: 1.5px solid #2563eb; color: #1e40af; background: #eff6ff; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;" title="상품 정보 및 단가 수정">
                     ✏️ 수정
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); deleteProductFromAdmin('${p.id || key}');" style="padding: 0 9px; height: 38px; font-size: 12px; font-weight: 800; border-radius: 10px; border: 1.5px solid #fca5a5; color: #b91c1c; background: #fef2f2; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" title="상품 삭제">
+                    🗑️
                   </button>` : ''}
                 </div>
               </div>
@@ -4598,10 +4604,33 @@ filteredKeys.forEach(key => {
     }
 
     // ========================================================
+    // 이미지 최적화·업로드 공용 헬퍼 (압축 + Supabase Storage 우선 업로드)
+    // ========================================================
+    async function processMarketImageFile(fileOrDataUrl, opts) {
+      if (window.WeracleMarketSync && typeof window.WeracleMarketSync.uploadImage === 'function') {
+        const res = await window.WeracleMarketSync.uploadImage(fileOrDataUrl, opts || { folder: 'products' });
+        if (res && res.url) return res.url;
+      }
+      if (typeof fileOrDataUrl === 'string') return fileOrDataUrl;
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.'));
+        reader.readAsDataURL(fileOrDataUrl);
+      });
+    }
+
+    function formatDbSaveFailMsg(res) {
+      const reason = (res && res.error) ? res.error : '알 수 없는 서버 오류';
+      const sqlHint = (res && res.needsSql) ? '\n\n※ Supabase SQL Editor에서 market_schema.sql 실행 여부를 확인해 주세요.' : '';
+      return `❌ 서버 DB 저장에 실패했습니다.\n\n사유: ${reason}${sqlHint}\n\n(서버 반영에 실패하여 다른 사용자 화면에는 적용되지 않습니다.)`;
+    }
+
+    // ========================================================
     // 관리자 전용 대표이미지 동기화 & 편집 로직
     // ========================================================
-    function syncCurrentProductThumbs(persist = true) {
-      if (!currentItem) return;
+    async function syncCurrentProductThumbs(persist = true) {
+      if (!currentItem) return { success: false, error: '선택된 상품이 없습니다.' };
       currentItem.thumbs = sliderImagesList.slice();
       currentItem.thumb = sliderImagesList[0] || 'branding_img/KakaoTalk_20261109_105448276.jpg';
 
@@ -4612,9 +4641,10 @@ filteredKeys.forEach(key => {
       }
 
       if (persist) {
-        saveProductsToStorage();
         renderProductGrid();
+        return await saveProductsToStorage(pKey);
       }
+      return { success: true };
     }
 
     // 1) 현재 사진 교체
@@ -4627,24 +4657,28 @@ filteredKeys.forEach(key => {
       if (inp) inp.click();
     }
 
-    function handleReplaceSlideFile(input) {
-      if (input.files && input.files[0]) {
-        const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          sliderImagesList[currentSlideIdx] = e.target.result;
-          syncCurrentProductThumbs(true);
-          updateSliderView();
-          renderSliderThumbsStrip();
-          alert(`선택하신 이미지로 ${currentSlideIdx === 0 ? '대표 이미지가' : (currentSlideIdx + 1) + '번째 사진이'} 교체되었습니다.`);
-        };
-        reader.readAsDataURL(file);
+    async function handleReplaceSlideFile(input) {
+      const file = input && input.files && input.files[0];
+      if (input) input.value = '';
+      if (!file) return;
+      try {
+        const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+        sliderImagesList[currentSlideIdx] = imgUrl;
+        updateSliderView();
+        renderSliderThumbsStrip();
+        const saveRes = await syncCurrentProductThumbs(true);
+        if (!saveRes || !saveRes.success) {
+          alert(formatDbSaveFailMsg(saveRes));
+          return;
+        }
+        alert(`선택하신 이미지로 ${currentSlideIdx === 0 ? '대표 이미지가' : (currentSlideIdx + 1) + '번째 사진이'} 교체 및 저장되었습니다.`);
+      } catch (err) {
+        alert('❌ 이미지 처리 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
-      input.value = '';
     }
 
     // 2) 현재 사진을 1번째 대표 이미지로 지정
-    function setSlideAsRepresentative() {
+    async function setSlideAsRepresentative() {
       if (!isUserAdmin()) {
         alert('🔒 관리자(본사) 권한이 필요합니다.');
         return;
@@ -4655,10 +4689,14 @@ filteredKeys.forEach(key => {
       const picked = sliderImagesList.splice(currentSlideIdx, 1)[0];
       sliderImagesList.unshift(picked);
       currentSlideIdx = 0;
-      syncCurrentProductThumbs(true);
       updateSliderView();
       renderSliderThumbsStrip();
-      alert('선택하신 사진이 1번째 대표이미지로 설정되었습니다!');
+      const saveRes = await syncCurrentProductThumbs(true);
+      if (!saveRes || !saveRes.success) {
+        alert(formatDbSaveFailMsg(saveRes));
+        return;
+      }
+      alert('선택하신 사진이 1번째 대표이미지로 설정 및 저장되었습니다!');
     }
 
     // 3) 새로운 슬라이드 사진 추가
@@ -4671,31 +4709,31 @@ filteredKeys.forEach(key => {
       if (inp) inp.click();
     }
 
-    function handleAddSlidesFiles(input) {
-      if (input.files && input.files.length > 0) {
-        const files = Array.from(input.files);
-        let loaded = 0;
-        files.forEach(file => {
-          const reader = new FileReader();
-          reader.onload = function(e) {
-            sliderImagesList.push(e.target.result);
-            loaded++;
-            if (loaded === files.length) {
-              currentSlideIdx = sliderImagesList.length - 1;
-              syncCurrentProductThumbs(true);
-              updateSliderView();
-              renderSliderThumbsStrip();
-              alert(`${files.length}장의 사진이 대표 슬라이드에 추가되었습니다.`);
-            }
-          };
-          reader.readAsDataURL(file);
-        });
+    async function handleAddSlidesFiles(input) {
+      const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
+      if (input) input.value = '';
+      if (files.length === 0) return;
+      try {
+        for (const file of files) {
+          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+          sliderImagesList.push(imgUrl);
+        }
+        currentSlideIdx = sliderImagesList.length - 1;
+        updateSliderView();
+        renderSliderThumbsStrip();
+        const saveRes = await syncCurrentProductThumbs(true);
+        if (!saveRes || !saveRes.success) {
+          alert(formatDbSaveFailMsg(saveRes));
+          return;
+        }
+        alert(`${files.length}장의 사진이 대표 슬라이드에 추가 및 저장되었습니다.`);
+      } catch (err) {
+        alert('❌ 이미지 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
-      input.value = '';
     }
 
     // 4) 현재 사진 삭제
-    function deleteCurrentSlide() {
+    async function deleteCurrentSlide() {
       if (!isUserAdmin()) {
         alert('🔒 관리자(본사) 권한이 필요합니다.');
         return;
@@ -4712,10 +4750,14 @@ filteredKeys.forEach(key => {
       if (currentSlideIdx >= sliderImagesList.length) {
         currentSlideIdx = sliderImagesList.length - 1;
       }
-      syncCurrentProductThumbs(true);
       updateSliderView();
       renderSliderThumbsStrip();
-      alert('사진이 슬라이드에서 삭제되었습니다.');
+      const saveRes = await syncCurrentProductThumbs(true);
+      if (!saveRes || !saveRes.success) {
+        alert(formatDbSaveFailMsg(saveRes));
+        return;
+      }
+      alert('사진이 슬라이드에서 삭제 및 저장되었습니다.');
     }
 
     // 5) 메인 카탈로그 카드에서 직접 대표사진 변경
@@ -4730,35 +4772,43 @@ filteredKeys.forEach(key => {
       if (inp) inp.click();
     }
 
-    function handleCardThumbFile(input) {
-      if (input.files && input.files[0] && targetCardItemId) {
-        const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          const newImg = e.target.result;
-          if (products[targetCardItemId]) {
-            products[targetCardItemId].thumb = newImg;
-            if (products[targetCardItemId].thumbs && products[targetCardItemId].thumbs.length > 0) {
-              products[targetCardItemId].thumbs[0] = newImg;
-            } else {
-              products[targetCardItemId].thumbs = [newImg];
-            }
+    async function handleCardThumbFile(input) {
+      const file = input && input.files && input.files[0];
+      const cardId = targetCardItemId;
+      if (input) input.value = '';
+      if (!file || !cardId || !products[cardId]) return;
+      try {
+        const newImg = await processMarketImageFile(file, { folder: 'products' });
+        const prevThumb = products[cardId].thumb;
+        const prevThumbs = Array.isArray(products[cardId].thumbs) ? products[cardId].thumbs.slice() : null;
+
+        products[cardId].thumb = newImg;
+        if (products[cardId].thumbs && products[cardId].thumbs.length > 0) {
+          products[cardId].thumbs[0] = newImg;
+        } else {
+          products[cardId].thumbs = [newImg];
+        }
+        if (currentItem && (currentItem.id === cardId || currentDetailItemId === cardId)) {
+          currentItem.thumb = newImg;
+          if (sliderImagesList && sliderImagesList.length > 0) {
+            sliderImagesList[0] = newImg;
+            updateSliderView();
+            renderSliderThumbsStrip();
           }
-          if (currentItem && (currentItem.id === targetCardItemId || currentDetailItemId === targetCardItemId)) {
-            currentItem.thumb = newImg;
-            if (sliderImagesList && sliderImagesList.length > 0) {
-              sliderImagesList[0] = newImg;
-              updateSliderView();
-              renderSliderThumbsStrip();
-            }
-          }
-          saveProductsToStorage();
+        }
+        renderProductGrid();
+        const saveRes = await saveProductsToStorage(cardId);
+        if (!saveRes || !saveRes.success) {
+          products[cardId].thumb = prevThumb;
+          if (prevThumbs) products[cardId].thumbs = prevThumbs;
           renderProductGrid();
-          alert('대표이미지가 성공적으로 변경되었습니다!');
-        };
-        reader.readAsDataURL(file);
+          alert(formatDbSaveFailMsg(saveRes));
+          return;
+        }
+        alert('대표이미지가 성공적으로 변경 및 서버에 저장되었습니다!');
+      } catch (err) {
+        alert('❌ 대표이미지 변경 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
-      input.value = '';
     }
 
     // 색상 옵션 선택 로직 (대표 슬라이드 갤러리와 완전 분리: 슬라이드 이미지를 수정/추가하지 않음)
@@ -4893,6 +4943,8 @@ filteredKeys.forEach(key => {
         const isAdminUser = isUserAdmin();
         const editBtn = document.getElementById('adminEditProductBtn');
         if (editBtn) editBtn.style.display = isAdminUser ? 'inline-flex' : 'none';
+        const delBtn = document.getElementById('adminDeleteProductBtn');
+        if (delBtn) delBtn.style.display = isAdminUser ? 'inline-flex' : 'none';
         const dAdminBar = document.getElementById('detailAdminBar');
         if (dAdminBar) dAdminBar.style.display = (isAdminUser && shopEditModeEnabled) ? 'flex' : 'none';
 
@@ -4956,31 +5008,32 @@ filteredKeys.forEach(key => {
     }
 
     // 상세페이지 화면에서 직접 이미지 추가
-    function handleAddDetailImages(input) {
-      if (input.files && input.files.length > 0) {
-        const files = Array.from(input.files);
-        let loaded = 0;
+    async function handleAddDetailImages(input) {
+      const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
+      if (input) input.value = '';
+      if (files.length === 0 || !currentItem) return;
 
-        if (!currentItem.detailBlocks) currentItem.detailBlocks = [];
-
-        files.forEach(file => {
-          const reader = new FileReader();
-          reader.onload = function(e) {
-            currentItem.detailBlocks.push({ type: 'image', src: e.target.result });
-            loaded++;
-            if (loaded === files.length) {
-              renderDetailBlocks();
-              saveProductsToStorage();
-              alert(`${files.length}개의 상세 이미지가 추가되었습니다!`);
-            }
-          };
-          reader.readAsDataURL(file);
-        });
+      if (!currentItem.detailBlocks) currentItem.detailBlocks = [];
+      try {
+        for (const file of files) {
+          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+          currentItem.detailBlocks.push({ type: 'image', src: imgUrl });
+        }
+        renderDetailBlocks();
+        const saveRes = await saveProductsToStorage(currentItem.id);
+        if (!saveRes || !saveRes.success) {
+          alert(formatDbSaveFailMsg(saveRes));
+          return;
+        }
+        alert(`${files.length}개의 상세 이미지가 추가 및 저장되었습니다!`);
+      } catch (err) {
+        alert('❌ 상세 이미지 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
     }
 
     // 상세페이지 화면에서 직접 텍스트 블록 추가
-    function promptAddDetailText() {
+    async function promptAddDetailText() {
+      if (!currentItem) return;
       const title = prompt('추가할 설명의 소제목을 입력하세요:', '프리미엄 1:1 맞춤 제작 안내');
       if (title === null) return;
       const body = prompt('본문 설명 내용을 입력하세요:');
@@ -4989,57 +5042,150 @@ filteredKeys.forEach(key => {
       if (!currentItem.detailBlocks) currentItem.detailBlocks = [];
       currentItem.detailBlocks.push({ type: 'text', title: title.trim(), body: body.trim() });
       renderDetailBlocks();
-      saveProductsToStorage();
+      const saveRes = await saveProductsToStorage(currentItem.id);
+      if (!saveRes || !saveRes.success) {
+        alert(formatDbSaveFailMsg(saveRes));
+      }
     }
 
-    function removeDetailBlock(idx) {
+    async function removeDetailBlock(idx) {
+      if (!currentItem || !Array.isArray(currentItem.detailBlocks)) return;
       if (confirm('해당 콘텐츠 블록을 삭제하시겠습니까?')) {
         currentItem.detailBlocks.splice(idx, 1);
         renderDetailBlocks();
-        saveProductsToStorage();
+        const saveRes = await saveProductsToStorage(currentItem.id);
+        if (!saveRes || !saveRes.success) {
+          alert(formatDbSaveFailMsg(saveRes));
+        }
       }
     }
 
-    function saveProductsToStorage(changedId) {
+    async function saveProductsToStorage(changedId) {
+      let localQuotaExceeded = false;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-      } catch(e) {}
-      // 관리자 상품 등록/수정 시 실시간 Supabase DB 동기화 (모든 고객에게 즉시 반영)
-      if (window.WeracleMarketSync && isUserAdmin()) {
-        const targetProd = (changedId && products[changedId]) ? products[changedId] : (currentItem && currentItem.id ? products[currentItem.id] : null);
-        if (targetProd) {
-          window.WeracleMarketSync.saveProduct(targetProd).catch(() => {});
+      } catch (e) {
+        localQuotaExceeded = true;
+        console.warn('[Market] localStorage 용량 초과:', e);
+      }
+
+      if (!isUserAdmin()) {
+        return { success: false, error: '관리자 권한이 필요합니다.', localQuotaExceeded };
+      }
+
+      const targetId = changedId || (currentItem && currentItem.id) || '';
+      const targetProd = targetId ? products[targetId] : null;
+      if (!targetProd) {
+        return { success: false, error: '저장할 상품 데이터를 찾을 수 없습니다.', localQuotaExceeded };
+      }
+
+      // 관리자 상품 등록/수정 시 실시간 Supabase DB 동기화 (실제 결과 대기 및 반환)
+      if (window.WeracleMarketSync && typeof window.WeracleMarketSync.saveProduct === 'function') {
+        try {
+          const res = await window.WeracleMarketSync.saveProduct(targetProd);
+          return Object.assign({}, res, { localQuotaExceeded });
+        } catch (err) {
+          return {
+            success: false,
+            error: (err && err.message) ? err.message : '서버 통신 중 오류가 발생했습니다.',
+            localQuotaExceeded
+          };
         }
       }
+      return { success: true, source: 'local', offline: true, localQuotaExceeded };
+    }
+
+    async function deleteProductFromAdmin(productId) {
+      if (!isUserAdmin()) {
+        alert('🔒 관리자(본사) 권한이 있는 계정만 상품을 삭제할 수 있습니다.');
+        return;
+      }
+      const id = String(productId || '').trim();
+      if (!id || !products[id]) {
+        alert('삭제할 상품을 찾을 수 없습니다.');
+        return;
+      }
+      const title = products[id].title || id;
+      if (!confirm(`정말 [${title}] 상품을 삭제하시겠습니까?\n삭제된 상품은 모든 사용자의 마켓에서 즉시 제거됩니다.`)) {
+        return;
+      }
+
+      let res = { success: true, source: 'local', offline: true };
+      if (window.WeracleMarketSync && typeof window.WeracleMarketSync.deleteProduct === 'function') {
+        res = await window.WeracleMarketSync.deleteProduct(id);
+      }
+
+      if (!res || !res.success) {
+        alert('❌ 상품 삭제에 실패했습니다.\n\n사유: ' + ((res && res.error) || '서버 통신 오류'));
+        return;
+      }
+
+      delete products[id];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+      } catch (e) {}
+
+      // 수정 모달이 열려 있다면 닫기
+      const regModal = document.getElementById('productRegisterModal');
+      if (regModal && regModal.classList.contains('open')) {
+        closeProductRegisterModal();
+      }
+      editingProductId = null;
+
+      // 삭제한 상품 상세페이지를 보고 있었다면 목록으로 이동
+      const remainingKeys = Object.keys(products);
+      if (currentDetailItemId === id) {
+        currentDetailItemId = remainingKeys[0] || '';
+        currentItem = remainingKeys[0] ? products[remainingKeys[0]] : null;
+        showMainCatalogView();
+      } else if (currentItem && currentItem.id === id) {
+        currentItem = remainingKeys[0] ? products[remainingKeys[0]] : null;
+      }
+
+      renderProductGrid();
+      alert(`🗑️ [${title}] 상품이 삭제되었습니다.`);
     }
 
     async function hydrateProductsFromCloud() {
       if (!window.WeracleMarketSync) return;
       try {
         const res = await window.WeracleMarketSync.fetchProducts();
-        if (res && Array.isArray(res.rows) && res.rows.length > 0) {
-          let changed = false;
+        if (res && res.synced && Array.isArray(res.rows)) {
+          const cloudProducts = {};
+          let cloudCount = 0;
+
           res.rows.forEach(row => {
             if (!row || !row.id || !row.data) return;
             if (row.id === '__policy_images__') {
               commonPolicyImages = Object.assign(commonPolicyImages, row.data);
-              try { localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages)); } catch(e) {}
+              try { localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages)); } catch (e) {}
               syncPolicyImagesToDom();
             } else {
-              products[row.id] = row.data;
-              if (row.id === 'item1') DEFAULT_PRODUCTS.item1 = Object.assign({}, row.data);
-              changed = true;
+              const prodData = Object.assign({}, row.data);
+              if (!prodData.id) prodData.id = row.id;
+              if (row.sort_order !== undefined && row.sort_order !== null && prodData.sort_order === undefined) {
+                prodData.sort_order = row.sort_order;
+              }
+              cloudProducts[row.id] = prodData;
+              if (row.id === 'item1') DEFAULT_PRODUCTS.item1 = Object.assign({}, prodData);
+              cloudCount++;
             }
           });
-          if (changed) {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(products)); } catch(e) {}
+
+          // 서버 DB에 상품이 1개 이상 존재하면 클라우드 데이터를 단일 진실 공급원으로 교체 (삭제된 로컬 유령 상품 정리)
+          if (cloudCount > 0) {
+            products = cloudProducts;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(products)); } catch (e) {}
             renderProductGrid();
             if (typeof currentDetailItemId !== 'undefined' && currentDetailItemId && products[currentDetailItemId]) {
               currentItem = products[currentDetailItemId];
+            } else {
+              const firstKey = Object.keys(products)[0];
+              if (firstKey) currentItem = products[firstKey];
             }
           }
         }
-      } catch(e) {
+      } catch (e) {
         console.warn('[Market] Cloud products hydrate warning:', e);
       }
     }
@@ -5057,22 +5203,42 @@ filteredKeys.forEach(key => {
       if (inp) inp.click();
     }
 
-    function handlePolicyImgFile(input) {
-      if (input.files && input.files[0] && targetPolicyKey) {
-        const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          commonPolicyImages[targetPolicyKey] = e.target.result;
-          try {
-            localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages));
-          } catch(err) {}
-          syncPolicyImagesToDom();
-          if (window.WeracleMarketSync) {
-            window.WeracleMarketSync.savePolicyImages(commonPolicyImages).catch(() => {});
+    async function handlePolicyImgFile(input) {
+      const file = input && input.files && input.files[0];
+      const key = targetPolicyKey;
+      if (input) input.value = '';
+      if (!file || !key) return;
+      try {
+        const prevImg = commonPolicyImages[key];
+        const imgUrl = await processMarketImageFile(file, {
+          folder: 'policy',
+          maxWidth: 1600,
+          maxHeight: 2400,
+          quality: 0.88
+        });
+        commonPolicyImages[key] = imgUrl;
+        syncPolicyImagesToDom();
+        try {
+          localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages));
+        } catch (err) {}
+
+        if (window.WeracleMarketSync && typeof window.WeracleMarketSync.savePolicyImages === 'function') {
+          const saveRes = await window.WeracleMarketSync.savePolicyImages(commonPolicyImages);
+          if (!saveRes || !saveRes.success) {
+            commonPolicyImages[key] = prevImg;
+            syncPolicyImagesToDom();
+            try { localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(commonPolicyImages)); } catch (err) {}
+            alert(formatDbSaveFailMsg(saveRes));
+            return;
           }
-          alert('공통 안내 이미지가 성공적으로 변경 및 서버에 반영되었습니다!');
-        };
-        reader.readAsDataURL(file);
+          alert(saveRes.offline
+            ? '공통 안내 이미지가 변경되었습니다! (로컬 미리보기 모드)'
+            : '공통 안내 이미지가 성공적으로 변경 및 서버 DB에 반영되었습니다!');
+        } else {
+          alert('공통 안내 이미지가 변경되었습니다!');
+        }
+      } catch (err) {
+        alert('❌ 공통 안내 이미지 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
     }
 
@@ -5626,6 +5792,9 @@ filteredKeys.forEach(key => {
       const submitBtn = document.getElementById('adminRegSubmitBtn');
       if (submitBtn) submitBtn.innerText = '✓ 수정 내용 저장하기 (즉시 쇼핑몰 반영)';
 
+      const delBtn = document.getElementById('adminRegDeleteBtn');
+      if (delBtn) delBtn.style.display = 'inline-flex';
+
       // 1. 탭 0 기본 정보 데이터 채우기
       const titleEl = document.getElementById('adminProdTitle');
       if (titleEl) titleEl.value = item.title || '';
@@ -5692,10 +5861,9 @@ filteredKeys.forEach(key => {
       const submitBtn = document.getElementById('adminRegSubmitBtn');
       if (submitBtn) submitBtn.innerText = '📝 상품 등록하기 (즉시 쇼핑몰 반영)';
 
-      if (!isUserAdmin()) {
-        alert('🔒 관리자(본사) 권한이 있는 계정만 신규 상품을 등록할 수 있습니다.');
-        return;
-      }
+      const delBtn = document.getElementById('adminRegDeleteBtn');
+      if (delBtn) delBtn.style.display = 'none';
+
       openModalInView('productRegisterModal');
 
       const catSelect = document.getElementById('adminProdCategory');
@@ -5743,16 +5911,19 @@ filteredKeys.forEach(key => {
     }
 
     // 상품등록 모달 내 대표 썸네일 슬라이더
-    function handleAdminThumbMultiple(input) {
-      if (input.files && input.files.length > 0) {
-        Array.from(input.files).forEach(file => {
-          const reader = new FileReader();
-          reader.onload = function(e) {
-            adminThumbImages.push(e.target.result);
-            updateRegThumbSlider();
-          };
-          reader.readAsDataURL(file);
-        });
+    async function handleAdminThumbMultiple(input) {
+      const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
+      if (input) input.value = '';
+      if (files.length === 0) return;
+      try {
+        for (const file of files) {
+          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+          adminThumbImages.push(imgUrl);
+          regThumbSlideIdx = adminThumbImages.length - 1;
+          updateRegThumbSlider();
+        }
+      } catch (err) {
+        alert('❌ 대표 사진 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
     }
 
@@ -6057,44 +6228,41 @@ filteredKeys.forEach(key => {
       });
     }
 
-    function handleAdminColorFileInput(idx, input) {
-      if (input.files && input.files[0]) {
-        const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          if (!adminColorList[idx]) return;
-          adminColorList[idx].image = e.target.result;
-          if (!adminColorList[idx].name || adminColorList[idx].name === '신규색상') {
-            const fileName = file.name.replace(/\.[^/.]+$/, '').trim();
-            if (fileName) adminColorList[idx].name = fileName;
-          }
-          renderAdminColorRows();
-        };
-        reader.readAsDataURL(file);
+    async function handleAdminColorFileInput(idx, input) {
+      const file = input && input.files && input.files[0];
+      if (input) input.value = '';
+      if (!file || !adminColorList[idx]) return;
+      try {
+        const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+        if (!adminColorList[idx]) return;
+        adminColorList[idx].image = imgUrl;
+        if (!adminColorList[idx].name || adminColorList[idx].name === '신규색상') {
+          const fileName = file.name.replace(/\.[^/.]+$/, '').trim();
+          if (fileName) adminColorList[idx].name = fileName;
+        }
+        renderAdminColorRows();
+      } catch (err) {
+        alert('❌ 색상 사진 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
     }
 
-    function handleAdminColorBatchInput(input) {
-      if (input.files && input.files.length > 0) {
-        const files = Array.from(input.files);
-        let loadedCount = 0;
-        files.forEach(file => {
-          const reader = new FileReader();
-          reader.onload = function(e) {
-            const fileName = file.name.replace(/\.[^/.]+$/, '').trim() || '색상';
-            adminColorList.push({
-              name: fileName,
-              colorCode: '#2563eb',
-              image: e.target.result
-            });
-            loadedCount++;
-            if (loadedCount === files.length) {
-              renderAdminColorRows();
-            }
-          };
-          reader.readAsDataURL(file);
-        });
-        input.value = '';
+    async function handleAdminColorBatchInput(input) {
+      const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
+      if (input) input.value = '';
+      if (files.length === 0) return;
+      try {
+        for (const file of files) {
+          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+          const fileName = file.name.replace(/\.[^/.]+$/, '').trim() || '색상';
+          adminColorList.push({
+            name: fileName,
+            colorCode: '#2563eb',
+            image: imgUrl
+          });
+        }
+        renderAdminColorRows();
+      } catch (err) {
+        alert('❌ 색상 사진 일괄 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
     }
 
@@ -6114,22 +6282,18 @@ filteredKeys.forEach(key => {
     let adminDragSrcIdx = null;
     let adminEditingTextIdx = null; // 현재 인라인 수정 중인 텍스트 블록 인덱스
 
-    function handleAdminDetailGalleryInput(input) {
-      if (input.files && input.files.length > 0) {
-        const files = Array.from(input.files);
-        let loaded = 0;
-        files.forEach(file => {
-          const reader = new FileReader();
-          reader.onload = function(e) {
-            adminDetailBlocksList.push({ type: 'image', src: e.target.result });
-            loaded++;
-            if (loaded === files.length) {
-              renderAdminDetailBlocksList();
-            }
-          };
-          reader.readAsDataURL(file);
-        });
-        input.value = '';
+    async function handleAdminDetailGalleryInput(input) {
+      const files = (input && input.files && input.files.length > 0) ? Array.from(input.files) : [];
+      if (input) input.value = '';
+      if (files.length === 0) return;
+      try {
+        for (const file of files) {
+          const imgUrl = await processMarketImageFile(file, { folder: 'products' });
+          adminDetailBlocksList.push({ type: 'image', src: imgUrl });
+        }
+        renderAdminDetailBlocksList();
+      } catch (err) {
+        alert('❌ 상세 이미지 업로드 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       }
     }
 
@@ -6355,8 +6519,16 @@ filteredKeys.forEach(key => {
       renderAdminDetailBlocksList();
     }
 
-   // 신규 상품 저장
-    function saveProductFromAdmin() {
+   // 신규 상품 등록 / 기존 상품 수정 저장
+    let isSavingProductFromAdmin = false;
+
+    async function saveProductFromAdmin() {
+      if (isSavingProductFromAdmin) return;
+      if (!isUserAdmin()) {
+        alert('🔒 관리자(본사) 권한이 있는 계정만 상품을 저장할 수 있습니다.');
+        return;
+      }
+
       // 편집 중이던 상세 텍스트 블록이 열려 있다면 누락되지 않게 자동 반영
       if (adminEditingTextIdx !== null && adminDetailBlocksList[adminEditingTextIdx]) {
         const tEl = document.getElementById('adminEditBlockTitle_' + adminEditingTextIdx);
@@ -6392,100 +6564,163 @@ filteredKeys.forEach(key => {
         return;
       }
 
-      // 정상가 입력폼 제거에 따라 강제 할인율 생성 없이 깔끔하게 저장
-      const originalPrice = null;
-      const discountRate = '';
       const isEditing = !!editingProductId;
       const targetId = isEditing ? editingProductId : ('item_' + Date.now());
+      const existingProd = isEditing ? (products[targetId] || DEFAULT_PRODUCTS[targetId] || null) : null;
       const tagText = CATEGORY_MAP[category] ? CATEGORY_MAP[category].tag : '📁 개인 브랜딩 상품';
 
-      const thumbs = adminThumbImages.length > 0 ? adminThumbImages.slice() : ['branding_img/KakaoTalk_20261109_105448276.jpg'];
-      const mainThumb = thumbs[0];
-
-      // 색상 복사
-      const colorOpts = adminColorList.map(c => ({
-        name: c.name || '색상',
-        colorCode: c.colorCode || '#2563eb',
-        image: c.image || mainThumb
-      }));
-
-      // 상세 블록 복사
-      const detailBlocks = adminDetailBlocksList.length > 0 ? adminDetailBlocksList.slice() : [
-        { type: 'image', src: mainThumb },
-        { type: 'text', title: title, body: summary || '1:1 맞춤 제작 프리미엄 브랜딩 상품' }
-      ];
-
-     // 계층형 옵션 그룹(대분류 + 소분류 + 연동수량) 정리 및 저장
-      const cleanedOptionGroups = (adminOptionGroups || [])
-        .map((grp, idx) => ({
-          groupName: (grp.groupName || '').trim() || `옵션 ${idx + 1}`,
-          items: (grp.items || [])
-            .filter(sub => (sub.name || '').trim() !== '')
-            .map(sub => ({
-              name: sub.name.trim(),
-              price: parseInt(sub.price) || 0,
-              targetQty: String(sub.targetQty || '').trim()
-            }))
-        }))
-        .filter(grp => grp.items.length > 0);
-
-      // 기본 주문수량(1박스 기준) = 최소 주문수량 일원화 저장
-      const baseQty = Math.max(1, parseInt(document.getElementById('adminProdBaseQty')?.value) || 1);
-      const minQty = baseQty;
-
-      let tierList = [];
-      if (adminTierList.length > 0) {
-        tierList = adminTierList.map(t => ({
-          qty: Math.max(1, parseInt(t.qty) || minQty),
-          price: parseInt(t.price) || price
-        })).sort((a,b) => a.qty - b.qty);
-        tierList[0].price = price;
-      } else {
-        tierList = [{ qty: minQty, price: price }];
+      const submitBtn = document.getElementById('adminRegSubmitBtn');
+      const origSubmitText = submitBtn ? submitBtn.innerText : '';
+      isSavingProductFromAdmin = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = '⏳ 이미지 최적화 및 서버 저장 중...';
       }
 
-      const tiersMap = {};
-      tierList.forEach(t => {
-        tiersMap['t' + t.qty] = t.price;
-      });
+      try {
+        // 기존에 Base64로 남아 있던 이미지도 저장 시 자동으로 압축/스토리지 업로드
+        const upgradeIfDataUrl = async (src) => {
+          if (typeof src === 'string' && src.startsWith('data:image/')) {
+            return await processMarketImageFile(src, { folder: 'products' });
+          }
+          return src;
+        };
 
-      const targetProduct = {
-        id: targetId,
-        title: title,
-        tag: tagText,
-        category: category,
-        price: price,
-        originalPrice: originalPrice,
-        discountRate: discountRate,
-        baseQty: baseQty,
-        minQty: minQty,
-        tierList: tierList,
-        tiers: tiersMap,
-        thumb: mainThumb,
-        thumbs: thumbs,
-        summary: summary || '1:1 맞춤 제작 프리미엄 브랜딩 상품',
-        notice: '기본 배송: 무료배송 / 주문제작 상품 (시안 확정 후 2~4일 출고)',
-        optionGroups: cleanedOptionGroups,
-        printOptions: [],
-        colorOptions: colorOpts,
-        detailBlocks: detailBlocks
-      };
-      products[targetId] = targetProduct;
-      if (targetId === 'item1') {
-        DEFAULT_PRODUCTS.item1 = Object.assign({}, targetProduct);
+        const rawThumbs = adminThumbImages.length > 0 ? adminThumbImages.slice() : ['branding_img/KakaoTalk_20261109_105448276.jpg'];
+        const thumbs = [];
+        for (const t of rawThumbs) {
+          thumbs.push(await upgradeIfDataUrl(t));
+        }
+        const mainThumb = thumbs[0];
+
+        // 색상 복사 (Base64 이미지 포함 시 최적화/업로드)
+        const colorOpts = [];
+        for (const c of adminColorList) {
+          colorOpts.push({
+            name: c.name || '색상',
+            colorCode: c.colorCode || '#2563eb',
+            image: await upgradeIfDataUrl(c.image || mainThumb)
+          });
+        }
+
+        // 상세 블록 복사 (Base64 이미지 포함 시 최적화/업로드)
+        const rawBlocks = adminDetailBlocksList.length > 0 ? adminDetailBlocksList.slice() : [
+          { type: 'image', src: mainThumb },
+          { type: 'text', title: title, body: summary || '1:1 맞춤 제작 프리미엄 브랜딩 상품' }
+        ];
+        const detailBlocks = [];
+        for (const b of rawBlocks) {
+          if (b && b.type === 'image') {
+            detailBlocks.push({ type: 'image', src: await upgradeIfDataUrl(b.src) });
+          } else if (b) {
+            detailBlocks.push(Object.assign({}, b));
+          }
+        }
+
+        // 계층형 옵션 그룹(대분류 + 소분류 + 연동수량) 정리 및 저장
+        const cleanedOptionGroups = (adminOptionGroups || [])
+          .map((grp, idx) => ({
+            groupName: (grp.groupName || '').trim() || `옵션 ${idx + 1}`,
+            items: (grp.items || [])
+              .filter(sub => (sub.name || '').trim() !== '')
+              .map(sub => ({
+                name: sub.name.trim(),
+                price: parseInt(sub.price) || 0,
+                targetQty: String(sub.targetQty || '').trim()
+              }))
+          }))
+          .filter(grp => grp.items.length > 0);
+
+        // 기본 주문수량(1박스 기준) = 최소 주문수량 일원화 저장
+        const baseQty = Math.max(1, parseInt(document.getElementById('adminProdBaseQty')?.value) || 1);
+        const minQty = baseQty;
+
+        let tierList = [];
+        if (adminTierList.length > 0) {
+          tierList = adminTierList.map(t => ({
+            qty: Math.max(1, parseInt(t.qty) || minQty),
+            price: parseInt(t.price) || price
+          })).sort((a, b) => a.qty - b.qty);
+        } else {
+          tierList = [{ qty: minQty, price: price }];
+        }
+
+        const tiersMap = {};
+        tierList.forEach(t => {
+          tiersMap['t' + t.qty] = t.price;
+        });
+
+        const targetProduct = {
+          id: targetId,
+          title: title,
+          tag: tagText,
+          category: category,
+          price: price,
+          originalPrice: (existingProd && existingProd.originalPrice !== undefined) ? existingProd.originalPrice : null,
+          discountRate: (existingProd && existingProd.discountRate !== undefined) ? existingProd.discountRate : '',
+          baseQty: baseQty,
+          minQty: minQty,
+          tierList: tierList,
+          tiers: tiersMap,
+          thumb: mainThumb,
+          thumbs: thumbs,
+          summary: summary || '1:1 맞춤 제작 프리미엄 브랜딩 상품',
+          notice: (existingProd && existingProd.notice) ? existingProd.notice : '기본 배송: 무료배송 / 주문제작 상품 (시안 확정 후 2~4일 출고)',
+          optionGroups: cleanedOptionGroups,
+          printOptions: [],
+          colorOptions: colorOpts,
+          detailBlocks: detailBlocks
+        };
+        if (existingProd && existingProd.sort_order !== undefined && existingProd.sort_order !== null) {
+          targetProduct.sort_order = existingProd.sort_order;
+        }
+
+        const prevSnapshot = products[targetId] ? Object.assign({}, products[targetId]) : null;
+        products[targetId] = targetProduct;
+        const saveRes = await saveProductsToStorage(targetId);
+
+        if (!saveRes || !saveRes.success) {
+          // 서버 DB 저장 실패 시 메모리/로컬 상태를 원복하고 모달은 유지하여 재시도 가능하게 함
+          if (prevSnapshot) {
+            products[targetId] = prevSnapshot;
+          } else {
+            delete products[targetId];
+          }
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(products)); } catch (e) {}
+          alert(formatDbSaveFailMsg(saveRes));
+          return;
+        }
+
+        if (targetId === 'item1') {
+          DEFAULT_PRODUCTS.item1 = Object.assign({}, targetProduct);
+        }
+
+        // 최신 업로드 URL로 모달 내부 배열도 동기화
+        adminThumbImages = thumbs.slice();
+
+        closeProductRegisterModal();
+        renderProductGrid();
+
+        if (currentDetailItemId === targetId) {
+          showProductDetailPage(targetId);
+        } else if (!isEditing) {
+          showProductDetailPage(targetId);
+        }
+
+        const syncLabel = saveRes.offline ? ' (로컬 미리보기 저장)' : ' (서버 DB 반영 완료)';
+        alert(isEditing
+          ? ('✓ [' + title + '] 상품 정보 및 단가표가 수정되었습니다.' + syncLabel)
+          : ('신규 상품이 등록되었습니다!' + syncLabel + ' 새 상품 상세페이지로 이동합니다.'));
+        editingProductId = null;
+      } catch (err) {
+        alert('❌ 상품 저장 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
+      } finally {
+        isSavingProductFromAdmin = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = origSubmitText || (editingProductId ? '✓ 수정 내용 저장하기 (즉시 쇼핑몰 반영)' : '📝 상품 등록하기 (즉시 쇼핑몰 반영)');
+        }
       }
-      saveProductsToStorage(targetId);
-
-      closeProductRegisterModal();
-      renderProductGrid();
-
-      if (currentDetailItemId === targetId) {
-        showProductDetailPage(targetId);
-      } else if (!isEditing) {
-        showProductDetailPage(targetId);
-      }
-      alert(isEditing ? ('✓ [' + title + '] 상품 정보 및 단가표가 성공적으로 수정되었습니다.') : ('신규 상품이 등록되었습니다! 새 상품 상세페이지로 이동합니다.'));
-      editingProductId = null;
     }
 
     // ========================================================
@@ -6562,8 +6797,8 @@ filteredKeys.forEach(key => {
         }
       } catch(e) {}
 
-      // 관리자 이메일 계정 체크 (공식 계정)
-      if (p.email && (p.email === 'boheomdapda@gmail.com' || p.email.includes('admin') || p.email.includes('weracle'))) {
+      // 관리자 이메일 계정 체크 (서버 api/market.js 및 SQL is_weracle_admin 기준과 일치)
+      if (p.email && String(p.email).toLowerCase().trim() === 'boheomdapda@gmail.com') {
         return true;
       }
 
@@ -6644,6 +6879,8 @@ filteredKeys.forEach(key => {
 
       const detailEditProdBtn = document.getElementById('adminEditProductBtn');
       if (detailEditProdBtn) detailEditProdBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+      const detailDelProdBtn = document.getElementById('adminDeleteProductBtn');
+      if (detailDelProdBtn) detailDelProdBtn.style.display = isAdmin ? 'inline-flex' : 'none';
       if (!isAdmin) {
         ['orderAdminModal', 'productRegisterModal'].forEach(id => {
           const m = document.getElementById(id);
@@ -7799,11 +8036,16 @@ filteredKeys.forEach(key => {
         </div>
 
         <!-- 하단 등록 및 취소 버튼 -->
-        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
-          <button type="button" class="btn-outline" style="height: 44px; padding: 0 20px; font-weight: 700; cursor: pointer; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;" onclick="closeProductRegisterModal()">취소</button>
-          <button type="submit" id="adminRegSubmitBtn" class="btn-primary" style="height: 44px; padding: 0 32px; font-weight: 800; font-size: 15px; background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer;">
-            📝 상품 등록하기 (즉시 쇼핑몰 반영)
+        <div style="display: flex; gap: 10px; justify-content: space-between; align-items: center; margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 16px; flex-wrap: wrap;">
+          <button type="button" id="adminRegDeleteBtn" onclick="deleteProductFromAdmin(editingProductId)" style="display: none; height: 44px; padding: 0 18px; font-weight: 800; font-size: 13.5px; cursor: pointer; border: 1.5px solid #fca5a5; border-radius: 8px; background: #fef2f2; color: #b91c1c; align-items: center; gap: 6px;">
+            🗑️ 이 상품 삭제
           </button>
+          <div style="display: flex; gap: 10px; margin-left: auto;">
+            <button type="button" class="btn-outline" style="height: 44px; padding: 0 20px; font-weight: 700; cursor: pointer; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;" onclick="closeProductRegisterModal()">취소</button>
+            <button type="submit" id="adminRegSubmitBtn" class="btn-primary" style="height: 44px; padding: 0 32px; font-weight: 800; font-size: 15px; background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer;">
+              📝 상품 등록하기 (즉시 쇼핑몰 반영)
+            </button>
+          </div>
         </div>
 
       </form>

@@ -77,12 +77,30 @@ async function handleProducts(req, res, supabaseAdmin) {
       return res.status(400).json({ error: '상품 ID와 데이터가 필요합니다.' });
     }
 
+    // sort_order 보존: 명시 값이 없으면 기존 행의 sort_order 유지, 신규 행만 기본값 부여
+    let sortOrder;
+    const rawSort = body.sort_order ?? payloadData.sort_order;
+    if (rawSort !== undefined && rawSort !== null && rawSort !== '' && Number.isFinite(Number(rawSort))) {
+      sortOrder = parseInt(rawSort, 10);
+    } else {
+      const { data: existingRow } = await supabaseAdmin
+        .from('market_products')
+        .select('sort_order')
+        .eq('id', id)
+        .maybeSingle();
+      if (existingRow && Number.isFinite(Number(existingRow.sort_order))) {
+        sortOrder = parseInt(existingRow.sort_order, 10);
+      } else {
+        sortOrder = id === 'item1' ? 0 : (id === '__policy_images__' ? 999 : 10);
+      }
+    }
+
     const row = {
       id: id,
       category: String(body.category || payloadData.category || (id === '__policy_images__' ? '_policy' : 'binder')),
       title: String(body.title || payloadData.title || id),
       data: payloadData,
-      sort_order: parseInt(body.sort_order ?? (id === 'item1' ? 0 : 10), 10) || 0,
+      sort_order: sortOrder,
       is_active: true
     };
 
@@ -93,7 +111,7 @@ async function handleProducts(req, res, supabaseAdmin) {
       .single();
 
     if (error) {
-      return res.status(500).json({ error: error.message });
+      return res.status(500).json({ error: error.message, code: error.code });
     }
     return res.status(200).json({ success: true, row: data });
   }
@@ -108,11 +126,101 @@ async function handleProducts(req, res, supabaseAdmin) {
       .delete()
       .eq('id', id);
 
-    if (error) return res.status(500).json({ error: error.message });
+    if (error) return res.status(500).json({ error: error.message, code: error.code });
     return res.status(200).json({ success: true, deletedId: id });
   }
 
   return res.status(405).json({ error: 'Method not allowed' });
+}
+
+async function handleImageUpload(req, res, supabaseAdmin) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: '관리자 로그인이 필요합니다.' });
+  }
+  const token = authHeader.split(' ')[1];
+  const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+  if (authError || !user) {
+    return res.status(401).json({ error: '유효하지 않은 로그인 세션입니다.' });
+  }
+
+  const { data: adminProfile } = await supabaseAdmin
+    .from('profiles')
+    .select('email, role, user_grade, access_grades, team')
+    .eq('id', user.id)
+    .single();
+
+  if (!checkIsAdmin(adminProfile, user)) {
+    return res.status(403).json({ error: '관리자 권한이 필요합니다.' });
+  }
+
+  const body = req.body || {};
+  const dataUrl = String(body.dataUrl || '');
+  const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) {
+    return res.status(400).json({ error: '지원하지 않는 이미지 형식입니다. (JPEG/PNG/WebP/GIF만 가능)' });
+  }
+
+  const rawExt = match[1].toLowerCase();
+  const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+  const contentType = rawExt === 'jpg' ? 'image/jpeg' : ('image/' + rawExt);
+  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+
+  if (!buffer.length || buffer.length > 4 * 1024 * 1024) {
+    return res.status(413).json({ error: '이미지 용량이 4MB를 초과했습니다.' });
+  }
+
+  const folder = String(body.folder || 'products').replace(/[^a-zA-Z0-9_-]/g, '') || 'products';
+  const now = new Date();
+  const ymd = now.getFullYear().toString()
+    + String(now.getMonth() + 1).padStart(2, '0')
+    + String(now.getDate()).padStart(2, '0');
+  const rand = Math.random().toString(36).slice(2, 8);
+  const storagePath = `${folder}/${ymd}_${Date.now()}_${rand}.${ext}`;
+  const bucketName = 'market-images';
+
+  let uploadRes = await supabaseAdmin.storage
+    .from(bucketName)
+    .upload(storagePath, buffer, {
+      contentType,
+      cacheControl: '31536000',
+      upsert: false
+    });
+
+  if (uploadRes.error && /bucket.*not.*found|not found/i.test(String(uploadRes.error.message || ''))) {
+    await supabaseAdmin.storage.createBucket(bucketName, {
+      public: true,
+      fileSizeLimit: 5 * 1024 * 1024,
+      allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+    });
+    uploadRes = await supabaseAdmin.storage
+      .from(bucketName)
+      .upload(storagePath, buffer, {
+        contentType,
+        cacheControl: '31536000',
+        upsert: false
+      });
+  }
+
+  if (uploadRes.error) {
+    return res.status(500).json({ error: '스토리지 업로드 실패: ' + uploadRes.error.message });
+  }
+
+  const { data: pub } = supabaseAdmin.storage.from(bucketName).getPublicUrl(storagePath);
+  if (!pub || !pub.publicUrl) {
+    return res.status(500).json({ error: '이미지 공개 URL 생성에 실패했습니다.' });
+  }
+
+  return res.status(200).json({
+    success: true,
+    url: pub.publicUrl,
+    path: storagePath,
+    size: buffer.length
+  });
 }
 
 async function handleOrders(req, res, supabaseAdmin) {
@@ -435,6 +543,9 @@ module.exports = async function handler(req, res) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
 
+    if (resource === 'upload-image') {
+      return await handleImageUpload(req, res, supabaseAdmin);
+    }
     if (resource === 'products') {
       return await handleProducts(req, res, supabaseAdmin);
     }

@@ -65,7 +65,12 @@
     if (!user && window.currentUser) user = window.currentUser;
     if (!profile && window.currentProfile) profile = window.currentProfile;
 
-    const sb = getActiveSupabase();
+    let sb = getActiveSupabase();
+    if (!sb && isHttpOrigin() && typeof window.initSupabaseConfigOnly === 'function') {
+      try {
+        sb = await window.initSupabaseConfigOnly();
+      } catch (e) {}
+    }
     if (sb && sb.auth) {
       try {
         const { data } = await sb.auth.getSession();
@@ -460,8 +465,126 @@
   }
 
   // =========================================================================
-  // 5. 상품 및 공통 안내 이미지 실시간 DB 동기화 (market_products)
+  // 5. 상품, 이미지 업로드 및 공통 안내 이미지 실시간 DB 동기화 (market_products)
   // =========================================================================
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target.result);
+      reader.onerror = () => reject(new Error('파일을 읽을 수 없습니다.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadImageFromSrc(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
+      img.src = src;
+    });
+  }
+
+  async function compressImageToDataUrl(fileOrDataUrl, opts) {
+    const options = opts || {};
+    const maxWidth = options.maxWidth || 1400;
+    const maxHeight = options.maxHeight || 1400;
+    const quality = options.quality || 0.84;
+
+    const rawDataUrl = (typeof fileOrDataUrl === 'string')
+      ? fileOrDataUrl
+      : await readFileAsDataUrl(fileOrDataUrl);
+
+    if (typeof rawDataUrl !== 'string' || !rawDataUrl.startsWith('data:image/')) {
+      return rawDataUrl;
+    }
+    // GIF 애니메이션이나 SVG는 그대로 유지
+    if (rawDataUrl.startsWith('data:image/gif') || rawDataUrl.startsWith('data:image/svg')) {
+      return rawDataUrl;
+    }
+
+    try {
+      const img = await loadImageFromSrc(rawDataUrl);
+      let w = img.naturalWidth || img.width || 0;
+      let h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return rawDataUrl;
+
+      const scale = Math.min(1, maxWidth / w, maxHeight / h);
+      const targetW = Math.max(1, Math.round(w * scale));
+      const targetH = Math.max(1, Math.round(h * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return rawDataUrl;
+
+      // JPEG 변환 대비 흰 배경이 필요한 경우에만 채움 (WebP는 투명 채널 지원)
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      let outUrl = '';
+      try {
+        const webpUrl = canvas.toDataURL('image/webp', quality);
+        if (webpUrl && webpUrl.startsWith('data:image/webp')) {
+          outUrl = webpUrl;
+        }
+      } catch (e) {}
+
+      if (!outUrl) {
+        const bgCanvas = document.createElement('canvas');
+        bgCanvas.width = targetW;
+        bgCanvas.height = targetH;
+        const bgCtx = bgCanvas.getContext('2d');
+        bgCtx.fillStyle = '#ffffff';
+        bgCtx.fillRect(0, 0, targetW, targetH);
+        bgCtx.drawImage(img, 0, 0, targetW, targetH);
+        outUrl = bgCanvas.toDataURL('image/jpeg', quality);
+      }
+
+      // 리사이즈가 없었고 원본이 더 작으면 원본 유지
+      if (scale === 1 && rawDataUrl.length < outUrl.length) {
+        return rawDataUrl;
+      }
+      return outUrl;
+    } catch (e) {
+      return rawDataUrl;
+    }
+  }
+
+  async function uploadImage(fileOrDataUrl, opts) {
+    const options = opts || {};
+    const folder = options.folder || 'products';
+    const compressedDataUrl = await compressImageToDataUrl(fileOrDataUrl, options);
+
+    if (typeof compressedDataUrl !== 'string' || !compressedDataUrl.startsWith('data:image/')) {
+      return { success: true, url: compressedDataUrl, source: 'existing' };
+    }
+
+    const ctx = await getAuthContext();
+    if (isHttpOrigin() && ctx.token) {
+      try {
+        const res = await fetch('/api/market?resource=upload-image', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + ctx.token
+          },
+          body: JSON.stringify({
+            dataUrl: compressedDataUrl,
+            folder: folder
+          })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json && json.success && json.url) {
+          return { success: true, url: json.url, source: 'storage', path: json.path };
+        }
+      } catch (e) {}
+    }
+
+    return { success: true, url: compressedDataUrl, source: 'inline-compressed' };
+  }
+
   async function fetchProducts() {
     const ctx = await getAuthContext();
 
@@ -471,7 +594,7 @@
         if (res.ok) {
           const json = await res.json();
           if (json && json.success && Array.isArray(json.rows)) {
-            return { rows: json.rows, source: 'api' };
+            return { rows: json.rows, source: 'api', synced: true };
           }
         }
       } catch (e) {}
@@ -483,21 +606,54 @@
           .from('market_products')
           .select('*')
           .eq('is_active', true)
-          .order('sort_order', { ascending: true });
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: false });
         if (!error && Array.isArray(data)) {
-          return { rows: data, source: 'supabase' };
+          return { rows: data, source: 'supabase', synced: true };
         }
       } catch (e) {}
     }
 
-    return { rows: [], source: 'local' };
+    return { rows: [], source: 'local', synced: false };
   }
 
   async function saveProduct(productObj) {
-    if (!productObj || !productObj.id) return { success: false };
-    const ctx = await getAuthContext();
+    if (!productObj || !productObj.id) {
+      return { success: false, error: '상품 ID가 비어 있습니다.' };
+    }
 
-    if (isHttpOrigin() && ctx.token) {
+    // 로컬 file:// 미리보기 환경에서만 로컬 저장 허용
+    if (!isHttpOrigin()) {
+      return { success: true, source: 'local', offline: true };
+    }
+
+    const ctx = await getAuthContext();
+    let lastError = '';
+    let lastStatus = 0;
+    let needsSql = false;
+
+    const payloadBody = {
+      id: productObj.id,
+      category: productObj.category || 'binder',
+      title: productObj.title || productObj.id,
+      data: productObj
+    };
+    if (productObj.sort_order !== undefined && productObj.sort_order !== null && Number.isFinite(Number(productObj.sort_order))) {
+      payloadBody.sort_order = parseInt(productObj.sort_order, 10);
+    }
+
+    const bodyJson = JSON.stringify(payloadBody);
+    const payloadBytes = new Blob([bodyJson]).size;
+    if (payloadBytes > 4.2 * 1024 * 1024) {
+      return {
+        success: false,
+        status: 413,
+        source: 'local',
+        error: `상품 데이터 용량(${(payloadBytes / (1024 * 1024)).toFixed(2)}MB)이 서버 한도(4.2MB)를 초과했습니다. 이미지를 줄이거나 개수를 줄여주세요.`
+      };
+    }
+
+    if (ctx.token) {
       try {
         const res = await fetch('/api/market?resource=products', {
           method: 'POST',
@@ -505,39 +661,131 @@
             'Content-Type': 'application/json',
             'Authorization': 'Bearer ' + ctx.token
           },
-          body: JSON.stringify({
-            id: productObj.id,
-            category: productObj.category || 'binder',
-            title: productObj.title || productObj.id,
-            data: productObj
-          })
+          body: bodyJson
         });
-        if (res.ok) return { success: true, source: 'api' };
-      } catch (e) {}
+        lastStatus = res.status;
+        if (res.status === 413) {
+          return {
+            success: false,
+            status: 413,
+            source: 'local',
+            error: '전송 용량이 서버 한도(4.5MB)를 초과했습니다. 이미지를 줄이거나 다시 업로드해 주세요.'
+          };
+        }
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json && json.success) {
+          return { success: true, source: 'api', row: json.row };
+        }
+        lastError = (json && json.error) || ('서버 오류 (HTTP ' + res.status + ')');
+        if (isMissingTableError(lastError)) needsSql = true;
+        if (res.status === 401 || res.status === 403) {
+          return { success: false, status: res.status, source: 'local', error: lastError };
+        }
+      } catch (e) {
+        lastError = (e && e.message) || '네트워크 통신 오류';
+      }
+    } else {
+      lastError = '관리자 로그인 세션(토큰)이 없습니다. 다시 로그인해 주세요.';
     }
 
     if (ctx.sb && ctx.user) {
       try {
-        const { error } = await ctx.sb.from('market_products').upsert({
+        const upsertRow = {
           id: productObj.id,
           category: productObj.category || 'binder',
           title: productObj.title || productObj.id,
           data: productObj,
           is_active: true
-        }, { onConflict: 'id' });
+        };
+        if (payloadBody.sort_order !== undefined) {
+          upsertRow.sort_order = payloadBody.sort_order;
+        }
+        const { error } = await ctx.sb
+          .from('market_products')
+          .upsert(upsertRow, { onConflict: 'id' });
         if (!error) return { success: true, source: 'supabase' };
-      } catch (e) {}
+        lastError = error.message || lastError;
+        if (isMissingTableError(error.message)) needsSql = true;
+      } catch (e) {
+        lastError = (e && e.message) || lastError;
+      }
     }
 
-    return { success: true, source: 'local' };
+    return {
+      success: false,
+      source: 'local',
+      status: lastStatus,
+      needsSql,
+      error: lastError || '서버 DB 저장에 실패했습니다.'
+    };
+  }
+
+  async function deleteProduct(productId) {
+    const id = String(productId || '').trim();
+    if (!id) return { success: false, error: '삭제할 상품 ID가 없습니다.' };
+
+    if (!isHttpOrigin()) {
+      return { success: true, source: 'local', offline: true, deletedId: id };
+    }
+
+    const ctx = await getAuthContext();
+    let lastError = '';
+    let lastStatus = 0;
+    let needsSql = false;
+
+    if (ctx.token) {
+      try {
+        const res = await fetch('/api/market?resource=products&id=' + encodeURIComponent(id), {
+          method: 'DELETE',
+          headers: { 'Authorization': 'Bearer ' + ctx.token }
+        });
+        lastStatus = res.status;
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json && json.success) {
+          return { success: true, source: 'api', deletedId: id };
+        }
+        lastError = (json && json.error) || ('서버 오류 (HTTP ' + res.status + ')');
+        if (isMissingTableError(lastError)) needsSql = true;
+        if (res.status === 401 || res.status === 403) {
+          return { success: false, status: res.status, source: 'local', error: lastError };
+        }
+      } catch (e) {
+        lastError = (e && e.message) || '네트워크 통신 오류';
+      }
+    } else {
+      lastError = '관리자 로그인 세션(토큰)이 없습니다. 다시 로그인해 주세요.';
+    }
+
+    if (ctx.sb && ctx.user) {
+      try {
+        const { error } = await ctx.sb
+          .from('market_products')
+          .delete()
+          .eq('id', id);
+        if (!error) return { success: true, source: 'supabase', deletedId: id };
+        lastError = error.message || lastError;
+        if (isMissingTableError(error.message)) needsSql = true;
+      } catch (e) {
+        lastError = (e && e.message) || lastError;
+      }
+    }
+
+    return {
+      success: false,
+      source: 'local',
+      status: lastStatus,
+      needsSql,
+      error: lastError || '서버 DB에서 상품을 삭제하지 못했습니다.'
+    };
   }
 
   async function savePolicyImages(policyObj) {
-    if (!policyObj) return { success: false };
+    if (!policyObj) return { success: false, error: '공통 안내 이미지 데이터가 없습니다.' };
     return saveProduct({
       id: '__policy_images__',
       category: '_policy',
       title: '공통 안내 이미지',
+      sort_order: 999,
       ...policyObj
     });
   }
@@ -594,7 +842,10 @@
     deleteOrder,
     fetchProducts,
     saveProduct,
+    deleteProduct,
     savePolicyImages,
+    uploadImage,
+    compressImageToDataUrl,
     renderStatusBadgeHtml,
     renderOrderStepBarHtml
   };

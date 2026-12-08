@@ -20,6 +20,123 @@
   let cachedAvatarSrc = '';
   let cachedLogoImg = null;
   let cachedLogoSrc = '';
+  const logoTrimBoundsCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  // 업로드된 파일 로고의 바깥 투명/흰색 빈 여백을 스튜디오 로고와 동일한 기준(~1.5% 패딩)으로 자동 산출
+  function getTrimmedLogoBounds(img) {
+    const nw = (img && (img.naturalWidth || img.width)) || 0;
+    const nh = (img && (img.naturalHeight || img.height)) || 0;
+    const fallback = { sx: 0, sy: 0, sw: nw, sh: nh };
+    if (!nw || !nh) return fallback;
+    if (logoTrimBoundsCache && logoTrimBoundsCache.has(img)) {
+      return logoTrimBoundsCache.get(img);
+    }
+
+    let result = fallback;
+    try {
+      const maxScan = 500;
+      const scanScale = Math.min(1, maxScan / Math.max(nw, nh));
+      const sw = Math.max(1, Math.round(nw * scanScale));
+      const sh = Math.max(1, Math.round(nh * scanScale));
+
+      const c = document.createElement('canvas');
+      c.width = sw;
+      c.height = sh;
+      const cctx = c.getContext('2d', { willReadFrequently: true });
+      if (!cctx) return fallback;
+      cctx.clearRect(0, 0, sw, sh);
+      cctx.drawImage(img, 0, 0, sw, sh);
+      const data = cctx.getImageData(0, 0, sw, sh).data;
+
+      // 1) 투명 여백 존재 여부 확인 및 투명 여백 기준 바운딩 박스 스캔
+      let hasTransparentEdge = false;
+      for (let x = 0; x < sw; x++) {
+        if (data[x * 4 + 3] <= 8 || data[((sh - 1) * sw + x) * 4 + 3] <= 8) {
+          hasTransparentEdge = true;
+          break;
+        }
+      }
+      if (!hasTransparentEdge) {
+        for (let y = 0; y < sh; y++) {
+          if (data[(y * sw) * 4 + 3] <= 8 || data[(y * sw + (sw - 1)) * 4 + 3] <= 8) {
+            hasTransparentEdge = true;
+            break;
+          }
+        }
+      }
+
+      let minX = sw, minY = sh, maxX = -1, maxY = -1;
+      if (hasTransparentEdge) {
+        for (let y = 0; y < sh; y++) {
+          const row = y * sw * 4;
+          for (let x = 0; x < sw; x++) {
+            if (data[row + x * 4 + 3] > 8) {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+      } else {
+        // 2) 불투명 이미지(JPG/흰배경 PNG): 네 모서리가 모두 순백색인 경우 과도한 흰 여백만 안전하게 정리
+        const cornerCoords = [[0, 0], [sw - 1, 0], [0, sh - 1], [sw - 1, sh - 1]];
+        const allWhiteCorners = cornerCoords.every(([cx, cy]) => {
+          const off = (cy * sw + cx) * 4;
+          return data[off] >= 244 && data[off + 1] >= 244 && data[off + 2] >= 244 && data[off + 3] >= 245;
+        });
+        if (allWhiteCorners) {
+          for (let y = 0; y < sh; y++) {
+            const row = y * sw * 4;
+            for (let x = 0; x < sw; x++) {
+              const off = row + x * 4;
+              if (data[off] < 238 || data[off + 1] < 238 || data[off + 2] < 238) {
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX >= minX && maxY >= minY) {
+            const areaRatio = ((maxX - minX + 1) * (maxY - minY + 1)) / (sw * sh);
+            // 콘텐츠 면적이 너무 작거나(빈 흰색) 이미 꽉 차 있으면 트리밍 생략
+            if (areaRatio < 0.03 || areaRatio > 0.94) {
+              minX = sw; maxX = -1;
+            }
+          }
+        }
+      }
+
+      if (maxX >= minX && maxY >= minY) {
+        const contentW = maxX - minX + 1;
+        const contentH = maxY - minY + 1;
+        // 스튜디오 로고(createTrimmedCanvas: 1200px 기준 12px ≈ 1~1.5%)와 동일한 미세 여백 적용
+        const pad = Math.max(1, Math.round(Math.max(contentW, contentH) * 0.015));
+        const sxScan = Math.max(0, minX - pad);
+        const syScan = Math.max(0, minY - pad);
+        const exScan = Math.min(sw, maxX + 1 + pad);
+        const eyScan = Math.min(sh, maxY + 1 + pad);
+
+        const inv = 1 / scanScale;
+        const sx = Math.max(0, Math.floor(sxScan * inv));
+        const sy = Math.max(0, Math.floor(syScan * inv));
+        const ex = Math.min(nw, Math.ceil(exScan * inv));
+        const ey = Math.min(nh, Math.ceil(eyScan * inv));
+        if (ex - sx >= 4 && ey - sy >= 4) {
+          result = { sx, sy, sw: ex - sx, sh: ey - sy };
+        }
+      }
+    } catch (e) {
+      // Cross-origin tainted canvas 등 예외 시 원본 전체 영역 사용
+      result = fallback;
+    }
+
+    if (logoTrimBoundsCache) {
+      try { logoTrimBoundsCache.set(img, result); } catch (e) {}
+    }
+    return result;
+  }
 
   const WeracleBrandBadge = {
     // --------------------------------------------------------------------------
@@ -233,11 +350,12 @@
           const logoScale = (Number(options.logoScale) > 0) ? Number(options.logoScale) : 1;
           const maxW = Math.round(180 * scale * logoScale);
           const maxH = options.maxH ? options.maxH : Math.round(70 * scale * logoScale);
-          const nw = activeLogo.naturalWidth || activeLogo.width;
-          const nh = activeLogo.naturalHeight || activeLogo.height;
-          const r = Math.min(maxW / nw, maxH / nh);
-          const dw = Math.round(nw * r);
-          const dh = Math.round(nh * r);
+          const bounds = getTrimmedLogoBounds(activeLogo);
+          const bw = bounds.sw || (activeLogo.naturalWidth || activeLogo.width);
+          const bh = bounds.sh || (activeLogo.naturalHeight || activeLogo.height);
+          const r = Math.min(maxW / bw, maxH / bh);
+          const dw = Math.round(bw * r);
+          const dh = Math.round(bh * r);
 
           const marginX = Math.max(22, Math.round(imgW * 0.024));
           const marginY = Math.max(18, Math.round(imgW * 0.02));
@@ -245,7 +363,9 @@
           const posY = options.y !== undefined ? options.y : (marginY + Math.round((maxH - dh) / 2));
 
           ctx.save();
-          ctx.drawImage(activeLogo, posX, posY, dw, dh);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(activeLogo, bounds.sx, bounds.sy, bw, bh, posX, posY, dw, dh);
           ctx.restore();
           return { type: 'custom_logo', x: posX, y: posY, width: dw, height: dh };
         } else if (customLogoSrc) {
@@ -481,10 +601,19 @@
       const customLogo = this.getCustomUploadedLogo(p);
       if (customLogo) {
         if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.src === customLogo && (cachedLogoImg.naturalWidth || cachedLogoImg.width) > 0) {
-          const nw = cachedLogoImg.naturalWidth || cachedLogoImg.width;
-          const nh = cachedLogoImg.naturalHeight || cachedLogoImg.height;
-          const logoW = (nw / nh) * maxH;
-          ctx.drawImage(cachedLogoImg, x, y, logoW, maxH);
+          const bounds = getTrimmedLogoBounds(cachedLogoImg);
+          const bw = bounds.sw || (cachedLogoImg.naturalWidth || cachedLogoImg.width);
+          const bh = bounds.sh || (cachedLogoImg.naturalHeight || cachedLogoImg.height);
+          const maxDirectW = maxH * 3.4;
+          const r = Math.min(maxDirectW / bw, maxH / bh);
+          const drawW = Math.round(bw * r);
+          const drawH = Math.round(bh * r);
+          const drawY = y + Math.round((maxH - drawH) / 2);
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(cachedLogoImg, bounds.sx, bounds.sy, bw, bh, x, drawY, drawW, drawH);
+          ctx.restore();
           return;
         } else {
           if (!cachedLogoImg || cachedLogoImg.src !== customLogo) {

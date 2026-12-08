@@ -2423,17 +2423,108 @@
                         reader.onload = (event) => {
                             const img = new Image();
                             img.onload = () => {
-                                const canvas = document.createElement('canvas');
-                                const ctx = canvas.getContext('2d');
-                                let width = img.width;
-                                let height = img.height;
-                                const maxW = 500;
-                                const maxH = 220;
-                                if (width > maxW) { height = Math.round(height * (maxW / width)); width = maxW; }
-                                if (height > maxH) { width = Math.round(width * (maxH / height)); height = maxH; }
-                                canvas.width = width; canvas.height = height;
-                                ctx.drawImage(img, 0, 0, width, height);
-                                const compressedLogo = canvas.toDataURL('image/png');
+                                function _normalizeLogoToStudioSpec(img, maxW = 500, maxH = 220) {
+                                    const origW = img.naturalWidth || img.width || 1;
+                                    const origH = img.naturalHeight || img.height || 1;
+                                    const workScale = Math.min(1, 1200 / Math.max(origW, origH));
+                                    const w = Math.max(1, Math.round(origW * workScale));
+                                    const h = Math.max(1, Math.round(origH * workScale));
+
+                                    const srcCanvas = document.createElement('canvas');
+                                    srcCanvas.width = w;
+                                    srcCanvas.height = h;
+                                    const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+                                    sctx.imageSmoothingEnabled = true;
+                                    sctx.imageSmoothingQuality = 'high';
+                                    sctx.clearRect(0, 0, w, h);
+                                    sctx.drawImage(img, 0, 0, w, h);
+
+                                    let sx = 0, sy = 0, sw = w, sh = h;
+                                    try {
+                                        const data = sctx.getImageData(0, 0, w, h).data;
+                                        let hasTransparentEdge = false;
+                                        for (let x = 0; x < w; x++) {
+                                            if (data[x * 4 + 3] <= 8 || data[((h - 1) * w + x) * 4 + 3] <= 8) {
+                                                hasTransparentEdge = true;
+                                                break;
+                                            }
+                                        }
+                                        if (!hasTransparentEdge) {
+                                            for (let y = 0; y < h; y++) {
+                                                if (data[(y * w) * 4 + 3] <= 8 || data[(y * w + (w - 1)) * 4 + 3] <= 8) {
+                                                    hasTransparentEdge = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+
+                                        let minX = w, minY = h, maxX = -1, maxY = -1;
+                                        if (hasTransparentEdge) {
+                                            for (let y = 0; y < h; y++) {
+                                                const row = y * w * 4;
+                                                for (let x = 0; x < w; x++) {
+                                                    if (data[row + x * 4 + 3] > 8) {
+                                                        if (x < minX) minX = x;
+                                                        if (y < minY) minY = y;
+                                                        if (x > maxX) maxX = x;
+                                                        if (y > maxY) maxY = y;
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
+                                            const allWhite = corners.every(([cx, cy]) => {
+                                                const off = (cy * w + cx) * 4;
+                                                return data[off] >= 244 && data[off + 1] >= 244 && data[off + 2] >= 244 && data[off + 3] >= 245;
+                                            });
+                                            if (allWhite) {
+                                                for (let y = 0; y < h; y++) {
+                                                    const row = y * w * 4;
+                                                    for (let x = 0; x < w; x++) {
+                                                        const off = row + x * 4;
+                                                        if (data[off] < 238 || data[off + 1] < 238 || data[off + 2] < 238) {
+                                                            if (x < minX) minX = x;
+                                                            if (y < minY) minY = y;
+                                                            if (x > maxX) maxX = x;
+                                                            if (y > maxY) maxY = y;
+                                                        }
+                                                    }
+                                                }
+                                                if (maxX >= minX && maxY >= minY) {
+                                                    const ratio = ((maxX - minX + 1) * (maxY - minY + 1)) / (w * h);
+                                                    if (ratio < 0.03 || ratio > 0.94) {
+                                                        minX = w; maxX = -1;
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (maxX >= minX && maxY >= minY) {
+                                            const cw = maxX - minX + 1;
+                                            const ch = maxY - minY + 1;
+                                            const pad = Math.max(2, Math.round(Math.max(cw, ch) * 0.015));
+                                            sx = Math.max(0, minX - pad);
+                                            sy = Math.max(0, minY - pad);
+                                            sw = Math.min(w - sx, cw + pad * 2);
+                                            sh = Math.min(h - sy, ch + pad * 2);
+                                        }
+                                    } catch (e) {}
+
+                                    let outW = sw;
+                                    let outH = sh;
+                                    if (outW > maxW) { outH = Math.round(outH * (maxW / outW)); outW = maxW; }
+                                    if (outH > maxH) { outW = Math.round(outW * (maxH / outH)); outH = maxH; }
+
+                                    const out = document.createElement('canvas');
+                                    out.width = Math.max(1, outW);
+                                    out.height = Math.max(1, outH);
+                                    const octx = out.getContext('2d');
+                                    octx.imageSmoothingEnabled = true;
+                                    octx.imageSmoothingQuality = 'high';
+                                    octx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+                                    return out.toDataURL('image/png');
+                                }
+                                const compressedLogo = _normalizeLogoToStudioSpec(img, 500, 220);
                                 
                                 try {
                                     localStorage.setItem('weracle_user_logo', compressedLogo);

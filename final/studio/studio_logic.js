@@ -3414,19 +3414,133 @@ let cardState = JSON.parse(JSON.stringify(DEFAULT_CARD_TEMPLATE));
 // -------------------------------------------------------------------------
 
 
+function normalizeUploadedLogoDataUrlToStudioSpec(rawDataUrl, maxW = 500, maxH = 220) {
+  return new Promise((resolve) => {
+    if (!rawDataUrl) return resolve('');
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const origW = img.naturalWidth || img.width || 1;
+        const origH = img.naturalHeight || img.height || 1;
+        const workScale = Math.min(1, 1200 / Math.max(origW, origH));
+        const w = Math.max(1, Math.round(origW * workScale));
+        const h = Math.max(1, Math.round(origH * workScale));
+
+        const srcCanvas = document.createElement('canvas');
+        srcCanvas.width = w;
+        srcCanvas.height = h;
+        const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+        sctx.imageSmoothingEnabled = true;
+        sctx.imageSmoothingQuality = 'high';
+        sctx.clearRect(0, 0, w, h);
+        sctx.drawImage(img, 0, 0, w, h);
+
+        let sx = 0, sy = 0, sw = w, sh = h;
+        try {
+          const data = sctx.getImageData(0, 0, w, h).data;
+          let hasTransparentEdge = false;
+          for (let x = 0; x < w; x++) {
+            if (data[x * 4 + 3] <= 8 || data[((h - 1) * w + x) * 4 + 3] <= 8) {
+              hasTransparentEdge = true;
+              break;
+            }
+          }
+          if (!hasTransparentEdge) {
+            for (let y = 0; y < h; y++) {
+              if (data[(y * w) * 4 + 3] <= 8 || data[(y * w + (w - 1)) * 4 + 3] <= 8) {
+                hasTransparentEdge = true;
+                break;
+              }
+            }
+          }
+
+          let minX = w, minY = h, maxX = -1, maxY = -1;
+          if (hasTransparentEdge) {
+            for (let y = 0; y < h; y++) {
+              const row = y * w * 4;
+              for (let x = 0; x < w; x++) {
+                if (data[row + x * 4 + 3] > 8) {
+                  if (x < minX) minX = x;
+                  if (y < minY) minY = y;
+                  if (x > maxX) maxX = x;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+          } else {
+            const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
+            const allWhite = corners.every(([cx, cy]) => {
+              const off = (cy * w + cx) * 4;
+              return data[off] >= 244 && data[off + 1] >= 244 && data[off + 2] >= 244 && data[off + 3] >= 245;
+            });
+            if (allWhite) {
+              for (let y = 0; y < h; y++) {
+                const row = y * w * 4;
+                for (let x = 0; x < w; x++) {
+                  const off = row + x * 4;
+                  if (data[off] < 238 || data[off + 1] < 238 || data[off + 2] < 238) {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                  }
+                }
+              }
+              if (maxX >= minX && maxY >= minY) {
+                const ratio = ((maxX - minX + 1) * (maxY - minY + 1)) / (w * h);
+                if (ratio < 0.03 || ratio > 0.94) {
+                  minX = w; maxX = -1;
+                }
+              }
+            }
+          }
+
+          if (maxX >= minX && maxY >= minY) {
+            const cw = maxX - minX + 1;
+            const ch = maxY - minY + 1;
+            const pad = Math.max(2, Math.round(Math.max(cw, ch) * 0.015));
+            sx = Math.max(0, minX - pad);
+            sy = Math.max(0, minY - pad);
+            sw = Math.min(w - sx, cw + pad * 2);
+            sh = Math.min(h - sy, ch + pad * 2);
+          }
+        } catch (e) {}
+
+        let outW = sw;
+        let outH = sh;
+        if (outW > maxW) { outH = Math.round(outH * (maxW / outW)); outW = maxW; }
+        if (outH > maxH) { outW = Math.round(outW * (maxH / outH)); outH = maxH; }
+
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, outW);
+        out.height = Math.max(1, outH);
+        const octx = out.getContext('2d');
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+        resolve(out.toDataURL('image/png'));
+      } catch (err) {
+        resolve(rawDataUrl);
+      }
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
+}
+
 function handleCardLogoUpload(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = function(e) {
-    const dataUrl = e.target.result;
+  reader.onload = async function(e) {
+    const dataUrl = await normalizeUploadedLogoDataUrlToStudioSpec(e.target.result, 500, 220);
     cardState.logoUrl = dataUrl;
     cardState.showLogo = true;
     renderToolDrawer();
     renderCardCanvas();
-    showToast('회사 로고가 업로드되어 실시간 반영되었습니다.');
+    showToast('회사 로고가 스튜디오 표준 규격으로 최적화되어 반영되었습니다.');
     if (typeof uploadVaultImageToStorage === 'function') {
-      uploadVaultImageToStorage(file, 'logo').then((url) => {
+      uploadVaultImageToStorage(dataUrl, 'logo').then((url) => {
         if (url && cardState.logoUrl === dataUrl) {
           cardState.logoUrl = url;
         }
@@ -6466,15 +6580,15 @@ function handleLogoUpload(input) {
   if (input.files && input.files[0]) {
     const file = input.files[0];
     const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
+    reader.onload = async (e) => {
+      const dataUrl = await normalizeUploadedLogoDataUrlToStudioSpec(e.target.result, 500, 220);
       coverState.logoUrl = dataUrl;
       coverState.logoSource = 'custom';
       renderToolDrawer();
       renderCoverCanvas();
-      showToast('상단 로고가 등록되었습니다.');
+      showToast('상단 로고가 스튜디오 표준 규격으로 최적화되어 등록되었습니다.');
       if (typeof uploadVaultImageToStorage === 'function') {
-        uploadVaultImageToStorage(file, 'logo').then((url) => {
+        uploadVaultImageToStorage(dataUrl, 'logo').then((url) => {
           if (url) {
             if (coverState.logoUrl === dataUrl) coverState.logoUrl = url;
             try { localStorage.setItem('weracle_user_logo', url); } catch(err) {}

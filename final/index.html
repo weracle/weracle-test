@@ -5498,8 +5498,13 @@ async function checkSession() {
             
             const isDone = (profile && profile.phone) || (meta && meta.phone) || (meta && meta.onboarding_done) || (window.currentUser && localStorage.getItem('onboarding_done_' + window.currentUser.id));
             const _onbGrades = String(profile?.user_grade || '').toLowerCase().split(',').map(s => s.trim());
-            if(!isDone && profile && !_onbGrades.includes('manager') && !_onbGrades.includes('admin')) {
-                document.getElementById('w-onboarding-modal').style.display = 'flex';
+            const _previewOnb = (new URLSearchParams(window.location.search).get('preview_onboarding') === '1');
+            if (_previewOnb || (!isDone && profile && !_onbGrades.includes('manager') && !_onbGrades.includes('admin'))) {
+                if (typeof window.openWeracleOnboardingModal === 'function') {
+                    window.openWeracleOnboardingModal(profile, { preview: _previewOnb });
+                } else {
+                    document.getElementById('w-onboarding-modal').style.display = 'flex';
+                }
             }
             
             const _tokUid = window.currentUser ? window.currentUser.id : '';
@@ -6372,51 +6377,762 @@ window.openDynamicList = function(type, val) {
     }, 300);
 };
 </script>
-    <!-- 필수 프로필 등록 온보딩 모달 (최초 1회: 소속, 직책, 성함, 연락처, 닉네임) -->
-    <div id="w-onboarding-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(6px); z-index: 99999; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
-        <div style="background: #ffffff; width: 100%; max-width: 440px; padding: 36px 32px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); text-align: left; box-sizing: border-box; max-height: 90vh; overflow-y: auto;">
-            <div style="text-align: center; margin-bottom: 22px;">
-                <div style="width: 52px; height: 52px; background: #e0f2fe; color: #0284c7; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 12px;">👨‍💼</div>
-                <h2 style="margin: 0 0 6px 0; font-size: 22px; font-weight: 900; color: #0f172a; letter-spacing: -0.5px;">위라클에 오신 것을 환영합니다!</h2>
-                <p style="margin: 0; font-size: 13.5px; color: #64748b; line-height: 1.55; word-break: keep-all;">성공적인 세일즈 지원과 맞춤 모바일 명함 연동을 위해<br><b style="color: #0284c7;">최초 1회 프로필 정보</b>를 등록해 주세요.</p>
+    <!-- 마이페이지 3단계 온보딩 마법사 (1. 기본 프로필 필수 → 2. 프로필 사진 선택 → 3. 무료 로고 등록 & 활용 예시) -->
+    <style>
+        #w-onboarding-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 99999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        #w-onboarding-modal * { box-sizing: border-box; }
+        .wob-card {
+            position: relative;
+            background: #ffffff;
+            width: 100%;
+            max-width: 560px;
+            padding: 18px 26px 16px;
+            border-radius: 24px;
+            box-shadow: 0 28px 64px -14px rgba(15, 23, 42, 0.36);
+            text-align: left;
+            max-height: 94vh;
+            overflow-y: auto;
+            animation: wobPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes wobPopIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .wob-preview-close {
+            display: none;
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+        }
+        .wob-preview-close:hover { background: #e2e8f0; color: #0f172a; }
+
+        /* 3-Step Top Stepper */
+        .wob-stepper {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .wob-step-track {
+            position: absolute;
+            top: 13px;
+            left: 16.6%;
+            right: 16.6%;
+            height: 2.5px;
+            background: #e2e8f0;
+            border-radius: 99px;
+            z-index: 0;
+        }
+        .wob-step-track-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #0284c7, #38bdf8);
+            border-radius: 99px;
+            transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .wob-step-item {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            text-align: center;
+        }
+        .wob-step-dot {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            border: 2px solid #cbd5e1;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s ease;
+        }
+        .wob-step-item.is-active .wob-step-dot {
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #ffffff;
+            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.16);
+        }
+        .wob-step-item.is-done .wob-step-dot {
+            background: #10b981;
+            border-color: #10b981;
+            color: #ffffff;
+        }
+        .wob-step-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: -0.2px;
+        }
+        .wob-step-item.is-active .wob-step-label { color: #0284c7; font-weight: 800; }
+        .wob-step-item.is-done .wob-step-label { color: #0f172a; }
+
+        /* Step Header */
+        .wob-pane { display: none; }
+        .wob-pane.is-active { display: block; animation: wobFadeSlide 0.24s ease; }
+        @keyframes wobFadeSlide {
+            from { opacity: 0; transform: translateX(8px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .wob-head { text-align: center; margin-bottom: 11px; }
+        .wob-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 11px;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+        .wob-title {
+            margin: 0 0 4px;
+            font-size: 18.5px;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.5px;
+            line-height: 1.3;
+            word-break: keep-all;
+        }
+        .wob-sub {
+            margin: 0;
+            font-size: 12.5px;
+            color: #64748b;
+            line-height: 1.48;
+            word-break: keep-all;
+        }
+
+        /* Form inputs */
+        .wob-form-grid { display: flex; flex-direction: column; gap: 9px; }
+        .wob-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .wob-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+        .wob-req { color: #ef4444; }
+        .wob-input {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 13.5px;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .wob-input:focus {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+        }
+        .wob-hint {
+            margin-top: 5px;
+            font-size: 11.5px;
+            color: #0369a1;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 8px;
+            padding: 6px 10px;
+            line-height: 1.45;
+        }
+
+        /* Step 2: Borderless Instagram-Style Avatar Stage */
+        .wob-photo-stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 20px 18px;
+        }
+        .wob-avatar-circle {
+            position: relative;
+            width: 152px;
+            height: 152px;
+            border-radius: 50%;
+            overflow: hidden;
+            background: #ffffff;
+            box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.06);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            touch-action: none;
+        }
+        .wob-avatar-circle.is-empty {
+            background: linear-gradient(145deg, #f1f5f9, #e0f2fe);
+            cursor: pointer;
+        }
+        .wob-avatar-circle.is-draggable { cursor: grab; }
+        .wob-avatar-circle.is-draggable:active { cursor: grabbing; }
+        .wob-avatar-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+            padding: 12px;
+        }
+        .wob-avatar-canvas {
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+        .wob-photo-controls {
+            width: 100%;
+            max-width: 340px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .wob-zoom-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 7px 11px;
+        }
+        .wob-zoom-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            line-height: 1;
+        }
+        .wob-zoom-slider { flex: 1; accent-color: #0284c7; cursor: pointer; }
+        .wob-photo-btn-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .wob-mini-btn {
+            padding: 7px 13px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .wob-mini-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+        .wob-mini-btn.primary {
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #ffffff;
+        }
+        .wob-mini-btn.primary:hover { background: #0369a1; }
+        .wob-mini-btn.danger { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+
+        /* Step 3: Free Logo Builder + Live Content Mockups */
+        .wob-mode-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+        .wob-mode-tab {
+            padding: 8px 10px;
+            border: none;
+            border-radius: 9px;
+            background: transparent;
+            color: #64748b;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .wob-mode-tab.is-active {
+            background: #ffffff;
+            color: #0284c7;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        .wob-logo-preview-box {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border: 1.5px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 88px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+        .wob-logo-preview-box canvas {
+            max-width: 100%;
+            height: 68px;
+            width: auto;
+            object-fit: contain;
+        }
+        .wob-style-chips {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .wob-style-chip {
+            padding: 7px 6px;
+            border-radius: 9px;
+            border: 1.5px solid #e2e8f0 !important;
+            background: #ffffff;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.15s;
+        }
+        .wob-style-chip:hover { border-color: #93c5fd !important; }
+        .wob-style-chip.is-active {
+            border-color: #0284c7 !important;
+            background: #eff6ff;
+            color: #0369a1;
+            font-weight: 800;
+        }
+        .wob-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* Live Content Showcase Strip */
+        .wob-showcase-wrap {
+            margin-top: 9px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 9px 11px;
+        }
+        .wob-showcase-title {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #0369a1;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .wob-showcase-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .wob-mock-card {
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+        }
+        .wob-mock-visual {
+            height: 68px;
+            position: relative;
+            padding: 7px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .wob-mock-visual.card-theme {
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+        }
+        .wob-mock-visual.plan-theme {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+            color: #ffffff;
+        }
+        .wob-mock-visual.report-theme {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        }
+        .wob-mock-logo-slot {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            height: 24px;
+        }
+        .wob-mock-logo-slot img {
+            max-height: 22px;
+            max-width: 78px;
+            object-fit: contain;
+            display: block;
+        }
+        .wob-mock-logo-pill {
+            background: rgba(255, 255, 255, 0.94);
+            border-radius: 5px;
+            padding: 2px 5px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        }
+        .wob-mock-caption {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #334155;
+            text-align: center;
+            padding: 5px 4px;
+            background: #ffffff;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        /* Footer actions */
+        .wob-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 11px;
+            border-top: 1px solid #f1f5f9;
+        }
+        .wob-actions-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+        .wob-btn-back {
+            padding: 11px 14px;
+            border-radius: 11px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .wob-btn-back:hover { background: #f8fafc; }
+        .wob-btn-skip {
+            padding: 11px 13px;
+            border-radius: 11px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .wob-btn-skip:hover { background: #f1f5f9; color: #334155; }
+        .wob-btn-next {
+            padding: 12px 18px;
+            border-radius: 11px;
+            border: none;
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.32);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .wob-btn-next:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(2, 132, 199, 0.4); }
+        .wob-btn-next:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        @media (max-width: 520px) {
+            .wob-card { padding: 20px 18px 18px; border-radius: 20px; }
+            .wob-row-2 { grid-template-columns: 1fr; }
+            .wob-style-chips { grid-template-columns: repeat(2, 1fr); }
+            .wob-showcase-grid { grid-template-columns: 1fr; }
+            .wob-mock-visual { height: 64px; }
+        }
+    </style>
+
+    <div id="w-onboarding-modal">
+        <div class="wob-card">
+            <button type="button" id="w-onb-preview-close" class="wob-preview-close" title="미리보기 닫기" onclick="document.getElementById('w-onboarding-modal').style.display='none'">✕</button>
+
+            <!-- 3단계 진행 표시줄 -->
+            <div class="wob-stepper" aria-label="마이페이지 등록 단계">
+                <div class="wob-step-track"><div id="w-onb-track-fill" class="wob-step-track-fill"></div></div>
+                <div class="wob-step-item is-active" id="w-onb-step-ind-1">
+                    <div class="wob-step-dot">1</div>
+                    <div class="wob-step-label">기본 프로필 <span style="color:#ef4444;">*</span></div>
+                </div>
+                <div class="wob-step-item" id="w-onb-step-ind-2">
+                    <div class="wob-step-dot">2</div>
+                    <div class="wob-step-label">프로필 사진</div>
+                </div>
+                <div class="wob-step-item" id="w-onb-step-ind-3">
+                    <div class="wob-step-dot">3</div>
+                    <div class="wob-step-label">무료 로고 등록</div>
+                </div>
             </div>
-            
-            <form onsubmit="event.preventDefault(); submitOnboarding();" style="display: flex; flex-direction: column; gap: 14px;">
-                <div>
-                    <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">성함 (실명) <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="w-onboarding-name" placeholder="예: 홍길동" required style="width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; box-sizing: border-box; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
+
+            <!-- ==================== STEP 1: 기본 프로필 입력 (필수) ==================== -->
+            <div class="wob-pane is-active" id="w-onb-pane-1">
+                <div class="wob-head">
+                    <div class="wob-eyebrow">✨ 마이페이지 간편 등록 · 1/3단계</div>
+                    <h2 class="wob-title">위라클에 오신 것을 환영합니다!</h2>
+                    <p class="wob-sub">마이페이지와 모든 영업 콘텐츠에 자동 연동될<br><b style="color:#0284c7;">기본 프로필 정보(필수)</b>를 먼저 입력해 주세요.</p>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <form id="w-onb-step1-form" onsubmit="event.preventDefault(); wobGoStep(2);" class="wob-form-grid">
                     <div>
-                        <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">소속 회사/지점 <span style="color:#ef4444;">*</span></label>
-                        <input type="text" id="w-onboarding-company" placeholder="예: OO생명 강남지점" required style="width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; box-sizing: border-box; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
+                        <label class="wob-label" for="w-onboarding-name">성함 (실명) <span class="wob-req">*</span></label>
+                        <input type="text" id="w-onboarding-name" class="wob-input" placeholder="예: 홍길동" required>
                     </div>
+
+                    <div class="wob-row-2">
+                        <div>
+                            <label class="wob-label" for="w-onboarding-company">소속 회사/지점 <span class="wob-req">*</span></label>
+                            <input type="text" id="w-onboarding-company" class="wob-input" placeholder="예: OO생명 강남지점" required>
+                        </div>
+                        <div>
+                            <label class="wob-label" for="w-onboarding-position">직책 <span class="wob-req">*</span></label>
+                            <input type="text" id="w-onboarding-position" class="wob-input" placeholder="예: 팀장 / 지점장 / FC" required>
+                        </div>
+                    </div>
+
                     <div>
-                        <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">직책 <span style="color:#ef4444;">*</span></label>
-                        <input type="text" id="w-onboarding-position" placeholder="예: 팀장 / 지점장 / FC" required style="width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; box-sizing: border-box; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
+                        <label class="wob-label" for="w-onboarding-phone">연락처 (휴대폰 번호) <span class="wob-req">*</span></label>
+                        <input type="tel" id="w-onboarding-phone" class="wob-input" placeholder="예: 010-1234-5678" required>
+                    </div>
+
+                    <div>
+                        <label class="wob-label" for="w-onboarding-nickname">플랫폼 닉네임 <span class="wob-req">*</span></label>
+                        <input type="text" id="w-onboarding-nickname" class="wob-input" placeholder="플랫폼 활동 닉네임" required>
+                    </div>
+
+                    <div>
+                        <label class="wob-label" for="w-onboarding-slogan">나의 슬로건 / 한 줄 각오</label>
+                        <input type="text" id="w-onboarding-slogan" class="wob-input" placeholder="예: 언제나 고객 곁을 지키는 든든한 동반자">
+                        <div class="wob-hint">💡 <b>3단계</b>에서 입력하신 <b>성함과 슬로건</b>으로 무료 맞춤 로고를 바로 만들어 보여드려요!</div>
+                    </div>
+
+                    <div class="wob-actions" style="justify-content: flex-end;">
+                        <button type="submit" class="wob-btn-next" style="width: 100%; padding: 13px;">
+                            다음: 프로필 사진 등록 →
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- ==================== STEP 2: 프로필 사진 등록 (선택 · 건너뛰기 가능) ==================== -->
+            <div class="wob-pane" id="w-onb-pane-2">
+                <div class="wob-head">
+                    <div class="wob-eyebrow">📷 마이페이지 프로필 사진 · 2/3단계 (선택)</div>
+                    <h2 class="wob-title">신뢰를 주는 프로필 사진을 등록해 보세요</h2>
+                    <p class="wob-sub">모바일 명함, 상담 카드뉴스, 고객 제안서에 자동 반영됩니다.<br>사진이 지금 없다면 <b style="color:#475569;">건너뛰기</b> 후 마이페이지에서 언제든 등록할 수 있어요.</p>
+                </div>
+
+                <div class="wob-photo-stage">
+                    <div id="w-onb-avatar-circle" class="wob-avatar-circle is-empty" title="사진 클릭 또는 드래그하여 위치 조절">
+                        <div id="w-onb-avatar-placeholder" class="wob-avatar-placeholder">
+                            <span style="font-size: 30px;">📷</span>
+                            <span>클릭해서<br>프로필 사진 선택</span>
+                        </div>
+                        <canvas id="w-onb-avatar-canvas" class="wob-avatar-canvas" width="304" height="304"></canvas>
+                    </div>
+                    <input type="file" id="w-onb-photo-input" accept="image/*" style="display:none;">
+
+                    <div id="w-onb-photo-empty-actions" class="wob-photo-btn-row">
+                        <button type="button" class="wob-mini-btn primary" onclick="document.getElementById('w-onb-photo-input').click()">📁 사진 파일 선택하기</button>
+                    </div>
+
+                    <div id="w-onb-photo-controls" class="wob-photo-controls">
+                        <div style="font-size:11.5px; color:#64748b; text-align:center; font-weight:600;">
+                            ✨ 원 안의 사진을 마우스로 상하좌우 드래그해 위치를 조절하세요
+                        </div>
+                        <div class="wob-zoom-row">
+                            <button type="button" class="wob-zoom-btn" onclick="wobAdjustPhotoZoom(-10)">−</button>
+                            <input type="range" id="w-onb-photo-zoom" class="wob-zoom-slider" min="50" max="300" value="100" oninput="wobSetPhotoZoom(this.value)">
+                            <button type="button" class="wob-zoom-btn" onclick="wobAdjustPhotoZoom(10)">+</button>
+                            <span id="w-onb-photo-zoom-label" style="font-size:11.5px; font-weight:800; color:#0284c7; min-width:38px; text-align:right;">100%</span>
+                        </div>
+                        <div class="wob-photo-btn-row">
+                            <button type="button" class="wob-mini-btn" onclick="wobResetPhotoCrop()">↺ 위치 초기화</button>
+                            <button type="button" class="wob-mini-btn" onclick="document.getElementById('w-onb-photo-input').click()">📁 다른 사진</button>
+                            <button type="button" class="wob-mini-btn danger" onclick="wobClearPhoto()">삭제</button>
+                        </div>
                     </div>
                 </div>
 
-                <div>
-                    <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">연락처 (휴대폰 번호) <span style="color:#ef4444;">*</span></label>
-                    <input type="tel" id="w-onboarding-phone" placeholder="예: 010-1234-5678" required style="width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; box-sizing: border-box; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
+                <div class="wob-actions">
+                    <button type="button" class="wob-btn-back" onclick="wobGoStep(1)">← 이전</button>
+                    <div class="wob-actions-right">
+                        <button type="button" class="wob-btn-skip" onclick="wobSkipPhotoStep()">건너뛰기</button>
+                        <button type="button" class="wob-btn-next" onclick="wobGoStep(3)">다음: 무료 로고 만들기 →</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== STEP 3: 무료 로고 등록 & 실제 활용 예시 ==================== -->
+            <div class="wob-pane" id="w-onb-pane-3">
+                <div class="wob-head" style="margin-bottom: 12px;">
+                    <div class="wob-eyebrow">🎨 무료 퍼스널 로고 · 3/3단계</div>
+                    <h2 class="wob-title">무료로 로고를 만들어 다양한 콘텐츠에 활용해요!</h2>
+                    <p class="wob-sub">입력하신 <b style="color:#0284c7;">성함과 슬로건</b>으로 나만의 로고를 바로 만들어 드렸어요.<br>마음에 드는 스타일을 고르거나 기존 로고 파일을 올릴 수 있습니다.</p>
                 </div>
 
-                <div>
-                    <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">플랫폼 닉네임 <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="w-onboarding-nickname" placeholder="플랫폼 활동 닉네임" required style="width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; box-sizing: border-box; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
+                <div class="wob-mode-tabs">
+                    <button type="button" id="w-onb-mode-auto" class="wob-mode-tab is-active" onclick="wobSetLogoMode('auto')">✨ 무료 로고 바로 만들기</button>
+                    <button type="button" id="w-onb-mode-upload" class="wob-mode-tab" onclick="wobSetLogoMode('upload')">📁 로고 파일 직접 올리기</button>
                 </div>
 
-                <div>
-                    <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">나의 슬로건 / 한 줄 각오</label>
-                    <input type="text" id="w-onboarding-slogan" placeholder="예: 언제나 고객 곁을 지키는 든든한 동반자" style="width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; box-sizing: border-box; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
+                <!-- 3-A: 자동 생성 무료 로고 패널 -->
+                <div id="w-onb-logo-auto-panel">
+                    <div class="wob-logo-preview-box">
+                        <canvas id="w-onb-logo-canvas" width="900" height="320"></canvas>
+                    </div>
+
+                    <div class="wob-style-chips">
+                        <button type="button" class="wob-style-chip is-active" data-wob-style="navy" onclick="wobSelectLogoStyle('navy')">
+                            <span class="wob-swatch" style="background:#0f2a52;"></span>클래식 네이비
+                        </button>
+                        <button type="button" class="wob-style-chip" data-wob-style="rose" onclick="wobSelectLogoStyle('rose')">
+                            <span class="wob-swatch" style="background:#9d4b63;"></span>로즈 세리프
+                        </button>
+                        <button type="button" class="wob-style-chip" data-wob-style="blue" onclick="wobSelectLogoStyle('blue')">
+                            <span class="wob-swatch" style="background:#0284c7;"></span>모던 블루
+                        </button>
+                        <button type="button" class="wob-style-chip" data-wob-style="gold" onclick="wobSelectLogoStyle('gold')">
+                            <span class="wob-swatch" style="background:#1f2937;"></span>럭셔리 골드
+                        </button>
+                    </div>
+
+                    <div class="wob-row-2" style="gap: 8px;">
+                        <div>
+                            <label class="wob-label" for="w-onb-logo-title" style="font-size:11px; margin-bottom:3px;">로고 이름 (수정 가능)</label>
+                            <input type="text" id="w-onb-logo-title" class="wob-input" style="padding:8px 10px; font-size:12.5px;" placeholder="예: 홍길동" oninput="wobRenderAutoLogo()">
+                        </div>
+                        <div>
+                            <label class="wob-label" for="w-onb-logo-sub" style="font-size:11px; margin-bottom:3px;">로고 슬로건 (수정 가능)</label>
+                            <input type="text" id="w-onb-logo-sub" class="wob-input" style="padding:8px 10px; font-size:12.5px;" placeholder="한 줄 슬로건" oninput="wobRenderAutoLogo()">
+                        </div>
+                    </div>
                 </div>
 
-                <button type="submit" style="width: 100%; margin-top: 10px; padding: 14px; background: #0284c7; color: white; border: none; border-radius: 12px; font-size: 15.5px; font-weight: 800; cursor: pointer; transition: background 0.2s; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);">
-                    프로필 등록 완료 & 시작하기
-                </button>
-            </form>
+                <!-- 3-B: 보유 로고 파일 업로드 패널 -->
+                <div id="w-onb-logo-upload-panel" style="display:none;">
+                    <div class="wob-logo-preview-box" style="flex-direction:column; gap:10px; cursor:pointer;" onclick="document.getElementById('w-onb-logo-file-input').click()">
+                        <img id="w-onb-uploaded-logo-img" src="" alt="업로드 로고 미리보기" style="display:none; max-height:76px; max-width:90%; object-fit:contain;">
+                        <div id="w-onb-uploaded-logo-empty" style="text-align:center; color:#64748b; font-size:12.5px; font-weight:700;">
+                            <div style="font-size:24px; margin-bottom:4px;">📁</div>
+                            클릭하여 보유 중인 로고 파일(PNG/JPG)을 선택하세요<br>
+                            <span style="font-size:11px; font-weight:500; color:#94a3b8;">바깥 여백을 자동으로 정리해 스튜디오 로고와 동일한 크기로 맞춰드려요</span>
+                        </div>
+                    </div>
+                    <input type="file" id="w-onb-logo-file-input" accept="image/*" style="display:none;">
+                </div>
+
+                <!-- 실제 콘텐츠 활용 예시 3종 (입력한 이름·사진·로고 실시간 반영!) -->
+                <div class="wob-showcase-wrap">
+                    <div class="wob-showcase-title">
+                        <span>✨ 등록한 로고, 이렇게 다양하게 자동 활용돼요</span>
+                        <span style="font-size:10.5px; color:#64748b; font-weight:600;">실시간 미리보기</span>
+                    </div>
+                    <div class="wob-showcase-grid">
+                        <!-- 예시 1: 모바일 명함 -->
+                        <div class="wob-mock-card">
+                            <div class="wob-mock-visual card-theme">
+                                <div class="wob-mock-logo-slot">
+                                    <img class="wob-live-logo-img" src="" alt="로고">
+                                </div>
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <div id="w-onb-mock-avatar" style="width:24px; height:24px; border-radius:50%; background:#0284c7; color:#fff; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">홍</div>
+                                    <div style="min-width:0;">
+                                        <div id="w-onb-mock-name" style="font-size:10px; font-weight:900; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">홍길동 팀장</div>
+                                        <div id="w-onb-mock-phone" style="font-size:8.5px; color:#64748b;">010-1234-5678</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="wob-mock-caption">📱 모바일 명함</div>
+                        </div>
+
+                        <!-- 예시 2: 전략 플랜 · 타겟 관리 -->
+                        <div class="wob-mock-card">
+                            <div class="wob-mock-visual plan-theme">
+                                <div class="wob-mock-logo-slot">
+                                    <div class="wob-mock-logo-pill">
+                                        <img class="wob-live-logo-img" src="" alt="로고" style="max-height:16px; max-width:64px;">
+                                    </div>
+                                </div>
+                                <div>
+                                    <div style="font-size:8.5px; color:#7dd3fc; font-weight:800;">맞춤 영업 카드</div>
+                                    <div style="font-size:10px; font-weight:900; color:#ffffff; line-height:1.25;">2026 전략 플랜</div>
+                                </div>
+                            </div>
+                            <div class="wob-mock-caption">📊 전략플랜·타겟</div>
+                        </div>
+
+                        <!-- 예시 3: 고객 보장분석 표지 -->
+                        <div class="wob-mock-card">
+                            <div class="wob-mock-visual report-theme">
+                                <div class="wob-mock-logo-slot">
+                                    <img class="wob-live-logo-img" src="" alt="로고">
+                                </div>
+                                <div>
+                                    <div style="font-size:8.5px; color:#0369a1; font-weight:800;">PREMIUM REPORT</div>
+                                    <div id="w-onb-mock-company" style="font-size:9.5px; font-weight:900; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">맞춤 보장분석 표지</div>
+                                </div>
+                            </div>
+                            <div class="wob-mock-caption">📄 제안서·표지</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top:8px; font-size:11px; color:#64748b; text-align:center;">
+                    마이페이지와 디자인 스튜디오에서 언제든 다른 스타일로 무료 수정할 수 있어요.
+                </div>
+
+                <div class="wob-actions">
+                    <button type="button" class="wob-btn-back" onclick="wobGoStep(2)">← 이전</button>
+                    <div class="wob-actions-right">
+                        <button type="button" class="wob-btn-skip" onclick="submitOnboarding({ skipLogo: true })">로고 없이 시작</button>
+                        <button type="button" id="w-onb-finish-btn" class="wob-btn-next" onclick="submitOnboarding({ skipLogo: false })">프로필 등록 완료 & 시작하기</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -6476,7 +7192,620 @@ window.openDynamicList = function(type, val) {
     }
     window.syncUserDeviceRegistration = syncUserDeviceRegistration;
 
-    async function submitOnboarding() {
+    // =========================================================================
+    // 마이페이지 3단계 온보딩 마법사 제어 엔진 (Step 1 프로필 / Step 2 사진 / Step 3 무료 로고)
+    // =========================================================================
+    const _wobState = {
+        step: 1,
+        isPreview: false,
+        photoImg: null,
+        photoOrigDataUrl: '',
+        photoZoom: 1,
+        photoPanX: 0,
+        photoPanY: 0,
+        photoDragging: false,
+        photoDragStartX: 0,
+        photoDragStartY: 0,
+        photoBasePanX: 0,
+        photoBasePanY: 0,
+        logoMode: 'auto',     // 'auto' | 'upload'
+        logoStyle: 'navy',    // 'navy' | 'rose' | 'blue' | 'gold'
+        logoEditedTitle: false,
+        logoEditedSub: false,
+        uploadedLogoDataUrl: '',
+        latestLogoPreviewUrl: ''
+    };
+
+    function _wobEnsureFontsLoaded() {
+        if (document.getElementById('wob-google-fonts')) return;
+        const link = document.createElement('link');
+        link.id = 'wob-google-fonts';
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Serif+KR:wght@600;700;900&display=swap';
+        link.onload = () => {
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => {
+                    if (_wobState.step === 3 && _wobState.logoMode === 'auto') wobRenderAutoLogo();
+                }).catch(() => {});
+            }
+        };
+        document.head.appendChild(link);
+    }
+
+    function openWeracleOnboardingModal(profile, opts) {
+        const modal = document.getElementById('w-onboarding-modal');
+        if (!modal) return;
+        _wobEnsureFontsLoaded();
+        _wobState.isPreview = Boolean(opts && opts.preview);
+        const closeBtn = document.getElementById('w-onb-preview-close');
+        if (closeBtn) closeBtn.style.display = _wobState.isPreview ? 'inline-flex' : 'none';
+
+        // 기존 프로필/소셜 정보가 있다면 자연스럽게 기본값 세팅
+        const p = profile || window.currentProfile || {};
+        const setIfEmpty = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && !el.value.trim() && val && typeof val === 'string') {
+                const v = val.trim();
+                if (v && v !== '위라클 파트너' && v !== '위라클회원') el.value = v;
+            }
+        };
+        setIfEmpty('w-onboarding-name', p.name);
+        setIfEmpty('w-onboarding-company', p.company);
+        setIfEmpty('w-onboarding-position', p.position);
+        setIfEmpty('w-onboarding-phone', p.phone);
+        setIfEmpty('w-onboarding-nickname', p.nickname);
+        setIfEmpty('w-onboarding-slogan', p.slogan);
+
+        _wobState.logoEditedTitle = false;
+        _wobState.logoEditedSub = false;
+        wobGoStep(1, true);
+        modal.style.display = 'flex';
+    }
+    window.openWeracleOnboardingModal = openWeracleOnboardingModal;
+
+    function wobValidateStep1() {
+        const fields = [
+            { id: 'w-onboarding-name', label: '성함(실명)' },
+            { id: 'w-onboarding-company', label: '소속 회사/지점' },
+            { id: 'w-onboarding-position', label: '직책' },
+            { id: 'w-onboarding-phone', label: '연락처' },
+            { id: 'w-onboarding-nickname', label: '플랫폼 닉네임' }
+        ];
+        for (const f of fields) {
+            const el = document.getElementById(f.id);
+            if (!el || !el.value.trim()) {
+                alert(f.label + '을(를) 입력해 주세요.');
+                if (el) el.focus();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function wobGoStep(targetStep, skipValidate) {
+        const next = Math.max(1, Math.min(3, parseInt(targetStep, 10) || 1));
+        if (!skipValidate && next > 1 && _wobState.step === 1) {
+            if (!wobValidateStep1()) return;
+        }
+        _wobState.step = next;
+
+        for (let i = 1; i <= 3; i++) {
+            const pane = document.getElementById('w-onb-pane-' + i);
+            const ind = document.getElementById('w-onb-step-ind-' + i);
+            if (pane) pane.classList.toggle('is-active', i === next);
+            if (ind) {
+                ind.classList.toggle('is-active', i === next);
+                ind.classList.toggle('is-done', i < next);
+                const dot = ind.querySelector('.wob-step-dot');
+                if (dot) dot.textContent = i < next ? '✓' : String(i);
+            }
+        }
+        const fill = document.getElementById('w-onb-track-fill');
+        if (fill) fill.style.width = next === 1 ? '0%' : (next === 2 ? '50%' : '100%');
+
+        const card = document.querySelector('#w-onboarding-modal .wob-card');
+        if (card) card.scrollTop = 0;
+
+        if (next === 3) {
+            const nameVal = (document.getElementById('w-onboarding-name')?.value || '').trim() || '위라클';
+            const sloganVal = (document.getElementById('w-onboarding-slogan')?.value || '').trim() || '당신 곁의 든든한 보험 파트너';
+            const logoTitleEl = document.getElementById('w-onb-logo-title');
+            const logoSubEl = document.getElementById('w-onb-logo-sub');
+            if (logoTitleEl && !_wobState.logoEditedTitle) logoTitleEl.value = nameVal;
+            if (logoSubEl && !_wobState.logoEditedSub) logoSubEl.value = sloganVal;
+            wobRenderAutoLogo();
+            wobUpdateShowcaseMockups();
+        }
+    }
+    window.wobGoStep = wobGoStep;
+
+    function wobSkipPhotoStep() {
+        wobClearPhoto();
+        wobGoStep(3);
+    }
+    window.wobSkipPhotoStep = wobSkipPhotoStep;
+
+    // --- Step 2: 인라인 4방향 드래그 & 확대/축소 프로필 사진 크롭 ---
+    function _wobRenderPhotoCanvas() {
+        const canvas = document.getElementById('w-onb-avatar-canvas');
+        const img = _wobState.photoImg;
+        if (!canvas || !img) return;
+        const size = canvas.width;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+
+        const nw = img.naturalWidth || img.width || 1;
+        const nh = img.naturalHeight || img.height || 1;
+        const baseScale = Math.max(size / nw, size / nh);
+        const drawW = nw * baseScale * _wobState.photoZoom;
+        const drawH = nh * baseScale * _wobState.photoZoom;
+        const dx = (size - drawW) / 2 + _wobState.photoPanX * 2;
+        const dy = (size - drawH) / 2 + _wobState.photoPanY * 2;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+    }
+
+    function _wobExportAvatarDataUrl() {
+        const img = _wobState.photoImg;
+        if (!img) return '';
+        const out = document.createElement('canvas');
+        out.width = 400;
+        out.height = 400;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 400, 400);
+        const nw = img.naturalWidth || img.width || 1;
+        const nh = img.naturalHeight || img.height || 1;
+        const baseScale = Math.max(400 / nw, 400 / nh);
+        const drawW = nw * baseScale * _wobState.photoZoom;
+        const drawH = nh * baseScale * _wobState.photoZoom;
+        const panScale = 400 / 152;
+        const dx = (400 - drawW) / 2 + _wobState.photoPanX * panScale;
+        const dy = (400 - drawH) / 2 + _wobState.photoPanY * panScale;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+        return out.toDataURL('image/jpeg', 0.88);
+    }
+
+    function wobSetPhotoZoom(val) {
+        const pct = Math.max(50, Math.min(300, parseInt(val, 10) || 100));
+        _wobState.photoZoom = pct / 100;
+        const slider = document.getElementById('w-onb-photo-zoom');
+        const lbl = document.getElementById('w-onb-photo-zoom-label');
+        if (slider) slider.value = String(pct);
+        if (lbl) lbl.textContent = pct + '%';
+        _wobRenderPhotoCanvas();
+    }
+    window.wobSetPhotoZoom = wobSetPhotoZoom;
+
+    function wobAdjustPhotoZoom(delta) {
+        const cur = Math.round(_wobState.photoZoom * 100);
+        wobSetPhotoZoom(cur + delta);
+    }
+    window.wobAdjustPhotoZoom = wobAdjustPhotoZoom;
+
+    function wobResetPhotoCrop() {
+        _wobState.photoPanX = 0;
+        _wobState.photoPanY = 0;
+        wobSetPhotoZoom(100);
+    }
+    window.wobResetPhotoCrop = wobResetPhotoCrop;
+
+    function wobClearPhoto() {
+        _wobState.photoImg = null;
+        _wobState.photoOrigDataUrl = '';
+        _wobState.photoPanX = 0;
+        _wobState.photoPanY = 0;
+        _wobState.photoZoom = 1;
+        const circle = document.getElementById('w-onb-avatar-circle');
+        const ph = document.getElementById('w-onb-avatar-placeholder');
+        const cv = document.getElementById('w-onb-avatar-canvas');
+        const emptyActs = document.getElementById('w-onb-photo-empty-actions');
+        const ctrls = document.getElementById('w-onb-photo-controls');
+        if (circle) { circle.classList.add('is-empty'); circle.classList.remove('is-draggable'); }
+        if (ph) ph.style.display = 'flex';
+        if (cv) cv.style.display = 'none';
+        if (emptyActs) emptyActs.style.display = 'flex';
+        if (ctrls) ctrls.style.display = 'none';
+    }
+    window.wobClearPhoto = wobClearPhoto;
+
+    // --- Step 3: 무료 로고 자동 생성 (성함 + 슬로건 실시간 반영) & 파일 업로드 ---
+    const _WOB_LOGO_STYLES = {
+        navy: { primary: '#0f2a52', accent: '#c9a45c', sub: '#475569', font: '"Noto Serif KR", "Batang", serif', weight: '900', deco: 'underline-diamond' },
+        rose: { primary: '#7c3249', accent: '#d49aa8', sub: '#6b4c57', font: '"Gowun Batang", "Noto Serif KR", serif', weight: '700', deco: 'double-hairline' },
+        blue: { primary: '#0284c7', accent: '#38bdf8', sub: '#334155', font: '"Pretendard", sans-serif', weight: '900', deco: 'clean-bar' },
+        gold: { primary: '#111827', accent: '#b48a3e', sub: '#4b5563', font: '"Noto Serif KR", "Batang", serif', weight: '700', deco: 'bracket-frame' }
+    };
+
+    function wobSetLogoMode(mode) {
+        _wobState.logoMode = mode === 'upload' ? 'upload' : 'auto';
+        const autoTab = document.getElementById('w-onb-mode-auto');
+        const upTab = document.getElementById('w-onb-mode-upload');
+        const autoPanel = document.getElementById('w-onb-logo-auto-panel');
+        const upPanel = document.getElementById('w-onb-logo-upload-panel');
+        if (autoTab) autoTab.classList.toggle('is-active', _wobState.logoMode === 'auto');
+        if (upTab) upTab.classList.toggle('is-active', _wobState.logoMode === 'upload');
+        if (autoPanel) autoPanel.style.display = _wobState.logoMode === 'auto' ? 'block' : 'none';
+        if (upPanel) upPanel.style.display = _wobState.logoMode === 'upload' ? 'block' : 'none';
+        wobUpdateShowcaseMockups();
+    }
+    window.wobSetLogoMode = wobSetLogoMode;
+
+    function wobSelectLogoStyle(styleKey) {
+        if (!_WOB_LOGO_STYLES[styleKey]) return;
+        _wobState.logoStyle = styleKey;
+        document.querySelectorAll('.wob-style-chip').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.wobStyle === styleKey);
+        });
+        wobRenderAutoLogo();
+    }
+    window.wobSelectLogoStyle = wobSelectLogoStyle;
+
+    function _wobTrimCanvasToStudioSpec(srcCanvas, maxW = 500, maxH = 220) {
+        const w = srcCanvas.width;
+        const h = srcCanvas.height;
+        const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+        let sx = 0, sy = 0, sw = w, sh = h;
+        try {
+            const data = sctx.getImageData(0, 0, w, h).data;
+            let hasTransparentEdge = false;
+            for (let x = 0; x < w; x++) {
+                if (data[x * 4 + 3] <= 8 || data[((h - 1) * w + x) * 4 + 3] <= 8) { hasTransparentEdge = true; break; }
+            }
+            if (!hasTransparentEdge) {
+                for (let y = 0; y < h; y++) {
+                    if (data[(y * w) * 4 + 3] <= 8 || data[(y * w + (w - 1)) * 4 + 3] <= 8) { hasTransparentEdge = true; break; }
+                }
+            }
+            let minX = w, minY = h, maxX = -1, maxY = -1;
+            if (hasTransparentEdge) {
+                for (let y = 0; y < h; y++) {
+                    const row = y * w * 4;
+                    for (let x = 0; x < w; x++) {
+                        if (data[row + x * 4 + 3] > 8) {
+                            if (x < minX) minX = x;
+                            if (y < minY) minY = y;
+                            if (x > maxX) maxX = x;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+            } else {
+                const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
+                const allWhite = corners.every(([cx, cy]) => {
+                    const off = (cy * w + cx) * 4;
+                    return data[off] >= 244 && data[off + 1] >= 244 && data[off + 2] >= 244 && data[off + 3] >= 245;
+                });
+                if (allWhite) {
+                    for (let y = 0; y < h; y++) {
+                        const row = y * w * 4;
+                        for (let x = 0; x < w; x++) {
+                            const off = row + x * 4;
+                            if (data[off] < 238 || data[off + 1] < 238 || data[off + 2] < 238) {
+                                if (x < minX) minX = x;
+                                if (y < minY) minY = y;
+                                if (x > maxX) maxX = x;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+                    if (maxX >= minX && maxY >= minY) {
+                        const ratio = ((maxX - minX + 1) * (maxY - minY + 1)) / (w * h);
+                        if (ratio < 0.03 || ratio > 0.94) { minX = w; maxX = -1; }
+                    }
+                }
+            }
+            if (maxX >= minX && maxY >= minY) {
+                const cw = maxX - minX + 1;
+                const ch = maxY - minY + 1;
+                const pad = Math.max(4, Math.round(Math.max(cw, ch) * 0.018));
+                sx = Math.max(0, minX - pad);
+                sy = Math.max(0, minY - pad);
+                sw = Math.min(w - sx, cw + pad * 2);
+                sh = Math.min(h - sy, ch + pad * 2);
+            }
+        } catch (e) {}
+
+        let outW = sw;
+        let outH = sh;
+        if (outW > maxW) { outH = Math.round(outH * (maxW / outW)); outW = maxW; }
+        if (outH > maxH) { outW = Math.round(outW * (maxH / outH)); outH = maxH; }
+
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, outW);
+        out.height = Math.max(1, outH);
+        const octx = out.getContext('2d');
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+    }
+
+    function wobRenderAutoLogo() {
+        const canvas = document.getElementById('w-onb-logo-canvas');
+        if (!canvas) return '';
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const st = _WOB_LOGO_STYLES[_wobState.logoStyle] || _WOB_LOGO_STYLES.navy;
+        const titleEl = document.getElementById('w-onb-logo-title');
+        const subEl = document.getElementById('w-onb-logo-sub');
+        const title = (titleEl && titleEl.value.trim()) || (document.getElementById('w-onboarding-name')?.value || '').trim() || '위라클';
+        const sub = (subEl && subEl.value.trim()) || '';
+
+        // 1) 메인 타이포그래피 크기 자동 맞춤
+        let mainSize = title.length <= 3 ? 116 : (title.length <= 5 ? 98 : 80);
+        const chars = Array.from(title);
+        const tracking = title.length <= 4 ? 14 : 6;
+
+        function measureSpaced(strChars, fs, trk) {
+            ctx.font = st.weight + ' ' + fs + 'px ' + st.font;
+            let total = 0;
+            strChars.forEach((ch, idx) => {
+                total += ctx.measureText(ch).width + (idx < strChars.length - 1 ? trk : 0);
+            });
+            return total;
+        }
+
+        let mainW = measureSpaced(chars, mainSize, tracking);
+        while (mainW > W - 130 && mainSize > 48) {
+            mainSize -= 4;
+            mainW = measureSpaced(chars, mainSize, tracking);
+        }
+
+        const centerY = sub ? H * 0.43 : H * 0.52;
+        ctx.save();
+        ctx.fillStyle = st.primary;
+        ctx.font = st.weight + ' ' + mainSize + 'px ' + st.font;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+
+        let curX = (W - mainW) / 2;
+        chars.forEach((ch, idx) => {
+            ctx.fillText(ch, curX, centerY);
+            curX += ctx.measureText(ch).width + (idx < chars.length - 1 ? tracking : 0);
+        });
+
+        // 2) 스타일별 고급 포인트 장식
+        const decoW = Math.min(W - 140, Math.max(mainW * 0.88, 220));
+        const decoY = centerY + mainSize * 0.58;
+        ctx.strokeStyle = st.accent;
+        ctx.fillStyle = st.accent;
+
+        if (st.deco === 'underline-diamond') {
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(W / 2 - decoW / 2, decoY);
+            ctx.lineTo(W / 2 - 14, decoY);
+            ctx.moveTo(W / 2 + 14, decoY);
+            ctx.lineTo(W / 2 + decoW / 2, decoY);
+            ctx.stroke();
+            ctx.save();
+            ctx.translate(W / 2, decoY);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillRect(-5, -5, 10, 10);
+            ctx.restore();
+        } else if (st.deco === 'double-hairline') {
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(W / 2 - decoW / 2, decoY - 3);
+            ctx.lineTo(W / 2 + decoW / 2, decoY - 3);
+            ctx.stroke();
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.65;
+            ctx.beginPath();
+            ctx.moveTo(W / 2 - decoW * 0.36, decoY + 4);
+            ctx.lineTo(W / 2 + decoW * 0.36, decoY + 4);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        } else if (st.deco === 'clean-bar') {
+            const barW = Math.min(120, decoW * 0.42);
+            ctx.fillRect(W / 2 - barW / 2, decoY - 2, barW, 5);
+        } else if (st.deco === 'bracket-frame') {
+            const padX = 36;
+            const bx = (W - mainW) / 2 - padX;
+            const bw = mainW + padX * 2;
+            const by = centerY - mainSize * 0.56;
+            const bh = mainSize * 1.12;
+            const arm = 22;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(bx + arm, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + arm, by + bh);
+            ctx.moveTo(bx + bw - arm, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw - arm, by + bh);
+            ctx.stroke();
+        }
+
+        // 3) 슬로건 렌더링 (또렷하고 균형 잡힌 크기)
+        if (sub) {
+            let subSize = 36;
+            ctx.font = '700 ' + subSize + 'px "Pretendard", sans-serif';
+            while (ctx.measureText(sub).width > W - 100 && subSize > 22) {
+                subSize -= 2;
+                ctx.font = '700 ' + subSize + 'px "Pretendard", sans-serif';
+            }
+            ctx.fillStyle = st.sub;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const subY = (st.deco === 'bracket-frame') ? (centerY + mainSize * 0.82) : (decoY + 38);
+            ctx.fillText(sub, W / 2, Math.min(H - 26, subY));
+        }
+        ctx.restore();
+
+        _wobState.latestLogoPreviewUrl = _wobTrimCanvasToStudioSpec(canvas, 500, 220);
+        wobUpdateShowcaseMockups();
+        return _wobState.latestLogoPreviewUrl;
+    }
+    window.wobRenderAutoLogo = wobRenderAutoLogo;
+
+    function wobUpdateShowcaseMockups() {
+        const activeUrl = (_wobState.logoMode === 'upload' && _wobState.uploadedLogoDataUrl)
+            ? _wobState.uploadedLogoDataUrl
+            : _wobState.latestLogoPreviewUrl;
+
+        document.querySelectorAll('.wob-live-logo-img').forEach((imgEl) => {
+            if (activeUrl) {
+                imgEl.src = activeUrl;
+                imgEl.style.display = 'block';
+            } else {
+                imgEl.style.display = 'none';
+            }
+        });
+
+        const name = (document.getElementById('w-onboarding-name')?.value || '').trim() || '홍길동';
+        const pos = (document.getElementById('w-onboarding-position')?.value || '').trim() || '컨설턴트';
+        const phone = (document.getElementById('w-onboarding-phone')?.value || '').trim() || '010-1234-5678';
+        const comp = (document.getElementById('w-onboarding-company')?.value || '').trim();
+
+        const mName = document.getElementById('w-onb-mock-name');
+        const mPhone = document.getElementById('w-onb-mock-phone');
+        const mComp = document.getElementById('w-onb-mock-company');
+        const mAv = document.getElementById('w-onb-mock-avatar');
+        if (mName) mName.textContent = name + ' ' + pos;
+        if (mPhone) mPhone.textContent = phone;
+        if (mComp) mComp.textContent = comp ? (comp + ' 맞춤 리포트') : '맞춤 보장분석 표지';
+        if (mAv) {
+            if (_wobState.photoImg) {
+                const avUrl = _wobExportAvatarDataUrl();
+                mAv.innerHTML = '<img src="' + avUrl + '" style="width:100%; height:100%; object-fit:cover; display:block;" />';
+            } else {
+                mAv.textContent = name.charAt(0) || 'W';
+            }
+        }
+    }
+
+    // 온보딩 입력 이벤트 1회 바인딩
+    (function initWobInteractions() {
+        const phoneEl = document.getElementById('w-onboarding-phone');
+        if (phoneEl) {
+            phoneEl.addEventListener('input', (e) => {
+                const d = e.target.value.replace(/\D/g, '').slice(0, 11);
+                e.target.value = d.length <= 3 ? d : (d.length <= 7 ? d.slice(0, 3) + '-' + d.slice(3) : d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7));
+            });
+        }
+        const logoTitleEl = document.getElementById('w-onb-logo-title');
+        if (logoTitleEl) logoTitleEl.addEventListener('input', () => { _wobState.logoEditedTitle = true; });
+        const logoSubEl = document.getElementById('w-onb-logo-sub');
+        if (logoSubEl) logoSubEl.addEventListener('input', () => { _wobState.logoEditedSub = true; });
+
+        // Step 2: 사진 파일 선택 & 4방향 드래그 바인딩
+        const photoInput = document.getElementById('w-onb-photo-input');
+        const circle = document.getElementById('w-onb-avatar-circle');
+        if (circle && photoInput) {
+            circle.addEventListener('click', () => {
+                if (!_wobState.photoImg) photoInput.click();
+            });
+            const startDrag = (clientX, clientY) => {
+                if (!_wobState.photoImg) return;
+                _wobState.photoDragging = true;
+                _wobState.photoDragStartX = clientX;
+                _wobState.photoDragStartY = clientY;
+                _wobState.photoBasePanX = _wobState.photoPanX;
+                _wobState.photoBasePanY = _wobState.photoPanY;
+            };
+            const moveDrag = (clientX, clientY) => {
+                if (!_wobState.photoDragging || !_wobState.photoImg) return;
+                _wobState.photoPanX = _wobState.photoBasePanX + (clientX - _wobState.photoDragStartX);
+                _wobState.photoPanY = _wobState.photoBasePanY + (clientY - _wobState.photoDragStartY);
+                _wobRenderPhotoCanvas();
+            };
+            const endDrag = () => { _wobState.photoDragging = false; };
+            circle.addEventListener('mousedown', (e) => { if (_wobState.photoImg) { e.preventDefault(); startDrag(e.clientX, e.clientY); } });
+            window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            window.addEventListener('mouseup', endDrag);
+            circle.addEventListener('touchstart', (e) => {
+                if (_wobState.photoImg && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (_wobState.photoDragging && e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', endDrag);
+            circle.addEventListener('wheel', (e) => {
+                if (!_wobState.photoImg) return;
+                e.preventDefault();
+                wobAdjustPhotoZoom(e.deltaY < 0 ? 8 : -8);
+            }, { passive: false });
+
+            photoInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const origUrl = ev.target.result;
+                    const im = new Image();
+                    im.onload = () => {
+                        _wobState.photoImg = im;
+                        _wobState.photoOrigDataUrl = origUrl;
+                        _wobState.photoPanX = 0;
+                        _wobState.photoPanY = 0;
+                        _wobState.photoZoom = 1;
+                        circle.classList.remove('is-empty');
+                        circle.classList.add('is-draggable');
+                        const ph = document.getElementById('w-onb-avatar-placeholder');
+                        const cv = document.getElementById('w-onb-avatar-canvas');
+                        const emptyActs = document.getElementById('w-onb-photo-empty-actions');
+                        const ctrls = document.getElementById('w-onb-photo-controls');
+                        if (ph) ph.style.display = 'none';
+                        if (cv) cv.style.display = 'block';
+                        if (emptyActs) emptyActs.style.display = 'none';
+                        if (ctrls) ctrls.style.display = 'flex';
+                        wobSetPhotoZoom(100);
+                    };
+                    im.src = origUrl;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Step 3: 로고 파일 업로드 (스튜디오 규격 500x220 자동 여백 정리 적용)
+        const logoFileInput = document.getElementById('w-onb-logo-file-input');
+        if (logoFileInput) {
+            logoFileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const im = new Image();
+                    im.onload = () => {
+                        const nw = im.naturalWidth || im.width || 1;
+                        const nh = im.naturalHeight || im.height || 1;
+                        const sc = Math.min(1, 1200 / Math.max(nw, nh));
+                        const tmp = document.createElement('canvas');
+                        tmp.width = Math.max(1, Math.round(nw * sc));
+                        tmp.height = Math.max(1, Math.round(nh * sc));
+                        const tctx = tmp.getContext('2d');
+                        tctx.imageSmoothingEnabled = true;
+                        tctx.imageSmoothingQuality = 'high';
+                        tctx.drawImage(im, 0, 0, tmp.width, tmp.height);
+                        const normalized = _wobTrimCanvasToStudioSpec(tmp, 500, 220);
+                        _wobState.uploadedLogoDataUrl = normalized;
+                        const upImg = document.getElementById('w-onb-uploaded-logo-img');
+                        const upEmpty = document.getElementById('w-onb-uploaded-logo-empty');
+                        if (upImg) { upImg.src = normalized; upImg.style.display = 'block'; }
+                        if (upEmpty) upEmpty.style.display = 'none';
+                        wobUpdateShowcaseMockups();
+                    };
+                    im.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+    })();
+
+    async function submitOnboarding(opts) {
+        const skipLogo = Boolean(opts && opts.skipLogo);
+        if (!wobValidateStep1()) {
+            wobGoStep(1, true);
+            return;
+        }
+
         const name = document.getElementById('w-onboarding-name').value.trim();
         const company = document.getElementById('w-onboarding-company').value.trim();
         const position = document.getElementById('w-onboarding-position').value.trim();
@@ -6484,16 +7813,37 @@ window.openDynamicList = function(type, val) {
         const nickname = document.getElementById('w-onboarding-nickname').value.trim();
         const slogan = document.getElementById('w-onboarding-slogan') ? document.getElementById('w-onboarding-slogan').value.trim() : '';
 
-        if(!name || !company || !position || !phone || !nickname) {
-            alert('모든 필수 항목을 입력해 주세요.');
+        if (_wobState.isPreview) {
+            document.getElementById('w-onboarding-modal').style.display = 'none';
+            alert('미리보기 테스트가 완료되었습니다! (실제 신규 회원에게는 여기서 입력한 프로필·사진·로고가 마이페이지에 자동 저장됩니다.)');
             return;
         }
+
+        const finishBtn = document.getElementById('w-onb-finish-btn');
+        const prevBtnText = finishBtn ? finishBtn.textContent : '';
+        if (finishBtn) { finishBtn.disabled = true; finishBtn.textContent = '⏳ 마이페이지에 저장하는 중...'; }
 
         try {
             const { data: { user } } = await window.sb.auth.getUser();
             if (!user) {
                 alert('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
                 return;
+            }
+
+            // Step 2: 프로필 사진 (등록한 경우에만 400x400 JPEG 생성)
+            const avatarDataUrl = _wobState.photoImg ? _wobExportAvatarDataUrl() : '';
+
+            // Step 3: 로고 (건너뛰기 안 한 경우 무료 생성 로고 또는 업로드 로고 저장)
+            let finalLogoUrl = '';
+            let logoSlotType = '';
+            if (!skipLogo) {
+                if (_wobState.logoMode === 'upload' && _wobState.uploadedLogoDataUrl) {
+                    finalLogoUrl = _wobState.uploadedLogoDataUrl;
+                    logoSlotType = 'uploaded';
+                } else {
+                    finalLogoUrl = wobRenderAutoLogo() || _wobState.latestLogoPreviewUrl || '';
+                    logoSlotType = 'studio';
+                }
             }
 
             const updatePayload = {
@@ -6504,24 +7854,53 @@ window.openDynamicList = function(type, val) {
                 position: position,
                 slogan: slogan
             };
+            if (avatarDataUrl) updatePayload.avatar_url = avatarDataUrl;
+            if (finalLogoUrl) updatePayload.logo_url = finalLogoUrl;
 
             // 1. Supabase profiles 테이블 업데이트
             try {
                 const { error: pErr } = await window.sb.from('profiles').update(updatePayload).eq('id', user.id);
                 if (pErr) {
                     console.warn('profiles update full payload notice:', pErr.message);
-                    // 혹시 DB 컬럼(name, position 등)이 없더라도 기본 컬럼으로 재시도
-                    await window.sb.from('profiles').update({
-                        phone: phone,
-                        company: company,
-                        nickname: nickname
-                    }).eq('id', user.id);
+                    const minimalPayload = { phone, company, nickname };
+                    if (avatarDataUrl) minimalPayload.avatar_url = avatarDataUrl;
+                    if (finalLogoUrl) minimalPayload.logo_url = finalLogoUrl;
+                    await window.sb.from('profiles').update(minimalPayload).eq('id', user.id);
                 }
             } catch(e) {
                 console.warn('profiles update non-fatal:', e);
             }
 
-            // 2. Supabase auth user_metadata에 JSON 데이터 안전 동시 백업
+            // 2. 로고 듀얼 슬롯(마이페이지 라디오 리스트)에도 동기화
+            if (finalLogoUrl && logoSlotType) {
+                try {
+                    let prevSlots = { uploaded: '', studio: '', active: '' };
+                    try {
+                        const rawSlots = localStorage.getItem('weracle_logo_slots');
+                        if (rawSlots) prevSlots = Object.assign(prevSlots, JSON.parse(rawSlots));
+                    } catch (e) {}
+                    prevSlots[logoSlotType] = finalLogoUrl;
+                    prevSlots.active = logoSlotType;
+                    localStorage.setItem('weracle_logo_slots', JSON.stringify(prevSlots));
+                    localStorage.setItem('weracle_user_logo', finalLogoUrl);
+                    await window.sb.from('partners_settings').upsert({
+                        key: 'logo_slots_' + user.id,
+                        value: JSON.stringify(prevSlots),
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'key' }).catch(() => {});
+                } catch (e) {}
+            }
+
+            if (avatarDataUrl) {
+                try {
+                    localStorage.setItem('weracle_user_avatar', avatarDataUrl);
+                    if (_wobState.photoOrigDataUrl && _wobState.photoOrigDataUrl.length < 2500000) {
+                        localStorage.setItem('weracle_user_avatar_orig', _wobState.photoOrigDataUrl);
+                    }
+                } catch (e) {}
+            }
+
+            // 3. Supabase auth user_metadata에 기본 텍스트 정보 안전 백업
             try {
                 await window.sb.auth.updateUser({
                     data: {
@@ -6536,7 +7915,7 @@ window.openDynamicList = function(type, val) {
                 });
             } catch(e) {}
 
-            // 3. 로컬 스토리지 및 캐시 영구 저장
+            // 4. 로컬 스토리지 및 캐시 영구 저장
             try {
                 localStorage.setItem('onboarding_done_' + user.id, 'true');
                 localStorage.setItem('user_phone_' + user.id, phone);
@@ -6558,7 +7937,10 @@ window.openDynamicList = function(type, val) {
             }
 
             document.getElementById('w-onboarding-modal').style.display = 'none';
-            alert(`${name} ${position}님, 프로필 등록이 완료되었습니다. 워라클에 오신 것을 환영합니다!`);
+            const doneParts = ['기본 프로필'];
+            if (avatarDataUrl) doneParts.push('프로필 사진');
+            if (finalLogoUrl) doneParts.push('무료 로고');
+            alert(`${name} ${position}님, ${doneParts.join(' · ')} 등록이 완료되었습니다!\n위라클의 모든 콘텐츠에서 바로 활용하실 수 있습니다.`);
 
             // 대시보드 및 상단 프로필 실시간 반영
             if (typeof updateProfileUI === 'function') {
@@ -6571,6 +7953,8 @@ window.openDynamicList = function(type, val) {
         } catch(e) {
             console.error('Onboarding error:', e);
             alert('등록 중 오류가 발생했습니다: ' + (e.message || e));
+        } finally {
+            if (finishBtn) { finishBtn.disabled = false; finishBtn.textContent = prevBtnText || '프로필 등록 완료 & 시작하기'; }
         }
     }
     </script>

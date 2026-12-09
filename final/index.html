@@ -6870,13 +6870,13 @@ window.openDynamicList = function(type, val) {
             flex-shrink: 0;
         }
 
-        /* Live Content Showcase Strip */
+        /* Live Content Showcase Strip (실제 콘텐츠 3종 축소판 + 클릭 확대) */
         .wob-showcase-wrap {
             margin-top: 9px;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 14px;
-            padding: 9px 11px;
+            padding: 9px 10px 10px;
         }
         .wob-showcase-title {
             font-size: 11.5px;
@@ -6893,48 +6893,55 @@ window.openDynamicList = function(type, val) {
             gap: 8px;
         }
         .wob-mock-card {
-            border-radius: 10px;
+            border-radius: 11px;
             overflow: hidden;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #dbe4ee;
             background: #ffffff;
             display: flex;
             flex-direction: column;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
         }
-        .wob-mock-visual {
-            height: 68px;
+        .wob-mock-card:hover {
+            transform: translateY(-2px);
+            border-color: #38bdf8;
+            box-shadow: 0 10px 22px rgba(2, 132, 199, 0.15);
+        }
+        .wob-real-frame {
             position: relative;
-            padding: 7px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
+            width: 100%;
+            aspect-ratio: 320 / 356;
+            overflow: hidden;
+            background: #f1f5f9;
         }
-        .wob-mock-visual.card-theme {
-            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
-        }
-        .wob-mock-visual.plan-theme {
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+        .wob-real-zoom-hint {
+            position: absolute;
+            right: 5px;
+            bottom: 5px;
+            z-index: 6;
+            background: rgba(15, 23, 42, 0.68);
             color: #ffffff;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 999px;
+            opacity: 0;
+            transition: opacity 0.16s ease;
+            pointer-events: none;
         }
-        .wob-mock-visual.report-theme {
-            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-        }
-        .wob-mock-logo-slot {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            height: 24px;
-        }
-        .wob-mock-logo-slot img {
-            max-height: 22px;
-            max-width: 78px;
-            object-fit: contain;
-            display: block;
-        }
-        .wob-mock-logo-pill {
-            background: rgba(255, 255, 255, 0.94);
-            border-radius: 5px;
-            padding: 2px 5px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        .wob-mock-card:hover .wob-real-zoom-hint { opacity: 1; }
+        .wob-real-sheet {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 320px;
+            height: 356px;
+            transform-origin: top left;
+            overflow: hidden;
+            user-select: none;
+            pointer-events: none;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
         }
         .wob-mock-caption {
             font-size: 10.5px;
@@ -6943,7 +6950,132 @@ window.openDynamicList = function(type, val) {
             text-align: center;
             padding: 5px 4px;
             background: #ffffff;
-            border-top: 1px solid #f1f5f9;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        /* 1) 실제 모바일 명함 시트 */
+        .wob-sheet-card { background: #f8fafc; display: flex; flex-direction: column; }
+        .wob-sc-hero { position: relative; height: 186px; background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%); overflow: hidden; }
+        .wob-sc-hero-img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; display: block; }
+        .wob-sc-top-pill {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(51, 65, 85, 0.78); color: #ffffff;
+            font-size: 10px; font-weight: 800; padding: 4px 11px; border-radius: 999px;
+            white-space: nowrap; max-width: 86%; overflow: hidden; text-overflow: ellipsis;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+        }
+        .wob-sc-logo-float {
+            position: absolute; top: 44px; right: 10px;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-radius: 12px; padding: 5px 9px;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .wob-sc-logo-float img { max-height: 44px; max-width: 112px; object-fit: contain; display: block; }
+        .wob-sc-body {
+            position: relative; z-index: 2; margin: -22px 12px 0;
+            background: #ffffff; border-radius: 14px; padding: 11px 13px 10px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+            border: 1px solid #f1f5f9;
+        }
+        .wob-sc-tags { display: flex; gap: 4px; margin-bottom: 5px; flex-wrap: nowrap; overflow: hidden; }
+        .wob-sc-tag { background: #fff7ed; color: #ea580c; font-size: 8.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; white-space: nowrap; }
+        .wob-sc-name-row { display: flex; align-items: baseline; gap: 5px; }
+        .wob-sc-name { font-size: 16px; font-weight: 900; color: #0f172a; letter-spacing: -0.4px; }
+        .wob-sc-pos { font-size: 10px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .wob-sc-comp { font-size: 9.5px; color: #64748b; margin-top: 2px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .wob-sc-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 9px 12px 0; }
+        .wob-sc-btn {
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 9px;
+            padding: 7px 4px; font-size: 9.5px; font-weight: 800; color: #334155;
+            display: flex; align-items: center; justify-content: center; gap: 4px;
+            box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+        }
+        .wob-sc-dot { width: 13px; height: 13px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 7px; font-weight: 900; }
+        .wob-sc-hours {
+            margin: 8px 12px 0; background: #f1f5f9; border-radius: 8px; padding: 6px 9px;
+            font-size: 8.5px; color: #475569; font-weight: 700; display: flex; justify-content: space-between;
+        }
+
+        /* 2) 실제 데일리뉴스 · 타겟관리 시트 */
+        .wob-sheet-news { background: #e8eef5; padding: 10px; }
+        .wob-sn-paper {
+            background: #ffffff; height: 100%; border-radius: 8px; border: 1px solid #cbd5e1;
+            padding: 10px 12px; display: flex; flex-direction: column;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+        }
+        .wob-sn-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-bottom: 6px; border-bottom: 1.5px solid #cbd5e1; }
+        .wob-sn-top img { max-height: 40px; max-width: 144px; object-fit: contain; display: block; }
+        .wob-sn-date { font-size: 9px; font-weight: 700; color: #475569; text-align: right; }
+        .wob-sn-masthead {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 27px; font-weight: 900; color: #1e293b; text-align: center;
+            letter-spacing: 1.5px; line-height: 1.15; padding: 5px 0 6px;
+            border-bottom: 2px solid #334155;
+        }
+        .wob-sn-bar {
+            margin-top: 7px; background: #0284c7; color: #ffffff;
+            border-radius: 4px; padding: 4px 8px; font-size: 10px; font-weight: 800;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .wob-sn-hot { background: #ef4444; color: #fff; font-size: 8px; font-weight: 900; padding: 1px 5px; border-radius: 3px; }
+        .wob-sn-list { margin-top: 7px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+        .wob-sn-item-t { font-size: 9.5px; font-weight: 800; color: #0f172a; line-height: 1.3; letter-spacing: -0.3px; }
+        .wob-sn-item-d { font-size: 8px; color: #64748b; line-height: 1.35; margin-top: 1px; }
+        .wob-sn-foot-bar {
+            margin-top: 6px; background: #0369a1; color: #ffffff; text-align: center;
+            border-radius: 4px; padding: 3px 6px; font-size: 9.5px; font-weight: 800;
+        }
+        .wob-sn-trends { margin-top: 5px; font-size: 8px; color: #334155; line-height: 1.45; }
+
+        /* 3) 실제 맞춤 보장 제안서 시트 */
+        .wob-sheet-proposal { background: #ffffff; padding: 13px 13px 10px; display: flex; flex-direction: column; }
+        .wob-sp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid #0f172a; }
+        .wob-sp-badge { display: inline-block; background: #0f766e; color: #ffffff; font-size: 7px; font-weight: 800; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.3px; }
+        .wob-sp-title { font-size: 12px; font-weight: 900; color: #0f172a; margin-top: 3px; letter-spacing: -0.4px; line-height: 1.25; }
+        .wob-sp-sub { font-size: 8px; color: #64748b; margin-top: 2px; }
+        .wob-sp-logo-box { flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; min-width: 96px; }
+        .wob-sp-logo-box img { max-height: 44px; max-width: 108px; object-fit: contain; display: block; }
+        .wob-sp-sec { font-size: 9px; font-weight: 900; color: #0f172a; margin: 8px 0 5px; display: flex; align-items: center; gap: 4px; }
+        .wob-sp-sec::before { content: ''; width: 3px; height: 9px; background: #0284c7; border-radius: 2px; }
+        .wob-sp-prod-box { border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+        .wob-sp-prod-row { display: flex; align-items: center; justify-content: space-between; font-size: 8.5px; }
+        .wob-sp-ins-chip { background: #0284c7; color: #ffffff; font-size: 7.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; min-width: 44px; text-align: center; }
+        .wob-sp-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px; }
+        .wob-sp-kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 6px; }
+        .wob-sp-kpi-l { font-size: 7px; color: #64748b; font-weight: 700; }
+        .wob-sp-kpi-v { font-size: 10px; color: #0f172a; font-weight: 900; margin-top: 1px; }
+        .wob-sp-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; }
+        .wob-sp-gbox { border: 1px solid #e2e8f0; border-top: 2.5px solid #e11d48; border-radius: 7px; padding: 6px 7px; }
+        .wob-sp-gbox.navy { border-top-color: #0f172a; }
+        .wob-sp-gt { font-size: 8.5px; font-weight: 900; color: #e11d48; margin-bottom: 4px; }
+        .wob-sp-gbox.navy .wob-sp-gt { color: #0f172a; }
+        .wob-sp-gr { display: flex; justify-content: space-between; font-size: 7.8px; color: #334155; padding: 1.5px 0; }
+        .wob-sp-gr b { color: #0f172a; font-weight: 800; }
+        .wob-sp-sign { margin-top: 6px; padding-top: 5px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 7.8px; color: #64748b; font-weight: 700; }
+
+        /* 클릭 확대 미리보기 라이트박스 */
+        #w-onb-zoom-overlay {
+            position: fixed; inset: 0; z-index: 1000010;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+            display: none; align-items: center; justify-content: center; padding: 18px;
+        }
+        .wob-zoom-modal {
+            background: #ffffff; border-radius: 18px; padding: 14px 14px 12px;
+            box-shadow: 0 24px 54px rgba(15, 23, 42, 0.36);
+            max-width: 94vw; display: flex; flex-direction: column; align-items: center; gap: 10px;
+        }
+        .wob-zoom-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .wob-zoom-label { font-size: 13.5px; font-weight: 900; color: #0f172a; }
+        .wob-zoom-close {
+            border: 1px solid #cbd5e1; background: #f8fafc; color: #475569;
+            border-radius: 8px; padding: 5px 11px; font-size: 12px; font-weight: 800; cursor: pointer;
+        }
+        .wob-zoom-stage {
+            position: relative; width: 340px; max-width: 84vw; aspect-ratio: 320 / 356;
+            border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; background: #f8fafc;
         }
 
         /* Footer actions */
@@ -7159,59 +7291,151 @@ window.openDynamicList = function(type, val) {
                     <input type="file" id="w-onb-logo-file-input" accept="image/*" style="display:none;">
                 </div>
 
-                <!-- 실제 콘텐츠 활용 예시 3종 (입력한 이름·사진·로고 실시간 반영!) -->
+                <!-- 실제 콘텐츠 활용 예시 3종 (실제 위라클 콘텐츠 화면 위에 내 로고·이름·사진 실시간 합성!) -->
                 <div class="wob-showcase-wrap">
                     <div class="wob-showcase-title">
-                        <span>✨ 등록한 로고, 이렇게 다양하게 자동 활용돼요</span>
-                        <span style="font-size:10.5px; color:#64748b; font-weight:600;">실시간 미리보기</span>
+                        <span>✨ 등록한 로고, 실제 위라클 콘텐츠에 이렇게 자동 반영돼요</span>
+                        <span style="font-size:10px; color:#64748b; font-weight:700;">클릭하면 크게 보기 🔍</span>
                     </div>
                     <div class="wob-showcase-grid">
-                        <!-- 예시 1: 모바일 명함 -->
-                        <div class="wob-mock-card">
-                            <div class="wob-mock-visual card-theme">
-                                <div class="wob-mock-logo-slot">
-                                    <img class="wob-live-logo-img" src="" alt="로고">
-                                </div>
-                                <div style="display:flex; align-items:center; gap:6px;">
-                                    <div id="w-onb-mock-avatar" style="width:24px; height:24px; border-radius:50%; background:#0284c7; color:#fff; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">홍</div>
-                                    <div style="min-width:0;">
-                                        <div id="w-onb-mock-name" style="font-size:10px; font-weight:900; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">홍길동 팀장</div>
-                                        <div id="w-onb-mock-phone" style="font-size:8.5px; color:#64748b;">010-1234-5678</div>
+                        <!-- 예시 1: 실제 모바일 명함 -->
+                        <div class="wob-mock-card" onclick="wobOpenShowcaseZoom('card', '📱 모바일 명함 실제 적용 미리보기')">
+                            <div class="wob-real-frame">
+                                <span class="wob-real-zoom-hint">🔍 크게 보기</span>
+                                <div class="wob-real-sheet wob-sheet-card" id="w-onb-sheet-card">
+                                    <div class="wob-sc-hero">
+                                        <img id="w-onb-mock-hero-img" class="wob-sc-hero-img" src="studio/assets/tpl_bg/default_advisor.jpg" data-default-src="studio/assets/tpl_bg/default_advisor.jpg" alt="설계사 프로필">
+                                        <div class="wob-sc-top-pill" id="w-onb-mock-pill">✨ 내 삶의 든든한 홍길동</div>
+                                        <div class="wob-sc-logo-float">
+                                            <img class="wob-live-logo-img" src="" alt="로고">
+                                        </div>
+                                    </div>
+                                    <div class="wob-sc-body">
+                                        <div class="wob-sc-tags">
+                                            <span class="wob-sc-tag">#보장분석전문</span>
+                                            <span class="wob-sc-tag">#3대질환설계</span>
+                                            <span class="wob-sc-tag">#보험금청구</span>
+                                        </div>
+                                        <div class="wob-sc-name-row">
+                                            <span class="wob-sc-name" id="w-onb-mock-name">홍길동</span>
+                                            <span class="wob-sc-pos" id="w-onb-mock-pos">보험설계사 · 팀장</span>
+                                        </div>
+                                        <div class="wob-sc-comp" id="w-onb-mock-company">위라클 금융서비스</div>
+                                    </div>
+                                    <div class="wob-sc-btns">
+                                        <div class="wob-sc-btn"><span class="wob-sc-dot" style="background:#f97316;">☎</span>전화</div>
+                                        <div class="wob-sc-btn"><span class="wob-sc-dot" style="background:#10b981;">✉</span>문자</div>
+                                        <div class="wob-sc-btn"><span class="wob-sc-dot" style="background:#eab308;">카</span>오픈카톡</div>
+                                    </div>
+                                    <div class="wob-sc-hours">
+                                        <span>💡 상담 가능 09:00 ~ 24:00</span>
+                                        <span id="w-onb-mock-phone" style="color:#0284c7;">010-1234-5678</span>
                                     </div>
                                 </div>
                             </div>
                             <div class="wob-mock-caption">📱 모바일 명함</div>
                         </div>
 
-                        <!-- 예시 2: 전략 플랜 · 타겟 관리 -->
-                        <div class="wob-mock-card">
-                            <div class="wob-mock-visual plan-theme">
-                                <div class="wob-mock-logo-slot">
-                                    <div class="wob-mock-logo-pill">
-                                        <img class="wob-live-logo-img" src="" alt="로고" style="max-height:16px; max-width:64px;">
+                        <!-- 예시 2: 실제 데일리뉴스 · 타겟관리 -->
+                        <div class="wob-mock-card" onclick="wobOpenShowcaseZoom('news', '📰 데일리뉴스·타겟관리 실제 적용 미리보기')">
+                            <div class="wob-real-frame">
+                                <span class="wob-real-zoom-hint">🔍 크게 보기</span>
+                                <div class="wob-real-sheet wob-sheet-news" id="w-onb-sheet-news">
+                                    <div class="wob-sn-paper">
+                                        <div class="wob-sn-top">
+                                            <img class="wob-live-logo-img" src="" alt="로고">
+                                            <div class="wob-sn-date" id="w-onb-mock-date">2026.12.09. 수요일</div>
+                                        </div>
+                                        <div class="wob-sn-masthead">DAILY NEWS</div>
+                                        <div class="wob-sn-bar"><span class="wob-sn-hot">HOT NEWS</span> 오늘의 메인뉴스</div>
+                                        <div class="wob-sn-list">
+                                            <div>
+                                                <div class="wob-sn-item-t">▪ 병원 검진 후 추적관리 도입 시 재방문율 43.7%↑</div>
+                                                <div class="wob-sn-item-d">건강검진 결과에 맞춘 정기 보장 점검 수요가 크게 늘고 있습니다.</div>
+                                            </div>
+                                            <div>
+                                                <div class="wob-sn-item-t">▪ 금감원 "간병인사용일당 리스크" 관리 강화 예고</div>
+                                                <div class="wob-sn-item-d">간병·입원 특약 가입 전 약관과 갱신 조건 확인이 필수입니다.</div>
+                                            </div>
+                                            <div>
+                                                <div class="wob-sn-item-t">▪ 비급여 암 주요치료비·표적항암 최신 트렌드 점검</div>
+                                                <div class="wob-sn-item-d">진단비와 함께 치료비 실속 구성을 비교해 두는 것이 유리합니다.</div>
+                                            </div>
+                                        </div>
+                                        <div class="wob-sn-foot-bar">오늘의 트렌드 픽</div>
+                                        <div class="wob-sn-trends">
+                                            • 상령일·만기 도래 고객 맞춤 안부 자동 발송<br>
+                                            • 내 브랜드 로고가 상단에 자동 삽입되어 신뢰도 UP
+                                        </div>
                                     </div>
                                 </div>
-                                <div>
-                                    <div style="font-size:8.5px; color:#7dd3fc; font-weight:800;">맞춤 영업 카드</div>
-                                    <div style="font-size:10px; font-weight:900; color:#ffffff; line-height:1.25;">2026 전략 플랜</div>
-                                </div>
                             </div>
-                            <div class="wob-mock-caption">📊 전략플랜·타겟</div>
+                            <div class="wob-mock-caption">📰 데일리뉴스·타겟</div>
                         </div>
 
-                        <!-- 예시 3: 고객 보장분석 표지 -->
-                        <div class="wob-mock-card">
-                            <div class="wob-mock-visual report-theme">
-                                <div class="wob-mock-logo-slot">
-                                    <img class="wob-live-logo-img" src="" alt="로고">
-                                </div>
-                                <div>
-                                    <div style="font-size:8.5px; color:#0369a1; font-weight:800;">PREMIUM REPORT</div>
-                                    <div id="w-onb-mock-company" style="font-size:9.5px; font-weight:900; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">맞춤 보장분석 표지</div>
+                        <!-- 예시 3: 실제 맞춤 보장 제안서 -->
+                        <div class="wob-mock-card" onclick="wobOpenShowcaseZoom('proposal', '📄 맞춤 보장 제안서 실제 적용 미리보기')">
+                            <div class="wob-real-frame">
+                                <span class="wob-real-zoom-hint">🔍 크게 보기</span>
+                                <div class="wob-real-sheet wob-sheet-proposal" id="w-onb-sheet-proposal">
+                                    <div class="wob-sp-head">
+                                        <div style="min-width:0;">
+                                            <span class="wob-sp-badge">INTEGRATED PORTFOLIO</span>
+                                            <div class="wob-sp-title">김민수 고객님 맞춤 보장 브리핑</div>
+                                            <div class="wob-sp-sub">3대 진단·수술·실손 핵심 통합 제안서</div>
+                                        </div>
+                                        <div class="wob-sp-logo-box">
+                                            <img class="wob-live-logo-img" src="" alt="로고">
+                                        </div>
+                                    </div>
+                                    <div class="wob-sp-sec">가입 구성 상품 목록 (2건 통합)</div>
+                                    <div class="wob-sp-prod-box">
+                                        <div class="wob-sp-prod-row">
+                                            <div style="display:flex; align-items:center; gap:5px;"><span class="wob-sp-ins-chip">삼성화재</span><b>마이헬스 종합보험</b></div>
+                                            <b style="color:#0284c7;">64,200원</b>
+                                        </div>
+                                        <div class="wob-sp-prod-row">
+                                            <div style="display:flex; align-items:center; gap:5px;"><span class="wob-sp-ins-chip" style="background:#0ea5e9;">메리츠</span><b>또또사랑 건강보험</b></div>
+                                            <b style="color:#0284c7;">34,600원</b>
+                                        </div>
+                                    </div>
+                                    <div class="wob-sp-kpis">
+                                        <div class="wob-sp-kpi"><div class="wob-sp-kpi-l">피보험자</div><div class="wob-sp-kpi-v">김민수(35)</div></div>
+                                        <div class="wob-sp-kpi"><div class="wob-sp-kpi-l">납입·만기</div><div class="wob-sp-kpi-v">20년/100세</div></div>
+                                        <div class="wob-sp-kpi"><div class="wob-sp-kpi-l">합산 월 보험료</div><div class="wob-sp-kpi-v" style="color:#0284c7;">98,800원</div></div>
+                                    </div>
+                                    <div class="wob-sp-sec">영역별 핵심 보장 한눈에 보기</div>
+                                    <div class="wob-sp-grid2">
+                                        <div class="wob-sp-gbox">
+                                            <div class="wob-sp-gt">암 진단 · 치료</div>
+                                            <div class="wob-sp-gr"><span>일반암 진단비</span><b>5,000만</b></div>
+                                            <div class="wob-sp-gr"><span>암주요치료비</span><b>2,000만</b></div>
+                                            <div class="wob-sp-gr"><span>표적항암치료</span><b>5,000만</b></div>
+                                        </div>
+                                        <div class="wob-sp-gbox navy">
+                                            <div class="wob-sp-gt">뇌 · 심장 2대질환</div>
+                                            <div class="wob-sp-gr"><span>뇌혈관 진단비</span><b>3,000만</b></div>
+                                            <div class="wob-sp-gr"><span>허혈성 심장</span><b>3,000만</b></div>
+                                            <div class="wob-sp-gr"><span>혈전용해치료</span><b>1,000만</b></div>
+                                        </div>
+                                    </div>
+                                    <div class="wob-sp-sign">
+                                        <span id="w-onb-mock-sign-name">담당: 홍길동 컨설턴트</span>
+                                        <span id="w-onb-mock-sign-phone">010-1234-5678</span>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="wob-mock-caption">📄 제안서·표지</div>
+                            <div class="wob-mock-caption">📄 맞춤 보장 제안서</div>
                         </div>
+                    </div>
+                </div>
+                <div id="w-onb-zoom-overlay" onclick="if(event.target===this) wobCloseShowcaseZoom()">
+                    <div class="wob-zoom-modal">
+                        <div class="wob-zoom-top">
+                            <span id="w-onb-zoom-label" class="wob-zoom-label">실제 콘텐츠 미리보기</span>
+                            <button type="button" class="wob-zoom-close" onclick="wobCloseShowcaseZoom()">닫기 ✕</button>
+                        </div>
+                        <div id="w-onb-zoom-stage" class="wob-zoom-stage"></div>
                     </div>
                 </div>
 
@@ -7771,6 +7995,44 @@ window.openDynamicList = function(type, val) {
     }
     window.wobRenderAutoLogo = wobRenderAutoLogo;
 
+    function wobFitShowcaseScales() {
+        document.querySelectorAll('#w-onb-pane-3 .wob-real-frame').forEach((frame) => {
+            const sheet = frame.querySelector('.wob-real-sheet');
+            if (!sheet) return;
+            const fw = frame.clientWidth || 155;
+            const scale = fw / 320;
+            sheet.style.transform = 'scale(' + scale.toFixed(4) + ')';
+        });
+    }
+    window.wobFitShowcaseScales = wobFitShowcaseScales;
+    window.addEventListener('resize', () => {
+        if (_wobState && _wobState.step === 3) wobFitShowcaseScales();
+    });
+
+    function wobOpenShowcaseZoom(key, label) {
+        const src = document.getElementById('w-onb-sheet-' + key);
+        const overlay = document.getElementById('w-onb-zoom-overlay');
+        const stage = document.getElementById('w-onb-zoom-stage');
+        const lbl = document.getElementById('w-onb-zoom-label');
+        if (!src || !overlay || !stage) return;
+        if (lbl) lbl.textContent = label || '실제 콘텐츠 적용 미리보기';
+        stage.innerHTML = '';
+        const clone = src.cloneNode(true);
+        clone.removeAttribute('id');
+        stage.appendChild(clone);
+        overlay.style.display = 'flex';
+        requestAnimationFrame(() => {
+            const sw = stage.clientWidth || 340;
+            clone.style.transform = 'scale(' + (sw / 320).toFixed(4) + ')';
+        });
+    }
+    window.wobOpenShowcaseZoom = wobOpenShowcaseZoom;
+    function wobCloseShowcaseZoom() {
+        const overlay = document.getElementById('w-onb-zoom-overlay');
+        if (overlay) overlay.style.display = 'none';
+    }
+    window.wobCloseShowcaseZoom = wobCloseShowcaseZoom;
+
     function wobUpdateShowcaseMockups() {
         const activeUrl = (_wobState.logoMode === 'upload' && _wobState.uploadedLogoDataUrl)
             ? _wobState.uploadedLogoDataUrl
@@ -7788,23 +8050,41 @@ window.openDynamicList = function(type, val) {
         const name = (document.getElementById('w-onboarding-name')?.value || '').trim() || '홍길동';
         const pos = (document.getElementById('w-onboarding-position')?.value || '').trim() || '컨설턴트';
         const phone = (document.getElementById('w-onboarding-phone')?.value || '').trim() || '010-1234-5678';
-        const comp = (document.getElementById('w-onboarding-company')?.value || '').trim();
+        const comp = (document.getElementById('w-onboarding-company')?.value || '').trim() || '위라클 금융서비스';
 
         const mName = document.getElementById('w-onb-mock-name');
+        const mPos = document.getElementById('w-onb-mock-pos');
         const mPhone = document.getElementById('w-onb-mock-phone');
         const mComp = document.getElementById('w-onb-mock-company');
-        const mAv = document.getElementById('w-onb-mock-avatar');
-        if (mName) mName.textContent = name + ' ' + pos;
+        const mPill = document.getElementById('w-onb-mock-pill');
+        const mHeroImg = document.getElementById('w-onb-mock-hero-img');
+        const mDate = document.getElementById('w-onb-mock-date');
+        const mSignName = document.getElementById('w-onb-mock-sign-name');
+        const mSignPhone = document.getElementById('w-onb-mock-sign-phone');
+
+        if (mName) mName.textContent = name;
+        if (mPos) mPos.textContent = pos;
         if (mPhone) mPhone.textContent = phone;
-        if (mComp) mComp.textContent = comp ? (comp + ' 맞춤 리포트') : '맞춤 보장분석 표지';
-        if (mAv) {
+        if (mComp) mComp.textContent = comp;
+        if (mPill) mPill.textContent = '✨ 내 삶의 든든한 ' + name;
+        if (mSignName) mSignName.textContent = '담당: ' + name + ' ' + pos;
+        if (mSignPhone) mSignPhone.textContent = phone;
+        if (mDate) {
+            const now = new Date();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            mDate.textContent = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0') + '. ' + days[now.getDay()] + '요일';
+        }
+        if (mHeroImg) {
             if (_wobState.photoImg) {
-                const avUrl = _wobExportAvatarDataUrl();
-                mAv.innerHTML = '<img src="' + avUrl + '" style="width:100%; height:100%; object-fit:cover; display:block;" />';
+                mHeroImg.src = _wobExportAvatarDataUrl();
+                mHeroImg.style.objectPosition = 'center center';
             } else {
-                mAv.textContent = name.charAt(0) || 'W';
+                const defSrc = mHeroImg.getAttribute('data-default-src');
+                if (defSrc) mHeroImg.src = defSrc;
+                mHeroImg.style.objectPosition = 'center 14%';
             }
         }
+        requestAnimationFrame(wobFitShowcaseScales);
     }
 
     // 온보딩 입력 이벤트 1회 바인딩

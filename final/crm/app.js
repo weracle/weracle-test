@@ -1155,6 +1155,18 @@ function hasRequiredSheetScope(scopeStr) {
 
 function showWeracleGoogleScopeModal(opts) {
     if (typeof window === "undefined" || window.isHeadless) return;
+    const nowTs = Date.now();
+    if (window._lastWeracleScopeModalTs && (nowTs - window._lastWeracleScopeModalTs < 2500)) {
+        if (document.getElementById('weracleGoogleScopeModal')) return;
+    }
+    window._lastWeracleScopeModalTs = nowTs;
+    // 부모 창(index.html)에 동일 디자인 모달이 있으면 전체 화면 중앙에 띄움
+    try {
+        if (window.parent && window.parent !== window && typeof window.parent.showWeracleGoogleScopeModal === 'function') {
+            window.parent.showWeracleGoogleScopeModal(opts);
+            return;
+        }
+    } catch (e) {}
     const reason = (opts && opts.reason) || 'api_403';
     const existing = document.getElementById('weracleGoogleScopeModal');
     if (existing) existing.remove();
@@ -1270,8 +1282,7 @@ if (tokenResponse && tokenResponse.access_token) {
     // 사용자가 구글 동의 화면에서 드라이브/시트 체크박스를 해제한 경우 즉시 감지 및 재동의 안내
     if (tokenResponse.scope && !hasRequiredSheetScope(tokenResponse.scope)) {
         console.warn('[Google Auth] Required drive.file/spreadsheets scope missing:', tokenResponse.scope);
-        forceConsentOnNextAuth = true;
-        clearAllStoredGoogleTokens(true);
+        invalidateCurrentToken();
         showWeracleGoogleScopeModal({ reason: 'unchecked' });
         return;
     }
@@ -1761,6 +1772,8 @@ if (!token) { window.isSubmittingCrm = false; return; }
               } catch (sheetCheckErr) {
                   const scStatus = sheetCheckErr && (sheetCheckErr.status || (sheetCheckErr.result && sheetCheckErr.result.error && sheetCheckErr.result.error.code));
                   if (scStatus === 401) throw { status: 401, message: "401 Unauthorized on Sheets verify" };
+                  // 권한(Scope) 부족 403은 시트 삭제/미접근이 아니므로 시트 ID를 보존하고 즉시 상위로 전달
+                  if (isGoogleScopeError(sheetCheckErr)) throw sheetCheckErr;
                   if (scStatus === 404 || scStatus === 403) {
                       throw { _resetSheet: true, message: "Sheet inaccessible on both Drive and Sheets: " + scStatus };
                   }
@@ -1776,7 +1789,7 @@ if (!token) { window.isSubmittingCrm = false; return; }
           }
       } catch (verifyErr) {
           const vStatus = verifyErr && (verifyErr.status || (verifyErr.result && verifyErr.result.error && verifyErr.result.error.code));
-          if (vStatus === 401) throw verifyErr;
+          if (vStatus === 401 || isGoogleScopeError(verifyErr)) throw verifyErr;
           if (verifyErr && verifyErr._resetSheet) {
               console.warn(" [Sheet Isolation] 저장된 시트가 휴지통/삭제/타인 소유입니다. 본인 전용 시트로 재탐색합니다.", verifyErr.message);
               spreadsheetId = null;
@@ -1933,6 +1946,7 @@ if (window.WeracleSheetSync && spreadsheetId) {
     }).catch(() => {});
 }
 } catch(e) {
+if (isGoogleScopeError(e)) throw e;
 console.warn("Failed to fetch all clients for metrics", e);
 allClients = globalCustomerData; // fallback
 }
@@ -2061,6 +2075,19 @@ if (window.parent && window.parent !== window) {
 }
 } catch (err) {
 console.error("CRM Data load error:", err);
+if (isGoogleScopeError(err)) {
+    console.warn("[Google Auth] Insufficient scopes detected during CRM load/refresh. Clearing bad token & prompting consent.");
+    invalidateCurrentToken();
+    showLoading(false);
+    if (isHeadless) {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'workerScopeError', reason: 'api_403' }, '*');
+        }
+    } else {
+        showWeracleGoogleScopeModal({ reason: 'api_403' });
+    }
+    return;
+}
 if (err.status === 401 || (err.result && err.result.error && err.result.error.code === 401)) {
     console.warn("401 Unauthorized detected. Clearing expired token without auto-popup.");
     invalidateCurrentToken();
@@ -2176,6 +2203,7 @@ try {
 allClients = [...general, ...corp];
 globalCustomerData = allClients;
 } catch(e) {
+if (isGoogleScopeError(e)) throw e;
 console.warn("Failed to fetch all clients for metrics", e);
 allClients = globalCustomerData; // fallback
 }
@@ -2374,7 +2402,7 @@ if (resp.status === 401) {
 if (!resp.ok) {
     const errText = await resp.text().catch(() => "");
     console.warn(`[Sheet Guard] Drive 검색 API 실패(status ${resp.status}) → 중복 시트 생성 방지를 위해 중단합니다:`, errText.slice(0, 200));
-    throw { status: resp.status, message: "Drive search failed (" + resp.status + "). Aborting auto-create to prevent duplicates." };
+    throw { status: resp.status, body: errText, message: "Drive search failed (" + resp.status + "). Aborting auto-create to prevent duplicates." };
 }
 
 const result = await resp.json();
@@ -3108,8 +3136,7 @@ async function saveClientToServer(clientObj, insRows) {
         console.error("Save Client Error:", err);
         let msg = err.message || err.result?.error?.message || "";
         if (isGoogleScopeError(err)) {
-            forceConsentOnNextAuth = true;
-            clearAllStoredGoogleTokens(true);
+            invalidateCurrentToken();
             showWeracleGoogleScopeModal({ reason: 'api_403' });
         } else if (msg === "Failed to fetch" || msg.includes("A network error occurred") || (err.status === 401)) {
             notifyGoogleExpiredOnce("구글 계정 연동 세션이 만료되었습니다.\n안전한 데이터 저장을 위해 화면 우측 상단의 [연동하기] 버튼을 눌러 다시 연동해 주세요.");
@@ -3178,8 +3205,7 @@ await loadCRMData();
 } catch (err) {
 console.error("Delete Error:", err);
 if (isGoogleScopeError(err)) {
-    forceConsentOnNextAuth = true;
-    clearAllStoredGoogleTokens(true);
+    invalidateCurrentToken();
     showWeracleGoogleScopeModal({ reason: 'api_403' });
 } else {
     showCustomAlert("삭제 실패", "고객 삭제 실패: " + (err.message || err.result?.error?.message || ""));
@@ -11117,6 +11143,13 @@ window.addEventListener('message', async function(e) {
         } 
     }
     
+    if(e.data && e.data.type === 'workerScopeError' && !isHeadless) {
+        invalidateCurrentToken();
+        showLoading(false);
+        isLoadingCRMData = false;
+        if (typeof updateAgentHeaderUI === 'function') updateAgentHeaderUI();
+    }
+
     if(e.data && e.data.type === 'workerAuthFailed' && !isHeadless) {
         if (window.googleLibTimeout) {
             clearTimeout(window.googleLibTimeout);

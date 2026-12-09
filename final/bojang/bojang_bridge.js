@@ -115,28 +115,52 @@
   async function syncBrandFromMyPage() {
     const p = readLocalProfile();
 
-    // Supabase 실시간 프로필 보강 (로그인 세션 존재 시)
+    // Supabase 실시간 프로필 + 본인 표지 보관함(vault_covers_<uid>) 동기화
     try {
       const tok = hasActiveSupabaseToken();
-      if (tok && tok.access_token && tok.user && tok.user.id) {
-        const resp = await fetch(
-          `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(tok.user.id)}&select=id,name,nickname,position,company,phone,logo_url,avatar_url,settings`,
-          {
-            headers: {
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: 'Bearer ' + tok.access_token
+      const activeUid = resolveActiveBojangUserId(tok, p);
+      if (activeUid) {
+        const iso = ensureBojangVaultOwnerIsolation(activeUid);
+        if (tok && tok.access_token) {
+          const resp = await fetch(
+            `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(activeUid)}&select=id,name,nickname,position,company,phone,logo_url,avatar_url`,
+            {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: 'Bearer ' + tok.access_token
+              }
             }
-          }
-        );
-        if (resp.ok) {
-          const rows = await resp.json();
-          if (Array.isArray(rows) && rows[0]) {
-            Object.assign(p, rows[0]);
-            if (rows[0].settings && Array.isArray(rows[0].settings.cover_vault) && rows[0].settings.cover_vault.length) {
-              mergeCloudVaultItems(rows[0].settings.cover_vault);
+          );
+          if (resp.ok) {
+            const rows = await resp.json();
+            if (Array.isArray(rows) && rows[0]) {
+              Object.assign(p, rows[0]);
             }
           }
         }
+
+        // 실제 클라우드 표지 보관함 (partners_settings: vault_covers_<uid>) 직접 동기화
+        try {
+          const vKey = 'vault_covers_' + activeUid;
+          const vResp = await fetch(
+            `${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${encodeURIComponent(vKey)}&select=value`,
+            {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: 'Bearer ' + ((tok && tok.access_token) || SUPABASE_ANON_KEY)
+              }
+            }
+          );
+          if (vResp.ok) {
+            const vRows = await vResp.json();
+            if (Array.isArray(vRows) && vRows[0] && Array.isArray(vRows[0].value)) {
+              replaceVaultWithCloudItems(activeUid, vRows[0].value);
+            } else if (iso.changed) {
+              replaceVaultWithCloudItems(activeUid, []);
+            }
+            loadVaultLibrary();
+          }
+        } catch (ve) {}
       }
     } catch (e) {}
 
@@ -279,20 +303,51 @@
     return '공통';
   }
 
-  function mergeCloudVaultItems(cloudArr) {
+  function resolveActiveBojangUserId(tok, prof) {
     try {
-      const local = readVaultFromLocal();
-      const map = new Map();
-      local.forEach(it => { if (it && it.id) map.set(it.id, it); });
-      cloudArr.forEach(it => { if (it && it.id && !map.has(it.id)) map.set(it.id, it); });
-      const merged = Array.from(map.values());
-      if (merged.length > local.length) {
-        try { localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(merged)); } catch (e) {}
+      if (window.parent && window.parent !== window) {
+        if (window.parent.currentUser && window.parent.currentUser.id) return String(window.parent.currentUser.id);
+        if (window.parent.currentProfile && window.parent.currentProfile.id) return String(window.parent.currentProfile.id);
+      }
+    } catch (e) {}
+    if (window.currentUser && window.currentUser.id) return String(window.currentUser.id);
+    if (window.currentProfile && window.currentProfile.id) return String(window.currentProfile.id);
+    const t = tok || hasActiveSupabaseToken();
+    if (t && t.user && t.user.id) return String(t.user.id);
+    if (prof && prof.id) return String(prof.id);
+    return '';
+  }
+
+  function ensureBojangVaultOwnerIsolation(uid) {
+    let prevOwner = '';
+    try { prevOwner = localStorage.getItem('weracle_vault_owner_uid') || ''; } catch (e) {}
+    if (!uid) return { changed: false, prevOwner };
+    if (prevOwner !== uid) {
+      ['weracle_simple_cover_vault', 'weracle_a4_cover_library_v2', 'weracle_active_cover_id', 'weracle_bojang_cover_config'].forEach(k => {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      try { localStorage.setItem('weracle_vault_owner_uid', uid); } catch (e) {}
+      return { changed: true, prevOwner };
+    }
+    return { changed: false, prevOwner };
+  }
+
+  function replaceVaultWithCloudItems(uid, cloudArr) {
+    try {
+      const list = Array.isArray(cloudArr) ? cloudArr : [];
+      try { localStorage.removeItem('weracle_a4_cover_library_v2'); } catch (e) {}
+      try { localStorage.setItem('weracle_simple_cover_vault', JSON.stringify(list)); } catch (e) {}
+      if (uid) {
+        try { localStorage.setItem('weracle_vault_owner_uid', String(uid)); } catch (e) {}
       }
     } catch (e) {}
   }
 
   function readVaultFromLocal() {
+    const isFile = window.location && window.location.protocol === 'file:';
+    const uid = resolveActiveBojangUserId();
+    if (!isFile && !uid) return [];
+    if (uid) ensureBojangVaultOwnerIsolation(uid);
     const keys = ['weracle_simple_cover_vault', 'weracle_a4_cover_library_v2'];
     const map = new Map();
     for (const k of keys) {

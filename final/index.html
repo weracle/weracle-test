@@ -27,7 +27,7 @@
 })();
 </script>
 <script src="login/config.js?v=1.0.1"></script>
-<script src="login/auth.js?v=20261201_1"></script>
+<script src="login/auth.js?v=20261209_iso1"></script>
 <script src="security.js?v=1.0.0"></script>
 <script src="weracle_device.js"></script>
 <script src="weracle_modal.js"></script>
@@ -4040,7 +4040,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                         <ul>
                             <li><a onclick="loadSubPage('영업전략', '타겟 관리', 'target/target.html?v=20261208_logo2')">타겟 관리</a></li>
                             <li><a onclick="loadSubPage('영업전략', '전략 플랜', 'strategy/strategy_plan.html?v=20261208_logo2')">전략 플랜</a></li>
-                            <li><a onclick="loadSubPage('영업전략', '보장리포트', 'bojang/bojang.html')">보장리포트</a></li>
+                            <li><a onclick="loadSubPage('영업전략', '보장리포트', 'bojang/bojang.html?v=20261209_iso1')">보장리포트</a></li>
                             <li><a onclick="loadSubPage('영업전략', '데일리 뉴스', 'branding/dailynews.html')">데일리 뉴스</a></li>
                         </ul>
                     </div>
@@ -4058,7 +4058,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                         <ul>
                             <li><a onclick="loadSubPage('브랜딩', '위라클 브랜딩', 'branding/branding.html?v=20261208_v2')">위라클 브랜딩</a></li>
                             <li><a onclick="loadSubPage('브랜딩', '디지털 명함', 'card/card_edit.html')">디지털 명함</a></li>
-                            <li><a onclick="loadSubPage('브랜딩', '디자인 스튜디오', 'studio/studio.html?v=20261208_logo4')">디자인 스튜디오</a></li>
+                            <li><a onclick="loadSubPage('브랜딩', '디자인 스튜디오', 'studio/studio.html?v=20261209_iso1')">디자인 스튜디오</a></li>
                             <li><a onclick="loadSubPage('브랜딩', '브랜딩 마켓', 'branding/market.html?v=20261208_fix2')">브랜딩 마켓</a></li>
                         </ul>
                     </div>
@@ -4475,8 +4475,8 @@ function updatePopbillMenu(element) {
         '홈': [],
         '고객관리': [{name:'고객관리', href:'crm/crm_test.html'}, {name:'보험금 청구', href:'claim/claim.html?v=20261124_storage_direct_v2'}, {name:'언더라이팅', href:'underwriting/underwriting.html?v=20261124_2'}, {name:'숨은보험금찾기', href:'/final/hiddenclaim/hiddenclaim.html?v=20261204_1'}],
         '보험인사이트': [{name:'영업 소식지', href:'insight/insight_news_v4.html?v=V20261201_1'}, {name:'한장 비교표', href:'insight/insight_compare_v2.html?v=V20261102_2'}, {name:'보험 영상', href:'insight/video.html'}],
-        '영업전략': [{name:'타겟 관리', href:'target/target.html?v=20261208_logo2'}, {name:'전략 플랜', href:'strategy/strategy_plan.html?v=20261208_logo2'}, {name:'보장리포트', href:'bojang/bojang.html'}, {name:'데일리 뉴스', href:'branding/dailynews.html'}],
-        '브랜딩': [{name:'위라클 브랜딩', href:'branding/branding.html?v=20261208_v2'}, {name:'디지털 명함', href:'card/card_edit.html'}, {name:'디자인 스튜디오', href:'studio/studio.html?v=20261208_logo4'}, {name:'브랜딩 마켓', href:'branding/market.html?v=20261208_fix2'}],
+        '영업전략': [{name:'타겟 관리', href:'target/target.html?v=20261208_logo2'}, {name:'전략 플랜', href:'strategy/strategy_plan.html?v=20261208_logo2'}, {name:'보장리포트', href:'bojang/bojang.html?v=20261209_iso1'}, {name:'데일리 뉴스', href:'branding/dailynews.html'}],
+        '브랜딩': [{name:'위라클 브랜딩', href:'branding/branding.html?v=20261208_v2'}, {name:'디지털 명함', href:'card/card_edit.html'}, {name:'디자인 스튜디오', href:'studio/studio.html?v=20261209_iso1'}, {name:'브랜딩 마켓', href:'branding/market.html?v=20261208_fix2'}],
         '커뮤니티': [],
         '광고관리': [{name:'광고관리', href:'meta_ads.html'}, {name:'신청 랜딩페이지', href:'sns_apply.html'}],
         '위라클': [{name:'파트너스', href:'management/management.html'}],
@@ -5402,7 +5402,13 @@ async function checkSession() {
                 const curUid = window.currentUser.id;
                 const prevOwnerUid = localStorage.getItem('g_token_owner_uid');
                 if (prevOwnerUid && prevOwnerUid !== curUid) {
-                    ['g_access_token', 'google_access_token', 'g_token_time', 'g_sheet_id', 'user_spreadsheet_id', 'g_agent_name', 'g_agent_email', 'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_crm_cached_data', 'demo_crm_data', 'weracle_cache_user_id'].forEach(k => {
+                    [
+                        'g_access_token', 'google_access_token', 'g_token_time', 'g_sheet_id', 'user_spreadsheet_id', 'g_agent_name', 'g_agent_email',
+                        'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_crm_cached_data', 'demo_crm_data', 'weracle_cache_user_id',
+                        'weracle_simple_cover_vault', 'weracle_a4_cover_library_v2', 'weracle_active_cover_id',
+                        'weracle_card_vault_v2', 'weracle_digital_cards', 'weracle_active_card_id',
+                        'weracle_bojang_cover_config', 'weracle_vault_owner_uid'
+                    ].forEach(k => {
                         try { localStorage.removeItem(k); } catch(e) {}
                     });
                 }
@@ -6092,9 +6098,20 @@ async function handleLogout() {
         'weracle_user_logo', 'weracle_logo_slots', 'weracle_user_avatar', 'weracle_user_avatar_orig', 'user_logo',
         'g_sheet_id', 'user_spreadsheet_id', 'g_access_token', 'google_access_token',
         'g_token_owner_uid', 'g_token_time', 'g_agent_name', 'g_agent_email',
-        'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_crm_cached_data', 'demo_crm_data', 'weracle_cache_user_id'
+        'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_crm_cached_data', 'demo_crm_data', 'weracle_cache_user_id',
+        'weracle_simple_cover_vault', 'weracle_a4_cover_library_v2', 'weracle_active_cover_id',
+        'weracle_card_vault_v2', 'weracle_digital_cards', 'weracle_active_card_id',
+        'weracle_bojang_cover_config', 'weracle_vault_owner_uid'
       ];
       keysToClear.forEach(k => { try { localStorage.removeItem(k); } catch(err) {} });
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('weracle_bojang_cover_config')) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch(err) {}
       if (window.currentUser) {
           localStorage.removeItem('g_sheet_id_' + window.currentUser.id);
           localStorage.removeItem('g_access_token_' + window.currentUser.id);
@@ -8378,7 +8395,7 @@ window.openDynamicList = function(type, val) {
                         <span>전략 플랜</span>
                         <span style="color:#94a3b8;">→</span>
                     </a>
-                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('영업전략', '보장리포트', 'bojang/bojang.html');">
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('영업전략', '보장리포트', 'bojang/bojang.html?v=20261209_iso1');">
                         <span>보장리포트</span>
                         <span style="color:#94a3b8;">→</span>
                     </a>

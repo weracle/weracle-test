@@ -706,7 +706,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="login/config.js"></script>
   <script src="login/auth.js"></script>
-  <script src="shared.js"></script>
+  <script src="shared.js?v=20261209_iso1"></script>
   <script>
     let currentFilter = 'all';
     let currentEditingItem = null;
@@ -716,7 +716,8 @@
         try { await syncCardVaultFromCloud(); } catch(e) {}
       }
       const cards = getCardVault();
-      const activeId = getActiveCard();
+      const activeObj = getActiveCard();
+      const activeId = activeObj && typeof activeObj === 'object' ? activeObj.id : activeObj;
       const activeCard = cards.find(c => c.id === activeId) || cards[0] || null;
 
       const heroEl = document.getElementById('heroCardBanner');

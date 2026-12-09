@@ -379,8 +379,16 @@ window.loginWithGoogle = loginWithGoogle;
 async function logout() {
     try {
       ['weracle_preview_login', 'weracle_shop_admin', 'weracle_is_admin',
-       'cached_profile', 'weracle_current_profile', 'weracle_user_profile', 'user_profile', 'weracle_profile'
+       'cached_profile', 'weracle_current_profile', 'weracle_user_profile', 'user_profile', 'weracle_profile',
+       'weracle_user_logo', 'weracle_logo_slots', 'weracle_user_avatar', 'weracle_user_avatar_orig', 'user_logo',
+       'weracle_simple_cover_vault', 'weracle_a4_cover_library_v2', 'weracle_active_cover_id',
+       'weracle_card_vault_v2', 'weracle_digital_cards', 'weracle_active_card_id',
+       'weracle_bojang_cover_config', 'weracle_vault_owner_uid'
       ].forEach(k => localStorage.removeItem(k));
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('weracle_bojang_cover_config')) localStorage.removeItem(k);
+      }
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);

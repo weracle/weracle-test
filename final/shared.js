@@ -11,8 +11,85 @@ const STORAGE_KEYS = {
   ACTIVE_COVER: 'weracle_active_cover_id',
   CARDS: 'weracle_card_vault_v2',
   CARDS_LEGACY: 'weracle_digital_cards',
-  ACTIVE_CARD: 'weracle_active_card_id'
+  ACTIVE_CARD: 'weracle_active_card_id',
+  VAULT_OWNER: 'weracle_vault_owner_uid',
+  BOJANG_COVER_CONFIG: 'weracle_bojang_cover_config'
 };
+
+function _isFileProtocolVault() {
+  try { return window.location && window.location.protocol === 'file:'; } catch (e) { return false; }
+}
+
+function getSyncVaultUserId() {
+  if (window.currentUser && window.currentUser.id) return String(window.currentUser.id);
+  if (window.currentProfile && window.currentProfile.id) return String(window.currentProfile.id);
+  try {
+    if (window.parent && window.parent !== window) {
+      if (window.parent.currentUser && window.parent.currentUser.id) return String(window.parent.currentUser.id);
+      if (window.parent.currentProfile && window.parent.currentProfile.id) return String(window.parent.currentProfile.id);
+    }
+  } catch (e) {}
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+        if (parsed && parsed.user && parsed.user.id) return String(parsed.user.id);
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function clearLocalVaultCaches() {
+  window.__weracleCoverVaultMem = null;
+  window.__weracleCardVaultMem = null;
+  const keys = [
+    STORAGE_KEYS.COVERS,
+    STORAGE_KEYS.COVERS_STUDIO,
+    STORAGE_KEYS.ACTIVE_COVER,
+    STORAGE_KEYS.CARDS,
+    STORAGE_KEYS.CARDS_LEGACY,
+    STORAGE_KEYS.ACTIVE_CARD,
+    STORAGE_KEYS.BOJANG_COVER_CONFIG
+  ];
+  keys.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+}
+
+function ensureVaultOwnerIsolation(explicitUid) {
+  const uid = explicitUid ? String(explicitUid) : getSyncVaultUserId();
+  let prevOwner = '';
+  try { prevOwner = localStorage.getItem(STORAGE_KEYS.VAULT_OWNER) || ''; } catch (e) {}
+
+  if (!uid) {
+    if (!_isFileProtocolVault()) {
+      // 웹 환경 비로그인 시 타인 로컬 캐시 노출 방지 (메모리만 비우고 읽기 차단)
+      window.__weracleCoverVaultMem = null;
+      window.__weracleCardVaultMem = null;
+    }
+    return { uid: null, prevOwner, changed: false };
+  }
+
+  if (prevOwner && prevOwner !== uid) {
+    clearLocalVaultCaches();
+    try { localStorage.setItem(STORAGE_KEYS.VAULT_OWNER, uid); } catch (e) {}
+    return { uid, prevOwner, changed: true };
+  }
+
+  if (!prevOwner) {
+    // 소유자 태그가 없던 구형 캐시(계정 불명)는 계정 혼선 방지를 위해 비우고 새 소유자로 확정
+    // (클라우드 DB의 vault_covers_<uid> / vault_cards_<uid>에서 즉시 본인 데이터 복원)
+    clearLocalVaultCaches();
+    try { localStorage.setItem(STORAGE_KEYS.VAULT_OWNER, uid); } catch (e) {}
+    return { uid, prevOwner: '', changed: true };
+  }
+
+  return { uid, prevOwner, changed: false };
+}
+
+window.getSyncVaultUserId = getSyncVaultUserId;
+window.clearLocalVaultCaches = clearLocalVaultCaches;
+window.ensureVaultOwnerIsolation = ensureVaultOwnerIsolation;
 
 // 가짜 샘플 완전 배제: 초기 상태는 순수 빈 배열
 const DEFAULT_COVERS = [];
@@ -236,19 +313,13 @@ window.offloadVaultListMedia = offloadVaultListMedia;
 // ==========================================================================
 
 async function getCloudUserId() {
-  if (window.currentUser && window.currentUser.id) return window.currentUser.id;
-  if (window.currentProfile && window.currentProfile.id) return window.currentProfile.id;
-  try {
-    if (window.parent && window.parent !== window) {
-      if (window.parent.currentUser && window.parent.currentUser.id) return window.parent.currentUser.id;
-      if (window.parent.currentProfile && window.parent.currentProfile.id) return window.parent.currentProfile.id;
-    }
-  } catch(e) {}
+  const syncId = getSyncVaultUserId();
+  if (syncId) return syncId;
   const client = await getSupabaseClient();
   if (client && client.auth) {
     try {
       const { data } = await client.auth.getSession();
-      if (data && data.session && data.session.user) return data.session.user.id;
+      if (data && data.session && data.session.user) return String(data.session.user.id);
     } catch(e) {}
   }
   return null;
@@ -271,12 +342,21 @@ async function getSupabaseClient() {
   return null;
 }
 
-// 명함 보관함 클라우드 동기화
+// 명함 보관함 클라우드 동기화 (로그인 계정 uid 엄격 격리)
 async function syncCardVaultFromCloud() {
-  const localList = getCardVault();
-  const client = await getSupabaseClient();
   const uid = await getCloudUserId();
-  if (!client || !uid) return localList;
+  if (!uid) {
+    if (!_isFileProtocolVault()) {
+      clearLocalVaultCaches();
+      return [];
+    }
+    return getCardVault();
+  }
+
+  const iso = ensureVaultOwnerIsolation(uid);
+  const localList = iso.changed ? [] : getCardVault();
+  const client = await getSupabaseClient();
+  if (!client) return localList;
 
   try {
     const { data, error } = await client
@@ -285,9 +365,22 @@ async function syncCardVaultFromCloud() {
       .eq('key', 'vault_cards_' + uid)
       .maybeSingle();
 
-    if (!error && data && Array.isArray(data.value)) {
-      saveCardVault(data.value, false); // 로컬 저장소 갱신
-      return data.value;
+    if (!error) {
+      if (data && Array.isArray(data.value)) {
+        _writeCardVaultLocal(data.value, uid);
+        return data.value;
+      }
+      // 해당 계정의 클라우드 보관함이 비어 있는 경우:
+      // 다른 계정에서 전환됐거나 소유자 불일치 상태면 빈 배열로 깨끗하게 초기화!
+      if (iso.changed || iso.prevOwner !== uid) {
+        _writeCardVaultLocal([], uid);
+        return [];
+      }
+      // 동일 본인 계정이 오프라인/로컬에만 임시 저장해 둔 데이터가 있으면 유지 + 클라우드 백업
+      if (localList.length > 0) {
+        saveCardVaultToCloud(localList).catch(() => {});
+      }
+      return localList;
     }
   } catch(e) {
     console.warn("Cloud card vault sync error:", e);
@@ -297,10 +390,11 @@ async function syncCardVaultFromCloud() {
 
 async function saveCardVaultToCloud(items) {
   const list = Array.isArray(items) ? items : [];
-  await offloadVaultListMedia(list);
-  _writeCardVaultLocal(list);
-  const client = await getSupabaseClient();
   const uid = await getCloudUserId();
+  if (uid) ensureVaultOwnerIsolation(uid);
+  await offloadVaultListMedia(list);
+  _writeCardVaultLocal(list, uid);
+  const client = await getSupabaseClient();
   if (client && uid) {
     try {
       const { error } = await client.from('partners_settings').upsert({
@@ -319,12 +413,21 @@ async function saveCardVaultToCloud(items) {
   return false;
 }
 
-// 표지 보관함 클라우드 동기화
+// 표지 보관함 클라우드 동기화 (로그인 계정 uid 엄격 격리)
 async function syncCoverVaultFromCloud() {
-  const localList = getCoverVault();
-  const client = await getSupabaseClient();
   const uid = await getCloudUserId();
-  if (!client || !uid) return localList;
+  if (!uid) {
+    if (!_isFileProtocolVault()) {
+      clearLocalVaultCaches();
+      return [];
+    }
+    return getCoverVault();
+  }
+
+  const iso = ensureVaultOwnerIsolation(uid);
+  const localList = iso.changed ? [] : getCoverVault();
+  const client = await getSupabaseClient();
+  if (!client) return localList;
 
   try {
     const { data, error } = await client
@@ -333,9 +436,19 @@ async function syncCoverVaultFromCloud() {
       .eq('key', 'vault_covers_' + uid)
       .maybeSingle();
 
-    if (!error && data && Array.isArray(data.value)) {
-      _writeCoverVaultLocal(data.value);
-      return data.value;
+    if (!error) {
+      if (data && Array.isArray(data.value)) {
+        _writeCoverVaultLocal(data.value, uid);
+        return data.value;
+      }
+      if (iso.changed || iso.prevOwner !== uid) {
+        _writeCoverVaultLocal([], uid);
+        return [];
+      }
+      if (localList.length > 0) {
+        saveCoverVaultToCloud(localList).catch(() => {});
+      }
+      return localList;
     }
   } catch(e) {
     console.warn("Cloud cover vault sync error:", e);
@@ -345,10 +458,11 @@ async function syncCoverVaultFromCloud() {
 
 async function saveCoverVaultToCloud(items) {
   const list = Array.isArray(items) ? items : [];
-  await offloadVaultListMedia(list);
-  _writeCoverVaultLocal(list);
-  const client = await getSupabaseClient();
   const uid = await getCloudUserId();
+  if (uid) ensureVaultOwnerIsolation(uid);
+  await offloadVaultListMedia(list);
+  _writeCoverVaultLocal(list, uid);
+  const client = await getSupabaseClient();
   if (client && uid) {
     try {
       const { error } = await client.from('partners_settings').upsert({
@@ -368,12 +482,16 @@ async function saveCoverVaultToCloud(items) {
 }
 
 // ==========================================================================
-// 로컬 스토리지 헬퍼 (단일 정규 키 사용으로 2중 중복 낭비 제거 + 클라우드 안전망)
+// 로컬 스토리지 헬퍼 (단일 정규 키 사용으로 2중 중복 낭비 제거 + 소유자 ID 태깅)
 // ==========================================================================
 
-function _writeCoverVaultLocal(items) {
+function _writeCoverVaultLocal(items, explicitUid) {
   const list = Array.isArray(items) ? items : [];
   window.__weracleCoverVaultMem = list;
+  const uid = explicitUid || getSyncVaultUserId();
+  if (uid) {
+    try { localStorage.setItem(STORAGE_KEYS.VAULT_OWNER, String(uid)); } catch (e) {}
+  }
   // 중복 키 제거로 즉시 용량 2배 확보 (단일 정규 키: weracle_simple_cover_vault)
   try { localStorage.removeItem(STORAGE_KEYS.COVERS); } catch (e) {}
   try {
@@ -391,9 +509,13 @@ function _writeCoverVaultLocal(items) {
   }
 }
 
-function _writeCardVaultLocal(items) {
+function _writeCardVaultLocal(items, explicitUid) {
   const list = Array.isArray(items) ? items : [];
   window.__weracleCardVaultMem = list;
+  const uid = explicitUid || getSyncVaultUserId();
+  if (uid) {
+    try { localStorage.setItem(STORAGE_KEYS.VAULT_OWNER, String(uid)); } catch (e) {}
+  }
   // 중복 키 제거로 즉시 용량 2배 확보 (단일 정규 키: weracle_card_vault_v2)
   try { localStorage.removeItem(STORAGE_KEYS.CARDS_LEGACY); } catch (e) {}
   try {
@@ -445,6 +567,14 @@ function normalizeCoverData(item, idx) {
 }
 
 function getCoverVault() {
+  const activeUid = getSyncVaultUserId();
+  if (!activeUid && !_isFileProtocolVault()) {
+    window.__weracleCoverVaultMem = null;
+    return [];
+  }
+  if (activeUid) {
+    ensureVaultOwnerIsolation(activeUid);
+  }
   try {
     const rawStudio = localStorage.getItem(STORAGE_KEYS.COVERS_STUDIO);
     const rawLegacy = localStorage.getItem(STORAGE_KEYS.COVERS);
@@ -520,6 +650,14 @@ function setActiveCover(id) {
 }
 
 function getCardVault() {
+  const activeUid = getSyncVaultUserId();
+  if (!activeUid && !_isFileProtocolVault()) {
+    window.__weracleCardVaultMem = null;
+    return [];
+  }
+  if (activeUid) {
+    ensureVaultOwnerIsolation(activeUid);
+  }
   try {
     const rawPrimary = localStorage.getItem(STORAGE_KEYS.CARDS);
     const rawLegacy = localStorage.getItem(STORAGE_KEYS.CARDS_LEGACY);

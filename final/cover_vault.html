@@ -624,7 +624,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="login/config.js"></script>
   <script src="login/auth.js"></script>
-  <script src="shared.js?v=20261203_v7"></script>
+  <script src="shared.js?v=20261209_iso1"></script>
   <script>
     let currentFilter = 'all';
     let currentEditingItem = null;
@@ -634,7 +634,8 @@
         try { await syncCoverVaultFromCloud(); } catch(e) {}
       }
       const covers = getCoverVault();
-      const activeId = getActiveCover();
+      const activeObj = getActiveCover();
+      const activeId = activeObj && typeof activeObj === 'object' ? activeObj.id : activeObj;
       const activeCover = covers.find(c => c.id === activeId) || covers[0] || null;
 
       const heroEl = document.getElementById('heroCoverBanner');

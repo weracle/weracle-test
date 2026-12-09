@@ -10186,7 +10186,8 @@ async function autoHydrateFromUserCloudVault() {
     if (typeof getCardVault === 'function') {
       const cards = getCardVault();
       if (cards && cards.length > 0) {
-        const activeId = (typeof getActiveCard === 'function') ? getActiveCard() : null;
+        const activeCardObj = (typeof getActiveCard === 'function') ? getActiveCard() : null;
+        const activeId = activeCardObj && typeof activeCardObj === 'object' ? activeCardObj.id : activeCardObj;
         const targetCard = cards.find(c => c && c.id === activeId) || cards[0];
         if (targetCard) {
           if (targetCard.state) {
@@ -10204,7 +10205,8 @@ async function autoHydrateFromUserCloudVault() {
     if (typeof getCoverVault === 'function') {
       const covers = getCoverVault();
       if (covers && covers.length > 0) {
-        const activeId = (typeof getActiveCover === 'function') ? getActiveCover() : null;
+        const activeCoverObj = (typeof getActiveCover === 'function') ? getActiveCover() : null;
+        const activeId = activeCoverObj && typeof activeCoverObj === 'object' ? activeCoverObj.id : activeCoverObj;
         const targetCover = covers.find(c => c && c.id === activeId) || covers[0];
         if (targetCover) {
           coverState = Object.assign({}, DEFAULT_COVER_TEMPLATE, targetCover.state || targetCover);

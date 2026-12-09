@@ -648,9 +648,15 @@
       }
       .wls-search-input {
         flex: 1;
-        border: none;
-        background: transparent;
-        outline: none;
+        min-width: 0;
+        width: 100% !important;
+        height: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        outline: none !important;
         font-size: 12.5px;
         font-weight: 600;
         color: #0f172a;
@@ -1558,6 +1564,19 @@
     showToast(`✓ <b>${selectedCustomers.length.toLocaleString()}명</b>과 콘텐츠가 리스트 전송 프로그램으로 전달되었습니다!`, 'success');
   }
 
+  function notifyDrawerState() {
+    try {
+      const mf = document.getElementById('mainFrame');
+      if (mf && mf.contentWindow) {
+        mf.contentWindow.postMessage({
+          type: 'WERACLE_SENDER_STATE',
+          open: Boolean(state.drawerOpen),
+          width: 416
+        }, '*');
+      }
+    } catch (_) {}
+  }
+
   function openDrawer() {
     if (state.lists.crm.length === 0 && state.lists.contacts.length === 0) {
       loadFallbackListsFromParent();
@@ -1568,12 +1587,14 @@
     renderStrip();
     renderTabs();
     renderList();
+    notifyDrawerState();
   }
 
   function closeDrawer() {
     state.drawerOpen = false;
     const win = document.getElementById('wls-window');
     if (win) win.classList.remove('wls-open');
+    notifyDrawerState();
   }
 
   function toggleDrawer() {
@@ -1785,6 +1806,8 @@
         syncListFromChild(data);
       } else if (data.type === 'WERACLE_SENDER_OPEN_GUIDE') {
         openGuideModal();
+      } else if (data.type === 'WERACLE_SENDER_QUERY_STATE') {
+        notifyDrawerState();
       }
     });
   }

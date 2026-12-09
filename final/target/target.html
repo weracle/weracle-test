@@ -700,6 +700,268 @@
     <!-- 타겟관리 정밀 엔진 & 100명 그룹 관리자 -->
     <script src="target_engine.js?v=20261124_expiry_v1"></script>
     <script src="group_manager.js"></script>
+
+    <link href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/static/woff2/SUIT.css" rel="stylesheet">
+    <style id="weracle-toss-v4-style">
+        /* =====================================================================
+         * 시안 04: 토스 스타일 클린 미니멀 + 우측 아이스블루 전송 창 겹침 방지
+         * (기존 이미지 비율 1:1 / A4 1:1.414 / 데일리 1000:1414 100% 보존)
+         * ===================================================================== */
+        body {
+            background: #f4f6f9 !important;
+            padding: 0 !important;
+            color: #191f28 !important;
+            font-family: "SUIT", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif !important;
+        }
+        .workspace {
+            background: #f4f6f9 !important;
+            padding: 20px 28px 82px 28px !important;
+            gap: 20px !important;
+            transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        @media (min-width: 1080px) {
+            body.wls-drawer-open .workspace {
+                padding-right: 462px !important;
+            }
+        }
+        .left-column {
+            gap: 16px !important;
+            padding-right: 0 !important;
+            max-width: 1180px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* 1) 상단 토스 스타일 알약 필터 영역 (무거운 흰 박스 제거 -> 경쾌한 2줄 구성) */
+        .bento-panel.filter-panel {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        .theme-tabs {
+            border-bottom: none !important;
+            margin-bottom: 12px !important;
+            gap: 8px !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+        }
+        .theme-tabs .t-tab {
+            padding: 9px 18px !important;
+            border-radius: 999px !important;
+            border: 1px solid #e5e8eb !important;
+            border-bottom: 1px solid #e5e8eb !important;
+            background: #ffffff !important;
+            color: #4e5968 !important;
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            letter-spacing: -0.25px !important;
+            transition: all 0.18s ease !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+        }
+        .theme-tabs .t-tab:hover:not(.active) {
+            background: #f9fafb !important;
+            color: #191f28 !important;
+            border-color: #cbd5e1 !important;
+        }
+        .theme-tabs .t-tab.active {
+            background: #191f28 !important;
+            color: #ffffff !important;
+            border-color: #191f28 !important;
+            font-weight: 800 !important;
+            box-shadow: 0 4px 12px rgba(25, 31, 40, 0.16) !important;
+        }
+        #btn-pc-upload-mode {
+            margin-bottom: 0 !important;
+            padding: 9px 17px !important;
+            border-radius: 999px !important;
+            background: #e0f2fe !important;
+            border: 1.5px solid #bae6fd !important;
+            color: #0284c7 !important;
+            font-size: 13.5px !important;
+            font-weight: 800 !important;
+            box-shadow: 0 3px 10px rgba(2, 132, 199, 0.12) !important;
+        }
+        #btn-pc-upload-mode:hover {
+            background: #bae6fd !important;
+            border-color: #38bdf8 !important;
+            color: #0369a1 !important;
+            transform: translateY(-1px);
+        }
+
+        /* 2) 하위 카테고리 칩 (토스 화이트 라운드 카드) */
+        .filter-list {
+            padding: 2px 0 !important;
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        .filter-item {
+            padding: 8px 15px !important;
+            border-radius: 13px !important;
+            background: #ffffff !important;
+            border: 1px solid #e5e8eb !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.025) !important;
+            transition: all 0.18s ease !important;
+        }
+        .filter-item:hover:not(.active) {
+            background: #f9fafb !important;
+            border-color: #cbd5e1 !important;
+            transform: translateY(-1px) !important;
+        }
+        .filter-item .filter-title {
+            color: #4e5968 !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+        }
+        .filter-item.active {
+            background: #ffffff !important;
+            border: 2px solid #0284c7 !important;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.14) !important;
+        }
+        .filter-item.active .filter-title {
+            color: #0284c7 !important;
+            font-weight: 900 !important;
+        }
+
+        /* 3) 메인 토스 화이트 카드 */
+        .content-panel {
+            background: #ffffff !important;
+            border-radius: 26px !important;
+            border: 1px solid #e5e8eb !important;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04) !important;
+            padding: 24px 28px 20px !important;
+        }
+        .content-card {
+            max-width: 100% !important;
+            gap: 18px !important;
+        }
+        .card-header {
+            margin-bottom: 4px !important;
+            padding: 0 2px !important;
+        }
+        .card-title-text {
+            font-size: 20px !important;
+            font-weight: 900 !important;
+            color: #191f28 !important;
+            letter-spacing: -0.4px !important;
+        }
+        .card-badge {
+            font-size: 12px !important;
+            font-weight: 800 !important;
+            color: #0284c7 !important;
+            background: #f0f9ff !important;
+            border: 1px solid #bae6fd !important;
+            padding: 3px 10px !important;
+            border-radius: 99px !important;
+        }
+        .logo-checkbox-label {
+            background: #f2f4f6 !important;
+            border-radius: 11px !important;
+            padding: 8px 13px !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            color: #333d4b !important;
+            transition: background 0.15s ease;
+        }
+        .logo-checkbox-label:hover {
+            background: #e5e8eb !important;
+        }
+        .card-action-bar .btn-send.kakao {
+            border-radius: 12px !important;
+            padding: 10px 20px !important;
+            font-size: 13.5px !important;
+            font-weight: 900 !important;
+            background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%) !important;
+            box-shadow: 0 6px 16px rgba(14, 165, 233, 0.3) !important;
+        }
+
+        /* 4) 본문: 기존 이미지 비율(1:1, A4 1:1.414, 데일리 1000:1414) 그대로 유지 + 깔끔한 토스 표면 */
+        .card-body {
+            gap: 22px !important;
+            align-items: flex-start !important;
+        }
+        .img-square {
+            border-radius: 20px !important;
+            border: 1px solid #e5e8eb !important;
+            background: #ffffff !important;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05) !important;
+            max-height: min(460px, calc(100vh - 295px)) !important;
+        }
+        .img-square.a4-ratio,
+        .img-square.daily-ratio {
+            max-height: min(480px, calc(100vh - 280px)) !important;
+        }
+        .text-preview {
+            background: #f9fafb !important;
+            border: 1px solid #eef1f5 !important;
+            border-radius: 20px !important;
+            padding: 22px 24px !important;
+            font-size: 14.5px !important;
+            line-height: 1.85 !important;
+            color: #333d4b !important;
+            box-shadow: none !important;
+        }
+
+        /* 5) 캐러셀 좌우 화살표 & 인디케이터 (토스 미니멀 원형) */
+        .carousel-container {
+            padding: 0 46px !important;
+        }
+        .nav-btn {
+            width: 38px !important;
+            height: 38px !important;
+            border-radius: 50% !important;
+            background: #ffffff !important;
+            border: 1px solid #e5e8eb !important;
+            color: #333d4b !important;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+        }
+        .nav-btn:hover {
+            border-color: #0284c7 !important;
+            color: #0284c7 !important;
+            background: #f0f9ff !important;
+        }
+        .carousel-indicators {
+            margin-top: 14px !important;
+            gap: 7px !important;
+        }
+        .carousel-indicators .indicator {
+            width: 8px !important;
+            height: 8px !important;
+            border-radius: 99px !important;
+            background: #d1d6db !important;
+            transition: all 0.2s ease !important;
+        }
+        .carousel-indicators .indicator.active {
+            width: 24px !important;
+            background: #0284c7 !important;
+        }
+
+        @media (max-width: 1180px) {
+            body.wls-drawer-open .workspace {
+                padding-right: 436px !important;
+            }
+            .carousel-container {
+                padding: 0 36px !important;
+            }
+        }
+        @media (max-width: 768px) {
+            .workspace {
+                padding: 12px 12px 84px 12px !important;
+            }
+            .content-panel {
+                padding: 16px !important;
+                border-radius: 20px !important;
+            }
+            .carousel-container {
+                padding: 0 !important;
+            }
+            .card-body {
+                flex-direction: column !important;
+            }
+        }
+    </style>
 </head>
 <body>
     <canvas id="hiddenNewsCanvas" width="1000" height="1414" style="display:none;"></canvas>
@@ -3344,6 +3606,24 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                 document.getElementById('kakaoProgressModal').style.display = 'none';
             }
         }
+    </script>
+
+    <script>
+    (function() {
+        window.addEventListener('message', function(ev) {
+            if (ev && ev.data && ev.data.type === 'WERACLE_SENDER_STATE') {
+                document.body.classList.toggle('wls-drawer-open', Boolean(ev.data.open));
+                if (typeof syncTextBoxToImage === 'function') {
+                    setTimeout(syncTextBoxToImage, 290);
+                }
+            }
+        });
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'WERACLE_SENDER_QUERY_STATE' }, '*');
+            }
+        } catch (_) {}
+    })();
     </script>
 </body>
 </html>

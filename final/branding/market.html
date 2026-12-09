@@ -7544,11 +7544,17 @@ filteredKeys.forEach(key => {
       if (p) {
         const nameInp = document.getElementById('orderBuyerName');
         const phoneInp = document.getElementById('orderBuyerPhone');
+        const emailInp = document.getElementById('orderBuyerEmail');
         const compInp = document.getElementById('orderBuyerCompany');
         if (nameInp && !nameInp.value) nameInp.value = p.name || p.nickname || p.full_name || '';
         if (phoneInp && !phoneInp.value) phoneInp.value = p.phone || p.mobile || '';
+        if (emailInp && !emailInp.value) emailInp.value = p.email || (window.currentUser && window.currentUser.email) || '';
         if (compInp && !compInp.value) compInp.value = p.company || p.team || '';
       }
+
+      const agreeEl = document.getElementById('orderAgreeTerms');
+      if (agreeEl) agreeEl.checked = false;
+      updateCheckoutPayMethodUI();
 
       openModalInView('checkoutModal');
     }
@@ -7562,6 +7568,27 @@ filteredKeys.forEach(key => {
         const summary = '[위라클 마켓 시안/견적 문의] ' + (currentItem.title || '') + (color ? ' / 색상: ' + color : '') + (qty ? ' / 수량: ' + qty + '개' : '') + (total ? ' / 예상금액: ' + total : '');
         navigator.clipboard.writeText(summary).catch(() => {});
       } catch (e) {}
+    }
+
+    function updateCheckoutPayMethodUI() {
+      const selected = document.querySelector('input[name="payMethod"]:checked')?.value || 'card';
+      document.querySelectorAll('.checkout-pay-opt').forEach(lbl => {
+        const inp = lbl.querySelector('input[name="payMethod"]');
+        const active = inp && inp.value === selected;
+        lbl.style.border = active ? '1.5px solid #0284c7' : '1px solid #cbd5e1';
+        lbl.style.background = active ? '#f0f9ff' : '#ffffff';
+        lbl.style.color = active ? '#0369a1' : '#334155';
+      });
+      const submitBtn = document.getElementById('checkoutSubmitBtn');
+      if (submitBtn) {
+        if (selected === 'card') {
+          submitBtn.innerHTML = '💳 신용카드 결제하기';
+        } else if (selected === 'bank') {
+          submitBtn.innerHTML = '🏦 실시간 계좌이체 결제하기';
+        } else {
+          submitBtn.innerHTML = '✓ 무통장입금 주문 접수하기';
+        }
+      }
     }
 
     function closeCheckoutModal() {
@@ -7582,15 +7609,21 @@ filteredKeys.forEach(key => {
 
       const buyerName = document.getElementById('orderBuyerName').value.trim();
       const buyerPhone = document.getElementById('orderBuyerPhone').value.trim();
+      const buyerEmail = (document.getElementById('orderBuyerEmail')?.value || '').trim();
       const buyerCompany = document.getElementById('orderBuyerCompany').value.trim();
       const address = document.getElementById('orderAddress').value.trim();
       const addressDetail = document.getElementById('orderAddressDetail').value.trim();
       const memo = document.getElementById('orderMemo').value.trim();
       const engraveText = document.getElementById('orderEngraveText').value.trim();
-      const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || 'vbank';
+      const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || 'card';
+      const agreeTerms = document.getElementById('orderAgreeTerms')?.checked;
 
-      if (!buyerName || !buyerPhone || !address) {
-        alert('주문자 성함, 연락처, 배송지 주소는 필수 입력 항목입니다.');
+      if (!buyerName || !buyerPhone || !buyerEmail || !address) {
+        alert('주문자 성함, 연락처, 이메일 주소, 배송지 주소는 필수 입력 항목입니다.');
+        return;
+      }
+      if (!agreeTerms) {
+        alert('이용약관 및 개인정보처리방침, 구매 진행 동의에 체크해 주세요.');
         return;
       }
 
@@ -7610,6 +7643,7 @@ filteredKeys.forEach(key => {
         date: now.toLocaleString('ko-KR'),
         buyerName: buyerName,
         buyerPhone: buyerPhone,
+        buyerEmail: buyerEmail,
         buyerCompany: buyerCompany,
         address: `${address} ${addressDetail}`.trim(),
         memo: memo,
@@ -7619,6 +7653,16 @@ filteredKeys.forEach(key => {
         totalAmount: totalAmount,
         status: '주문접수'
       };
+
+      // 신용카드 / 실시간 계좌이체 선택 시 나이스페이(NICEPay) 결제 모듈 호출
+      if (payMethod === 'card' || payMethod === 'bank') {
+        if (typeof window.requestNicepayMarketPayment === 'function') {
+          await window.requestNicepayMarketPayment(newOrder);
+          return;
+        }
+        alert('나이스페이 결제 모듈 연동 준비 중입니다.\n가맹점 결제 키 등록 완료 즉시 결제창이 연결됩니다.');
+        return;
+      }
 
       const submitBtn = document.querySelector('#checkoutForm button[type="submit"]');
       const origBtnText = submitBtn ? submitBtn.innerHTML : '';
@@ -7753,9 +7797,9 @@ filteredKeys.forEach(key => {
           </div>
           <div class="footer-link-col">
             <div class="link-title">TERMS & POLICY</div>
-            <a href="#">이용약관</a>
-            <a href="#"><b>개인정보처리방침</b></a>
-            <a href="#">구매안전(에스크로) 확인</a>
+            <a href="../login/terms.html" target="_blank" rel="noopener noreferrer">이용약관</a>
+            <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer"><b>개인정보처리방침</b></a>
+            <a href="#escrowNotice" onclick="document.querySelector('.escrow-notice-box')?.scrollIntoView({behavior:'smooth'}); return false;">구매안전(에스크로) 확인</a>
           </div>
         </div>
       </div>
@@ -8304,9 +8348,15 @@ filteredKeys.forEach(key => {
               <input type="tel" id="orderBuyerPhone" required placeholder="010-0000-0000" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 13px; margin-top: 4px;">
             </div>
           </div>
-          <div style="margin-top: 6px;">
-            <label style="font-size: 12px; color: #475569; font-weight: 700;">소속 회사 및 지점명</label>
-            <input type="text" id="orderBuyerCompany" placeholder="예: 현대해상 강남사업단 / 프라임에셋 1본부" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 13px; margin-top: 4px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px;">
+            <div>
+              <label style="font-size: 12px; color: #475569; font-weight: 700;">이메일 주소 *</label>
+              <input type="email" id="orderBuyerEmail" required placeholder="example@email.com" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 13px; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 12px; color: #475569; font-weight: 700;">소속 회사 및 지점명</label>
+              <input type="text" id="orderBuyerCompany" placeholder="예: 현대해상 강남사업단" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 13px; margin-top: 4px;">
+            </div>
           </div>
         </div>
 
@@ -8339,24 +8389,37 @@ filteredKeys.forEach(key => {
         <div>
           <h4 style="font-size: 13.5px; font-weight: 800; color: #0f172a; margin: 0 0 6px;">4. 결제 수단 선택</h4>
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
-            <label style="border: 1.5px solid #0284c7; background: #f0f9ff; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;">
-              <input type="radio" name="payMethod" value="vbank" checked style="margin-right: 4px;"> 무통장입금/세금계산서
+            <label class="checkout-pay-opt" style="border: 1.5px solid #0284c7; background: #f0f9ff; color: #0369a1; border-radius: 8px; padding: 10px 8px; font-size: 12.5px; font-weight: 700; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <input type="radio" name="payMethod" value="card" checked onchange="updateCheckoutPayMethodUI()"> 신용카드
             </label>
-            <label style="border: 1px solid #e2e8f0; background: #f8fafc; color: #94a3b8; border-radius: 8px; padding: 9px; font-size: 11.5px; font-weight: 700; text-align: center; cursor: not-allowed;" title="PG사 계약 완료 후 오픈 예정">
-              <input type="radio" name="payMethod" value="card" disabled style="margin-right: 4px;"> 신용카드 <span style="font-size:10px;">(준비중)</span>
+            <label class="checkout-pay-opt" style="border: 1px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 8px; padding: 10px 8px; font-size: 12.5px; font-weight: 700; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <input type="radio" name="payMethod" value="bank" onchange="updateCheckoutPayMethodUI()"> 실시간 계좌이체
             </label>
-            <label style="border: 1px solid #e2e8f0; background: #f8fafc; color: #94a3b8; border-radius: 8px; padding: 9px; font-size: 11.5px; font-weight: 700; text-align: center; cursor: not-allowed;" title="PG사 계약 완료 후 오픈 예정">
-              <input type="radio" name="payMethod" value="easypay" disabled style="margin-right: 4px;"> 간편결제 <span style="font-size:10px;">(준비중)</span>
+            <label class="checkout-pay-opt" style="border: 1px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 8px; padding: 10px 8px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <input type="radio" name="payMethod" value="vbank" onchange="updateCheckoutPayMethodUI()"> 무통장입금
             </label>
           </div>
         </div>
 
-        <div style="display: flex; gap: 10px; margin-top: 6px;">
-          <button type="button" onclick="closeCheckoutModal()" style="flex: 1; height: 44px; border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: #64748b; cursor: pointer;">
+        <!-- 5. 약관 및 결제 진행 동의 -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 11px 13px;">
+          <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #334155; cursor: pointer; line-height: 1.5;">
+            <input type="checkbox" id="orderAgreeTerms" required style="margin-top: 3px; width: 16px; height: 16px; accent-color: #0284c7; flex-shrink: 0;">
+            <span>
+              <strong style="color: #0f172a;">[필수]</strong> 본인은 웹사이트
+              <a href="../login/terms.html" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: underline; font-weight: 700;">이용약관</a> 및
+              <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: underline; font-weight: 700;">개인정보처리방침</a>,
+              주문 상품의 결제·환불 조건을 확인하였으며 구매 진행에 동의합니다.
+            </span>
+          </label>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 4px;">
+          <button type="button" onclick="closeCheckoutModal()" style="flex: 1; height: 46px; border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: #64748b; cursor: pointer;">
             취소
           </button>
-          <button type="submit" class="btn-buy-primary" style="flex: 2; height: 44px; font-size: 15px; font-weight: 800; border-radius: 10px; justify-content: center; cursor: pointer;">
-            ✓ 최종 주문 접수하기
+          <button type="submit" id="checkoutSubmitBtn" class="btn-buy-primary" style="flex: 2; height: 46px; font-size: 15px; font-weight: 800; border-radius: 10px; justify-content: center; cursor: pointer;">
+            💳 신용카드 결제하기
           </button>
         </div>
       </form>

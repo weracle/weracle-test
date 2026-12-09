@@ -32,9 +32,31 @@
       color: var(--text-main);
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 20px;
       padding: 24px;
+    }
+
+    .biz-footer {
+      width: 100%;
+      max-width: 720px;
+      text-align: center;
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.7;
+      padding: 8px 12px;
+    }
+    .biz-footer strong {
+      color: #334155;
+      font-weight: 700;
+    }
+    .biz-footer .biz-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 12px;
     }
 
     /* 심플하고 단정한 중앙 로그인 카드 */
@@ -202,11 +224,27 @@
     <div class="login-footer">
       <span>로그인 시 위라클의 이용약관 및 개인정보처리방침에 동의하게 됩니다.</span>
       <div class="footer-links">
-        <a onclick="alert('이용약관 안내 페이지로 이동합니다.')">이용약관</a>
-        <a onclick="alert('개인정보처리방침 안내 페이지로 이동합니다.')">개인정보처리방침</a>
+        <a href="terms.html" target="_blank" rel="noopener noreferrer">이용약관</a>
+        <a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>
+        <a href="javascript:void(0)" onclick="openEmailLoginPortal()">이메일 로그인</a>
       </div>
     </div>
   </div>
+
+  <footer class="biz-footer">
+    <div class="biz-row">
+      <span><strong>상호명</strong> 주식회사 위크레잇</span>
+      <span><strong>대표자</strong> 박보환</span>
+      <span><strong>사업자등록번호</strong> 116-81-80481</span>
+      <span><strong>통신판매업신고번호</strong> 제 2026-서울강남-06125호</span>
+    </div>
+    <div class="biz-row">
+      <span><strong>사업장주소</strong> 서울 강남구 삼성로85길 33 (대치동) B04- 에이107호</span>
+      <span><strong>연락처</strong> 010-4606-5189</span>
+      <span><strong>이메일</strong> iart48@naver.com</span>
+    </div>
+    <div style="margin-top: 4px; color: #94a3b8;">© Wekreat. All rights reserved.</div>
+  </footer>
 
   <script>
     function triggerGoogleLogin() {
@@ -228,6 +266,14 @@
         window.handleSocial('google');
       } else {
         alert('구글 로그인 모듈을 연결하고 있습니다.');
+      }
+    }
+
+    function openEmailLoginPortal() {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'OPEN_PG_LOGIN' }, '*');
+      } else {
+        window.location.href = '/?mode=pg';
       }
     }
   </script>

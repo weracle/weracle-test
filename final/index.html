@@ -9267,6 +9267,212 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
 <!-- ===================================================================== -->
 <!-- [END] 메타 앱 검수 전용 완전 격리 모듈                                  -->
 <!-- ===================================================================== -->
+
+<!-- ===================================================================== -->
+<!-- [START] PG(결제) 심사용 이메일 로그인 완전 격리 모듈 (?mode=pg)         -->
+<!-- ===================================================================== -->
+<script id="weracle-pg-review-isolated">
+(function () {
+  var PG_REVIEWER_EMAIL = 'pgreview@weraclelab.com';
+  var params = new URLSearchParams(window.location.search);
+  var modeParam = String(params.get('mode') || '').toLowerCase();
+  var isPgUrl = modeParam === 'pg' || modeParam === 'pglogin';
+
+  function isPgReviewerTokenInStorage() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') !== -1) {
+          var raw = JSON.parse(localStorage.getItem(k) || '{}');
+          var u = raw.user || (raw.currentSession && raw.currentSession.user);
+          if (u && u.email && String(u.email).trim().toLowerCase() === PG_REVIEWER_EMAIL) {
+            return true;
+          }
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function ensurePgStyles() {
+    if (document.getElementById('pg-reviewer-isolated-css')) return;
+    var styleEl = document.createElement('style');
+    styleEl.id = 'pg-reviewer-isolated-css';
+    styleEl.textContent = [
+      'html.is-pg-reviewer #googleAuthUI,',
+      'html.is-pg-reviewer #dropdownGoogleSyncCard,',
+      'html.is-pg-reviewer #w-onboarding-modal { display: none !important; }',
+      'html.is-pg-reviewer #headerAvatarSyncDot { background-color: #10b981 !important; animation: none !important; }',
+      '#pgEmailLoginModal { position: fixed; inset: 0; z-index: 9999998; background: rgba(15,23,42,0.68); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 20px; }',
+      '#pgEmailLoginCard { background: #ffffff; width: 100%; max-width: 410px; border-radius: 20px; padding: 34px 28px 28px; box-shadow: 0 25px 50px rgba(0,0,0,0.24); font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif; position: relative; }',
+      '#pgEmailLoginCard .pg-brand { font-size: 12px; font-weight: 800; color: #0284c7; letter-spacing: 0.4px; margin-bottom: 6px; }',
+      '#pgEmailLoginCard h3 { margin: 0 0 6px 0; font-size: 21px; font-weight: 900; color: #0f172a; letter-spacing: -0.3px; }',
+      '#pgEmailLoginCard .pg-sub { margin: 0 0 20px 0; font-size: 13px; color: #64748b; line-height: 1.5; }',
+      '#pgEmailLoginCard .pg-input { width: 100%; box-sizing: border-box; padding: 13px 14px !important; margin-bottom: 10px; border: 1.5px solid #cbd5e1 !important; border-radius: 10px !important; font-size: 14px !important; background: #f8fafc !important; color: #0f172a !important; }',
+      '#pgEmailLoginCard .pg-input:focus { outline: none; border-color: #0284c7 !important; background: #ffffff !important; }',
+      '#pgEmailLoginCard .pg-keep-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 16px; font-size: 13px; color: #475569; }',
+      '#pgEmailLoginCard .pg-keep-row label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 600; }',
+      '#pgEmailLoginCard .pg-btn { width: 100%; padding: 14px !important; background: #0284c7 !important; color: #ffffff !important; border: none !important; border-radius: 12px !important; font-size: 15px !important; font-weight: 800 !important; cursor: pointer; transition: background 0.15s; }',
+      '#pgEmailLoginCard .pg-btn:hover:not(:disabled) { background: #0369a1 !important; }',
+      '#pgEmailLoginCard .pg-btn:disabled { opacity: 0.65; cursor: not-allowed; }',
+      '#pgEmailLoginCard .pg-close { position: absolute; top: 16px; right: 16px; background: #f1f5f9 !important; color: #475569 !important; width: 30px; height: 30px; padding: 0 !important; border: none !important; border-radius: 50% !important; font-size: 14px !important; cursor: pointer; }',
+      '#pgEmailLoginCard .pg-links { margin-top: 16px; padding-top: 14px; border-top: 1px solid #f1f5f9; display: flex; justify-content: center; gap: 14px; font-size: 12px; color: #64748b; }',
+      '#pgEmailLoginCard .pg-links a { color: #64748b; text-decoration: underline; }'
+    ].join('\n');
+    document.head.appendChild(styleEl);
+  }
+
+  function activatePgReviewerBypass() {
+    ensurePgStyles();
+    document.documentElement.classList.add('is-pg-reviewer');
+    if (window.currentUser && String(window.currentUser.email || '').toLowerCase() === PG_REVIEWER_EMAIL) {
+      try { localStorage.setItem('onboarding_done_' + window.currentUser.id, 'true'); } catch (e) {}
+      if (!window.currentProfile) {
+        window.currentProfile = {
+          id: window.currentUser.id,
+          email: PG_REVIEWER_EMAIL,
+          name: '위라클 회원',
+          nickname: '위라클 회원',
+          phone: '010-4606-5189',
+          company: '주식회사 위크레잇',
+          user_grade: 'basic',
+          onboarding_done: true
+        };
+      } else {
+        window.currentProfile.onboarding_done = true;
+        if (!window.currentProfile.phone) window.currentProfile.phone = '010-4606-5189';
+      }
+    }
+  }
+
+  function mountPgEmailLoginModal() {
+    ensurePgStyles();
+    if (document.getElementById('pgEmailLoginModal') || isPgReviewerTokenInStorage()) return;
+    var wrap = document.createElement('div');
+    wrap.id = 'pgEmailLoginModal';
+    wrap.innerHTML = [
+      '<div id="pgEmailLoginCard">',
+      '  <button type="button" class="pg-close" id="pgCloseBtn">✕</button>',
+      '  <div class="pg-brand">WERACLE LAB</div>',
+      '  <h3>이메일 로그인</h3>',
+      '  <p class="pg-sub">발급받은 위라클랩 이메일 계정으로 로그인하세요.</p>',
+      '  <form id="pgLoginForm">',
+      '    <input type="email" id="pgEmailInput" class="pg-input" placeholder="이메일" autocomplete="username" required />',
+      '    <input type="password" id="pgPwInput" class="pg-input" placeholder="비밀번호" autocomplete="current-password" required />',
+      '    <div class="pg-keep-row">',
+      '      <label><input type="checkbox" id="pgKeepCheck" checked /> 로그인 상태 유지</label>',
+      '    </div>',
+      '    <div id="pgErrorMsg" style="display:none; color:#dc2626; font-size:12.5px; font-weight:700; margin:0 0 10px 0;"></div>',
+      '    <button type="submit" class="pg-btn" id="pgSubmitBtn">로그인</button>',
+      '  </form>',
+      '  <div class="pg-links">',
+      '    <a href="login/terms.html" target="_blank" rel="noopener noreferrer">이용약관</a>',
+      '    <a href="login/privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>',
+      '  </div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(wrap);
+
+    document.getElementById('pgCloseBtn').onclick = function () {
+      wrap.remove();
+    };
+    wrap.onclick = function (e) {
+      if (e.target === wrap) wrap.remove();
+    };
+
+    document.getElementById('pgLoginForm').onsubmit = async function (ev) {
+      ev.preventDefault();
+      var em = String(document.getElementById('pgEmailInput').value || '').trim().toLowerCase();
+      var pw = document.getElementById('pgPwInput').value || '';
+      var errBox = document.getElementById('pgErrorMsg');
+      var btn = document.getElementById('pgSubmitBtn');
+      errBox.style.display = 'none';
+
+      if (em !== PG_REVIEWER_EMAIL) {
+        errBox.style.display = 'block';
+        errBox.innerText = '등록된 이메일 계정이 아닙니다. 일반 회원님은 Google 계정으로 로그인해 주세요.';
+        return;
+      }
+
+      if (!window.sb || !window.sb.auth) {
+        errBox.style.display = 'block';
+        errBox.innerText = '인증 모듈을 불러오는 중입니다. 2초 후 다시 시도해 주세요.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = '로그인 중...';
+
+      try {
+        var res = await window.sb.auth.signInWithPassword({ email: em, password: pw });
+        if (res.error) throw res.error;
+        var user = res.data && res.data.user;
+        if (user) {
+          localStorage.setItem('onboarding_done_' + user.id, 'true');
+          window.currentUser = user;
+          window.sb.from('profiles').upsert({
+            id: user.id,
+            email: PG_REVIEWER_EMAIL,
+            name: '위라클 회원',
+            nickname: '위라클 회원',
+            phone: '010-4606-5189',
+            company: '주식회사 위크레잇',
+            user_grade: 'basic'
+          }).then(function () {}, function () {});
+        }
+
+        activatePgReviewerBypass();
+        wrap.remove();
+        if (isPgUrl) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        if (typeof window.checkSession === 'function') {
+          window.checkSession();
+        }
+        setTimeout(function () {
+          activatePgReviewerBypass();
+          if (typeof window.closeAuthModal === 'function') window.closeAuthModal();
+        }, 350);
+      } catch (err) {
+        errBox.style.display = 'block';
+        errBox.innerText = '로그인 실패: 이메일 또는 비밀번호를 확인해 주세요.';
+        btn.disabled = false;
+        btn.innerText = '로그인';
+      }
+    };
+  }
+
+  window.openPgEmailLoginModal = mountPgEmailLoginModal;
+
+  window.addEventListener('message', function (event) {
+    if (event.data && event.data.type === 'OPEN_PG_LOGIN') {
+      mountPgEmailLoginModal();
+    }
+  });
+
+  if (isPgReviewerTokenInStorage()) {
+    activatePgReviewerBypass();
+    var pgSyncTimer = setInterval(function () {
+      if (window.currentUser && String(window.currentUser.email || '').toLowerCase() === PG_REVIEWER_EMAIL) {
+        activatePgReviewerBypass();
+      }
+    }, 400);
+    setTimeout(function () { clearInterval(pgSyncTimer); }, 8000);
+    return;
+  }
+
+  if (isPgUrl) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountPgEmailLoginModal);
+    } else {
+      mountPgEmailLoginModal();
+    }
+  }
+})();
+</script>
+<!-- ===================================================================== -->
+<!-- [END] PG(결제) 심사용 이메일 로그인 완전 격리 모듈                      -->
+<!-- ===================================================================== -->
 </body>
 </html>
     

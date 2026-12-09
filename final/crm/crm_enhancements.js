@@ -1031,8 +1031,9 @@ console.log("[CRM Modular] crm_enhancements.js 로드 완료 (구글알림정리
 
     window.executeDataCleaning = async function() {
         const checkedBoxes = Array.from(document.querySelectorAll('.cleaner-row-check:checked'));
+        const notifyClean = (title, msg) => (typeof showCustomAlert === 'function' ? showCustomAlert(title, msg) : alert(msg));
         if (checkedBoxes.length === 0) {
-            alert("선택된 고객 데이터가 없습니다.");
+            notifyClean("선택 누락", "선택된 고객 데이터가 없습니다.");
             return;
         }
 
@@ -1063,7 +1064,9 @@ console.log("[CRM Modular] crm_enhancements.js 로드 완료 (구글알림정리
         if (typeof showLoading === 'function') showLoading(true);
 
         try {
-            const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
+            const spreadsheetId = (typeof window.resolveActiveSpreadsheetId === 'function')
+                ? window.resolveActiveSpreadsheetId()
+                : (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
             if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) {
                 throw new Error("구글 시트 연동 라이브러리(GAPI)가 로드되지 않았습니다. 인터넷 상태 및 로그인을 확인해주세요.");
             }
@@ -1138,11 +1141,16 @@ console.log("[CRM Modular] crm_enhancements.js 로드 완료 (구글알림정리
             if (typeof showLoading === 'function') showLoading(false);
             window.closeDataCleanerModal();
 
-            alert(`🎉 성공적으로 정제 완료되었습니다!\n\n총 ${selectedItems.length}명의 고객 정보가 표준 규격(010-XXXX-XXXX / XXXXXX-XXXXXXX)으로 구글 시트에 업데이트되었습니다.`);
+            notifyClean("정제 완료", `총 ${selectedItems.length}명의 고객 정보가 표준 규격(010-XXXX-XXXX / XXXXXX-XXXXXXX)으로 구글 시트에 업데이트되었습니다.`);
         } catch (err) {
             console.error("Data cleaner error:", err);
             if (typeof showLoading === 'function') showLoading(false);
-            alert("정제 중 오류가 발생했습니다: " + (err.message || err));
+            if (typeof window.isGoogleScopeError === 'function' && window.isGoogleScopeError(err)) {
+                if (typeof invalidateCurrentToken === 'function') invalidateCurrentToken();
+                if (typeof window.showWeracleGoogleScopeModal === 'function') window.showWeracleGoogleScopeModal({ reason: 'api_403' });
+            } else {
+                notifyClean("정제 오류", "정제 중 오류가 발생했습니다.\n" + (err.message || (err.result && err.result.error && err.result.error.message) || err));
+            }
         }
     };
 })();

@@ -1376,6 +1376,8 @@ window.submitAllFamilyData = async function(e) {
     
     let successCount = 0;
     let validationAborted = false;
+    let scopeAborted = false;
+    const failedLabels = [];
     try {
         for (let i = 0; i < window.familyState.length; i++) {
             const fam = window.familyState[i];
@@ -1411,7 +1413,14 @@ window.submitAllFamilyData = async function(e) {
                     return;
                 }
             } catch(err) {
-                console.error(err);
+                console.error("Family submit error:", fam.label, err);
+                if (typeof window.isGoogleScopeError === 'function' && window.isGoogleScopeError(err)) {
+                    scopeAborted = true;
+                    if (typeof invalidateCurrentToken === 'function') invalidateCurrentToken();
+                    if (typeof window.showWeracleGoogleScopeModal === 'function') window.showWeracleGoogleScopeModal({ reason: 'api_403' });
+                    return;
+                }
+                failedLabels.push(fam.label || fam.id);
             }
         }
     } finally {
@@ -1423,13 +1432,17 @@ window.submitAllFamilyData = async function(e) {
         if(typeof showLoading === 'function') showLoading(false);
     }
     
-    if (validationAborted) return;
-    if (successCount > 0) {
-        alert(successCount + "명의 고객 데이터가 일괄 저장되었습니다!");
+    if (validationAborted || scopeAborted) return;
+    const notifyFam = (title, msg) => (typeof showCustomAlert === 'function' ? showCustomAlert(title, msg) : alert(msg));
+    if (successCount > 0 && failedLabels.length === 0) {
+        notifyFam("저장 완료", successCount + "명의 고객 데이터가 일괄 저장되었습니다.");
         window.closeRegModal();
         window.loadCRMData();
+    } else if (successCount > 0 && failedLabels.length > 0) {
+        notifyFam("일부 저장 오류", successCount + "명은 저장되었으나 아래 구성원 저장에 실패했습니다.\n실패: " + failedLabels.join(", "));
+        window.loadCRMData();
     } else {
-        alert("저장에 실패했습니다. 필수값을 확인해주세요.");
+        notifyFam("저장 실패", "저장에 실패했습니다. 필수값 및 구글 연동 상태를 확인해주세요.");
     }
 };
 

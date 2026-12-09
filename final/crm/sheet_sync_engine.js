@@ -33,6 +33,7 @@
   let retryCount = 0;
   let pendingCount = 0;
   let authBlocked = false;
+  let scopeBlocked = false;
   let gapiAttached = false;
 
   let origValuesUpdate = null;
@@ -245,8 +246,13 @@
       el.style.border = '1px solid #fecdd3';
       el.style.cursor = 'pointer';
       el.onclick = () => {
-        if (typeof window.triggerParentLogin === 'function') window.triggerParentLogin();
-        else if (typeof window.handleAuthClick === 'function') window.handleAuthClick();
+        if (scopeBlocked && typeof window.reauthGoogleWithConsent === 'function') {
+          window.reauthGoogleWithConsent();
+        } else if (typeof window.triggerParentLogin === 'function') {
+          window.triggerParentLogin();
+        } else if (typeof window.handleAuthClick === 'function') {
+          window.handleAuthClick();
+        }
       };
       el.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#e11d48;"></span>미반영 ${pendingCount}건 · 클릭하여 구글 재연동`;
     } else if (state === 'retry_error') {
@@ -460,6 +466,18 @@
         }
         if (r.status === 401 || r.status === 403) {
           authBlocked = true;
+          if (r.status === 403) {
+            const errTxt = await r.text().catch(() => '');
+            if (/insufficient|scope|permission/i.test(errTxt)) {
+              scopeBlocked = true;
+              if (typeof window.invalidateCurrentToken === 'function') window.invalidateCurrentToken();
+              if (window.isHeadless && window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'workerScopeError', reason: 'api_403' }, '*');
+              } else if (typeof window.showWeracleGoogleScopeModal === 'function') {
+                window.showWeracleGoogleScopeModal({ reason: 'api_403' });
+              }
+            }
+          }
           return 'auth';
         }
         if (r.status === 400 || r.status === 404) {
@@ -519,6 +537,18 @@
             authBlocked = true;
             allOk = false;
             console.warn('[SheetSync] Auth error during flush:', resp.status);
+            if (resp.status === 403) {
+              const errTxt = await resp.text().catch(() => '');
+              if (/insufficient|scope|permission/i.test(errTxt)) {
+                scopeBlocked = true;
+                if (typeof window.invalidateCurrentToken === 'function') window.invalidateCurrentToken();
+                if (window.isHeadless && window.parent && window.parent !== window) {
+                  window.parent.postMessage({ type: 'workerScopeError', reason: 'api_403' }, '*');
+                } else if (typeof window.showWeracleGoogleScopeModal === 'function') {
+                  window.showWeracleGoogleScopeModal({ reason: 'api_403' });
+                }
+              }
+            }
             break;
           } else if (resp.status === 400 || resp.status === 404) {
             // 배치 중 일부 범위 오류(예: 1행 헤더 범위 초과 등) → 즉시 건별 PUT 폴백으로 정상 항목 구출 + 오류 항목 격리
@@ -723,6 +753,7 @@
 
   function onTokenRefreshed() {
     authBlocked = false;
+    scopeBlocked = false;
     retryCount = 0;
     flushQueue();
   }

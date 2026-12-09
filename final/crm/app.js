@@ -1147,6 +1147,46 @@ function isGoogleScopeError(err) {
 }
 window.isGoogleScopeError = isGoogleScopeError;
 
+function normalizePhoneDigits(raw) {
+    if (!raw) return '';
+    const str = String(raw).trim();
+    if (str === '폰없음' || str === '-') return '';
+    let clean = str.replace(/\D/g, '');
+    if (clean.length === 10 && clean.startsWith('10')) clean = '0' + clean;
+    else if (clean.length === 8) clean = '010' + clean;
+    return clean;
+}
+window.normalizePhoneDigits = normalizePhoneDigits;
+
+function resolveActiveSpreadsheetId() {
+    if (typeof spreadsheetId !== 'undefined' && spreadsheetId) return spreadsheetId;
+    if (window.spreadsheetId) return window.spreadsheetId;
+    if (window.currentProfile && window.currentProfile.google_sheet_id) return window.currentProfile.google_sheet_id;
+    try {
+        const uid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || '';
+        if (uid) {
+            const scoped = localStorage.getItem('g_sheet_id_' + uid);
+            if (scoped) return scoped;
+        }
+        return localStorage.getItem('g_sheet_id') || '';
+    } catch (e) {
+        return '';
+    }
+}
+window.resolveActiveSpreadsheetId = resolveActiveSpreadsheetId;
+
+function sanitizeSheetCell(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val !== 'string') return val;
+    const trimmed = val.trim();
+    if (!trimmed || trimmed === '-') return val;
+    if (/^[=+@]/.test(trimmed) || (/^-/.test(trimmed) && !/^-\d+(\.\d+)?$/.test(trimmed))) {
+        return "'" + val;
+    }
+    return val;
+}
+window.sanitizeSheetCell = sanitizeSheetCell;
+
 function hasRequiredSheetScope(scopeStr) {
     if (!scopeStr || typeof scopeStr !== 'string') return true; // scope 문자열 미제공 시 통과
     const s = scopeStr.toLowerCase();
@@ -2828,7 +2868,7 @@ async function saveClientToServer(clientObj, insRows) {
             }, 600);
         }
     }
-    const actualSheetId = localStorage.getItem('g_sheet_id') || spreadsheetId;
+    const actualSheetId = resolveActiveSpreadsheetId();
     if (actualSheetId && actualSheetId !== spreadsheetId) spreadsheetId = actualSheetId;
     if (!isDemoMode) {
         const token = await ensureValidToken();
@@ -2897,10 +2937,12 @@ async function saveClientToServer(clientObj, insRows) {
             } catch(e) { console.warn("Missing pet header auto-append:", e); }
         }
         let custValues = custHeaders.map(h => {
-            if (h === '동물생일' || h === '동물생년월일') return clientObj['동물생일'] || clientObj['동물생년월일'] || '';
-            if (h === '동물모색') return clientObj['동물모색'] || '';
-            if (h === '동물성별') return clientObj['동물성별'] || '';
-            return clientObj[h] !== undefined ? clientObj[h] : '';
+            let v = '';
+            if (h === '동물생일' || h === '동물생년월일') v = clientObj['동물생일'] || clientObj['동물생년월일'] || '';
+            else if (h === '동물모색') v = clientObj['동물모색'] || '';
+            else if (h === '동물성별') v = clientObj['동물성별'] || '';
+            else v = clientObj[h] !== undefined ? clientObj[h] : '';
+            return sanitizeSheetCell(v);
         });
         let insHeaders = getInsuranceHeaders();
 
@@ -3083,18 +3125,37 @@ async function saveClientToServer(clientObj, insRows) {
 
             if (window.isFamilySubmitInProgress) { window.familyInsRowsCache = allInsRows; }
             if (hasIncomingIns || removedAnyIns) {
-                await gapi.client.sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${targetInsTab}'!A2:AC` });
-                if (allInsRows.length > 0) {
+                const safeInsRows = allInsRows.map(row => Array.isArray(row) ? row.map(sanitizeSheetCell) : row);
+                if (safeInsRows.length > 0) {
+                    // 1) 먼저 새 보험 데이터를 A2부터 안전하게 덮어쓰기 (clear 도중 끊겨 전체 유실되는 위험 차단)
                     await gapi.client.sheets.spreadsheets.values.update({
                         spreadsheetId,
                         range: `'${targetInsTab}'!A2`,
                         valueInputOption: "USER_ENTERED",
-                        resource: { values: allInsRows }
+                        resource: { values: safeInsRows }
+                    });
+                    // 2) 이전보다 행 수가 줄어든 경우에만 꼬리 잔여 행 삭제
+                    if (prevInsRowCount > safeInsRows.length) {
+                        const tailStart = safeInsRows.length + 2;
+                        const tailEnd = prevInsRowCount + 2;
+                        await gapi.client.sheets.spreadsheets.values.clear({
+                            spreadsheetId,
+                            range: `'${targetInsTab}'!A${tailStart}:AC${tailEnd}`
+                        });
+                    }
+                } else if (prevInsRowCount > 0) {
+                    await gapi.client.sheets.spreadsheets.values.clear({
+                        spreadsheetId,
+                        range: `'${targetInsTab}'!A2:AC${prevInsRowCount + 2}`
                     });
                 }
             }
             }
-        } catch (e) { console.error("보험 탭 저장 실패:", e); }
+        } catch (e) {
+            console.error("보험 탭 저장 실패:", e);
+            if (isGoogleScopeError(e)) throw e;
+            window._lastInsSaveWarning = e && (e.message || (e.result && e.result.error && e.result.error.message)) || "보험 내역 동기화 오류";
+        }
 
         // 시트 자동 정렬(sortSheetByColumnA) 및 전체 새로고침(_doLoadCRMData)을 제거하여
         // 저장 시 API 호출량을 13회 -> 2회로 대폭 줄이고 429 에러(모든 데이터 0명 표시)를 원천 차단합니다.
@@ -3103,7 +3164,13 @@ async function saveClientToServer(clientObj, insRows) {
         }
 
         if (!window.isFamilySubmit) { 
-            showCustomAlert("저장 완료", "데이터가 엑셀에 깔끔하게 저장되고 정렬되었습니다."); 
+            if (window._lastInsSaveWarning) {
+                const insWarn = window._lastInsSaveWarning;
+                window._lastInsSaveWarning = null;
+                showCustomAlert("저장 일부 오류", "고객 기본정보는 저장되었으나 보험 내역 반영 중 오류가 발생했습니다.\n(" + insWarn + ")\n잠시 후 보험 내역을 다시 저장해 주세요.");
+            } else {
+                showCustomAlert("저장 완료", "데이터가 구글 시트에 안전하게 저장되었습니다."); 
+            }
             if (typeof closeRegModal === "function") closeRegModal();
         }
         window.isSubmittingCrm = false;
@@ -4116,20 +4183,14 @@ async function submitCrmData(event) {
   if (window.isSubmittingCrm) return false;
   window.isSubmittingCrm = true;
 
-  const submittingCustId = (document.getElementById("base-cust-id") ? document.getElementById("base-cust-id").value.trim() : "") || (formData.get("고객번호") || formData.get("사업자번호") || "");
-
-  // Match existing client strictly by the actual ID in the form (so family member 1-1 never grabs root 1's data)
-  const existingClient = (Array.isArray(globalCustomerData) && submittingCustId)
-      ? globalCustomerData.find(c => String(c["고객번호"] || c["사업자번호"] || "").trim() === String(submittingCustId).trim()) 
-      : null;
-
-  const currentCustomerUid = (existingClient && existingClient["UID"]) 
-      ? existingClient["UID"] 
-      : ("UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000));
-
+  try {
   const form = document.getElementById("crmRegForm");
+  if (!form) {
+      window.isSubmittingCrm = false;
+      return false;
+  }
     const wiz = document.getElementById("regSetupWizard"); if(wiz) wiz.style.display = "none";
-    if(form) form.style.display = "flex";
+    form.style.display = "flex";
     const mw = document.querySelector(".sian-main-wrapper"); if(mw) mw.style.display = "flex";
     const juminInput = form.querySelector('[name="주민번호"]');
     const juminStr = juminInput ? juminInput.value.replace(/-/g, "") : "";
@@ -4146,17 +4207,29 @@ async function submitCrmData(event) {
             if (sangField && !sangField.value) sangField.value = jd.sang;
         }
     }
-        const disabledInputs = form.querySelectorAll(':disabled');
+    const disabledInputs = form.querySelectorAll(':disabled');
     disabledInputs.forEach(el => el.disabled = false);
     const formData = new FormData(form);
     disabledInputs.forEach(el => el.disabled = true);
 
+  const baseIdInputEl = document.getElementById("base-cust-id");
+  const submittingCustId = (baseIdInputEl ? baseIdInputEl.value.trim() : "") || String(formData.get("고객번호") || formData.get("사업자번호") || "").trim();
+
+  // Match existing client strictly by the actual ID in the form (so family member 1-1 never grabs root 1's data)
+  const existingClient = (Array.isArray(globalCustomerData) && submittingCustId)
+      ? globalCustomerData.find(c => String(c["고객번호"] || c["사업자번호"] || "").trim() === String(submittingCustId).trim()) 
+      : null;
+
+  const currentCustomerUid = (existingClient && existingClient["UID"]) 
+      ? existingClient["UID"] 
+      : ("UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000));
+
 const requiredFields = form.querySelectorAll('input[required]');
-  const isSubFamily = window.isFamilySubmit && document.getElementById("base-cust-id").value.includes("-");
+  const isSubFamily = window.isFamilySubmit && submittingCustId.includes("-");
   if (!isSubFamily) {
       for (let el of requiredFields) { 
           if (!el.value.trim()) { 
-              showCustomAlert(" 입력 누락", "필수 입력 항목을 확인해주세요.");
+              showCustomAlert("입력 누락", "필수 입력 항목을 확인해주세요.");
               currentStep = el.closest('#step-2') ? 2 : 1;
               showStep(currentStep);
               setTimeout(() => el.focus(), 100);
@@ -4166,39 +4239,58 @@ const requiredFields = form.querySelectorAll('input[required]');
       }
   }
 
-if (true) {
+// 통일된 중복 검사: (1) 고객번호 중복은 폰/주민 미입력 시에도 무조건 검사, (2) 전화번호 010 보정 후 9자리+ 일치, (3) 주민번호 13자리 완전일치(6~7자리 생일 오차단 방지)
+{
     const rawPhone = formData.get("폰번호") || formData.get("대표자폰번호") || "";
-    const rawJumin = formData.get("주민번호") || formData.get("대표자 생일") || "";
-    const inputPhone = rawPhone.replace(/[^0-9]/g, '');
-    const inputJumin = rawJumin.replace(/[^0-9]/g, '');
-    
-    const checkPhone = inputPhone.length > 5;
-    const checkJumin = inputJumin.length > 5;
+    const rawJumin = formData.get("주민번호") || "";
+    const inputPhone = normalizePhoneDigits(rawPhone);
+    const inputJumin = String(rawJumin || "").replace(/\D/g, '');
 
-    if (checkPhone || checkJumin) {
+    const checkPhone = inputPhone.length >= 9;
+    const checkJumin = inputJumin.length === 13;
+    const currentId = submittingCustId;
+
+    if (Array.isArray(globalCustomerData) && (currentId || checkPhone || checkJumin)) {
+        let dupReason = "";
         const dup = globalCustomerData.find(c => {
-            const currentId = document.getElementById("base-cust-id").value.trim();
-            const isSelf = window.isEditMode && window.editTargetId && (c["고객번호"] === window.editTargetId || c["사업자번호"] === window.editTargetId);
-            
-            // 1. 타인이 이미 사용 중인 ID(고객번호)를 입력한 경우 즉시 차단
-            if (!isSelf && ((c["고객번호"] && c["고객번호"] === currentId) || (c["사업자번호"] && c["사업자번호"] === currentId))) return true;
-            
-            // 2. 본인의 원본 데이터는 폰번호/주민번호 중복 검사에서 제외 (가족 편입을 위해 ID를 바꿨더라도 본인 데이터이므로 통과)
+            const cId = String(c["고객번호"] || "").trim();
+            const cBiz = String(c["사업자번호"] || "").trim();
+            const editId = window.editTargetId !== undefined && window.editTargetId !== null ? String(window.editTargetId).trim() : "";
+            const isSelf = Boolean(window.isEditMode && editId && (cId === editId || cBiz === editId));
             if (isSelf) return false;
 
-            const cPhone = (c["폰번호"] || c["대표자폰번호"] || c["대표자핸드폰"] || "").replace(/[^0-9]/g, '');
-            const cJumin = (c["주민번호"] || c["대표자 생일"] || "").replace(/[^0-9]/g, '');
-            if (checkPhone && cPhone === inputPhone) return true;
-            if (checkJumin && cJumin === inputJumin) return true;
+            // 1. 타인이 이미 사용 중인 고객번호/사업자번호 차단 (폰/주민 없어도 항상 검사)
+            if (currentId && ((cId && cId === currentId) || (cBiz && cBiz === currentId))) {
+                dupReason = "고객번호 중복";
+                return true;
+            }
+
+            // 2. 전화번호 일치 (앞자리 0 탈락 보정 포함)
+            if (checkPhone) {
+                const cPhone = normalizePhoneDigits(c["폰번호"] || c["연락처"] || c["대표자폰번호"] || c["대표자핸드폰"] || "");
+                if (cPhone && cPhone === inputPhone) {
+                    dupReason = "연락처 중복";
+                    return true;
+                }
+            }
+
+            // 3. 주민번호 13자리 완전 일치 (생년월일 6자리/마스킹 7자리 오차단 방지)
+            if (checkJumin) {
+                const cJumin = String(c["주민번호"] || "").replace(/\D/g, '');
+                if (cJumin.length === 13 && cJumin === inputJumin) {
+                    dupReason = "주민번호 중복";
+                    return true;
+                }
+            }
             return false;
         });
-        
+
         if (dup) {
             window.isSubmittingCrm = false;
             const dupId = dup["고객번호"] || dup["사업자번호"] || "번호없음";
             const dupName = dup["고객명"] || dup["상호명(법인명)"] || dup["대표자명"] || "이름없음";
-            showCustomAlert(" 등록 차단", "이미 등록된 고객입니다.\n(고객번호: " + dupId + " / 이름: " + dupName + ")");
-            return;
+            showCustomAlert("중복 등록 차단", "이미 등록된 고객입니다. (" + dupReason + ")\n고객번호: " + dupId + " / 이름: " + dupName);
+            return false;
         }
     }
 }
@@ -4678,6 +4770,17 @@ const clientObj = {
     "알릴의무사항": firstInsAlrilText
 };
 return await saveClientToServer(clientObj, typeof insList !== 'undefined' ? insList : []);
+  } catch (submitErr) {
+      console.error("submitCrmData unexpected error:", submitErr);
+      window.isSubmittingCrm = false;
+      if (isGoogleScopeError(submitErr)) {
+          invalidateCurrentToken();
+          showWeracleGoogleScopeModal({ reason: 'api_403' });
+      } else {
+          showCustomAlert("저장 실패", "고객 정보 저장 준비 중 오류가 발생했습니다.\n" + (submitErr && submitErr.message ? submitErr.message : ""));
+      }
+      return false;
+  }
 }
 window.submitCrmData = submitCrmData;
 // ==========================================
@@ -6098,11 +6201,12 @@ const modal = document.getElementById("customAlertModal");
 if (!modal) { alert((title ? title + "\n" : "") + String(message || "").replace(/<br\s*\/?>/gi, "\n")); return; }
 const titleStr = String(title || "안내");
 document.getElementById("alertTitle").innerText = titleStr;
-document.getElementById("alertMessage").innerHTML = message;
+const rawMsgStr = String(message || "");
+document.getElementById("alertMessage").innerHTML = /<[a-z][\s\S]*>/i.test(rawMsgStr) ? rawMsgStr : rawMsgStr.replace(/\n/g, "<br>");
 
 const iconWrap = document.getElementById("alertIconWrap");
 if (iconWrap) {
-  const isWarn = /실패|오류|누락|중복|경고|만료|부족|제한/.test(titleStr);
+  const isWarn = /실패|오류|누락|중복|경고|만료|부족|제한|차단/.test(titleStr);
   const isSuccess = /완료|성공|반영|복사/.test(titleStr);
   if (isWarn) {
     iconWrap.style.background = "#fee2e2";
@@ -7704,18 +7808,27 @@ const sameProdObserver = new MutationObserver((mutations) => {
 });
 sameProdObserver.observe(document.body, { childList: true, subtree: true });
 window.checkDuplicate = function(inputEl, type) {
-    if (typeof window.isEditMode !== 'undefined' && window.isEditMode) return;
-    if (!inputEl.value) return;
-    const val = inputEl.value.replace(/[^0-9]/g, '');
-    if (val.length < 6) return;
+    if (!inputEl || !inputEl.value || !Array.isArray(globalCustomerData)) return;
+    const normPhone = type === 'phone' ? normalizePhoneDigits(inputEl.value) : '';
+    const normJumin = type === 'jumin' ? String(inputEl.value).replace(/\D/g, '') : '';
+    if (type === 'phone' && normPhone.length < 9) return;
+    if (type === 'jumin' && normJumin.length !== 13) return; // 6~7자리 생년월일만으로 타인 오차단 방지
+
+    const editId = (window.isEditMode && window.editTargetId !== undefined && window.editTargetId !== null)
+        ? String(window.editTargetId).trim() : '';
 
     const dup = globalCustomerData.find(c => {
+        if (editId) {
+            const cId = String(c["고객번호"] || "").trim();
+            const cBiz = String(c["사업자번호"] || "").trim();
+            if (cId === editId || cBiz === editId) return false;
+        }
         if (type === 'phone') {
-            const cPhone = (c["폰번호"] || c["대표자폰번호"] || c["대표자핸드폰"] || "").replace(/[^0-9]/g, '');
-            return cPhone === val;
+            const cPhone = normalizePhoneDigits(c["폰번호"] || c["연락처"] || c["대표자폰번호"] || c["대표자핸드폰"] || "");
+            return Boolean(cPhone && cPhone === normPhone);
         } else if (type === 'jumin') {
-            const cJumin = (c["주민번호"] || c["대표자 생일"] || "").replace(/[^0-9]/g, '');
-            return cJumin === val;
+            const cJumin = String(c["주민번호"] || "").replace(/\D/g, '');
+            return cJumin.length === 13 && cJumin === normJumin;
         }
         return false;
     });
@@ -7723,8 +7836,8 @@ window.checkDuplicate = function(inputEl, type) {
     if (dup) {
         const dupId = dup["고객번호"] || dup["사업자번호"] || "번호없음";
         const dupName = dup["고객명"] || dup["상호명(법인명)"] || dup["대표자명"] || "이름없음";
-        showCustomAlert(" 중복 알림", "이미 등록된 고객입니다.\n(고객번호: " + dupId + " / 이름: " + dupName + ")");
-        inputEl.value = "";
+        showCustomAlert("중복 알림", "이미 등록된 고객입니다.\n고객번호: " + dupId + " / 이름: " + dupName);
+        if (!window.isEditMode) inputEl.value = "";
     }
 };
 
@@ -9960,7 +10073,7 @@ window.renderBulkPreviewTable = function() {
         const isNameMissing = !item.고객명;
         if (isNameMissing) hasError = true;
 
-        const cleanP = item.폰번호 ? item.폰번호.replace(/\D/g, '') : '';
+        const cleanP = item.폰번호 ? normalizePhoneDigits(item.폰번호) : '';
         const cleanJ = item.주민번호 ? item.주민번호.replace(/\D/g, '') : '';
 
         let dupInfo = null;
@@ -9989,7 +10102,7 @@ window.renderBulkPreviewTable = function() {
         if (!dupInfo && i > 0) {
             for (let prevIdx = 0; prevIdx < i; prevIdx++) {
                 const prev = bulkParsedData[prevIdx];
-                const prevP = prev.폰번호 ? prev.폰번호.replace(/\D/g, '') : '';
+                const prevP = prev.폰번호 ? normalizePhoneDigits(prev.폰번호) : '';
                 const prevJ = prev.주민번호 ? prev.주민번호.replace(/\D/g, '') : '';
                 if ((cleanP && cleanP.length >= 9 && cleanP === prevP) || (cleanJ && cleanJ.length >= 13 && cleanJ === prevJ)) {
                     dupInfo = `목록 내 ${prevIdx + 1}행과 중복`;
@@ -10119,7 +10232,7 @@ window.deleteBulkDuplicates = function() {
 window.submitBulkData = async function() {
     const checkedBoxes = Array.from(document.querySelectorAll('.bulk-row-check:checked'));
     if (checkedBoxes.length === 0) {
-        alert("등록할 대상 고객이 선택되지 않았습니다. 등록할 고객의 체크박스를 확인해 주세요.");
+        showCustomAlert("선택 누락", "등록할 대상 고객이 선택되지 않았습니다.\n등록할 고객의 체크박스를 확인해 주세요.");
         return;
     }
 
@@ -10130,13 +10243,19 @@ window.submitBulkData = async function() {
 
     if (selectedData.length === 0) return;
     if (!confirm(`선택하신 총 ${selectedData.length}명의 고객을 등록하시겠습니까?`)) return;
+
+    if (!isDemoMode) {
+        const validTok = await ensureValidToken();
+        if (!validTok) return;
+    }
     
     document.getElementById('bulkSubmitBtn').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
     document.getElementById('bulkSubmitBtn').disabled = true;
 
     try {
-        const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
-        if (!spreadsheetId) throw new Error("구글 시트 ID가 설정되지 않았습니다.");
+        const targetBulkSheetId = resolveActiveSpreadsheetId();
+        if (!targetBulkSheetId) throw new Error("구글 시트 ID가 설정되지 않았습니다. 우측 상단의 [연동하기]를 확인해 주세요.");
+        const spreadsheetId = targetBulkSheetId;
 
         const sName = window.targetSheetName || (window.targetSheetName || "weraclecrm");
         const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName); // 실제 시트 헤더 우선
@@ -10224,7 +10343,7 @@ window.submitBulkData = async function() {
                 }
             });
 
-            return rowArr;
+            return rowArr.map(sanitizeSheetCell);
         });
 
         // 한 번에 Append (A1 기준 안전 Append로 행 밀림 및 포맷 보호)
@@ -10236,7 +10355,7 @@ window.submitBulkData = async function() {
         });
 
         const skippedCount = bulkParsedData.length - selectedData.length;
-        alert(`성공적으로 ${selectedData.length}명의 고객이 등록되었습니다!` + (skippedCount > 0 ? `\n(제외/중복 건수: ${skippedCount}건)` : ''));
+        showCustomAlert("일괄 등록 완료", `성공적으로 ${selectedData.length}명의 고객이 등록되었습니다!` + (skippedCount > 0 ? `\n(제외/중복 건수: ${skippedCount}건)` : ''));
         document.getElementById('bulkRegModal').style.display = 'none';
         
         // 데이터 리로드
@@ -10250,11 +10369,15 @@ window.submitBulkData = async function() {
 
     } catch (error) {
         console.error("Bulk Insert Error:", error);
-        
-        let errMsg = error.message;
-        if (!errMsg && error.result && error.result.error) errMsg = error.result.error.message;
-        if (!errMsg) errMsg = JSON.stringify(error);
-        alert("일괄 등록 중 오류가 발생했습니다:\n" + errMsg);
+        if (isGoogleScopeError(error)) {
+            invalidateCurrentToken();
+            showWeracleGoogleScopeModal({ reason: 'api_403' });
+        } else {
+            let errMsg = error.message;
+            if (!errMsg && error.result && error.result.error) errMsg = error.result.error.message;
+            if (!errMsg) errMsg = JSON.stringify(error);
+            showCustomAlert("일괄 등록 실패", "일괄 등록 중 오류가 발생했습니다.\n" + errMsg);
+        }
     } finally {
         const btn = document.getElementById('bulkSubmitBtn');
         if (btn) {
@@ -10267,7 +10390,8 @@ window.submitBulkData = async function() {
 window.toggleBulkSelectAll = function(checked) {
     bulkParsedData.forEach(d => {
         if (d.고객명) {
-            d.checked = checked;
+            // 전체 선택 시 중복 감지 행은 자동 선택하지 않고 안전하게 제외
+            d.checked = checked ? !d.isDuplicate : false;
             d.userChecked = true;
         }
     });

@@ -53,36 +53,41 @@ window.formatJumin = function(input, mask = false) {
     return String(input).trim();
 };
 
-// 중복 고객 감지 함수 (주민번호 또는 전화번호)
-window.findDuplicateCustomer = function(phone, jumin) {
+// 중복 고객 감지 함수 (주민번호 13자리 완전일치 또는 010 정규화 전화번호 9자리+)
+window.findDuplicateCustomer = function(phone, jumin, excludeId) {
     if (!window.globalCustomerData || window.globalCustomerData.length === 0) return null;
-    
-    const cleanPhone = String(phone || '').replace(/\D/g, '');
+
+    const normPhoneFn = (typeof window.normalizePhoneDigits === 'function')
+        ? window.normalizePhoneDigits
+        : function(v) {
+            if (!v || String(v).trim() === '폰없음') return '';
+            let d = String(v).replace(/\D/g, '');
+            if (d.length === 10 && d.startsWith('10')) d = '0' + d;
+            else if (d.length === 8) d = '010' + d;
+            return d;
+        };
+
+    const cleanPhone = normPhoneFn(phone);
     const cleanJumin = String(jumin || '').replace(/\D/g, '');
-    
-    // 전화번호는 최소 9자리 이상일 때 검사
+    const skipId = excludeId !== undefined && excludeId !== null ? String(excludeId).trim() : '';
+
     const hasValidPhone = cleanPhone.length >= 9;
-    // 주민번호는 앞 6자리(생년월일) 이상 또는 13자리 전체
-    const hasValidJumin = cleanJumin.length >= 13;
-    
+    const hasValidJumin = cleanJumin.length === 13;
+
     if (!hasValidPhone && !hasValidJumin) return null;
-    
+
     return window.globalCustomerData.find(c => {
-        const cPhone = String(c['폰번호'] || c['연락처'] || c['대표자폰번호'] || c['대표자 연락처'] || '').replace(/\D/g, '');
-        const cJumin = String(c['주민번호'] || c['사업자번호'] || '').replace(/\D/g, '');
-        
-        // 1. 전화번호 일치 검사
-        if (hasValidPhone && cPhone && cPhone === cleanPhone) {
-            return true;
+        if (skipId) {
+            const cId = String(c['고객번호'] || c['사업자번호'] || c['ID'] || '').trim();
+            if (cId === skipId) return false;
         }
-        
-        // 2. 13자리 주민번호 일치 검사
-        if (hasValidJumin && cJumin && cJumin.length >= 13 && cJumin === cleanJumin) {
-            return true;
-        }
-        
+        const cPhone = normPhoneFn(c['폰번호'] || c['연락처'] || c['대표자폰번호'] || c['대표자 연락처'] || c['대표자핸드폰'] || '');
+        const cJumin = String(c['주민번호'] || '').replace(/\D/g, '');
+
+        if (hasValidPhone && cPhone && cPhone === cleanPhone) return true;
+        if (hasValidJumin && cJumin.length === 13 && cJumin === cleanJumin) return true;
         return false;
-    });
+    }) || null;
 };
 
 // 실시간 전화번호 입력 포맷 이벤트 바인딩
@@ -111,10 +116,16 @@ function initPhoneFormatters() {
 
 // 스마트 등록 처리 오버라이드
 window.submitSmartReg = async function() {
+    if (window._isSubmittingSmartReg) return;
+    const notifyModal = (title, msg) => {
+        if (typeof showCustomAlert === 'function') showCustomAlert(title, msg);
+        else alert(msg);
+    };
+
     const nameEl = document.getElementById('smartRegName');
     const name = nameEl ? nameEl.value.trim() : '';
     if (!name) {
-        alert("고객명을 입력해주세요.");
+        notifyModal("입력 누락", "고객명을 입력해주세요.");
         if (nameEl) nameEl.focus();
         return;
     }
@@ -146,43 +157,56 @@ window.submitSmartReg = async function() {
         const exId = duplicate['고객번호'] || duplicate['ID'] || '';
         const exStatus = duplicate['상태'] || duplicate['고객상태'] || '-';
         
-        const confirmMsg = `⚠️ 이미 등록된 고객입니다!\n\n` +
+        const confirmMsg = `이미 등록된 고객입니다.\n\n` +
             `• 기존 고객명: ${exName}\n` +
             `• 기존 연락처: ${exPhone}\n` +
             `• 고객 상태: ${exStatus} (고객번호: ${exId}번)\n\n` +
             `중복 등록을 방지하기 위해 등록이 차단되었습니다.`;
             
-        alert(confirmMsg);
+        notifyModal("중복 등록 차단", confirmMsg);
         console.log("[스마트 간편 등록] 중복 감지로 등록 차단됨");
-            return;
+        return;
     }
     
     // 신규 고객 ID 배정
-    let newId = document.getElementById('smartRegId') ? document.getElementById('smartRegId').value : "";
+    let newId = document.getElementById('smartRegId') ? document.getElementById('smartRegId').value.trim() : "";
     if (!newId) {
         let maxId = 0;
         if (typeof globalCustomerData !== 'undefined' && globalCustomerData.length > 0) {
             globalCustomerData.forEach(c => {
-                const num = parseInt(c['고객번호'] || c['ID'], 10);
+                const num = parseInt(String(c['고객번호'] || c['ID'] || '').split('-')[0], 10);
                 if (!isNaN(num) && num > maxId) maxId = num;
             });
         }
         newId = maxId > 0 ? (maxId + 1).toString() : "1";
     }
     
-    // 구글 시트 API 연동 확인
+    // 구글 토큰 및 API 연동 사전 확인
+    if (typeof ensureValidToken === 'function' && !(typeof isDemoMode !== 'undefined' && isDemoMode)) {
+        const validTok = await ensureValidToken();
+        if (!validTok) return;
+    }
     if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) {
-        alert("Google Sheets API가 초기화되지 않았습니다. 우측 상단의 [연동하기]를 확인해주세요.");
+        notifyModal("연동 오류", "구글 시트 연동이 준비되지 않았습니다.\n우측 상단의 [연동하기] 상태를 확인해주세요.");
         return;
     }
     
-    const spreadsheetId = (window.spreadsheetId || localStorage.getItem('g_sheet_id'));
+    const spreadsheetId = (typeof window.resolveActiveSpreadsheetId === 'function')
+        ? window.resolveActiveSpreadsheetId()
+        : (window.spreadsheetId || localStorage.getItem('g_sheet_id'));
     if (!spreadsheetId) {
-        alert('연동된 구글 시트 ID가 없습니다. 연동 상태를 확인해 주세요.');
+        notifyModal("연동 오류", "연동된 구글 시트 ID가 없습니다.\n우측 상단의 [연동하기]를 눌러 연동해 주세요.");
         return;
     }
     
     const sName = "weraclecrm"; // 일반고객 시트 고정
+    window._isSubmittingSmartReg = true;
+    const submitBtnEl = document.querySelector('#smartRegModal button[onclick*="submitSmartReg"]');
+    const origBtnHtml = submitBtnEl ? submitBtnEl.innerHTML : null;
+    if (submitBtnEl) {
+        submitBtnEl.disabled = true;
+        submitBtnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
+    }
     
     try {
         const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName])
@@ -240,12 +264,13 @@ window.submitSmartReg = async function() {
         const endCol = (typeof getCrmEndCol === 'function') ? getCrmEndCol(sName) : (window.getCrmEndCol ? window.getCrmEndCol(sName) : 'AZ');
         const rangeStr = sName + "!A1:" + endCol + "1";
         
+        const safeRowArr = (typeof window.sanitizeSheetCell === 'function') ? rowArr.map(window.sanitizeSheetCell) : rowArr;
         const appendResp = await gapi.client.sheets.spreadsheets.values.append({
             spreadsheetId: spreadsheetId,
             range: rangeStr,
             valueInputOption: 'USER_ENTERED',
             insertDataOption: 'INSERT_ROWS',
-            resource: { values: [rowArr] }
+            resource: { values: [safeRowArr] }
         });
         let actualAppendedRow = null;
         try {
@@ -254,8 +279,8 @@ window.submitSmartReg = async function() {
             if (mRow) actualAppendedRow = parseInt(mRow[1], 10);
         } catch(e) {}
         
-        alert(`✅ 고객 [${name}]님이 성공적으로 등록되었습니다!\n(연락처: ${phone || '없음'})`);
         if (typeof window.closeSmartRegModal === 'function') window.closeSmartRegModal();
+        notifyModal("등록 완료", `고객 [${name}]님이 성공적으로 등록되었습니다.\n(연락처: ${phone || '없음'})`);
         
         // Optimistic UI Update: 대시보드 및 테이블 즉시 반영
         if (typeof globalCustomerData !== 'undefined') {
@@ -277,10 +302,23 @@ window.submitSmartReg = async function() {
         let msg = e.message;
         if (!msg && e.result && e.result.error) msg = e.result.error.message;
         
-        if (msg === "Failed to fetch" || (typeof msg === 'string' && msg.includes("A network error occurred"))) {
-            alert("구글 계정 연동 세션이 만료되었습니다.\n안전한 데이터 저장을 위해 화면 우측 상단의 [연동하기] 버튼을 눌러 다시 연동해 주세요.");
+        if (typeof window.isGoogleScopeError === 'function' && window.isGoogleScopeError(e)) {
+            if (typeof invalidateCurrentToken === 'function') invalidateCurrentToken();
+            if (typeof window.showWeracleGoogleScopeModal === 'function') window.showWeracleGoogleScopeModal({ reason: 'api_403' });
+        } else if (msg === "Failed to fetch" || (typeof msg === 'string' && msg.includes("A network error occurred")) || e.status === 401) {
+            if (typeof window.notifyGoogleExpiredOnce === 'function') {
+                window.notifyGoogleExpiredOnce("구글 계정 연동 세션이 만료되었습니다.\n안전한 데이터 저장을 위해 화면 우측 상단의 [연동하기] 버튼을 눌러 다시 연동해 주세요.");
+            } else {
+                notifyModal("연동 만료", "구글 계정 연동 세션이 만료되었습니다.\n우측 상단의 [연동하기] 버튼을 눌러 다시 연동해 주세요.");
+            }
         } else {
-            alert("등록 중 오류가 발생했습니다: " + (msg || "알 수 없는 오류"));
+            notifyModal("등록 실패", "등록 중 오류가 발생했습니다.\n" + (msg || "알 수 없는 오류"));
+        }
+    } finally {
+        window._isSubmittingSmartReg = false;
+        if (submitBtnEl) {
+            submitBtnEl.disabled = false;
+            if (origBtnHtml !== null) submitBtnEl.innerHTML = origBtnHtml;
         }
     }
 };

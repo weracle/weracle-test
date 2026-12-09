@@ -142,7 +142,7 @@
       .ss-detail-title { font-size: 22px; font-weight: 800; color: var(--text-main); }
       
       .ss-detail-body { display: flex; flex: 1; min-height: 0; }
-      .ss-col-group { display: flex; gap: 16px; flex: 1; margin-right: 48px; min-height: 0; }
+      .ss-col-group { display: flex; gap: 24px; flex: 1; margin-right: 0; min-height: 0; }
       .ss-detail-col { flex: 1; display: flex; flex-direction: column; min-height: 0; }
       .ss-col-header-wrap { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-shrink: 0; }
       .ss-col-header { font-size: 19px; font-weight: 800; color: var(--primary); letter-spacing: -0.5px; }
@@ -151,8 +151,8 @@
       .ss-btn-action { padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; cursor: pointer; border: none; display: flex; align-items: center; gap: 4px; transition: all 0.2s; }
       .ss-btn-save { background: #fff; border: 1px solid var(--border); color: var(--text-main); box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
       .ss-btn-save:hover { background: #f5f5f7; border-color: #cbd5e1; }
-      .ss-btn-kakao { background: #FEE500; color: #191919; box-shadow: 0 2px 6px rgba(254, 229, 0, 0.2); border: 1px solid rgba(0,0,0,0.05); }
-      .ss-btn-kakao:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(254, 229, 0, 0.3); }
+      .ss-btn-kakao { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); color: #ffffff; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3); border: none; }
+      .ss-btn-kakao:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(14, 165, 233, 0.42); filter: brightness(1.04); }
       .ss-btn-sms { background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(17,63,103,0.15); border: 1px solid var(--primary); }
       .ss-btn-sms:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(17,63,103,0.25); background: #0a253d; }
 
@@ -185,7 +185,7 @@
   /* =========================================
          [프리미엄 UI 적용] 우측 타겟 고객 리스트
          ========================================= */
-      .ss-contact-wrapper { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; height: 100%; background: #fff; border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 4px 24px rgba(0,0,0,0.04); overflow: hidden; }
+      .ss-contact-wrapper { display: none !important; }
       
       .ss-panel-header { padding: 20px 20px 12px; display: flex; justify-content: space-between; align-items: center; background: #fff; }
       .ss-panel-title { font-size: 17px; font-weight: 800; color: var(--text-main); }
@@ -366,9 +366,10 @@
                 <input type="text" id="ssMainSearchInput" placeholder="보험사명 또는 키워드로 검색 (예: 현대해상, 메리츠, 간병, 암)" onkeyup="applySsFilters()" style="width: 100%; padding: 9px 18px 9px 42px; border-radius: 25px; border: 1.5px solid #0284c7; font-size: 14px; font-weight: 600; color: #1e293b; outline: none; transition: all 0.2s; background: #ffffff; box-sizing: border-box; box-shadow: 0 2px 8px rgba(2,132,199,0.06);" onfocus="this.style.borderColor='#0284c7'; this.style.boxShadow='0 0 0 4px rgba(2,132,199,0.12)';" onblur="this.style.boxShadow='0 2px 8px rgba(2,132,199,0.06)';">
             </div>
 
-            <!-- 우측 월 선택 셀렉터 -->
-            <div style="margin-bottom: 6px; flex-shrink: 0;">
+            <!-- 우측 월 선택 셀렉터 + 파일 직접 업로드 버튼 -->
+            <div style="margin-bottom: 6px; flex-shrink: 0; display: flex; align-items: center; gap: 8px;">
                 <select class="month-selector" id="ssMonthSelector" onchange="applySsFilters()" style="padding: 7px 14px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 13px; font-weight: 700; color: #334155; background: #f8fafc; outline: none; cursor: pointer;"></select>
+                <button type="button" onclick="openFloatingPcUpload()" style="padding: 7px 14px; border-radius: 10px; border: 1.5px solid #7dd3fc; background: #f0f9ff; color: #0284c7; font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.2s; white-space: nowrap; box-shadow: 0 2px 8px rgba(14,165,233,0.12);" onmouseover="this.style.background='#e0f2fe'; this.style.borderColor='#0284c7';" onmouseout="this.style.background='#f0f9ff'; this.style.borderColor='#7dd3fc';">+ 파일 직접 업로드</button>
             </div>
         </div>
 
@@ -437,7 +438,7 @@
                                     <div class="ss-col-header">카드뉴스 (고객 전달용)</div>
                                    <div class="ss-action-group">
                                         <button class="ss-btn-action ss-btn-save" onclick="ssDownloadAllImages('left')"> 저장</button>
-                                        <button class="ss-btn-action ss-btn-kakao" onclick="sendToWeracleAgent('left')" title="위라클 프로그램으로 즉시 전송"> 카톡 발송</button>
+                                        <button class="ss-btn-action ss-btn-kakao" onclick="sendToWeracleAgent('left')" title="리스트 전송 프로그램에 담기"> 리스트 전송</button>
                                     </div>
                                 </div>
                                 <div class="ss-img-box">
@@ -455,7 +456,7 @@
                                     <div class="ss-col-header">제안서 및 상세설명</div>
                                     <div class="ss-action-group">
                                         <button class="ss-btn-action ss-btn-save" onclick="ssDownloadAllImages('right')"> 저장</button>
-                                        <button class="ss-btn-action ss-btn-kakao" onclick="sendToWeracleAgent('right')" title="위라클 프로그램으로 즉시 전송"> 카톡 발송</button>
+                                        <button class="ss-btn-action ss-btn-kakao" onclick="sendToWeracleAgent('right')" title="리스트 전송 프로그램에 담기"> 리스트 전송</button>
                                     </div>
                                 </div>
                                 <div class="ss-img-box">
@@ -1768,7 +1769,24 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           }
           window.ssCurrentBaseData = baseData;  // 장바구니 저장
 
-          const term = document.getElementById('ssSearchInput').value.trim().toLowerCase();
+          try {
+              if (window.parent && window.parent !== window) {
+                  const crmCleanList = (window.pureCrmList || []).filter(c => !localBlacklist.includes(String(c.phone || '').replace(/[^0-9]/g, '')));
+                  const contactsCleanList = (mergedList || []).filter(c => !localBlacklist.includes(String(c.phone || '').replace(/[^0-9]/g, '')));
+                  window.parent.postMessage({
+                      type: 'WERACLE_SENDER_SYNC_LIST',
+                      source: 'strategy',
+                      menuTitle: currentActiveItem ? (currentActiveItem.title || '') : '',
+                      hasTargetingRules: false,
+                      recommendedList: [],
+                      crmList: crmCleanList.map(c => ({ name: c.name, originalName: c.originalName || c.name, phone: c.phone, badge: 'CRM' })),
+                      contactsList: contactsCleanList.map(c => ({ name: c.name, originalName: c.originalName || c.name, phone: c.phone, badge: c.tag || '연락처' }))
+                  }, '*');
+              }
+          } catch (_) {}
+
+          const searchEl = document.getElementById('ssSearchInput');
+          const term = searchEl ? searchEl.value.trim().toLowerCase() : '';
           if (term) {
               ssFilteredCustomers = baseData.filter(c => 
                   c.name.toLowerCase().includes(term) || c.phone.includes(term)
@@ -2584,6 +2602,12 @@ function open3PanelModal(type, side) {
           }
       }
 
+      function openFloatingPcUpload() {
+          if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: 'WERACLE_SENDER_OPEN_UPLOAD' }, '*');
+          }
+      }
+
       async function sendToWeracleAgent(side = 'left') {
           if (!currentActiveItem) return;
           
@@ -2592,6 +2616,31 @@ function open3PanelModal(type, side) {
           const scriptText = isLeft ? (currentActiveItem.script || "") : (currentActiveItem.proposalScript || "").replace(/\[설계 포인트\]\n/g, '');
           const title = currentActiveItem.title || '세일즈 전략 콘텐츠';
           const company = (currentActiveItem.companies || []).join(', ') || '위라클';
+
+          // [아이스블루 플로팅 창 연동] 부모 창이 있으면 콘텐츠를 플로팅 리스트 전송 창에 바로 담아 열기
+          if (window.parent && window.parent !== window) {
+              let sendImgs = rawImgs.slice();
+              if (isLeft) {
+                  const leftImgEl = document.getElementById('ssDetailImgLeft');
+                  if (leftImgEl && leftImgEl.src && leftImgEl.src.startsWith('data:image')) {
+                      sendImgs = [leftImgEl.src];
+                  }
+              }
+              window.parent.postMessage({
+                  type: 'WERACLE_SENDER_LOAD_CONTENT',
+                  payload: {
+                      source: 'strategy',
+                      title: title,
+                      company: company,
+                      script: scriptText,
+                      images: sendImgs,
+                      fallbackImageUrl: rawImgs.length > 0 ? rawImgs[0] : '',
+                      useLogo: isLeft,
+                      sourceLabel: isLeft ? '전략 플랜 · 카드뉴스 (로고 합성)' : '전략 플랜 · 제안서'
+                  }
+              }, '*');
+              return;
+          }
 
           // 선택된 고객이 있다면 함께 전송
           const selectedCustomers = [];

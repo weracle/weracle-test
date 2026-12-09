@@ -4038,8 +4038,8 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                     </a>
                     <div class="nav-col-sub">
                         <ul>
-                            <li><a onclick="loadSubPage('영업전략', '타겟 관리', 'target/target.html?v=20261209_defLogo1')">타겟 관리</a></li>
-                            <li><a onclick="loadSubPage('영업전략', '전략 플랜', 'strategy/strategy_plan.html?v=20261209_defLogo1')">전략 플랜</a></li>
+                            <li><a onclick="loadSubPage('영업전략', '타겟 관리', 'target/target.html?v=20261209_ice1')">타겟 관리</a></li>
+                            <li><a onclick="loadSubPage('영업전략', '전략 플랜', 'strategy/strategy_plan.html?v=20261209_ice1')">전략 플랜</a></li>
                             <li><a onclick="loadSubPage('영업전략', '보장리포트', 'bojang/bojang.html?v=20261209_full1')">보장리포트</a></li>
                             <li><a onclick="loadSubPage('영업전략', '데일리 뉴스', 'branding/dailynews.html')">데일리 뉴스</a></li>
                         </ul>
@@ -4752,14 +4752,16 @@ if (event.data && (event.data.type === 'SAVE_TARGET_CSV' || event.data.type === 
 }
 if (event.data && event.data.type === 'requestSyncData') {
   if (window.globalCustomerData && window.globalCustomerData.length > 0) {
+    const syncPayload = {
+      type: 'syncData',
+      data: window.globalCustomerData,
+      crmContacts: window.crmContactsData || [],
+      targetData: window.globalTargetData || []
+    };
     const mf = document.getElementById('mainFrame');
-    if (mf && mf.contentWindow) {
-      mf.contentWindow.postMessage({
-        type: 'syncData',
-        data: window.globalCustomerData,
-        crmContacts: window.crmContactsData || [],
-        targetData: window.globalTargetData || []
-      }, '*');
+    if (mf && mf.contentWindow) mf.contentWindow.postMessage(syncPayload, '*');
+    if (event.source && (!mf || event.source !== mf.contentWindow)) {
+      try { event.source.postMessage(syncPayload, '*'); } catch (_) {}
     }
   }
   const wf = document.getElementById('workerFrame');
@@ -4799,6 +4801,11 @@ if (event.data && event.data.type === 'syncData') {
 
   const mf = document.getElementById('mainFrame');
   if (mf && mf.contentWindow) mf.contentWindow.postMessage(event.data, '*');
+  const gf = document.getElementById('wls-guide-iframe');
+  if (gf && gf.contentWindow) { try { gf.contentWindow.postMessage(event.data, '*'); } catch (_) {} }
+  if (window.WeracleListSender && typeof window.WeracleListSender.refreshFromParent === 'function') {
+    window.WeracleListSender.refreshFromParent();
+  }
 
   if (typeof updateIndexDashboard === 'function') {
     updateIndexDashboard(event.data.data || [], event.data.targetData || [], event.data.metrics);
@@ -5098,6 +5105,7 @@ return Promise.race([promise, timeout]).finally(() => clearTimeout(id));
 
 function showDashboard(btn) {
 if (typeof toggleWidget === 'function') toggleWidget(false);
+if (window.WeracleListSender) window.WeracleListSender.setPageContext('home');
 
 const mainWs = document.querySelector('.main-workspace');
 if (mainWs) {
@@ -8553,6 +8561,10 @@ window.openDynamicList = function(type, val) {
             const bust = (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
             frame.src = (url.startsWith('http') || url.startsWith('data:')) ? url : (url + bust);
         }
+        if (window.WeracleListSender) {
+            window.WeracleListSender.closeGuideModal();
+            window.WeracleListSender.setPageContext(url, menuName, subName);
+        }
 
         const authCont = document.getElementById('w-auth-workspace-container');
         if (authCont) authCont.style.display = 'none';
@@ -8606,6 +8618,7 @@ window.openDynamicList = function(type, val) {
     }
 
     function showDashboardHome() {
+        if (window.WeracleListSender) window.WeracleListSender.setPageContext('home');
         if (topNav) {
             topNav.classList.remove('open');
             navColItems.forEach(i => i.classList.remove('list--active'));
@@ -9476,6 +9489,7 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
 <!-- ===================================================================== -->
 <!-- [END] PG(결제) 심사용 이메일 로그인 완전 격리 모듈                      -->
 <!-- ===================================================================== -->
+<script src="strategy/floating_sender.js?v=20261209_v1"></script>
 </body>
 </html>
     

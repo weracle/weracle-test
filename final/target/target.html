@@ -165,7 +165,8 @@
         .nav-prev { left: 0px; }
         .nav-next { right: 0px; }
 
-        .content-card { position: relative; background: transparent; width: 100%; max-width: 960px; margin: 0 auto; display: none; flex-direction: column; gap: 14px; animation: fadeIn 0.4s ease-out; }
+        .content-card { position: relative; background: transparent; width: 100%; max-width: 1120px; margin: 0 auto; display: none; flex-direction: column; gap: 14px; animation: fadeIn 0.4s ease-out; }
+        .bento-panel.right-panel { display: none !important; }
         .content-card.active { display: flex; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -264,9 +265,10 @@
             font-size: 14px !important;
             font-weight: 800 !important;
             border-radius: 12px !important;
-            background: var(--kakao-yellow) !important;
-            color: var(--kakao-text) !important;
-            box-shadow: 0 4px 14px rgba(254, 229, 0, 0.4) !important;
+            background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%) !important;
+            color: #ffffff !important;
+            border: none !important;
+            box-shadow: 0 6px 16px rgba(14, 165, 233, 0.34) !important;
             cursor: pointer !important;
             transition: all 0.15s ease !important;
             letter-spacing: -0.3px !important;
@@ -277,8 +279,8 @@
         }
         .card-action-bar .btn-send.kakao:hover {
             transform: translateY(-2px) !important;
-            box-shadow: 0 6px 18px rgba(254, 229, 0, 0.55) !important;
-            filter: brightness(0.97) !important;
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.46) !important;
+            filter: brightness(1.03) !important;
         }
 
         .card-body {
@@ -712,7 +714,7 @@
         <div class="t-tab active" data-type="target" style="padding-bottom: 8px; cursor: pointer; font-size: 16px; font-weight: 800; color: var(--title-blue); border-bottom: 3px solid var(--title-blue);">오늘의 추천 타겟</div>
         <div class="t-tab" data-type="product" style="padding-bottom: 8px; cursor: pointer; font-size: 16px; font-weight: 700; color: var(--text-sub); border-bottom: 3px solid transparent; transition: 0.2s;">이달의 추천 상품</div>
         <div class="t-tab" data-type="insight" style="padding-bottom: 8px; cursor: pointer; font-size: 16px; font-weight: 700; color: var(--text-sub); border-bottom: 3px solid transparent; transition: 0.2s;">라이프 인사이트</div>
-    <button id="btn-pc-upload-mode" style="margin-left: auto; margin-bottom: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; color: #475569; transition: all 0.2s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#94a3b8'; this.style.color='#0284c7';" onmouseout="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1'; this.style.color='#475569';">+ 내 PC콘텐츠 등록</button>
+    <button id="btn-pc-upload-mode" style="margin-left: auto; margin-bottom: 8px; background: #f0f9ff; border: 1.5px solid #7dd3fc; padding: 7px 15px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; color: #0284c7; transition: all 0.2s; box-shadow: 0 2px 8px rgba(14,165,233,0.12);" onmouseover="this.style.background='#e0f2fe'; this.style.borderColor='#0284c7';" onmouseout="this.style.background='#f0f9ff'; this.style.borderColor='#7dd3fc';">+ 파일 직접 업로드</button>
     </div>
     <div class="filter-list"></div>
 
@@ -742,7 +744,7 @@
                                     <span>개인 로고 삽입</span>
                                 </label>
                                 <button class="btn-send kakao" onclick="directSendCard(1)">
-                                    카톡 발송 
+                                    리스트 전송
                                 </button>
                             </div>
                         </div>
@@ -764,7 +766,7 @@
                                     <span>개인 로고 삽입</span>
                                 </label>
                                 <button class="btn-send kakao" onclick="directSendCard(2)">
-                                    카톡 발송 
+                                    리스트 전송
                                 </button>
                             </div>
                         </div>
@@ -786,7 +788,7 @@
                                     <span>개인 로고 삽입</span>
                                 </label>
                                 <button class="btn-send kakao" onclick="directSendCard(3)">
-                                    카톡 발송 
+                                    리스트 전송
                                 </button>
                             </div>
                         </div>
@@ -808,7 +810,7 @@
                                     <span>개인 로고 삽입</span>
                                 </label>
                                 <button class="btn-send kakao" onclick="directSendCard(4)">
-                                    카톡 발송 
+                                    리스트 전송
                                 </button>
                             </div>
                         </div>
@@ -1562,6 +1564,10 @@
 
             if(btnPcUploadMode) {
                 btnPcUploadMode.addEventListener('click', () => {
+                    if (window.parent && window.parent !== window) {
+                        window.parent.postMessage({ type: 'WERACLE_SENDER_OPEN_UPLOAD' }, '*');
+                        return;
+                    }
                     tabTarget.classList.remove('active');
                     tabProduct.classList.remove('active');
                     tabInsight.classList.remove('active');
@@ -2249,12 +2255,49 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
             }
 
             // 메뉴 변경 시 이전 선택 초기화
-            if (window.lastTargetType !== targetType || window.lastMenuTitle !== menuTitle) {
+            const isMenuChanged = (window.lastTargetType !== targetType || window.lastMenuTitle !== menuTitle);
+            if (isMenuChanged) {
                 GroupManager.clearSelections();
                 window.lastTargetType = targetType;
                 window.lastMenuTitle = menuTitle;
             }
             window.currentBaseData = baseData;
+
+            // [아이스블루 플로팅 리스트 전송 창으로 타겟/CRM/연락처 실시간 동기화]
+            try {
+                if (window.parent && window.parent !== window) {
+                    const cleanBl = new Set((localBlacklist || []).map(x => String((typeof x === 'object' && x ? x.phone : x) || '').replace(/[^0-9]/g, '')).filter(Boolean));
+                    const cleanCrm = crmCustomerList.filter(c => !cleanBl.has(String(c.phone || '').replace(/[^0-9]/g, '')));
+                    const cleanContacts = phoneContactsList.filter(c => !cleanBl.has(String(c.phone || '').replace(/[^0-9]/g, '')));
+                    let recList = [];
+                    if (hasTargetingRules) {
+                        recList = cleanCrm.reduce((acc, c) => {
+                            const st = TargetEngine.getCustomerTargetStatus(c, menuTitle);
+                            if (st && st.match) {
+                                acc.push({
+                                    name: c.name,
+                                    originalName: c.originalName || c.name,
+                                    phone: c.phone,
+                                    targetBadge: { text: st.badge, color: st.badgeColor, bg: st.badgeBg },
+                                    _priority: (st.priority != null) ? st.priority : 99,
+                                    _sortOrder: (st.sortOrder != null) ? st.sortOrder : 999
+                                });
+                            }
+                            return acc;
+                        }, []).sort((a, b) => (a._priority !== b._priority ? a._priority - b._priority : a._sortOrder - b._sortOrder));
+                    }
+                    window.parent.postMessage({
+                        type: 'WERACLE_SENDER_SYNC_LIST',
+                        source: 'target',
+                        menuTitle: menuTitle || '',
+                        hasTargetingRules: hasTargetingRules,
+                        resetSelection: isMenuChanged,
+                        recommendedList: recList,
+                        crmList: cleanCrm.map(c => ({ name: c.name, originalName: c.originalName || c.name, phone: c.phone, badge: 'CRM' })),
+                        contactsList: cleanContacts.map(c => ({ name: c.name, originalName: c.originalName || c.name, phone: c.phone, badge: c.tag || '연락처' }))
+                    }, '*');
+                }
+            } catch (_) {}
 
             // 4. 검색어 필터링 적용
             let filteredData = baseData;
@@ -2610,9 +2653,43 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
             }, 2800);
         }
 
-        function directSendCard(cardIndex) {
+        async function directSendCard(cardIndex) {
             const cardEl = document.getElementById(`card-${cardIndex}`);
             if (!cardEl) return;
+
+            // [아이스블루 플로팅 창 연동] 부모 창(index.html)이 있으면 카드 콘텐츠를 플로팅 창에 바로 담아 열기
+            if (window.parent && window.parent !== window) {
+                const content = cardEl._contentData;
+                const useLogo = cardEl.querySelector('.cb-use-logo')?.checked ?? true;
+                const textContent = (content && content.text) ? content.text : (cardEl.querySelector('.text-preview')?.innerText || '');
+                const titleEl = cardEl.querySelector('.card-title-text');
+                const titleText = (content && content.title) ? content.title : (titleEl ? titleEl.innerText : '타겟관리 추천 콘텐츠');
+
+                const imgElement = cardEl.querySelector('.img-square img');
+                let finalImageUrl = '';
+                if (imgElement && imgElement.src && !imgElement.src.startsWith('data:image/svg+xml')) {
+                    finalImageUrl = imgElement.src;
+                } else if (content && content.isDaily) {
+                    finalImageUrl = generateNewsImage(useLogo) || '';
+                } else if (content && content.image) {
+                    finalImageUrl = useLogo ? await getWatermarkedBase64Async(content.image, true) : content.image;
+                }
+
+                window.parent.postMessage({
+                    type: 'WERACLE_SENDER_LOAD_CONTENT',
+                    payload: {
+                        source: 'target',
+                        title: titleText,
+                        company: '위라클',
+                        script: textContent,
+                        images: finalImageUrl ? [finalImageUrl] : [],
+                        fallbackImageUrl: (content && content.image && content.image.startsWith('http')) ? content.image : '',
+                        useLogo: useLogo,
+                        sourceLabel: useLogo ? '타겟 관리 · 로고 자동합성' : '타겟 관리 · 원본 이미지'
+                    }
+                }, '*');
+                return;
+            }
 
             // [백그라운드 비동기 처리] 세션 및 로고/청구내역 비차단 처리
             const selectedCustomers = [];

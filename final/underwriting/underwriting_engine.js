@@ -1042,7 +1042,16 @@ async function callUnderwritingApi(payload) {
         body: JSON.stringify(payload)
     });
     const text = await resp.text();
-    const resData = JSON.parse(text.trim());
+    const trimmed = String(text || '').trim();
+    if (!trimmed) {
+        throw new Error(`서버 응답이 비어 있습니다 (HTTP ${resp.status}). 잠시 후 다시 시도해주세요.`);
+    }
+    let resData;
+    try {
+        resData = JSON.parse(trimmed);
+    } catch (e) {
+        throw new Error(`서버 응답 형식이 올바르지 않습니다 (HTTP ${resp.status}).`);
+    }
     if (!resp.ok) throw new Error(resData.error || resData.message || `HTTP ${resp.status}`);
     return resData;
 }
@@ -1110,8 +1119,13 @@ async function requestNhisAuth() {
             .then(r => r.text())
             .then(raw => {
                 loadUwRequestList(false);
+                const trimmed = String(raw || '').trim();
+                if (!trimmed) {
+                    notifyUser(`${name} 님의 공단 조회 연결이 시간 초과로 중단되었습니다. 잠시 후 다시 요청해 주세요.`, 'warning');
+                    return;
+                }
                 try {
-                    const resData = JSON.parse(raw.trim());
+                    const resData = JSON.parse(trimmed);
                     const common = resData.data?.common || resData.common || {};
                     if (resData.success !== false && common.errYn !== 'Y') {
                         let dataObj = resData.data || resData;
@@ -1131,6 +1145,9 @@ async function requestNhisAuth() {
                             renderUnderwritingData(dataObj, name, { requestId: reqRow.id });
                         }
                         notifyUser(`${name} 님의 AI 언더라이팅 분석이 완료되어 리스트에 저장되었습니다!`, 'success');
+                    } else {
+                        const errMsg = common.errMsg || resData.error || '조회 중 오류가 발생했습니다.';
+                        notifyUser(`${name} 님 조회 안내: ${errMsg}`, 'warning');
                     }
                 } catch (e) {}
             })

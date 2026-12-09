@@ -1,8 +1,8 @@
 const crypto = require('crypto');
 const popbill = require('popbill');
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://fvvgvwicqhxajhvqdzps.supabase.co';
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ2dmd2d2ljcWh4YWpodnFkenBzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzNTQ1MTksImV4cCI6MjA4NzkzMDUxOX0.7s40F20T40z1-hC5e9n4e8f3g9h1j2k3l4m5n6o7p8q';
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://tjohrovsvgnkrlqhjkwt.supabase.co').replace(/\/$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
 
 const HYPHEN_BASE_URL = process.env.HYPHEN_BASE_URL || 'https://api.hyphen.im';
 const HYPHEN_USER_ID = process.env.HYPHEN_USER_ID || '';
@@ -800,7 +800,21 @@ ${JSON.stringify(compactPayload)}
     }
 }
 
-async function runHometaxComplete(reqRow) {
+function isHometaxSignPendingError(errMsg) {
+    const msg = String(errMsg || '').trim();
+    if (!msg) return false;
+    const fatalPattern = /만료|시간\s*초과|유효하지|세션\s*종료|취소|거절|존재하지|EXPIRE|TIMEOUT|CANCEL|INVALID/i;
+    if (fatalPattern.test(msg)) return false;
+    const pendingPattern = /미완료|서명|인증.*완료|승인.*완료|진행\s*중|대기|확인.*후|완료.*후|간편인증|본인인증|STEP|SIGN|NOT.*COMPLET|WAIT/i;
+    return pendingPattern.test(msg);
+}
+
+async function runHometaxComplete(reqRow, options = {}) {
+    if (reqRow.status === 'completed' && reqRow.merged_data) {
+        return { pending: false, row: reqRow };
+    }
+
+    const forceWithoutHometax = Boolean(options.forceWithoutHometax);
     const sess = reqRow.step_session || {};
     const years = Array.isArray(sess.hometaxYears) && sess.hometaxYears.length > 0
         ? sess.hometaxYears
@@ -844,50 +858,91 @@ async function runHometaxComplete(reqRow) {
     let savedCookie = extractCookie(sess.hometaxInit);
     const rawInitStepData = sess.hometaxStepData || extractStepData(sess.hometaxInit) || '';
     let currentStepData = normalizeStepDataForSign(rawInitStepData);
+    let ntsTried = !forceWithoutHometax;
 
-    for (let idx = 0; idx < years.length; idx++) {
-        const yr = years[idx];
+    const queryAdditionalYear = async (yr, cookieVal) => {
         try {
-            let yrResp;
-            if (idx === 0 && currentStepData) {
-                yrResp = await callHyphen(EP_HOMETAX_MED, {
+            const yrResp = await callHyphen(EP_HOMETAX_MED, {
+                loginMethod: 'EASY',
+                loginOrgCd,
+                resNm: sess.customerName || reqRow.customer_name,
+                resNo: sess.resNo || '',
+                mobileNo: sess.phoneNo || '',
+                ...(cookieVal ? { showCookie: 'Y', cookieData: cookieVal, cookie: cookieVal } : {}),
+                attrYr: yr,
+                mateKndCd: 'G0003'
+            });
+            const nextCookie = extractCookie(yrResp) || cookieVal;
+            if (!yrResp) return;
+            const yErrYn = yrResp?.common?.errYn || yrResp?.errYn;
+            const yErrMsg = yrResp?.common?.errMsg || yrResp?.errMsg || '';
+            if (yErrYn === 'Y') {
+                ntsYearErrors.push(`${yr}년: ${yErrMsg || '조회 오류'}`);
+                return;
+            }
+            hometaxRawList.push(yrResp);
+            if (!hasMedicalPayload(yrResp) && nextCookie) {
+                try {
+                    const fallbackResp = await callHyphen(EP_HOMETAX_MED, {
+                        loginMethod: 'EASY',
+                        loginOrgCd,
+                        resNm: sess.customerName || reqRow.customer_name,
+                        resNo: sess.resNo || '',
+                        mobileNo: sess.phoneNo || '',
+                        showCookie: 'Y',
+                        cookieData: nextCookie,
+                        cookie: nextCookie,
+                        attrYr: yr
+                    });
+                    const fbErrYn = fallbackResp?.common?.errYn || fallbackResp?.errYn;
+                    if (fallbackResp && fbErrYn !== 'Y') {
+                        hometaxRawList.push(fallbackResp);
+                    }
+                } catch (fbErr) {
+                    console.warn(`[HC Hometax Fallback ${yr} Warning]`, fbErr.message);
+                }
+            }
+        } catch (yrErr) {
+            ntsYearErrors.push(`${yr}년: ${yrErr.message}`);
+            console.warn(`[HC Hometax Year ${yr} Warning]`, yrErr.message);
+        }
+    };
+
+    if (!forceWithoutHometax) {
+        if (!currentStepData && !savedCookie) {
+            ntsYearErrors.push('홈택스 인증 세션이 만료되어 건보공단 내역 기준으로 분석했습니다.');
+        } else if (years.length > 0) {
+            const firstYr = years[0];
+            let firstSucceeded = false;
+            try {
+                const yr0Resp = await callHyphen(EP_HOMETAX_MED, {
                     loginMethod: 'EASY',
                     loginOrgCd,
                     resNm: sess.customerName || reqRow.customer_name,
                     resNo: sess.resNo || '',
                     mobileNo: sess.phoneNo || '',
-                    stepMode: 'Y',
-                    step: 'sign',
-                    stepData: currentStepData,
+                    ...(currentStepData ? { stepMode: 'Y', step: 'sign', stepData: currentStepData } : {}),
                     showCookie: 'Y',
                     ...(savedCookie ? { cookieData: savedCookie, cookie: savedCookie } : {}),
-                    attrYr: yr,
+                    attrYr: firstYr,
                     mateKndCd: 'G0003'
                 });
-                savedCookie = extractCookie(yrResp) || savedCookie;
-                currentStepData = normalizeStepDataForSign(extractStepData(yrResp)) || '';
-            } else {
-                yrResp = await callHyphen(EP_HOMETAX_MED, {
-                    loginMethod: 'EASY',
-                    loginOrgCd,
-                    resNm: sess.customerName || reqRow.customer_name,
-                    resNo: sess.resNo || '',
-                    mobileNo: sess.phoneNo || '',
-                    ...(savedCookie ? { showCookie: 'Y', cookieData: savedCookie, cookie: savedCookie } : {}),
-                    attrYr: yr,
-                    mateKndCd: 'G0003'
-                });
-                savedCookie = extractCookie(yrResp) || savedCookie;
-            }
+                savedCookie = extractCookie(yr0Resp) || savedCookie;
+                const y0ErrYn = yr0Resp?.common?.errYn || yr0Resp?.errYn;
+                const y0ErrMsg = yr0Resp?.common?.errMsg || yr0Resp?.errMsg || '';
 
-            if (yrResp) {
-                const yErrYn = yrResp?.common?.errYn || yrResp?.errYn;
-                const yErrMsg = yrResp?.common?.errMsg || yrResp?.errMsg || '';
-                if (yErrYn === 'Y') {
-                    ntsYearErrors.push(`${yr}년: ${yErrMsg || '조회 오류'}`);
-                } else {
-                    hometaxRawList.push(yrResp);
-                    if (!hasMedicalPayload(yrResp) && savedCookie) {
+                if (y0ErrYn === 'Y') {
+                    if (isHometaxSignPendingError(y0ErrMsg)) {
+                        return {
+                            pending: true,
+                            message: y0ErrMsg || '아직 인증 앱에서 2차(홈택스) 서명이 완료되지 않았습니다.'
+                        };
+                    }
+                    ntsYearErrors.push(`${firstYr}년: ${y0ErrMsg || '조회 오류'}`);
+                } else if (yr0Resp) {
+                    firstSucceeded = true;
+                    hometaxRawList.push(yr0Resp);
+                    if (!hasMedicalPayload(yr0Resp) && savedCookie) {
                         try {
                             const fallbackResp = await callHyphen(EP_HOMETAX_MED, {
                                 loginMethod: 'EASY',
@@ -898,7 +953,7 @@ async function runHometaxComplete(reqRow) {
                                 showCookie: 'Y',
                                 cookieData: savedCookie,
                                 cookie: savedCookie,
-                                attrYr: yr
+                                attrYr: firstYr
                             });
                             savedCookie = extractCookie(fallbackResp) || savedCookie;
                             const fbErrYn = fallbackResp?.common?.errYn || fallbackResp?.errYn;
@@ -906,15 +961,21 @@ async function runHometaxComplete(reqRow) {
                                 hometaxRawList.push(fallbackResp);
                             }
                         } catch (fbErr) {
-                            console.warn(`[HC Hometax Fallback ${yr} Warning]`, fbErr.message);
+                            console.warn(`[HC Hometax Fallback ${firstYr} Warning]`, fbErr.message);
                         }
                     }
                 }
+            } catch (yr0Err) {
+                ntsYearErrors.push(`${firstYr}년: ${yr0Err.message}`);
+                console.warn(`[HC Hometax Year ${firstYr} Warning]`, yr0Err.message);
             }
-        } catch (yrErr) {
-            ntsYearErrors.push(`${yr}년: ${yrErr.message}`);
-            console.warn(`[HC Hometax Year ${yr} Warning]`, yrErr.message);
+
+            if (firstSucceeded && savedCookie && years.length > 1) {
+                await Promise.all(years.slice(1).map((yr) => queryAdditionalYear(yr, savedCookie)));
+            }
         }
+    } else {
+        ntsYearErrors.push('홈택스 2차 서명 생략(건보공단 내역 우선 분석)');
     }
 
     const clientName = sess.customerName || reqRow.customer_name;
@@ -925,7 +986,7 @@ async function runHometaxComplete(reqRow) {
         kcisRaw: sess.kcisRaw || null,
         kcisTried: Boolean(sess.kcisTried),
         kcisError: sess.kcisError || '',
-        ntsTried: true,
+        ntsTried,
         ntsError: hometaxRawList.length === 0 && ntsYearErrors.length > 0 ? ntsYearErrors[0] : ''
     });
 
@@ -943,6 +1004,7 @@ async function runHometaxComplete(reqRow) {
     const updated = {
         ...reqRow,
         status: 'completed',
+        error_msg: null,
         completed_at: new Date().toISOString(),
         nhis_matched: merged.nhisMatched,
         nts_matched: merged.ntsMatched,
@@ -965,7 +1027,7 @@ async function runHometaxComplete(reqRow) {
     };
 
     await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqRow.id)}`, updated);
-    return updated;
+    return { pending: false, row: updated };
 }
 
 module.exports = async function handler(req, res) {
@@ -1338,21 +1400,46 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // [5] 홈택스 서명 완료
+    // [5] 홈택스 서명 완료 (고객 token 또는 설계사 requestId 모두 지원)
     if (action === 'hc_complete_hometax' || action === 'hc_auth_complete_hometax') {
+        let lookupFilter = '';
+        let loadedRow = null;
         try {
             const token = String(reqBody.token || '').trim();
-            if (!token) return res.status(400).json({ success: false, error: '인증 토큰이 누락되었습니다.' });
+            const reqId = String(reqBody.requestId || reqBody.id || '').trim();
+            const forceWithoutHometax = Boolean(reqBody.forceWithoutHometax);
 
-            const rows = await sbRequest('GET', `?token=eq.${encodeURIComponent(token)}&select=*&limit=1`);
+            if (!token && !reqId) {
+                return res.status(400).json({ success: false, error: '인증 토큰 또는 요청 ID가 누락되었습니다.' });
+            }
+
+            lookupFilter = token
+                ? `?token=eq.${encodeURIComponent(token)}`
+                : `?id=eq.${encodeURIComponent(reqId)}`;
+
+            const rows = await sbRequest('GET', `${lookupFilter}&select=*&limit=1`);
             const reqRow = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            loadedRow = reqRow;
             if (!reqRow) return res.status(404).json({ success: false, error: '요청 정보를 찾을 수 없습니다.' });
 
-            const completedRow = await runHometaxComplete(reqRow);
+            const result = await runHometaxComplete(reqRow, { forceWithoutHometax });
+            if (result.pending) {
+                return res.status(200).json({
+                    success: true,
+                    pending: true,
+                    completed: false,
+                    message: result.message
+                });
+            }
+
+            const completedRow = result.row;
             const merged = completedRow.merged_data;
 
             return res.status(200).json({
                 success: true,
+                pending: false,
+                completed: true,
+                report: completedRow,
                 summary: {
                     totalRecords: merged.medicalExpenses.length,
                     totalExpense: completedRow.summary_meta.totalExpense,
@@ -1366,10 +1453,10 @@ module.exports = async function handler(req, res) {
                 }
             });
         } catch (err) {
-            const token = String(reqBody.token || '').trim();
-            if (token) {
-                await sbRequest('PATCH', `?token=eq.${encodeURIComponent(token)}`, {
-                    status: 'failed',
+            if (lookupFilter) {
+                const hasSavedNhis = Boolean(loadedRow?.step_session?.nhisRawList?.length);
+                await sbRequest('PATCH', lookupFilter, {
+                    status: hasSavedNhis ? 'hometax_signing' : 'failed',
                     error_msg: err.message
                 }).catch(() => {});
             }

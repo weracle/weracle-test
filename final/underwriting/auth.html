@@ -389,7 +389,16 @@
             });
 
             const raw = await resp.text();
-            const resData = JSON.parse(raw.trim());
+            const trimmed = String(raw || '').trim();
+            if (!trimmed) {
+                throw new Error('서버 응답 시간이 초과되었거나 연결이 중단되었습니다. 잠시 후 다시 간편인증을 요청해 주세요.');
+            }
+            let resData;
+            try {
+                resData = JSON.parse(trimmed);
+            } catch (parseErr) {
+                throw new Error('서버 응답을 해석하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            }
 
             if (!resp.ok || resData.success === false || resData?.data?.common?.errYn === 'Y') {
                 const msg = resData?.data?.common?.errMsg || resData?.error || '인증 시간이 초과되었거나 입력 정보가 일치하지 않습니다.';

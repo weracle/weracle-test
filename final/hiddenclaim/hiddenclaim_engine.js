@@ -363,7 +363,8 @@ function renderHcQueue() {
         let stClass = 'st-pending';
         let stLabel = '인증대기';
         if (item.status === 'completed') { stClass = 'st-completed'; stLabel = '분석완료'; }
-        else if (item.status === 'analyzing' || item.status === 'hometax_signing') { stClass = 'st-analyzing'; stLabel = '인증·분석중'; }
+        else if (item.status === 'hometax_signing') { stClass = 'st-analyzing'; stLabel = '2차서명대기'; }
+        else if (item.status === 'analyzing') { stClass = 'st-analyzing'; stLabel = '인증·분석중'; }
         else if (item.status === 'failed') { stClass = 'st-failed'; stLabel = '확인필요'; }
 
         const remDays = item.expires_at
@@ -382,6 +383,8 @@ function renderHcQueue() {
                     <span>D-${remDays}</span>
                 </div>
                 <div class="row-btns" onclick="event.stopPropagation()">
+                    ${item.status === 'hometax_signing' ? `<button type="button" class="btn-mini" style="background:#eff6ff; color:#1d4ed8; border-color:#93c5fd; font-weight:700;" onclick="completePendingHcReport('${item.id}', false)">결과확인</button>` : ''}
+                    ${item.status === 'hometax_signing' ? `<button type="button" class="btn-mini" onclick="completePendingHcReport('${item.id}', true)" title="홈택스 2차 서명이 완료되지 않았을 때 1차 건보공단 내역으로 리포트를 먼저 생성합니다">건보완료</button>` : ''}
                     ${item.status !== 'completed' ? `<button type="button" class="btn-mini" onclick="resendHcInvite('${item.id}', '${safeName}')">재발송</button>` : ''}
                     <button type="button" class="btn-mini danger" onclick="deleteHcRequest('${item.id}')">삭제</button>
                 </div>
@@ -442,6 +445,30 @@ async function deleteHcRequest(requestId) {
     }
 }
 
+async function completePendingHcReport(requestId, forceWithoutHometax = false) {
+    if (forceWithoutHometax && !confirm('홈택스 2차 서명 없이 이미 조회된 건보공단 내역으로 리포트를 먼저 생성할까요?')) {
+        return;
+    }
+    showHcToast(forceWithoutHometax ? '건보공단 내역으로 리포트를 생성하고 있습니다...' : '2차(홈택스) 서명 완료 여부를 확인하고 있습니다...');
+    try {
+        const res = await callHcApi({
+            action: 'hc_complete_hometax',
+            requestId,
+            forceWithoutHometax
+        });
+        if (res.pending) {
+            showHcToast(res.message || '고객이 아직 2차(홈택스) 서명을 완료하지 않았습니다. 건보 내역만 먼저 보려면 [건보완료]를 눌러주세요.');
+            return;
+        }
+        await loadHcRequestList(false);
+        showHcToast('분석 리포트 생성이 완료되었습니다!');
+        await selectHcReport(requestId);
+    } catch (e) {
+        showHcToast(e.message || '결과 확인 중 오류가 발생했습니다.');
+        await loadHcRequestList(false);
+    }
+}
+
 async function selectHcReport(requestId) {
     _hcSelectedId = requestId;
     _hcTargetScope = 'self';
@@ -451,8 +478,15 @@ async function selectHcReport(requestId) {
     try {
         const res = await callHcApi({ action: 'hc_get_report', requestId });
         const rep = res.report;
+        if (rep.status === 'hometax_signing') {
+            await completePendingHcReport(requestId, false);
+            return;
+        }
         if (rep.status !== 'completed' || !rep.merged_data) {
-            showHcToast('고객 인증이 아직 완료되지 않았거나 분석 진행 중입니다.');
+            const msg = rep.status === 'failed' && rep.error_msg
+                ? `조회 오류: ${rep.error_msg}`
+                : '고객 인증이 아직 완료되지 않았거나 분석 진행 중입니다.';
+            showHcToast(msg);
             return;
         }
         _hcCurrentReport = rep;

@@ -4492,7 +4492,7 @@ function openLogoDesignModal() {
   const iframe = document.getElementById('logoDesignIframe');
   if (!modal || !iframe) return;
 
-  const targetSrc = 'logo_design.html?from=studio&v=20261208_3';
+  const targetSrc = 'logo_design.html?from=studio&v=20261209_v4';
   if (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('logo_design.html')) {
     iframe.onload = () => syncProfileToLogoIframe(iframe);
     iframe.src = targetSrc;

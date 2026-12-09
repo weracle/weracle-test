@@ -21,6 +21,213 @@
   let cachedLogoImg = null;
   let cachedLogoSrc = '';
   const logoTrimBoundsCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  const defaultLogoCanvasCache = new Map();
+  let defaultLogoFontRequested = false;
+
+  function ensureDefaultLogoFont() {
+    if (defaultLogoFontRequested || typeof document === 'undefined') return;
+    defaultLogoFontRequested = true;
+    try {
+      if (!document.getElementById('weracle-default-logo-font-css')) {
+        const st = document.createElement('style');
+        st.id = 'weracle-default-logo-font-css';
+        st.textContent = "@font-face { font-family: 'GmarketSansBold'; src: url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff'); font-weight: 700; font-style: normal; font-display: swap; }";
+        (document.head || document.documentElement).appendChild(st);
+      }
+      if (document.fonts && typeof document.fonts.load === 'function') {
+        document.fonts.load('700 72px "GmarketSansBold"', '안심플랜보답화니').then(() => {
+          defaultLogoCanvasCache.clear();
+          if (typeof window.triggerDraw === 'function') {
+            try { window.triggerDraw(); } catch (e) {}
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function _drawRoundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  // 기본 세팅 로고 렌더러 (피치 블라썸 화이트 헤일로 + 소프트 블러쉬 바 + 화이트 보더 코랄 캡슐)
+  // 로고를 별도로 세팅하지 않은 경우 전 화면에서 동일한 고품질 기본 로고로 표현
+  function buildDefaultStudioLogoCanvas(brandName, slogan, opts) {
+    ensureDefaultLogoFont();
+    const options = opts || {};
+    const text = String(brandName || '').trim() || '안심플랜';
+    const sub = (slogan !== undefined && slogan !== null) ? String(slogan).trim() : '';
+    const fontLoaded = (() => {
+      try { return document.fonts && document.fonts.check('700 48px "GmarketSansBold"'); } catch (e) { return false; }
+    })();
+    const cacheKey = [text, sub, fontLoaded ? '1' : '0', options.primary || '', options.secondary || ''].join('|');
+    if (defaultLogoCanvasCache.has(cacheKey)) {
+      return defaultLogoCanvasCache.get(cacheKey);
+    }
+
+    const primary = options.primary || '#d46668';
+    const secondary = options.secondary || '#f4978e';
+    const blush = options.blush || '#fde2dc';
+
+    const W = 1100;
+    const H = 440;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+
+    const chars = Array.from(text);
+    const tracking = chars.length <= 3 ? 10 : (chars.length <= 5 ? 6 : 3);
+    let mainSize = chars.length <= 3 ? 156 : (chars.length === 4 ? 146 : 122);
+    const mainFontFam = '"GmarketSansBold", "Pretendard", "Noto Sans KR", sans-serif';
+
+    function measureMain(fs) {
+      ctx.font = '700 ' + fs + 'px ' + mainFontFam;
+      const widths = [];
+      let total = 0;
+      chars.forEach((ch, i) => {
+        const w = ctx.measureText(ch).width;
+        widths.push(w);
+        total += w + (i < chars.length - 1 ? tracking : 0);
+      });
+      return { total, widths };
+    }
+
+    let m = measureMain(mainSize);
+    while (m.total > W - 200 && mainSize > 64) {
+      mainSize -= 4;
+      m = measureMain(mainSize);
+    }
+
+    const hasSub = sub.length > 0;
+    const cx = W / 2;
+    const mainY = hasSub ? 152 : 218;
+
+    // 1) 메인 텍스트 뒤 소프트 블러쉬 라운드 바 + 화이트 스티커 외곽선 & 글로우
+    const barW = m.total + 96;
+    const barH = Math.round(mainSize * 0.56);
+    const barX = cx - barW / 2;
+    const barY = mainY + Math.round(mainSize * 0.04) - barH / 2 + 16;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.96)';
+    ctx.shadowBlur = 22;
+    _drawRoundRectPath(ctx, barX, barY, barW, barH, barH / 2);
+    ctx.lineWidth = 24;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = blush;
+    ctx.fill();
+    ctx.restore();
+
+    // 2) 메인 글자 화이트 스티커 외곽선 & 은은한 화이트 발광
+    ctx.save();
+    ctx.font = '700 ' + mainSize + 'px ' + mainFontFam;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
+
+    const charPos = [];
+    let curX = cx - m.total / 2;
+    chars.forEach((ch, idx) => {
+      charPos.push({ ch, x: curX, w: m.widths[idx], idx });
+      curX += m.widths[idx] + tracking;
+    });
+
+    // 화이트 외곽선 (선명한 스티커 헤일로)
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.96)';
+    ctx.shadowBlur = 20;
+    ctx.lineWidth = Math.max(18, Math.round(mainSize * 0.165));
+    ctx.strokeStyle = '#ffffff';
+    charPos.forEach(item => ctx.strokeText(item.ch, item.x, mainY));
+
+    // 블러쉬 바를 글자 안쪽 뒤로 한 번 더 깔끔하게 얹어 글자 외곽과 자연스럽게 연결
+    ctx.shadowBlur = 0;
+    _drawRoundRectPath(ctx, barX, barY, barW, barH, barH / 2);
+    ctx.fillStyle = blush;
+    ctx.fill();
+
+    // 글자 바로 뒤 얇은 내부 화이트 림 (가독성 극대화)
+    ctx.lineWidth = Math.max(8, Math.round(mainSize * 0.065));
+    ctx.strokeStyle = '#ffffff';
+    charPos.forEach(item => ctx.strokeText(item.ch, item.x, mainY));
+
+    // 2톤 코랄-피치 본체 (앞 절반 코랄로즈 / 뒷 절반 소프트 피치)
+    const splitIdx = Math.ceil(chars.length / 2);
+    charPos.forEach(item => {
+      const isSecondHalf = chars.length >= 2 && item.idx >= splitIdx;
+      ctx.fillStyle = isSecondHalf ? secondary : primary;
+      ctx.fillText(item.ch, item.x, mainY);
+    });
+    ctx.restore();
+
+    // 3) 하단 코랄 캡슐 바 + 화이트 외곽선 & 글로우 + 순백 볼드 슬로건
+    if (hasSub) {
+      ctx.save();
+      let subSize = 40;
+      const subFontFam = '"Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '800 ' + subSize + 'px ' + subFontFam;
+      let subW = ctx.measureText(sub).width;
+      while (subW + 120 > W - 120 && subSize > 22) {
+        subSize -= 2;
+        ctx.font = '800 ' + subSize + 'px ' + subFontFam;
+        subW = ctx.measureText(sub).width;
+      }
+      const pillW = Math.max(Math.min(m.total + 28, subW + 96), subW + 84);
+      const pillH = subSize + 32;
+      const pillX = cx - pillW / 2;
+      const pillY = mainY + Math.round(mainSize * 0.56) + 46;
+
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.96)';
+      ctx.shadowBlur = 20;
+      _drawRoundRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+      ctx.lineWidth = 20;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
+      pillGrad.addColorStop(0, primary);
+      pillGrad.addColorStop(1, secondary);
+      ctx.fillStyle = pillGrad;
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sub, cx, pillY + pillH / 2 + 1);
+      ctx.restore();
+    }
+
+    // 바깥 투명 여백 자동 크롭 (스튜디오 규격 500x220 최적화)
+    const bounds = getTrimmedLogoBounds(c);
+    const maxOutW = 500;
+    const maxOutH = 220;
+    let ow = bounds.sw;
+    let oh = bounds.sh;
+    if (ow > maxOutW) { oh = Math.round(oh * (maxOutW / ow)); ow = maxOutW; }
+    if (oh > maxOutH) { ow = Math.round(ow * (maxOutH / oh)); oh = maxOutH; }
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, ow);
+    out.height = Math.max(1, oh);
+    const octx = out.getContext('2d');
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(c, bounds.sx, bounds.sy, bounds.sw, bounds.sh, 0, 0, out.width, out.height);
+
+    if (defaultLogoCanvasCache.size > 24) defaultLogoCanvasCache.clear();
+    defaultLogoCanvasCache.set(cacheKey, out);
+    return out;
+  }
 
   // 업로드된 파일 로고의 바깥 투명/흰색 빈 여백을 스튜디오 로고와 동일한 기준(~1.5% 패딩)으로 자동 산출
   function getTrimmedLogoBounds(img) {
@@ -227,6 +434,39 @@
       return '전문 컨설턴트';
     },
 
+    resolvePlannerSlogan(profile) {
+      const p = profile || this.getPlannerProfileData();
+      const candidates = [
+        p.slogan,
+        p.tagline,
+        p.intro,
+        p.user_metadata ? p.user_metadata.slogan : ''
+      ];
+      for (let c of candidates) {
+        if (c && typeof c === 'string') {
+          const tr = c.trim();
+          if (tr && tr !== 'null' && tr !== 'undefined') {
+            return tr.length > 26 ? tr.slice(0, 26) : tr;
+          }
+        }
+      }
+      const name = this.resolvePlannerName(p);
+      return (name && name !== '담당 설계사') ? (name + ' 맞춤 보험 설계') : '신뢰로 완성하는 맞춤 설계';
+    },
+
+    renderDefaultLogoCanvas(brandName, slogan, opts) {
+      return buildDefaultStudioLogoCanvas(brandName, slogan, opts);
+    },
+
+    renderDefaultLogoDataUrl(brandName, slogan, opts) {
+      try {
+        const cv = buildDefaultStudioLogoCanvas(brandName, slogan, opts);
+        return cv ? cv.toDataURL('image/png') : '';
+      } catch (e) {
+        return '';
+      }
+    },
+
     getCustomUploadedLogo(explicitProf) {
       try {
         // 1. 전용 로컬스토리지 키
@@ -381,8 +621,32 @@
           return { type: 'custom_logo_loading' };
         }
 
-        // 2. 등록된 로고가 없는 경우 -> 퍼스널 네임표 (시안 A - 4번 소프트 스카이 틴트) 렌더링
+        // 2. 등록된 로고가 없는 경우 -> 스튜디오 기본 세팅 로고(피치 블라썸 화이트 헤일로 + 코랄 캡슐) 자동 표현
         const rawName = this.resolvePlannerName(p);
+        const rawSlogan = this.resolvePlannerSlogan(p);
+        if (!options.forceNameplate) {
+          const defCanvas = buildDefaultStudioLogoCanvas(rawName, rawSlogan);
+          if (defCanvas && defCanvas.width > 0 && defCanvas.height > 0) {
+            const logoScale = (Number(options.logoScale) > 0) ? Number(options.logoScale) : 1;
+            const maxW = Math.round(180 * scale * logoScale);
+            const maxH = options.maxH ? options.maxH : Math.round(70 * scale * logoScale);
+            const r = Math.min(maxW / defCanvas.width, maxH / defCanvas.height);
+            const dw = Math.round(defCanvas.width * r);
+            const dh = Math.round(defCanvas.height * r);
+
+            const marginX = Math.max(22, Math.round(imgW * 0.024));
+            const marginY = Math.max(18, Math.round(imgW * 0.02));
+            const posX = options.x !== undefined ? options.x : (align === 'right' ? Math.round(imgW - dw - marginX) : marginX);
+            const posY = options.y !== undefined ? options.y : (marginY + Math.round((maxH - dh) / 2));
+
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(defCanvas, posX, posY, dw, dh);
+            ctx.restore();
+            return { type: 'default_studio_logo', x: posX, y: posY, width: dw, height: dh };
+          }
+        }
         const formattedName = rawName.length === 3 ? (rawName[0] + ' ' + rawName[1] + ' ' + rawName[2]) : rawName;
         const role = this.resolvePlannerRole(p);
         const pillText = '보험분석전문가';
@@ -627,7 +891,23 @@
           return; // 커스텀 로고가 등록되어 있으므로 네임표 뱃지를 그리지 않음
         }
       }
-      // 로고 미등록 시: 신규 네임표를 해당 슬롯 비율에 맞춰 안착
+      // 로고 미등록 시: 스튜디오 기본 세팅 로고를 해당 슬롯 높이에 맞춰 안착
+      const rawName = this.resolvePlannerName(p);
+      const rawSlogan = this.resolvePlannerSlogan(p);
+      const defCanvas = buildDefaultStudioLogoCanvas(rawName, rawSlogan);
+      if (defCanvas && defCanvas.width > 0 && defCanvas.height > 0) {
+        const maxDirectW = maxH * 3.4;
+        const r = Math.min(maxDirectW / defCanvas.width, maxH / defCanvas.height);
+        const drawW = Math.round(defCanvas.width * r);
+        const drawH = Math.round(defCanvas.height * r);
+        const drawY = y + Math.round((maxH - drawH) / 2);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(defCanvas, x, drawY, drawW, drawH);
+        ctx.restore();
+        return;
+      }
       const scale = maxH / 86;
       this.draw(ctx, 1000, 1000, p, null, { x: x, y: y, maxH: maxH, scale: scale, align: 'custom' });
     },
@@ -641,6 +921,9 @@
       if (customLogo) return customLogo;
 
       const rawName = this.resolvePlannerName(p);
+      const rawSlogan = this.resolvePlannerSlogan(p);
+      const defLogoUrl = this.renderDefaultLogoDataUrl(rawName, rawSlogan);
+      if (defLogoUrl) return defLogoUrl;
       const formattedName = rawName.length === 3 ? (rawName[0] + ' ' + rawName[1] + ' ' + rawName[2]) : rawName;
       const role = this.resolvePlannerRole(p);
       const avatarUrl = this.getAvatarUrl(p);

@@ -9274,6 +9274,7 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
 <script id="weracle-pg-review-isolated">
 (function () {
   var PG_REVIEWER_EMAIL = 'pgreview@weraclelab.com';
+  var PG_ALLOWED_EMAILS = ['pgreview@weraclelab.com', 'reviewer@weraclelab.com'];
   var params = new URLSearchParams(window.location.search);
   var modeParam = String(params.get('mode') || '').toLowerCase();
   var isPgUrl = modeParam === 'pg' || modeParam === 'pglogin';
@@ -9388,7 +9389,7 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
       var btn = document.getElementById('pgSubmitBtn');
       errBox.style.display = 'none';
 
-      if (em !== PG_REVIEWER_EMAIL) {
+      if (PG_ALLOWED_EMAILS.indexOf(em) === -1) {
         errBox.style.display = 'block';
         errBox.innerText = '등록된 이메일 계정이 아닙니다. 일반 회원님은 Google 계정으로 로그인해 주세요.';
         return;
@@ -9410,15 +9411,17 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
         if (user) {
           localStorage.setItem('onboarding_done_' + user.id, 'true');
           window.currentUser = user;
-          window.sb.from('profiles').upsert({
-            id: user.id,
-            email: PG_REVIEWER_EMAIL,
-            name: '위라클 회원',
-            nickname: '위라클 회원',
-            phone: '010-4606-5189',
-            company: '주식회사 위크레잇',
-            user_grade: 'basic'
-          }).then(function () {}, function () {});
+          if (em === PG_REVIEWER_EMAIL) {
+            window.sb.from('profiles').upsert({
+              id: user.id,
+              email: em,
+              name: '위라클 회원',
+              nickname: '위라클 회원',
+              phone: '010-4606-5189',
+              company: '주식회사 위크레잇',
+              user_grade: 'basic'
+            }).then(function () {}, function () {});
+          }
         }
 
         activatePgReviewerBypass();

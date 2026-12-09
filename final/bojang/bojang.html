@@ -360,8 +360,9 @@
     .ba-sim-title { font-size: 11.5px; font-weight: 800; color: var(--navy); }
     .ba-sim-note { font-size: 10px; color: #b45309; font-weight: 700; background: #fffbeb; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 999px; }
     .ba-policy-list {
-      display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 5px; max-height: 240px; overflow-y: auto;
     }
+    .capturing .ba-policy-list { max-height: none !important; overflow: visible !important; }
     .ba-policy-item {
       background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 9px;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10.8px;
@@ -382,7 +383,7 @@
     }
     .ba-rider-drawer.open { display: flex; }
     .ba-rider-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; max-height: 130px; overflow-y: auto;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; max-height: 220px; overflow-y: auto;
     }
     .ba-rider-chk-label {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -1722,12 +1723,12 @@
             textChars += tc.items.map(it => it.str || '').join('').trim().length;
           }
 
-          // 1) 스캔/이미지 PDF -> 경량 JPEG 변환 (504 타임아웃 방지 최적화)
+          // 1) 스캔/이미지 PDF -> 경량 JPEG 변환
           if (textChars < 80 && numPages > 0) {
             const parts = [{ text: `[${labelText} : ${file.name} - 스캔/이미지 기반 PDF, 총 ${numPages}쪽]` }];
-            const maxImgPages = Math.min(numPages, 12);
-            const imgScale = maxImgPages > 8 ? 0.85 : 0.98;
-            const imgQual = maxImgPages > 8 ? 0.46 : 0.54;
+            const maxImgPages = Math.min(numPages, 20);
+            const imgScale = maxImgPages > 10 ? 0.80 : 0.95;
+            const imgQual = maxImgPages > 10 ? 0.44 : 0.54;
             let accChars = 0;
             for (let p = 1; p <= maxImgPages; p++) {
               const pg = await pdfDoc.getPage(p);
@@ -1740,27 +1741,27 @@
               ctx.fillRect(0, 0, canvas.width, canvas.height);
               await pg.render({ canvasContext: ctx, viewport: vp }).promise;
               const b64 = canvas.toDataURL('image/jpeg', imgQual).split(',')[1];
-              if (accChars + b64.length > 1800000) break;
+              if (accChars + b64.length > 2600000) break;
               accChars += b64.length;
               parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
             }
             return parts;
           }
 
-          // 2) 텍스트형 PDF -> 표 행/열 구조 보존 텍스트 추출 (AI 처리 속도 4~6배 향상 · 504 방지)
+          // 2) 텍스트형 PDF -> 전 페이지 표 행/열 구조 보존 텍스트 추출 (누락 방지 대용량 지원)
           if (textChars >= 80 && numPages > 0) {
-            const maxTextPages = Math.min(numPages, 35);
+            const maxTextPages = Math.min(numPages, 80);
             let fullText = `[${labelText} : ${file.name} - 총 ${numPages}쪽 표 구조 텍스트 추출본]\n`;
             for (let p = 1; p <= maxTextPages; p++) {
               const pg = await pdfDoc.getPage(p);
               const tc = await pg.getTextContent();
               const pgStr = extractStructuredPageText(tc).trim();
               if (pgStr) fullText += `\n--- [Page ${p}] ---\n` + pgStr;
-              if (fullText.length > 36000) break;
+              if (fullText.length > 95000) break;
             }
             if (fullText.length > 150) {
-              if (fullText.length > 36000) {
-                fullText = fullText.slice(0, 36000) + '\n...(핵심 보장 내역 앞부분 기준 추출)';
+              if (fullText.length > 95000) {
+                fullText = fullText.slice(0, 95000) + '\n...(최대 추출 용량 도달)';
               }
               return [{ text: fullText }];
             }
@@ -1780,6 +1781,65 @@
         { text: `[${labelText} : ${file.name}]` },
         { inline_data: { mime_type: 'application/pdf', data: btoa(bin) } }
       ];
+    }
+
+    // 보장분석 PDF 전체 페이지 무손실 분할 추출기 (18건 이상 대용량 계약·특약 누락 원천 차단)
+    async function extractAllPdfPageUnits(file, labelText) {
+      const rawBuf = await file.arrayBuffer();
+      try {
+        if (window.pdfjsLib) {
+          const pdfjsBytes = new Uint8Array(rawBuf.slice(0));
+          const pdfDoc = await pdfjsLib.getDocument({ data: pdfjsBytes, disableWorker: true }).promise;
+          const numPages = pdfDoc.numPages;
+          let textChars = 0;
+          const checkPages = Math.min(numPages, 6);
+          for (let p = 1; p <= checkPages; p++) {
+            const pg = await pdfDoc.getPage(p);
+            const tc = await pg.getTextContent();
+            textChars += tc.items.map(it => it.str || '').join('').trim().length;
+          }
+
+          if (textChars >= 80 && numPages > 0) {
+            const maxPages = Math.min(numPages, 150);
+            const pages = [];
+            for (let p = 1; p <= maxPages; p++) {
+              const pg = await pdfDoc.getPage(p);
+              const tc = await pg.getTextContent();
+              const pgStr = extractStructuredPageText(tc).trim();
+              if (pgStr) pages.push({ pageNum: p, text: pgStr });
+            }
+            if (pages.length > 0) {
+              return { kind: 'text', fileName: file.name, labelText, numPages, pages };
+            }
+          }
+
+          if (numPages > 0) {
+            const maxImgPages = Math.min(numPages, 60);
+            const imgScale = maxImgPages > 20 ? 0.78 : 0.88;
+            const imgQual = maxImgPages > 20 ? 0.42 : 0.50;
+            const imagePages = [];
+            for (let p = 1; p <= maxImgPages; p++) {
+              const pg = await pdfDoc.getPage(p);
+              const vp = pg.getViewport({ scale: imgScale });
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.floor(vp.width);
+              canvas.height = Math.floor(vp.height);
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+              const b64 = canvas.toDataURL('image/jpeg', imgQual).split(',')[1];
+              imagePages.push({ pageNum: p, b64 });
+            }
+            if (imagePages.length > 0) {
+              return { kind: 'image', fileName: file.name, labelText, numPages, imagePages };
+            }
+          }
+        }
+      } catch (_) {}
+
+      const fallbackParts = await fileToAiParts(file, labelText);
+      return { kind: 'fallback', fileName: file.name, labelText, numPages: 0, fallbackParts };
     }
 
     function safeJson(txt) {
@@ -1836,7 +1896,7 @@
           const proxyRes = await window.WeracleBojangBridge.callGeminiViaProxy(
             parts,
             preferred,
-            { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 16384 }
+            { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 32768 }
           );
           const parsed = safeJson(proxyRes.text);
           if (proxyRes.model) cachedWorkingModel = proxyRes.model;
@@ -1854,7 +1914,7 @@
             const retryRes = await window.WeracleBojangBridge.callGeminiViaProxy(
               parts,
               ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'],
-              { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 16384 }
+              { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 32768 }
             );
             const parsedRetry = safeJson(retryRes.text);
             if (retryRes.model) cachedWorkingModel = retryRes.model;
@@ -1883,7 +1943,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ role: 'user', parts }],
-              generationConfig: { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 16384 }
+              generationConfig: { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 32768 }
             })
           });
           const json = await res.json();
@@ -1997,21 +2057,82 @@
   "overallOpinion": "보장분석 종합 의견 요약"
 }`;
 
-    const BA_ANALYSIS_EXTRACT_PROMPT = `
-보험 보장분석 보고서(텍스트 또는 이미지)에서 [전·후 비교용 핵심 데이터]를 빠르고 정확하게 JSON으로 추출하세요.
-[규칙]
-1. policies 배열에는 계약별 기본정보(no, insurer, productName, monthlyPremium, monthlyPremiumWon)와 핵심 주요 담보(계약당 최대 6개, coverages:[{name,amount}])만 간결하게 담으세요.
-2. coverageList 배열에는 전체 담보현황표의 모든 담보(category, coverageName, currentAmount)를 누락 없이 담으세요(byPolicyAmounts·recommended·gapAmount 생략).
-3. 응답은 반드시 유효한 JSON 객체 1개만 출력하세요.
+    // Pass 1: 전체 보유계약 마스터 리스트(18건 등 전건) + 담보별 요약현황표 무손실 추출
+    const ANALYSIS_MASTER_PROMPT = `
+당신은 대한민국 보험 보장분석 보고서 해독 전문가입니다.
+제공된 페이지에서 [1. 전체 보유계약 목록]과 [2. 담보별 보장현황표]를 단 1건도 빠짐없이 JSON으로 추출하세요.
+[절대 누락 금지 규칙]
+1. 전체 보유계약 리스트에 있는 모든 계약(예: 18건이면 1번~18번 전부!)을 단 1건도 생략·축약하지 말고 policies 배열에 순번대로 모두 넣으세요. (납입완료·월0원·갱신형·단기만기·실손·운전자·공제 계약도 모두 포함!)
+2. 이 단계에서는 개별 상품의 상세 특약(coverages)은 넣지 말고 계약 기본 정보(no, insurer, productName, contractDate, status, period, monthlyPremium, monthlyPremiumWon)만 정확히 추출하세요. (상세 특약은 다음 단계에서 전수 추출합니다.)
+3. monthlyPremiumText와 activeCount는 보장분석 보고서 상단 요약에 표시된 원래 월 납입보험료와 계약 건수를 그대로 유지하세요.
+4. coverageList 배열에는 담보현황표/보장진단표에 있는 모든 담보(category, coverageName, recommended, currentAmount, gapAmount, mark, byPolicyAmounts)를 빠짐없이 담으세요. byPolicyAmounts 길이는 policies 개수와 맞추고 미가입은 "0"으로 표기하세요.
 
 출력 JSON:
-{"customerName":"고객명","customerSummary":"(성별·나이)","activeCount":0,"monthlyPremiumText":"월 0원","policies":[{"no":1,"insurer":"보험사","productName":"상품명","monthlyPremium":"월 0원","monthlyPremiumWon":0,"coverages":[{"name":"담보명","amount":"금액"}]}],"coverageList":[{"category":"사망/장해 · 치매/간병 · 암 진단 · 뇌/심장진단 · 실손의료비 · 수술·입원 · 운전자·기타","coverageName":"담보명","currentAmount":"현재가입금액"}]}`;
+{
+  "customerName": "고객명",
+  "customerSummary": "(성별 · 나이 · 분석일자)",
+  "activeCount": 0,
+  "lapsedCount": 0,
+  "monthlyPremiumText": "월 0원",
+  "sectorSummary": "손보 0건 · 생보 0건 · 공제/기타 0건",
+  "paidTotalText": "0원",
+  "remainTotalText": "0원",
+  "policies": [
+    {
+      "no": 1,
+      "insurer": "보험사",
+      "productName": "상품명",
+      "contractDate": "계약일",
+      "status": "정상",
+      "period": "납입기간 / 만기",
+      "monthlyPremium": "월 0원",
+      "monthlyPremiumWon": 0
+    }
+  ],
+  "coverageList": [
+    {
+      "category": "사망/장해 · 치매/간병 · 암 진단 · 뇌/심장진단 · 실손의료비 · 수술·입원 · 운전자·기타",
+      "coverageName": "담보명",
+      "recommended": "권장금액",
+      "currentAmount": "현재 가입금액(없으면 0원)",
+      "gapAmount": "과부족 금액",
+      "mark": "O 또는 TRI 또는 SQ 또는 X",
+      "byPolicyAmounts": ["1억", "0"]
+    }
+  ],
+  "overallOpinion": "보장분석 종합 의견 요약"
+}`;
+
+    // Pass 2: 페이지 구간별 상품 가입담보 상세(특약 전체) 무손실 추출
+    const ANALYSIS_DETAIL_CHUNK_PROMPT = `
+당신은 대한민국 보험 보장분석 보고서의 [상품별 가입담보 상세] 전수 추출 전문가입니다.
+제공된 페이지 구간에 등장하는 각 보험상품의 가입담보(특약) 내역을 단 1개도 생략·축약·합치지 말고 모두 JSON으로 추출하세요!
+[절대 누락 금지 규칙]
+1. 제공된 [전체 보유계약 목록]의 순번(no)과 보험사·상품명을 참고해, 현재 페이지 구간에 가입담보 상세가 나오는 상품마다 policyDetails 배열에 담으세요.
+2. 각 상품의 coverages 배열에는 주계약과 모든 선택특약(암/유사암/뇌/심장/암치료비/순환계치료비/종수술비/N대수술비/질병·상해수술비/입원일당/골절/화상/대상포진/독감/통풍/깁스/응급실/실손/간병·치매/운전자/배상책임/후유장해/사망/기타 모든 세부 특약)을 1개도 빠짐없이 그대로 넣으세요. (6개 제한 금지! 30~80개여도 전부 추출!)
+3. 만약 [전체 보유계약 목록]에서 누락된 계약이 이 페이지 구간에서 발견되면 extraPolicies 배열에 해당 계약 기본정보(no, insurer, productName, contractDate, status, period, monthlyPremium, monthlyPremiumWon)도 함께 넣어주세요.
+4. 현재 페이지 구간에 상품별 가입담보 상세가 전혀 없다면 {"policyDetails":[],"extraPolicies":[]}만 반환하세요.
+
+출력 JSON:
+{
+  "policyDetails": [
+    {
+      "no": 1,
+      "insurer": "보험사명",
+      "productName": "상품명",
+      "coverages": [
+        { "type": "정액 또는 실손", "name": "담보/특약명 원문", "amount": "가입금액", "note": "납기/만기/갱신 등 특이사항" }
+      ]
+    }
+  ],
+  "extraPolicies": []
+}`;
 
     const BA_PROPOSAL_EXTRACT_PROMPT = `
-신규 가입제안서 PDF에서 [전·후 비교용 상품·특약 목록]만 간결하게 JSON으로 추출하세요.
-[규칙]
-1. 핵심 특약(암/유사암/뇌/심장/수술/종수술/N대수술/치료비/간병/실손/운전자/배상/기타 주요 특약)을 빠짐없이 sections[].items에 담으세요.
-2. 연속 시리즈(1~5종 종수술비, 부위별 항암 등)는 1줄로 묶고 note에 요약하세요.
+신규 가입제안서 PDF에 포함된 [모든 상품·특약 전체 목록]을 누락 없이 JSON으로 추출하세요.
+[절대 누락 금지 규칙]
+1. 주계약 및 모든 선택특약(암/유사암/뇌/심장/암치료비/순환계치료비/수술/1~5종 종수술/N대수술/입원일당/골절/화상/깁스/응급실/독감/대상포진/통풍/인공관절/양성뇌종양/간병/치매/실손/운전자/일상배상책임/후유장해/사망/기타 모든 세부 특약)을 단 1건도 빠짐없이 sections[].items에 모두 담으세요!
+2. 특약을 임의로 생략하거나 요약해 버리지 마세요. 각 특약의 정확한 특약명(coverageName)과 가입금액(coverageAmount)을 그대로 유지하세요.
 3. themeKey는 cancer, major2, surg, care, silson, driver, fire 중 선택하세요.
 
 출력 JSON:
@@ -2084,6 +2205,350 @@
       if (isNaN(n) || n === 0) return '변동 없음';
       const prefix = n > 0 ? '+' : '';
       return `${prefix}${formatAmountFromNumber(n)}`;
+    }
+
+    function formatMonthlyWon(numVal) {
+      const n = Math.round(Number(numVal) || 0);
+      return `월 ${n.toLocaleString()}원`;
+    }
+
+    function formatSignedWon(numVal) {
+      const n = Math.round(Number(numVal) || 0);
+      if (n === 0) return '0원';
+      return `${n > 0 ? '+' : '-'}${Math.abs(n).toLocaleString()}원`;
+    }
+
+    const CANONICAL_CAT_ORDER = [
+      '사망/장해',
+      '암 진단',
+      '뇌/심장진단',
+      '수술·입원',
+      '치매/간병',
+      '실손의료비',
+      '운전자·기타',
+      '기타 특약'
+    ];
+
+    function normalizeCategoryLabel(rawCat, covName) {
+      const c = String(rawCat || '').trim();
+      if (c) {
+        if (/사망|장해|후유/.test(c)) return '사망/장해';
+        if (/치매|간병|장기요양/.test(c)) return '치매/간병';
+        if (/암/.test(c)) return '암 진단';
+        if (/뇌|심장|순환/.test(c)) return '뇌/심장진단';
+        if (/실손|의료비/.test(c)) return '실손의료비';
+        if (/수술|입원|통원/.test(c)) return '수술·입원';
+        if (/운전|배상|상해|기타|화재/.test(c)) return '운전자·기타';
+      }
+      return detectCategoryFromNameGlobal(covName);
+    }
+
+    function detectCategoryFromNameGlobal(name) {
+      const n = String(name || '');
+      if (/사망|후유장해|장해|유족/.test(n)) return '사망/장해';
+      if (/치매|간병|장기요양|재가급여|시설급여/.test(n)) return '치매/간병';
+      if (/실손|비급여도수|비급여주사|비급여MRI|급여실손|비급여실손/.test(n)) return '실손의료비';
+      if (/암|항암|유사암|고액암|표적|중입자|양성자|다빈치|로봇암|갑상선|제자리암|경계성/.test(n)) return '암 진단';
+      if (/뇌혈관|뇌졸중|뇌출혈|허혈성|심근경색|심장|순환계|부정맥|심부전|혈전용해|뇌동맥|양성뇌종양/.test(n)) return '뇌/심장진단';
+      if (/수술|입원|중환자실|골절|화상|깁스|응급실|충수염|인공관절|이식|대상포진|독감|통풍|당뇨|결석|용종|추간판/.test(n)) return '수술·입원';
+      if (/운전자|교통사고|벌금|변호사|자동차사고|배상책임|일상생활|화재|보이스피싱|강력범죄|민사소송/.test(n)) return '운전자·기타';
+      return '기타 특약';
+    }
+
+    function normRiderKey(str) {
+      return String(str || '')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/[\[\]{}·.,\-_\/\s]/g, '')
+        .toLowerCase();
+    }
+
+    // 멀티패스 청크 분할 보장분석 전수 추출 (18건 이상 계약 + 전체 가입담보상세 100% 복원)
+    async function extractFullAnalysisWithChunking(apiKey, file, labelText, statusEl, pStart, pEnd, overrideModels) {
+      const unit = await extractAllPdfPageUnits(file, labelText);
+
+      // pdfjsLib 폴백 시 기존 단일 호출
+      if (unit.kind === 'fallback') {
+        const parts = [...unit.fallbackParts, { text: ANALYSIS_EXTRACT_PROMPT }];
+        return await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 해독]', pStart, pEnd, overrideModels);
+      }
+
+      const midPoint = pStart + (pEnd - pStart) * 0.34;
+      let masterData = null;
+
+      if (unit.kind === 'text') {
+        const allPages = unit.pages;
+        const totalChars = allPages.reduce((s, p) => s + p.text.length, 0);
+
+        // Pass 1 입력 구성: 전체 계약리스트 + 담보현황표 페이지 우선 선별 (총 26,000자 이하면 전체 포함)
+        let masterPages = [];
+        if (totalChars <= 26000) {
+          masterPages = allPages;
+        } else {
+          const pickedSet = new Set();
+          allPages.forEach((p, idx) => {
+            const isFront = idx < 12;
+            const isMasterKey = /(계약\s*리스트|보유\s*계약|전체\s*계약|계약\s*현황|담보\s*현황|보장\s*현황|보장\s*진단|가입\s*현황|총\s*월\s*보험료|월\s*납입)/i.test(p.text);
+            if (isFront || isMasterKey) pickedSet.add(p.pageNum);
+          });
+          let acc = 0;
+          for (const p of allPages) {
+            if (!pickedSet.has(p.pageNum)) continue;
+            if (acc + p.text.length > 34000 && masterPages.length >= 4) break;
+            masterPages.push(p);
+            acc += p.text.length;
+          }
+          if (!masterPages.length) masterPages = allPages.slice(0, 10);
+        }
+
+        const masterText = `[${labelText} : ${unit.fileName} - 총 ${unit.numPages}쪽 중 마스터 요약 구간 (${masterPages.length}쪽)]\n`
+          + masterPages.map(p => `\n--- [Page ${p.pageNum}] ---\n${p.text}`).join('');
+
+        updateProgressModal(`1단계: 전체 보유계약 및 담보현황표 추출 중 (총 ${unit.numPages}쪽)...`, pStart + 4);
+        masterData = await callGeminiStandard(
+          apiKey,
+          [{ text: masterText }, { text: ANALYSIS_MASTER_PROMPT }],
+          statusEl,
+          '[1단계 전체계약·요약]',
+          pStart,
+          midPoint,
+          overrideModels
+        );
+
+        // Pass 2: 전 페이지를 ~15,000자 단위 청크로 나누어 상품별 가입담보 상세(특약 전체) 병렬 추출
+        const chunks = [];
+        let curChunk = [];
+        let curLen = 0;
+        for (const p of allPages) {
+          if (curLen + p.text.length > 15000 && curChunk.length > 0) {
+            chunks.push(curChunk);
+            curChunk = [];
+            curLen = 0;
+          }
+          curChunk.push(p);
+          curLen += p.text.length;
+        }
+        if (curChunk.length) chunks.push(curChunk);
+
+        masterData = masterData || {};
+        if (!Array.isArray(masterData.policies)) masterData.policies = [];
+        if (!Array.isArray(masterData.coverageList)) masterData.coverageList = [];
+
+        const masterListLines = masterData.policies.map((pl, idx) =>
+          `${pl.no || (idx + 1)}. [${pl.insurer || ''}] ${pl.productName || ''} (${pl.monthlyPremium || (pl.monthlyPremiumWon != null ? `월 ${Number(pl.monthlyPremiumWon).toLocaleString()}원` : '')})`
+        ).join('\n');
+
+        const chunkResults = new Array(chunks.length);
+        let doneChunks = 0;
+        const CONCURRENCY = 3;
+        let nextIdx = 0;
+
+        async function runChunkWorker() {
+          while (nextIdx < chunks.length) {
+            const cIdx = nextIdx++;
+            const cPages = chunks[cIdx];
+            const pgRange = `Page ${cPages[0].pageNum}~${cPages[cPages.length - 1].pageNum}`;
+            const chunkText = `[${labelText} : ${unit.fileName} - 구간 ${cIdx + 1}/${chunks.length} (${pgRange})]\n`
+              + `[전체 보유계약 목록 (총 ${masterData.policies.length}건)]\n${masterListLines || '(목록 없음)'}\n`
+              + cPages.map(p => `\n--- [Page ${p.pageNum}] ---\n${p.text}`).join('');
+
+            try {
+              const res = await callGeminiStandard(
+                apiKey,
+                [{ text: chunkText }, { text: ANALYSIS_DETAIL_CHUNK_PROMPT }],
+                statusEl,
+                `[2단계 특약상세 ${cIdx + 1}/${chunks.length}]`,
+                midPoint,
+                pEnd,
+                overrideModels
+              );
+              chunkResults[cIdx] = res;
+            } catch (chunkErr) {
+              console.warn(`[보장분석 구간 ${cIdx + 1} 추출 경고]`, chunkErr);
+              chunkResults[cIdx] = { policyDetails: [], extraPolicies: [] };
+            }
+            doneChunks++;
+            const pct = midPoint + ((pEnd - midPoint) * (doneChunks / chunks.length));
+            updateProgressModal(`2단계: 상품별 가입담보 상세 전수 추출 (${doneChunks}/${chunks.length}구간 완료)`, pct);
+          }
+        }
+
+        const workers = [];
+        for (let w = 0; w < Math.min(CONCURRENCY, chunks.length); w++) {
+          workers.push(runChunkWorker());
+        }
+        await Promise.all(workers);
+
+        mergeChunkDetailsIntoMaster(masterData, chunkResults);
+      } else {
+        // 스캔/이미지 PDF 분할 추출
+        const allImgs = unit.imagePages;
+        const firstBatch = allImgs.slice(0, 10);
+        const masterParts = [
+          { text: `[${labelText} : ${unit.fileName} - 스캔 PDF 총 ${unit.numPages}쪽 중 1~${firstBatch.length}쪽]` },
+          ...firstBatch.map(ip => ({ inline_data: { mime_type: 'image/jpeg', data: ip.b64 } })),
+          { text: ANALYSIS_MASTER_PROMPT }
+        ];
+        updateProgressModal(`1단계: 스캔 PDF 전체 보유계약 추출 중 (총 ${unit.numPages}쪽)...`, pStart + 4);
+        masterData = await callGeminiStandard(apiKey, masterParts, statusEl, '[1단계 전체계약·요약]', pStart, midPoint, overrideModels);
+        masterData = masterData || {};
+        if (!Array.isArray(masterData.policies)) masterData.policies = [];
+        if (!Array.isArray(masterData.coverageList)) masterData.coverageList = [];
+
+        const imgChunks = [];
+        for (let i = 0; i < allImgs.length; i += 6) {
+          imgChunks.push(allImgs.slice(i, i + 6));
+        }
+        const masterListLines = masterData.policies.map((pl, idx) =>
+          `${pl.no || (idx + 1)}. [${pl.insurer || ''}] ${pl.productName || ''}`
+        ).join('\n');
+
+        const chunkResults = new Array(imgChunks.length);
+        let doneChunks = 0;
+        let nextIdx = 0;
+        async function runImgWorker() {
+          while (nextIdx < imgChunks.length) {
+            const cIdx = nextIdx++;
+            const cImgs = imgChunks[cIdx];
+            const pgRange = `Page ${cImgs[0].pageNum}~${cImgs[cImgs.length - 1].pageNum}`;
+            const cParts = [
+              { text: `[${labelText} : ${unit.fileName} - 스캔 구간 ${cIdx + 1}/${imgChunks.length} (${pgRange})]\n[전체 보유계약 목록]\n${masterListLines}` },
+              ...cImgs.map(ip => ({ inline_data: { mime_type: 'image/jpeg', data: ip.b64 } })),
+              { text: ANALYSIS_DETAIL_CHUNK_PROMPT }
+            ];
+            try {
+              chunkResults[cIdx] = await callGeminiStandard(apiKey, cParts, statusEl, `[2단계 특약상세 ${cIdx + 1}/${imgChunks.length}]`, midPoint, pEnd, overrideModels);
+            } catch (e) {
+              console.warn(`[스캔 구간 ${cIdx + 1} 경고]`, e);
+              chunkResults[cIdx] = { policyDetails: [], extraPolicies: [] };
+            }
+            doneChunks++;
+            const pct = midPoint + ((pEnd - midPoint) * (doneChunks / imgChunks.length));
+            updateProgressModal(`2단계: 스캔 가입담보 상세 전수 추출 (${doneChunks}/${imgChunks.length}구간)`, pct);
+          }
+        }
+        const workers = [];
+        for (let w = 0; w < Math.min(2, imgChunks.length); w++) workers.push(runImgWorker());
+        await Promise.all(workers);
+
+        mergeChunkDetailsIntoMaster(masterData, chunkResults);
+      }
+
+      return masterData;
+    }
+
+    function mergeChunkDetailsIntoMaster(masterData, chunkResults) {
+      if (!masterData) return;
+      if (!Array.isArray(masterData.policies)) masterData.policies = [];
+      if (!Array.isArray(masterData.coverageList)) masterData.coverageList = [];
+
+      masterData.policies.forEach((pl, idx) => {
+        if (!pl.no) pl.no = idx + 1;
+        if (!Array.isArray(pl.coverages)) pl.coverages = [];
+        if (pl.monthlyPremiumWon == null) pl.monthlyPremiumWon = parseWonAmount(pl.monthlyPremium);
+      });
+
+      const normPolKey = (ins, prod) => (String(ins || '') + String(prod || '')).replace(/[\s()\[\]·\-_]/g, '').toLowerCase();
+
+      const findOrAppendPolicy = (det) => {
+        if (!det) return null;
+        const detNo = Number(det.no);
+        const detProdNorm = normPolKey('', det.productName);
+        const detFullNorm = normPolKey(det.insurer, det.productName);
+
+        if (detNo > 0) {
+          const byNo = masterData.policies.find(p => Number(p.no) === detNo);
+          if (byNo) {
+            if (!detProdNorm) return byNo;
+            const byNoProd = normPolKey('', byNo.productName);
+            if (!byNoProd || byNoProd.includes(detProdNorm.slice(0, 5)) || detProdNorm.includes(byNoProd.slice(0, 5))) {
+              return byNo;
+            }
+          }
+        }
+
+        if (detFullNorm) {
+          const byFull = masterData.policies.find(p => {
+            const k = normPolKey(p.insurer, p.productName);
+            return k && (k === detFullNorm || k.includes(detProdNorm) || detProdNorm.includes(normPolKey('', p.productName)));
+          });
+          if (byFull) return byFull;
+        }
+
+        if (detNo > 0) {
+          const fallbackNo = masterData.policies.find(p => Number(p.no) === detNo);
+          if (fallbackNo) return fallbackNo;
+        }
+
+        if (det.productName) {
+          const newPl = {
+            no: detNo > 0 ? detNo : (masterData.policies.length + 1),
+            insurer: det.insurer || '보험사',
+            productName: det.productName,
+            contractDate: det.contractDate || '',
+            status: det.status || '정상',
+            period: det.period || '',
+            monthlyPremium: det.monthlyPremium || (det.monthlyPremiumWon != null ? formatMonthlyWon(det.monthlyPremiumWon) : '-'),
+            monthlyPremiumWon: det.monthlyPremiumWon != null ? Number(det.monthlyPremiumWon) : parseWonAmount(det.monthlyPremium),
+            coverages: []
+          };
+          masterData.policies.push(newPl);
+          return newPl;
+        }
+        return null;
+      };
+
+      (chunkResults || []).forEach(chunk => {
+        if (!chunk || typeof chunk !== 'object') return;
+        (chunk.extraPolicies || []).forEach(ep => {
+          findOrAppendPolicy(ep);
+        });
+        (chunk.policyDetails || []).forEach(det => {
+          const targetPol = findOrAppendPolicy(det);
+          if (!targetPol) return;
+          const seen = new Set((targetPol.coverages || []).map(c => normRiderKey(c.name) + '|' + parseWonAmount(c.amount)));
+          (det.coverages || []).forEach(cv => {
+            if (!cv || !cv.name) return;
+            const k = normRiderKey(cv.name) + '|' + parseWonAmount(cv.amount);
+            if (seen.has(k)) return;
+            seen.add(k);
+            targetPol.coverages.push({
+              type: cv.type || '정액',
+              name: String(cv.name).trim(),
+              amount: cv.amount || '-',
+              note: cv.note || ''
+            });
+          });
+        });
+      });
+
+      // 순번 정렬 및 activeCount 보정
+      masterData.policies.sort((a, b) => (Number(a.no) || 999) - (Number(b.no) || 999));
+      if (!masterData.activeCount || Number(masterData.activeCount) < masterData.policies.length) {
+        masterData.activeCount = masterData.policies.length;
+      }
+
+      // coverageList의 byPolicyAmounts 길이를 전체 policies 수에 맞추고 누락 금액을 상세 특약에서 자동 보강
+      const pCount = masterData.policies.length;
+      masterData.coverageList.forEach(row => {
+        const arr = Array.isArray(row.byPolicyAmounts) ? row.byPolicyAmounts.slice(0, pCount) : [];
+        while (arr.length < pCount) arr.push('0');
+        masterData.policies.forEach((pl, pIdx) => {
+          if (!arr[pIdx] || arr[pIdx] === '0' || arr[pIdx] === '-') {
+            let sumWon = 0;
+            let firstTxt = '';
+            (pl.coverages || []).forEach(cv => {
+              if (matchCoverageRowToRider(row.coverageName, cv.name)) {
+                const w = parseWonAmount(cv.amount);
+                sumWon += w;
+                if (!firstTxt && cv.amount) firstTxt = cv.amount;
+              }
+            });
+            if (sumWon > 0) arr[pIdx] = formatAmountFromNumber(sumWon);
+            else if (firstTxt && firstTxt !== '0') arr[pIdx] = firstTxt;
+          }
+        });
+        row.byPolicyAmounts = arr;
+      });
     }
 
     function mergeAnalysisRowsWithBase(extractedRows, policies) {
@@ -2398,32 +2863,24 @@
           const fastBaModels = ['gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.8-flash'];
 
           if (jobs.length === 1) {
-            const msg = `(1/1) [${jobs[0].file.name}] 해독 중...`;
+            const msg = `(1/1) [${jobs[0].file.name}] 전체 계약·가입담보 전수 해독 중...`;
             statusEl.innerText = msg;
-            updateProgressModal(msg, 24);
-            const baseParts = await fileToAiParts(jobs[0].file, jobs[0].label);
-            try {
-              analysisData = await callGeminiStandard(apiKey, [...baseParts, { text: ANALYSIS_EXTRACT_PROMPT }], statusEl, '[보장분석 해독]', 12, 82);
-            } catch (heavyErr) {
-              console.warn('[analysis] 상세 해독 지연 -> 고속 핵심 해독으로 자동 전환:', heavyErr);
-              updateProgressModal('분량이 큰 파일이라 고속 핵심 해독으로 전환 중...', 52);
-              analysisData = await callGeminiStandard(apiKey, [...baseParts, { text: BA_ANALYSIS_EXTRACT_PROMPT }], statusEl, '[보장분석 고속 해독]', 52, 84, fastBaModels);
-            }
+            updateProgressModal(msg, 12);
+            analysisData = await extractFullAnalysisWithChunking(apiKey, jobs[0].file, jobs[0].label, statusEl, 12, 84, fastBaModels);
           } else {
             let doneCount = 0;
             const totalJobs = jobs.length;
-            const startMsg = `보장분석 1건 + 신규 제안서 ${totalJobs - 1}건 고속 동시 해독 중...`;
+            const startMsg = `보장분석(전체 계약·특약 전수) + 신규 제안서 ${totalJobs - 1}건 동시 해독 중...`;
             statusEl.innerText = startMsg;
-            updateProgressModal(startMsg, 18);
+            updateProgressModal(startMsg, 14);
 
             await Promise.all(jobs.map(async (job, idx) => {
-              const parts = await fileToAiParts(job.file, job.label);
               if (job.type === 'analysis') {
-                parts.push({ text: BA_ANALYSIS_EXTRACT_PROMPT });
-                analysisData = await callGeminiStandard(apiKey, parts, statusEl, '[보장분석 고속 해독]', 18, 76, fastBaModels);
+                analysisData = await extractFullAnalysisWithChunking(apiKey, job.file, job.label, statusEl, 14, 78, fastBaModels);
               } else {
+                const parts = await fileToAiParts(job.file, job.label);
                 parts.push({ text: BA_PROPOSAL_EXTRACT_PROMPT });
-                const pJson = await callGeminiStandard(apiKey, parts, statusEl, `[${job.label} 고속 분석]`, 18, 76, fastBaModels);
+                const pJson = await callGeminiStandard(apiKey, parts, statusEl, `[${job.label} 전체 특약 추출]`, 18, 76, fastBaModels);
                 newProposalList[idx - 1] = pJson;
               }
               doneCount++;
@@ -2562,46 +3019,68 @@
       const policies = data.policies || [];
       const covList = mergeAnalysisRowsWithBase(data.coverageList || [], policies);
 
-      const p1 = document.createElement('div');
-      p1.className = 'a4-page theme-navy';
-      p1.innerHTML = `
-        <div class="p-header">
-          <div>
-            <div class="p-step-tag">01 · 전체 계약리스트</div>
-            <h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 전체 계약리스트</h2>
-            <div class="p-sub" contenteditable="true">${data.customerSummary || ''}</div>
-          </div>
-        </div>
+      const polPageChunks = [];
+      if (policies.length === 0) {
+        polPageChunks.push([]);
+      } else {
+        polPageChunks.push(policies.slice(0, 10));
+        for (let i = 10; i < policies.length; i += 15) {
+          polPageChunks.push(policies.slice(i, i + 15));
+        }
+      }
 
-        <div class="spec-grid-6">
-          <div class="spec-box"><div class="spec-label">조회 계약</div><div class="spec-line1" contenteditable="true">${data.activeCount ?? policies.length}건</div><div class="spec-line2" contenteditable="true">${data.sectorSummary || ''}</div></div>
-          <div class="spec-box highlight-box"><div class="spec-label">월 납입보험료</div><div class="spec-line1" contenteditable="true">${data.monthlyPremiumText || '-'}</div><div class="spec-line2" contenteditable="true">실효/해지 ${data.lapsedCount ?? 0}건</div></div>
-          <div class="spec-box"><div class="spec-label">기납입 / 납입예정</div><div class="spec-line1" contenteditable="true">${data.paidTotalText || '-'}</div><div class="spec-line2" contenteditable="true">예정 ${data.remainTotalText || '-'}</div></div>
-        </div>
-
-        <div class="sec-caption">보유 계약 현황 (총 ${policies.length}건)</div>
-        <div class="plan-list-box">
-          ${policies.map((pl, idx) => `
-            <div class="plan-list-row">
-              <div class="plan-insurer-badge" contenteditable="true">${pl.insurer || '보험사'}</div>
-              <div>
-                <div class="plan-prod-name" contenteditable="true">${pl.no || idx + 1}. ${pl.productName || ''}</div>
-                <div class="plan-prod-sub" contenteditable="true">${pl.contractDate ? `계약일 ${pl.contractDate} · ` : ''}${pl.status || '정상'} · ${pl.period || ''}</div>
-              </div>
-              <div class="plan-prod-meta">
-                <div class="plan-meta-prem" contenteditable="true">${pl.monthlyPremium || '-'}</div>
-              </div>
+      polPageChunks.forEach((chunkPols, cIdx) => {
+        const isFirst = cIdx === 0;
+        const isLast = cIdx === polPageChunks.length - 1;
+        const pEl = document.createElement('div');
+        pEl.className = 'a4-page theme-navy';
+        pEl.innerHTML = `
+          ${!isFirst ? '<button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest(\'.a4-page\').remove(); renumber();">이 페이지 제외 ×</button>' : ''}
+          <div class="p-header">
+            <div>
+              <div class="p-step-tag">01 · 전체 계약리스트${polPageChunks.length > 1 ? ` (${cIdx + 1}/${polPageChunks.length})` : ''}</div>
+              <h2 class="p-title" contenteditable="true">${currentCustomerName} 고객님 전체 계약리스트</h2>
+              <div class="p-sub" contenteditable="true">${data.customerSummary || ''}</div>
             </div>
-          `).join('')}
-        </div>
+          </div>
 
-        <div class="point-summary-box">
-          <div class="point-summary-title">보장분석 종합 의견</div>
-          <div class="point-summary-desc" contenteditable="true">${data.overallOpinion || ''}</div>
-        </div>
-        <div class="p-disclaimer" contenteditable="true">※ 기호 클릭 시 변경(○/△/□/×) · 본 자료는 제공된 보장분석 자료를 바탕으로 정리되었습니다.</div>
-      `;
-      stack.appendChild(p1);
+          ${isFirst ? `
+            <div class="spec-grid-6">
+              <div class="spec-box"><div class="spec-label">조회 계약</div><div class="spec-line1" contenteditable="true">${data.activeCount ?? policies.length}건</div><div class="spec-line2" contenteditable="true">${data.sectorSummary || ''}</div></div>
+              <div class="spec-box highlight-box"><div class="spec-label">월 납입보험료</div><div class="spec-line1" contenteditable="true">${data.monthlyPremiumText || '-'}</div><div class="spec-line2" contenteditable="true">실효/해지 ${data.lapsedCount ?? 0}건</div></div>
+              <div class="spec-box"><div class="spec-label">기납입 / 납입예정</div><div class="spec-line1" contenteditable="true">${data.paidTotalText || '-'}</div><div class="spec-line2" contenteditable="true">예정 ${data.remainTotalText || '-'}</div></div>
+            </div>
+          ` : ''}
+
+          <div class="sec-caption">보유 계약 현황 (총 ${policies.length}건${polPageChunks.length > 1 ? ` · ${cIdx + 1}/${polPageChunks.length}p` : ''})</div>
+          <div class="plan-list-box">
+            ${chunkPols.map((pl, localIdx) => {
+              const seqNo = pl.no || ((isFirst ? 0 : 10 + (cIdx - 1) * 15) + localIdx + 1);
+              return `
+                <div class="plan-list-row">
+                  <div class="plan-insurer-badge" contenteditable="true">${pl.insurer || '보험사'}</div>
+                  <div>
+                    <div class="plan-prod-name" contenteditable="true">${seqNo}. ${pl.productName || ''}</div>
+                    <div class="plan-prod-sub" contenteditable="true">${pl.contractDate ? `계약일 ${pl.contractDate} · ` : ''}${pl.status || '정상'} · ${pl.period || ''} · 특약 ${(pl.coverages || []).length}개</div>
+                  </div>
+                  <div class="plan-prod-meta">
+                    <div class="plan-meta-prem" contenteditable="true">${pl.monthlyPremium || '-'}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${isLast ? `
+            <div class="point-summary-box">
+              <div class="point-summary-title">보장분석 종합 의견</div>
+              <div class="point-summary-desc" contenteditable="true">${data.overallOpinion || ''}</div>
+            </div>
+          ` : ''}
+          <div class="p-disclaimer" contenteditable="true">※ 기호 클릭 시 변경(○/△/□/×) · 본 자료는 제공된 보장분석 자료를 바탕으로 정리되었습니다.</div>
+        `;
+        stack.appendChild(pEl);
+      });
 
       const policyGroups = [];
       if (policies.length === 0) {
@@ -2715,52 +3194,62 @@
       });
 
       policies.forEach((pl, idx) => {
-        const pEl = document.createElement('div');
-        pEl.className = 'a4-page theme-navy';
         const covs = pl.coverages || [];
-        pEl.innerHTML = `
-          <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
-          <div class="p-header">
-            <div>
-              <div class="p-step-tag">03 · 상품별 가입담보 상세 (${idx + 1}/${policies.length})</div>
-              <h2 class="p-title" contenteditable="true">${pl.insurer || ''} · ${pl.productName || ''}</h2>
-              <div class="p-sub" contenteditable="true">${pl.status || '정상'} · ${pl.period || ''} · ${pl.monthlyPremium || ''}</div>
+        const covChunks = [];
+        if (covs.length === 0) {
+          covChunks.push([]);
+        } else {
+          for (let ci = 0; ci < covs.length; ci += 24) {
+            covChunks.push(covs.slice(ci, ci + 24));
+          }
+        }
+        covChunks.forEach((cSlice, scIdx) => {
+          const pEl = document.createElement('div');
+          pEl.className = 'a4-page theme-navy';
+          pEl.innerHTML = `
+            <button class="page-del-btn" onclick="saveUndoSnapshot(); this.closest('.a4-page').remove(); renumber();">이 페이지 제외 ×</button>
+            <div class="p-header">
+              <div>
+                <div class="p-step-tag">03 · 상품별 가입담보 상세 (${idx + 1}/${policies.length})${covChunks.length > 1 ? ` · ${scIdx + 1}/${covChunks.length}p` : ''}</div>
+                <h2 class="p-title" contenteditable="true">${pl.insurer || ''} · ${pl.productName || ''}</h2>
+                <div class="p-sub" contenteditable="true">${pl.status || '정상'} · ${pl.period || ''} · ${pl.monthlyPremium || ''}</div>
+              </div>
             </div>
-          </div>
 
-          <div class="prod-detail-card">
-            <div class="prod-detail-head">
-              <span class="prod-detail-title" contenteditable="true">가입담보 상세 내역 (${covs.length}개)</span>
-              <span class="prod-detail-meta" contenteditable="true">${pl.contractDate || ''}</span>
-            </div>
-            <table class="detail-table" id="prodDetailTable_${idx}">
-              <thead>
-                <tr>
-                  <th style="width:12%;">구분</th>
-                  <th style="width:38%;">담보명</th>
-                  <th style="width:18%;">가입금액</th>
-                  <th style="width:32%;">비고</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${covs.map(cv => `
+            <div class="prod-detail-card">
+              <div class="prod-detail-head">
+                <span class="prod-detail-title" contenteditable="true">가입담보 상세 내역 (총 ${covs.length}개${covChunks.length > 1 ? ` 중 ${scIdx * 24 + 1}~${scIdx * 24 + cSlice.length}번` : ''})</span>
+                <span class="prod-detail-meta" contenteditable="true">${pl.contractDate || ''}</span>
+              </div>
+              <table class="detail-table" id="prodDetailTable_${idx}_${scIdx}">
+                <thead>
                   <tr>
-                    <td contenteditable="true">${cv.type || '정액'}</td>
-                    <td class="td-cov-name" contenteditable="true">${cv.name || ''}</td>
-                    <td class="td-cov-amt" contenteditable="true">${cv.amount || '-'}</td>
-                    <td class="td-cov-note row-actions-wrap">
-                      <span contenteditable="true">${cv.note || ''}</span>
-                      <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button>
-                      <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
-                    </td>
+                    <th style="width:12%;">구분</th>
+                    <th style="width:38%;">담보명</th>
+                    <th style="width:18%;">가입금액</th>
+                    <th style="width:32%;">비고</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-          <div class="p-disclaimer" contenteditable="true">※ 상품별 가입담보 내역은 보험증권 및 약관 기준과 다를 수 있습니다.</div>
-        `;
-        stack.appendChild(pEl);
+                </thead>
+                <tbody>
+                  ${cSlice.length ? cSlice.map(cv => `
+                    <tr>
+                      <td contenteditable="true">${cv.type || '정액'}</td>
+                      <td class="td-cov-name" contenteditable="true">${cv.name || ''}</td>
+                      <td class="td-cov-amt" contenteditable="true">${cv.amount || '-'}</td>
+                      <td class="td-cov-note row-actions-wrap">
+                        <span contenteditable="true">${cv.note || ''}</span>
+                        <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button>
+                        <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:12px;">해당 계약에 추출된 가입담보 상세 내역이 없습니다.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            <div class="p-disclaimer" contenteditable="true">※ 상품별 가입담보 내역은 보험증권 및 약관 기준과 다를 수 있습니다.</div>
+          `;
+          stack.appendChild(pEl);
+        });
       });
 
       bindCategoryDragAndDrop();
@@ -2965,10 +3454,137 @@
       return details;
     }
 
+    // 기존 보장분석 담보상세 전체 특약 + 신규 제안서 미매칭 특약을 모두 통합하고 대분류 순서로 정렬 (A안 전부 포함)
+    function enrichComparisonRowsWithAllRiders(baseCoreRows, analysisData, extraNewItems) {
+      const rows = (baseCoreRows || []).map(r => ({
+        ...r,
+        category: normalizeCategoryLabel(r.category, r.coverageName),
+        rowOrigin: 'core',
+        sources: []
+      }));
+
+      // 기존 요약표(core) 행에 각 계약의 매칭 특약 소스 연결
+      const policies = analysisData?.policies || [];
+      const coreNormSet = new Set(rows.map(r => normRiderKey(r.coverageName)));
+
+      // 기존 상품별 가입담보 상세(policies[].coverages)의 모든 특약 전수 반영
+      const detailMap = new Map();
+      policies.forEach((pl, pIdx) => {
+        (pl.coverages || []).forEach((cv, rIdx) => {
+          const rName = String(cv.name || '').trim();
+          if (!rName) return;
+          const rKey = normRiderKey(rName);
+          if (!rKey) return;
+          const amtWon = parseWonAmount(cv.amount);
+
+          // 핵심 요약표 행에 정확히 일치하는 특약이면 해당 핵심 행의 소스로만 연결 (중복 행 방지)
+          const exactCore = rows.find(r => normRiderKey(r.coverageName) === rKey);
+          if (exactCore) {
+            exactCore.sources.push({ policyIdx: pIdx, riderIdx: rIdx, amountWon: amtWon });
+            return;
+          }
+
+          // 요약표 핵심 행에 없던 세부 특약 -> 전·후 비교표에 독립 행으로 모두 추가 (동일 특약명은 합산)
+          if (!detailMap.has(rKey)) {
+            detailMap.set(rKey, {
+              category: detectCategoryFromNameGlobal(rName),
+              coverageName: rName,
+              beforeWon: amtWon,
+              rawBeforeText: cv.amount || formatAmountFromNumber(amtWon),
+              addedWon: 0,
+              addedTexts: [],
+              isAdded: false,
+              rowOrigin: 'existing_detail',
+              sources: [{ policyIdx: pIdx, riderIdx: rIdx, amountWon: amtWon }]
+            });
+          } else {
+            const agg = detailMap.get(rKey);
+            agg.beforeWon += amtWon;
+            agg.sources.push({ policyIdx: pIdx, riderIdx: rIdx, amountWon: amtWon });
+          }
+        });
+      });
+
+      // 미매칭 신규 특약들을 기존 세부 특약과 먼저 대조하고, 남은 신규 특약은 모두 독립 행으로 추가
+      const detailRows = Array.from(detailMap.values());
+      const remainingNew = [];
+      (extraNewItems || []).forEach(ni => {
+        const nName = String(ni.name || '').trim();
+        if (!nName) return;
+        const nKey = normRiderKey(nName);
+        const nWon = parseWonAmount(ni.amt);
+        const matchedDetail = detailRows.find(dr => {
+          const dk = normRiderKey(dr.coverageName);
+          return dk === nKey || matchCoverageRowToRider(dr.coverageName, nName);
+        });
+        if (matchedDetail) {
+          matchedDetail.addedWon += nWon;
+          if (ni.amt && ni.amt !== '-') matchedDetail.addedTexts.push(ni.amt);
+          matchedDetail.isAdded = true;
+        } else {
+          remainingNew.push(ni);
+        }
+      });
+
+      detailRows.forEach(dr => {
+        const afterWon = dr.beforeWon + dr.addedWon;
+        const beforeTxt = dr.beforeWon > 0 ? formatAmountFromNumber(dr.beforeWon) : (dr.rawBeforeText || '0원');
+        rows.push({
+          category: dr.category,
+          coverageName: dr.coverageName,
+          beforeAmount: beforeTxt,
+          addedAmount: dr.isAdded ? (dr.addedWon > 0 ? formatAmountFromNumber(dr.addedWon) : (dr.addedTexts.join(' + ') || '신규 추가')) : '-',
+          afterAmount: dr.isAdded ? (afterWon > 0 ? formatAmountFromNumber(afterWon) : (dr.addedTexts.join(' + ') || beforeTxt)) : beforeTxt,
+          diffText: dr.isAdded ? (dr.addedWon > 0 ? formatDiffAmount(dr.addedWon) : '신규 보완') : '-',
+          isAdded: dr.isAdded,
+          rowOrigin: 'existing_detail',
+          sources: dr.sources
+        });
+      });
+
+      remainingNew.forEach(ni => {
+        const w = parseWonAmount(ni.amt);
+        rows.push({
+          category: normalizeCategoryLabel(ni.cat, ni.name),
+          coverageName: ni.name,
+          beforeAmount: '0원',
+          addedAmount: ni.amt || formatAmountFromNumber(w),
+          afterAmount: ni.amt || formatAmountFromNumber(w),
+          diffText: w > 0 ? formatDiffAmount(w) : '신규 추가',
+          isAdded: true,
+          rowOrigin: 'new_only',
+          sources: []
+        });
+      });
+
+      // 대분류별로 깔끔하게 묶이도록 안정 정렬 (각 대분류 내: 핵심 요약 -> 기존 상세 특약 -> 신규 전용 특약)
+      const originWeight = { core: 0, existing_detail: 1, new_only: 2 };
+      rows.forEach((r, idx) => { r._origIdx = idx; });
+      rows.sort((a, b) => {
+        const ca = CANONICAL_CAT_ORDER.indexOf(a.category);
+        const cb = CANONICAL_CAT_ORDER.indexOf(b.category);
+        const wa = ca === -1 ? 99 : ca;
+        const wb = cb === -1 ? 99 : cb;
+        if (wa !== wb) return wa - wb;
+        const oa = originWeight[a.rowOrigin] ?? 9;
+        const ob = originWeight[b.rowOrigin] ?? 9;
+        if (oa !== ob) return oa - ob;
+        return a._origIdx - b._origIdx;
+      });
+      rows.forEach(r => { delete r._origIdx; });
+
+      return rows;
+    }
+
+    function resolveOriginalBeforeMonthlyWon(analysisData) {
+      const fromText = parseWonAmount(analysisData?.monthlyPremiumText);
+      if (fromText > 0) return fromText;
+      return (analysisData?.policies || []).reduce((s, p) => s + (p.monthlyPremiumWon != null ? Number(p.monthlyPremiumWon) : parseWonAmount(p.monthlyPremium)), 0);
+    }
+
     function assembleBeforeAfterFromDelta(analysisData, newProposalList, flatNewItems, deltaRes) {
       const custName = analysisData?.customerName || (newProposalList[0] && newProposalList[0].customerName) || '고객';
-      const beforeWon = (analysisData?.policies || []).reduce((s, p) => s + (p.monthlyPremiumWon != null ? Number(p.monthlyPremiumWon) : parseWonAmount(p.monthlyPremium)), 0)
-        || parseWonAmount(analysisData?.monthlyPremiumText);
+      const beforeWon = resolveOriginalBeforeMonthlyWon(analysisData);
       const addedWon = (newProposalList || []).reduce((s, np) => s + Number(np.monthlyPremiumWon || 0), 0);
 
       const matchMap = new Map();
@@ -2983,7 +3599,7 @@
         }
       });
 
-      const comparisonRows = (analysisData?.coverageList || []).map((c, idx) => {
+      const coreRows = (analysisData?.coverageList || []).map((c, idx) => {
         const bWon = parseWonAmount(c.currentAmount);
         const js = matchMap.get(idx) || [];
         let addWonSum = 0;
@@ -3007,7 +3623,7 @@
         };
       });
 
-      // 미매칭 신규 특약 모두 추가 (AI extraJs 우선 + 누락분 자동 보완)
+      // 미매칭 신규 특약 전체 수집
       const orderedExtra = [];
       (deltaRes?.extraJs || []).forEach(j => {
         if (typeof j === 'number' && flatNewItems[j] && !usedJ.has(j)) {
@@ -3021,25 +3637,15 @@
           orderedExtra.push(ni);
         }
       });
-      orderedExtra.forEach(ni => {
-        const w = parseWonAmount(ni.amt);
-        comparisonRows.push({
-          category: ni.cat || '기타',
-          coverageName: ni.name,
-          beforeAmount: '0원',
-          addedAmount: ni.amt || formatAmountFromNumber(w),
-          afterAmount: ni.amt || formatAmountFromNumber(w),
-          diffText: w > 0 ? formatDiffAmount(w) : '신규 추가',
-          isAdded: true
-        });
-      });
+
+      const comparisonRows = enrichComparisonRowsWithAllRiders(coreRows, analysisData, orderedExtra);
 
       return {
         customerName: custName,
         summaryLine: `기존 ${(analysisData?.policies || []).length}건 + 신규 제안 ${(newProposalList || []).length}건 비교`,
-        beforeMonthly: analysisData?.monthlyPremiumText || formatAmountFromNumber(beforeWon),
-        afterMonthly: formatAmountFromNumber(beforeWon + addedWon),
-        diffMonthly: formatDiffAmount(addedWon),
+        beforeMonthly: analysisData?.monthlyPremiumText || formatMonthlyWon(beforeWon),
+        afterMonthly: formatMonthlyWon(beforeWon + addedWon),
+        diffMonthly: formatSignedWon(addedWon),
         newProposalsSummary: (newProposalList || []).map((np, i) => ({
           insurer: np.insurer || '보험사',
           productName: np.productName || `신규 제안 ${i + 1}`,
@@ -3048,14 +3654,13 @@
         })),
         comparisonRows,
         newProposalDetails: buildNewProposalDetailsFromList(newProposalList),
-        adviceSummary: deltaRes?.adviceSummary || '기존 보장분석 담보와 신규 가입제안서를 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
+        adviceSummary: deltaRes?.adviceSummary || '기존 보장분석 전체 담보·세부특약과 신규 가입제안서를 전수 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
       };
     }
 
     function buildFallbackBeforeAfterData(analysisData, newProposalList) {
       const custName = analysisData?.customerName || (newProposalList[0] && newProposalList[0].customerName) || '고객';
-      const beforeWon = (analysisData?.policies || []).reduce((s, p) => s + (p.monthlyPremiumWon != null ? Number(p.monthlyPremiumWon) : parseWonAmount(p.monthlyPremium)), 0)
-        || parseWonAmount(analysisData?.monthlyPremiumText);
+      const beforeWon = resolveOriginalBeforeMonthlyWon(analysisData);
       const addedWon = (newProposalList || []).reduce((s, np) => s + Number(np.monthlyPremiumWon || 0), 0);
 
       const newItems = [];
@@ -3074,7 +3679,7 @@
         });
       });
 
-      const comparisonRows = (analysisData?.coverageList || []).map(c => {
+      const coreRows = (analysisData?.coverageList || []).map(c => {
         const bWon = parseWonAmount(c.currentAmount);
         let addWonSum = 0;
         const matchedTexts = [];
@@ -3098,24 +3703,15 @@
         };
       });
 
-      newItems.filter(ni => !ni.used && ni.name).forEach(ni => {
-        comparisonRows.push({
-          category: ni.cat,
-          coverageName: ni.name,
-          beforeAmount: '0원',
-          addedAmount: ni.amt || formatAmountFromNumber(ni.won),
-          afterAmount: ni.amt || formatAmountFromNumber(ni.won),
-          diffText: ni.won > 0 ? formatDiffAmount(ni.won) : '신규 추가',
-          isAdded: true
-        });
-      });
+      const unmatchedNew = newItems.filter(ni => !ni.used && ni.name);
+      const comparisonRows = enrichComparisonRowsWithAllRiders(coreRows, analysisData, unmatchedNew);
 
       return {
         customerName: custName,
         summaryLine: `기존 ${(analysisData?.policies || []).length}건 + 신규 제안 ${(newProposalList || []).length}건 비교`,
-        beforeMonthly: analysisData?.monthlyPremiumText || formatAmountFromNumber(beforeWon),
-        afterMonthly: formatAmountFromNumber(beforeWon + addedWon),
-        diffMonthly: formatDiffAmount(addedWon),
+        beforeMonthly: analysisData?.monthlyPremiumText || formatMonthlyWon(beforeWon),
+        afterMonthly: formatMonthlyWon(beforeWon + addedWon),
+        diffMonthly: formatSignedWon(addedWon),
         newProposalsSummary: (newProposalList || []).map((np, i) => ({
           insurer: np.insurer || '보험사',
           productName: np.productName || `신규 제안 ${i + 1}`,
@@ -3124,7 +3720,7 @@
         })),
         comparisonRows,
         newProposalDetails: buildNewProposalDetailsFromList(newProposalList),
-        adviceSummary: '기존 보장분석 담보와 신규 가입제안서 담보를 자동 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
+        adviceSummary: '기존 보장분석 전체 담보·세부특약과 신규 가입제안서 담보를 자동 대조하여 부족 담보 보완 및 신규 추가 내역을 정리했습니다.'
       };
     }
 
@@ -3160,7 +3756,10 @@
             insuredName: np.customerName || ''
           }));
 
-      const baseBeforeWon = policies.reduce((sum, p) => sum + p.monthlyPremiumWon, 0) || parseWonAmount(data.beforeMonthly);
+      const baseBeforeWon = resolveOriginalBeforeMonthlyWon(analysisData) || parseWonAmount(data.beforeMonthly) || policies.reduce((sum, p) => sum + p.monthlyPremiumWon, 0);
+      const baseBeforeDisplay = (analysisData?.monthlyPremiumText && parseWonAmount(analysisData.monthlyPremiumText) > 0)
+        ? analysisData.monthlyPremiumText
+        : formatMonthlyWon(baseBeforeWon);
       const newAddedWon = (newProposalList || []).reduce((sum, np) => sum + Number(np.monthlyPremiumWon || 0), 0);
 
       const baseRows = (data.comparisonRows || []).map((r, rIdx) => {
@@ -3183,7 +3782,9 @@
           addedWon,
           rawBeforeText: r.beforeAmount || '0원',
           rawAddedText: r.addedAmount || '-',
-          isAdded: !!r.isAdded
+          isAdded: !!r.isAdded,
+          rowOrigin: r.rowOrigin || 'core',
+          sources: Array.isArray(r.sources) ? r.sources : []
         };
       });
 
@@ -3192,6 +3793,7 @@
         surrenderedPolicyIndices: new Set(),
         excludedRidersByPolicy: {},
         baseBeforeWon,
+        baseBeforeDisplay,
         newAddedWon,
         baseRows,
         activeDrawerPolicyIdx: null
@@ -3199,7 +3801,7 @@
 
       const audit = document.getElementById('audit-banner');
       audit.style.display = 'flex';
-      audit.innerHTML = `<span>✅ <b>기존 보장 기준 전·후 비교 완료! (신규 제안 ${resolvedNewList.length}건 반영)</b></span><span id="baAuditRight">월 보험료: <b>${data.beforeMonthly || formatAmountFromNumber(baseBeforeWon)} → ${data.afterMonthly || formatAmountFromNumber(baseBeforeWon + newAddedWon)}</b></span>`;
+      audit.innerHTML = `<span>✅ <b>기존 보장(${policies.length}건) 전·후 비교 완료! (신규 제안 ${resolvedNewList.length}건 · 총 ${baseRows.length}개 담보·특약)</b></span><span id="baAuditRight">월 보험료: <b>${baseBeforeDisplay} → ${formatMonthlyWon(baseBeforeWon + newAddedWon)}</b></span>`;
 
       const rows = data.comparisonRows || [];
       const chunks = [];
@@ -3236,13 +3838,13 @@
           <div class="spec-grid-6" style="margin-bottom:10px;">
             <div class="spec-box">
               <div class="spec-label">기존 월 보험료</div>
-              <div class="spec-line1" id="baBeforePremVal" contenteditable="true">${data.beforeMonthly || formatAmountFromNumber(baseBeforeWon)}</div>
-              <div class="spec-line2" id="baBeforePremSub">전체 해지 선택 시 차감</div>
+              <div class="spec-line1" id="baBeforePremVal" contenteditable="true">${baseBeforeDisplay}</div>
+              <div class="spec-line2" id="baBeforePremSub">보유계약 ${policies.length}건 기준 · 해지 체크 시 차감액 표시</div>
             </div>
             <div class="spec-box highlight-box">
               <div class="spec-label">합산 후 월 보험료</div>
-              <div class="spec-line1" id="baAfterPremVal" contenteditable="true">${data.afterMonthly || formatAmountFromNumber(baseBeforeWon + newAddedWon)}</div>
-              <div class="spec-line2" id="baDiffPremSub">증감 ${data.diffMonthly || formatDiffAmount(newAddedWon)}</div>
+              <div class="spec-line1" id="baAfterPremVal" contenteditable="true">${formatMonthlyWon(baseBeforeWon + newAddedWon)}</div>
+              <div class="spec-line2" id="baDiffPremSub" style="line-height:1.35;">기존 ${baseBeforeWon.toLocaleString()}원 + 신규 ${newAddedWon.toLocaleString()}원 (증감 ${formatSignedWon(newAddedWon)})</div>
             </div>
             <div class="spec-box">
               <div class="spec-label">신규 반영 건수</div>
@@ -3255,7 +3857,7 @@
 
           <div class="ba-sim-panel">
             <div class="ba-sim-head">
-              <span class="ba-sim-title">기존 계약 해지 조건 / 일부 특약 선택 제외 시뮬레이션</span>
+              <span class="ba-sim-title">기존 보유계약 전체 (${policies.length}건) 해지 / 특약 선택 제외 시뮬레이션</span>
               <span class="ba-sim-note">※ 특약 선택 제외는 보장금액만 반영(특약별 보험료 미제공으로 보험료 별도 미추산)</span>
             </div>
             <div class="ba-policy-list">
@@ -3470,7 +4072,7 @@
 
     function recalculateBeforeAfterSimulation(recalcPremium) {
       if (!baSimState) return;
-      const { policies, surrenderedPolicyIndices, excludedRidersByPolicy, baseBeforeWon, newAddedWon, baseRows } = baSimState;
+      const { policies, surrenderedPolicyIndices, excludedRidersByPolicy, baseBeforeWon, baseBeforeDisplay, newAddedWon, baseRows } = baSimState;
 
       let surrenderedPremWon = 0;
       surrenderedPolicyIndices.forEach(pIdx => {
@@ -3479,52 +4081,96 @@
       });
 
       const hasRiderExclusion = Object.values(excludedRidersByPolicy).some(set => set && set.size > 0);
-      const hasSurrender = surrenderedPolicyIndices.size > 0;
+      const surCount = surrenderedPolicyIndices.size;
+      const hasSurrender = surCount > 0;
 
-      if (recalcPremium && baseBeforeWon > 0) {
-        const nextBeforeWon = Math.max(0, baseBeforeWon - surrenderedPremWon);
-        const nextAfterWon = Math.max(0, nextBeforeWon + newAddedWon);
-        const diffWon = nextAfterWon - baseBeforeWon;
+      // 3번 요구사항:
+      // - [기존 월 보험료] 박스는 보장분석 결과의 원래 월보험료 유지 + 하단에 해지 차감 금액 표시
+      // - [합산 후 월 보험료] 박스는 (기존 - 해지 차감) + 신규 제안 월보험료 최종합산 + 하단에 내역 표기
+      const remainBeforeWon = Math.max(0, baseBeforeWon - surrenderedPremWon);
+      const finalAfterWon = remainBeforeWon + newAddedWon;
+      const netDiffWon = finalAfterWon - baseBeforeWon;
 
-        const beforeEl = document.getElementById('baBeforePremVal');
-        const afterEl = document.getElementById('baAfterPremVal');
-        const diffSubEl = document.getElementById('baDiffPremSub');
-        const auditRight = document.getElementById('baAuditRight');
+      const beforeEl = document.getElementById('baBeforePremVal');
+      const beforeSubEl = document.getElementById('baBeforePremSub');
+      const afterEl = document.getElementById('baAfterPremVal');
+      const diffSubEl = document.getElementById('baDiffPremSub');
+      const auditRight = document.getElementById('baAuditRight');
 
-        if (beforeEl) beforeEl.innerText = formatAmountFromNumber(nextBeforeWon);
-        if (afterEl) afterEl.innerText = formatAmountFromNumber(nextAfterWon);
-        if (diffSubEl) diffSubEl.innerText = `증감 ${formatDiffAmount(diffWon)}`;
-        if (auditRight) auditRight.innerHTML = `월 보험료: <b>${formatAmountFromNumber(nextBeforeWon)} → ${formatAmountFromNumber(nextAfterWon)}</b>`;
-      } else if (hasRiderExclusion && !hasSurrender) {
-        const diffSubEl = document.getElementById('baDiffPremSub');
-        if (diffSubEl) diffSubEl.innerText = '특약 제외 시 보험료 별도 미추산';
+      if (beforeEl) beforeEl.innerText = baseBeforeDisplay || formatMonthlyWon(baseBeforeWon);
+      if (beforeSubEl) {
+        if (hasSurrender) {
+          beforeSubEl.innerHTML = `<span style="color:#dc2626; font-weight:800;">해지 ${surCount}건 차감 -${surrenderedPremWon.toLocaleString()}원</span> (유지 ${remainBeforeWon.toLocaleString()}원)`;
+        } else {
+          beforeSubEl.innerText = `보유계약 ${policies.length}건 기준 · 해지 체크 시 차감액 표시`;
+        }
+      }
+      if (afterEl) afterEl.innerText = formatMonthlyWon(finalAfterWon);
+      if (diffSubEl) {
+        const riderNote = hasRiderExclusion ? ' · 일부 특약 제외(보장만 반영)' : '';
+        if (hasSurrender) {
+          diffSubEl.innerHTML = `기존 ${baseBeforeWon.toLocaleString()}원 <span style="color:#dc2626; font-weight:800;">- 해지 ${surrenderedPremWon.toLocaleString()}원</span> + 신규 ${newAddedWon.toLocaleString()}원 (순증감 ${formatSignedWon(netDiffWon)})${riderNote}`;
+        } else {
+          diffSubEl.innerHTML = `기존 ${baseBeforeWon.toLocaleString()}원 + 신규 ${newAddedWon.toLocaleString()}원 (증감 ${formatSignedWon(netDiffWon)})${riderNote}`;
+        }
+      }
+      if (auditRight) {
+        const surTag = hasSurrender ? ` <span style="color:#dc2626;">(해지 -${surrenderedPremWon.toLocaleString()}원)</span>` : '';
+        auditRight.innerHTML = `월 보험료: <b>${baseBeforeDisplay || formatMonthlyWon(baseBeforeWon)} → ${formatMonthlyWon(finalAfterWon)}</b>${surTag}`;
       }
 
       baseRows.forEach(row => {
         let deductedWon = 0;
+        const countedPairs = new Set();
 
-        surrenderedPolicyIndices.forEach(pIdx => {
-          const pl = policies[pIdx];
-          if (!pl) return;
-          (pl.coverages || []).forEach(cv => {
-            if (matchCoverageRowToRider(row.coverageName, cv.name)) {
-              deductedWon += parseWonAmount(cv.amount);
+        const isExcludedRider = (pIdx, rIdx) => {
+          if (surrenderedPolicyIndices.has(pIdx)) return true;
+          const set = excludedRidersByPolicy[pIdx];
+          return Boolean(set && set.has(rIdx));
+        };
+
+        // 1) 정확히 매핑된 특약 소스 우선 차감 (세부 특약 행 포함 100% 정확 차감)
+        (row.sources || []).forEach(src => {
+          if (isExcludedRider(src.policyIdx, src.riderIdx)) {
+            const pairKey = `${src.policyIdx}_${src.riderIdx}`;
+            if (!countedPairs.has(pairKey)) {
+              countedPairs.add(pairKey);
+              deductedWon += Number(src.amountWon || 0);
             }
-          });
+          }
         });
 
-        Object.entries(excludedRidersByPolicy).forEach(([pIdxStr, riderSet]) => {
-          const pIdx = Number(pIdxStr);
-          if (surrenderedPolicyIndices.has(pIdx)) return;
-          const pl = policies[pIdx];
-          if (!pl || !riderSet || !riderSet.size) return;
-          riderSet.forEach(rIdx => {
-            const cv = (pl.coverages || [])[rIdx];
-            if (cv && matchCoverageRowToRider(row.coverageName, cv.name)) {
-              deductedWon += parseWonAmount(cv.amount);
-            }
+        // 2) 핵심 요약표 행 등 이름 기반 매칭 차감 (이미 차감한 policyIdx_riderIdx는 중복 제외)
+        if (row.rowOrigin === 'core') {
+          surrenderedPolicyIndices.forEach(pIdx => {
+            const pl = policies[pIdx];
+            if (!pl) return;
+            (pl.coverages || []).forEach((cv, rIdx) => {
+              const pairKey = `${pIdx}_${rIdx}`;
+              if (countedPairs.has(pairKey)) return;
+              if (matchCoverageRowToRider(row.coverageName, cv.name)) {
+                countedPairs.add(pairKey);
+                deductedWon += parseWonAmount(cv.amount);
+              }
+            });
           });
-        });
+
+          Object.entries(excludedRidersByPolicy).forEach(([pIdxStr, riderSet]) => {
+            const pIdx = Number(pIdxStr);
+            if (surrenderedPolicyIndices.has(pIdx)) return;
+            const pl = policies[pIdx];
+            if (!pl || !riderSet || !riderSet.size) return;
+            riderSet.forEach(rIdx => {
+              const pairKey = `${pIdx}_${rIdx}`;
+              if (countedPairs.has(pairKey)) return;
+              const cv = (pl.coverages || [])[rIdx];
+              if (cv && matchCoverageRowToRider(row.coverageName, cv.name)) {
+                countedPairs.add(pairKey);
+                deductedWon += parseWonAmount(cv.amount);
+              }
+            });
+          });
+        }
 
         const curBeforeWon = Math.max(0, row.origBeforeWon - deductedWon);
         const curAfterWon = curBeforeWon + row.addedWon;

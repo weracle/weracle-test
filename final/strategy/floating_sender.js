@@ -486,25 +486,26 @@
         flex-direction: column;
         gap: 8px;
       }
-      .wls-textarea {
-        width: 100%;
-        min-height: 76px;
-        max-height: 130px;
-        padding: 10px 12px;
-        border-radius: 11px;
-        border: 1px solid #bae6fd;
-        background: rgba(255, 255, 255, 0.96);
-        font-family: inherit;
-        font-size: 12.5px;
-        line-height: 1.55;
-        color: #0f172a;
-        resize: vertical;
-        outline: none;
-        box-sizing: border-box;
+      #wls-window textarea.wls-textarea {
+        width: 100% !important;
+        min-height: 76px !important;
+        max-height: 130px !important;
+        padding: 10px 12px !important;
+        border-radius: 11px !important;
+        border: 1px solid #bae6fd !important;
+        background: rgba(255, 255, 255, 0.96) !important;
+        font-family: inherit !important;
+        font-size: 12.5px !important;
+        line-height: 1.55 !important;
+        color: #0f172a !important;
+        resize: vertical !important;
+        outline: none !important;
+        box-sizing: border-box !important;
       }
-      .wls-textarea:focus {
-        border-color: #0284c7;
-        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
+      #wls-window textarea.wls-textarea:focus {
+        border-color: #0284c7 !important;
+        background: #ffffff !important;
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14) !important;
       }
 
       /* Direct PC File Upload Mode */
@@ -631,36 +632,46 @@
         gap: 6px;
         flex-shrink: 0;
       }
-      .wls-search-box {
-        height: 36px;
-        border-radius: 10px;
-        border: 1px solid #dbeafe;
-        background: rgba(248, 250, 252, 0.96);
-        padding: 0 10px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
+      #wls-window .wls-search-box {
+        height: 36px !important;
+        min-height: 36px !important;
+        max-height: 36px !important;
+        border-radius: 10px !important;
+        border: 1px solid #dbeafe !important;
+        background: rgba(248, 250, 252, 0.96) !important;
+        padding: 0 10px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
       }
-      .wls-search-box:focus-within {
-        border-color: #38bdf8;
-        background: #ffffff;
-        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.12);
+      #wls-window .wls-search-box:focus-within {
+        border-color: #38bdf8 !important;
+        background: #ffffff !important;
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.12) !important;
       }
-      .wls-search-input {
-        flex: 1;
-        min-width: 0;
+      #wls-window input#wls-search-input[type="text"],
+      #wls-window input#wls-search-input[type="text"]:focus {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
         width: 100% !important;
-        height: 100% !important;
-        padding: 0 !important;
+        height: 32px !important;
+        min-height: 32px !important;
+        max-height: 32px !important;
+        line-height: 32px !important;
+        padding: 0 2px !important;
         margin: 0 !important;
         border: none !important;
+        border-radius: 0 !important;
         box-shadow: none !important;
         background: transparent !important;
         outline: none !important;
-        font-size: 12.5px;
-        font-weight: 600;
-        color: #0f172a;
-        font-family: inherit;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        color: #0f172a !important;
+        font-family: inherit !important;
+        box-sizing: border-box !important;
       }
       .wls-search-input::placeholder {
         color: #94a3b8;

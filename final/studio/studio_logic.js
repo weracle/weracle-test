@@ -9866,16 +9866,52 @@ function updateLauncherVaultCounts() {
       const el = document.getElementById(id);
       if (!el) return;
       if (count > 0) {
-        el.innerHTML = '<i class="fa-solid fa-box-archive" style="font-size:10px;"></i> 보관 ' + count + '개';
+        el.textContent = '보관 ' + count;
         el.classList.add('has-items');
       } else {
-        el.innerHTML = '';
+        el.textContent = '';
         el.classList.remove('has-items');
       }
     };
     setPill('launcherCountCover', analCovers || totalCovers);
     setPill('launcherCountProposal', propCovers || totalCovers);
     setPill('launcherCountCard', totalCards);
+
+    const totalAll = totalCovers + totalCards;
+    const topVaultEl = document.getElementById('slTopVaultCount');
+    if (topVaultEl) topVaultEl.textContent = totalAll > 0 ? ('내 보관함 (' + totalAll + '건)') : '내 보관함';
+    const footVaultEl = document.getElementById('slFooterVaultCount');
+    if (footVaultEl) footVaultEl.textContent = totalAll > 0 ? ('내 보관함 전체 보기 (' + totalAll + '건) →') : '내 보관함 전체 보기 →';
+
+    // Step 1 로고 카드 실시간 썸네일 동기화
+    const liveLogoImg = document.getElementById('slLiveLogoImg');
+    const defLogoWrap = document.getElementById('slDefaultLogoPreview');
+    const defNameEl = document.getElementById('slDefaultLogoName');
+    const defSubEl = document.getElementById('slDefaultLogoSub');
+    if (liveLogoImg && defLogoWrap) {
+      let curProf = null;
+      try {
+        curProf = (window.parent && window.parent !== window && window.parent.currentProfile)
+          || JSON.parse(localStorage.getItem('weracle_user_profile') || localStorage.getItem('cached_profile') || 'null');
+      } catch (e) {}
+      const customLogoUrl = (curProf && curProf.logo_url) || localStorage.getItem('weracle_user_logo') || localStorage.getItem('user_logo') || '';
+      if (customLogoUrl && customLogoUrl.trim()) {
+        liveLogoImg.onerror = () => {
+          liveLogoImg.style.display = 'none';
+          defLogoWrap.style.display = 'flex';
+        };
+        liveLogoImg.src = customLogoUrl.trim();
+        liveLogoImg.style.display = 'block';
+        defLogoWrap.style.display = 'none';
+      } else {
+        liveLogoImg.style.display = 'none';
+        defLogoWrap.style.display = 'flex';
+        const nm = (curProf && (curProf.full_name || curProf.nickname)) || '안심플랜';
+        const sl = (curProf && curProf.slogan) || (nm + ' 맞춤 보험 설계');
+        if (defNameEl) defNameEl.textContent = nm;
+        if (defSubEl) defSubEl.textContent = sl;
+      }
+    }
 
     const s2Badge = document.getElementById('launcherStep2VaultCount');
     if (s2Badge) {
@@ -9885,8 +9921,38 @@ function updateLauncherVaultCounts() {
   } catch (e) {}
 }
 
+function updateLauncherStepper(activeNum) {
+  const p1 = document.getElementById('slStepPill1');
+  const p2 = document.getElementById('slStepPill2');
+  const p3 = document.getElementById('slStepPill3');
+  [p1, p2, p3].forEach((el, idx) => {
+    if (!el) return;
+    el.classList.remove('active', 'done');
+    const stepNo = idx + 1;
+    if (stepNo < activeNum) el.classList.add('done');
+    else if (stepNo === activeNum) el.classList.add('active');
+  });
+}
+
+function openLauncherAllVault() {
+  const covers = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
+  const cards = (typeof getCardVault === 'function') ? getCardVault() : [];
+  if (Array.isArray(covers) && covers.length > 0) {
+    launcherMode = 'cover';
+    coverDocType = 'analysis';
+    openLauncherVault();
+  } else if (Array.isArray(cards) && cards.length > 0) {
+    launcherMode = 'card';
+    openLauncherVault();
+  } else {
+    selectLauncherMode('cover');
+  }
+}
+window.openLauncherAllVault = openLauncherAllVault;
+
 function openLauncherStep2(mode) {
   hideAllLauncherSteps();
+  updateLauncherStepper(2);
   const s2 = document.getElementById('launcherStep2');
   if (s2) s2.style.display = 'flex';
 
@@ -9903,6 +9969,7 @@ function openLauncherStep2(mode) {
 
 function openLauncherCoverChoice() {
   hideAllLauncherSteps();
+  updateLauncherStepper(2);
   const s2b = document.getElementById('launcherStep2b');
   if (s2b) s2b.style.display = 'flex';
   const isProp = (coverDocType === 'proposal');
@@ -9922,6 +9989,7 @@ function openLauncherCoverChoice() {
 
 function backToLauncherStep1() {
   hideAllLauncherSteps();
+  updateLauncherStepper(1);
   const s1 = document.getElementById('launcherStep1');
   if (s1) s1.style.display = 'flex';
   updateLauncherVaultCounts();
@@ -9983,6 +10051,7 @@ function startCoverWorkflow(mode) {
 
 function openLauncherVault() {
   hideAllLauncherSteps();
+  updateLauncherStepper(2);
   const s3 = document.getElementById('launcherStep3');
   if (s3) s3.style.display = 'flex';
 

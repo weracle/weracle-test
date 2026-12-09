@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Great+Vibes&family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://hangeul.pstatic.net/hangeul_static/css/nanum-square-neo.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
@@ -1119,15 +1120,16 @@
     .studio-launcher-overlay {
       position: fixed;
       inset: 0;
-      background: #f8fafc;
-      background-image: 
-        radial-gradient(circle at 50% 12%, rgba(2, 132, 199, 0.12) 0%, transparent 60%),
-        radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.08) 0%, transparent 50%);
+      background: #f4f6f9;
       z-index: 5000;
       display: flex;
       flex-direction: column;
       overflow-y: auto;
       transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .studio-launcher-overlay,
+    .studio-launcher-overlay *:not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.fas):not(.far):not(.fab) {
+      font-family: "NanumSquareNeo", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .studio-launcher-overlay.hidden {
       opacity: 0;
@@ -1135,14 +1137,434 @@
       pointer-events: none;
     }
     .launcher-inner {
-      max-width: 960px;
-      margin: auto;
+      max-width: 1240px;
+      margin: 0 auto;
       width: 100%;
-      padding: 50px 24px 60px;
+      padding: 20px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      position: relative;
+    }
+
+    /* ================= GUIDE-STYLE STUDIO LAUNCHER (시안 05 · 5열 파노라마형) ================= */
+    .sl-topbar {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 13px 22px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .sl-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sl-brand-t {
+      font-size: 18px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: 0.02em;
+    }
+    .sl-brand-b {
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .sl-brand-b span { color: #38bdf8; }
+    .sl-brand-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #0369a1;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      padding: 2.5px 10px;
+      border-radius: 999px;
+    }
+    .sl-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sl-top-btn {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      color: #0f172a;
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+    .sl-top-btn:hover {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .sl-top-btn.primary {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .sl-top-btn.primary:hover {
+      background: #0284c7;
+      border-color: #0284c7;
+    }
+
+    /* 3-Step Guide Progress Bar */
+    .sl-stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+    .sl-st-pill {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0.58;
+      transition: all 0.16s ease;
+      cursor: default;
+    }
+    .sl-st-pill.done {
+      opacity: 1;
+      border-color: #94a3b8;
+      cursor: pointer;
+    }
+    .sl-st-pill.done:hover {
+      border-color: #0284c7;
+      background: #f0f9ff;
+    }
+    .sl-st-pill.active {
+      opacity: 1;
+      border-color: #0284c7;
+      background: #f0f9ff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.1);
+    }
+    .sl-st-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sl-st-pill.active .sl-st-num { background: #0284c7; color: #ffffff; }
+    .sl-st-pill.done .sl-st-num { background: #0f172a; color: #ffffff; }
+    .sl-st-k { font-size: 10px; font-weight: 800; color: #64748b; }
+    .sl-st-v { font-size: 12.8px; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Main White Stage Container */
+    .sl-stage {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 26px 26px 22px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+      width: 100%;
+    }
+    .sl-stage-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .sl-stage-k {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #0284c7;
+      margin-bottom: 4px;
+      letter-spacing: 0.01em;
+    }
+    .sl-stage-title {
+      font-size: 21px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .sl-stage-sub {
+      font-size: 12.8px;
+      color: #64748b;
+      margin-top: 4px;
+      font-weight: 600;
+    }
+    .sl-pill-sky {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #f0f9ff;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .sl-pill-live {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(236, 253, 245, 0.95);
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      white-space: nowrap;
+    }
+    .sl-pill-vault {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(240, 249, 255, 0.96);
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      white-space: nowrap;
+    }
+
+    /* 5-Column Panorama Cards Grid */
+    .sl-pano-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      width: 100%;
+    }
+    .sl-pcard {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 16px;
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: left;
+    }
+    .sl-pcard:hover {
+      border-color: #0284c7;
+      transform: translateY(-4px);
+      box-shadow: 0 14px 28px rgba(2, 132, 199, 0.14);
+    }
+    .sl-pcard.featured {
+      border-color: #0284c7;
+      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.1);
+    }
+    .sl-pvis {
+      height: 214px;
+      border-bottom: 1px solid #e2e8f0;
+      position: relative;
+      overflow: hidden;
+    }
+    .sl-pvis img.sl-cover-img {
+      transition: transform 0.25s ease;
+    }
+    .sl-pcard:hover .sl-pvis img.sl-cover-img {
+      transform: scale(1.04);
+    }
+    .sl-pnum {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      z-index: 6;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sl-pcard.featured .sl-pnum { background: #0284c7; }
+    .sl-ptag-right {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      z-index: 6;
+    }
+    .sl-vis-cutout {
+      background: repeating-conic-gradient(#f1f5f9 0% 25%, #ffffff 0% 50%) 50% / 14px 14px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sl-vis-cutout img {
+      height: 94%;
+      width: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.18));
+    }
+    .sl-vis-logo {
+      background: linear-gradient(135deg, #1b2848 0%, #24365c 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .sl-logo-sample-badge {
       display: flex;
       flex-direction: column;
       align-items: center;
-      position: relative;
+      gap: 6px;
+    }
+    .sl-logo-sample-main {
+      font-size: 22px;
+      font-weight: 900;
+      color: #e06d6f;
+      background: #fde2dc;
+      padding: 2px 14px;
+      border-radius: 999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.72);
+      letter-spacing: -0.5px;
+      line-height: 1.25;
+    }
+    .sl-logo-sample-sub {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(90deg, #d46668, #f4978e);
+      padding: 2.5px 10px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.5);
+    }
+    .sl-vis-a4 {
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    .sl-vis-a4 img {
+      height: 94%;
+      width: auto;
+      max-width: 92%;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14);
+      background: #ffffff;
+      object-fit: cover;
+    }
+    .sl-pbody {
+      padding: 14px 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .sl-pnm {
+      font-size: 15.5px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    .sl-pds {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.48;
+      font-weight: 600;
+      word-break: keep-all;
+      flex: 1;
+    }
+    .sl-pbtn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sl-pcard:hover .sl-pbtn {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .sl-pcard.featured .sl-pbtn {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+    .sl-pcard.featured:hover .sl-pbtn {
+      background: #0369a1;
+      border-color: #0369a1;
+    }
+    .sl-stage-foot {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1.5px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 700;
+      width: 100%;
+    }
+    .sl-foot-link {
+      background: none;
+      border: none;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0;
+      transition: color 0.14s;
+    }
+    .sl-foot-link:hover { color: #0284c7; }
+
+    @media (max-width: 1080px) {
+      .sl-pano-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 720px) {
+      .launcher-inner { padding: 12px 12px 28px; }
+      .sl-topbar { padding: 11px 14px; }
+      .sl-stepper { grid-template-columns: 1fr; gap: 6px; }
+      .sl-stage { padding: 18px 14px 16px; }
+      .sl-pano-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .sl-pvis { height: 158px; }
+    }
+    @media (max-width: 460px) {
+      .sl-pano-grid { grid-template-columns: 1fr; }
     }
     .launcher-close-btn {
       position: absolute;
@@ -2325,130 +2747,143 @@
        ========================================================= -->
   <div id="studioLauncher" class="studio-launcher-overlay">
     <div class="launcher-inner">
-      <button type="button" class="launcher-close-btn" onclick="closeLauncher()" title="편집기로 바로 이동" id="btnLauncherClose" style="display:none;">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
+      <!-- Guide-Style Clean Top Bar -->
+      <div class="sl-topbar">
+        <div class="sl-brand">
+          <span class="sl-brand-t">WERACLE</span>
+          <span class="sl-brand-b"><span>✦</span> STUDIO</span>
+          <span class="sl-brand-pill">디자인 편집 스튜디오</span>
+        </div>
+        <div class="sl-top-actions">
+          <button type="button" class="sl-top-btn" onclick="openLauncherAllVault()">
+            <i class="fa-regular fa-folder-open"></i>
+            <span id="slTopVaultCount">내 보관함</span>
+          </button>
+          <button type="button" class="sl-top-btn primary" onclick="closeLauncher()" id="btnLauncherClose" style="display:none;" title="편집기로 돌아가기">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>편집기로 돌아가기</span>
+          </button>
+        </div>
+      </div>
 
-      <!-- STEP 1: 작업 선택 (B안 · 결과물 중심 4카드 2x2) -->
-      <div id="launcherStep1" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
-        <div class="launcher-badge">
-          <i class="fa-solid fa-wand-magic-sparkles"></i> 쉽고 직관적인 맞춤 디자인 도구
+      <!-- Guide-Style 3-Step Progress Bar -->
+      <div class="sl-stepper">
+        <div class="sl-st-pill active" id="slStepPill1" onclick="backToLauncherStep1()">
+          <div class="sl-st-num">1</div>
+          <div style="min-width:0;">
+            <div class="sl-st-k">STEP 1</div>
+            <div class="sl-st-v">작업 유형 선택</div>
+          </div>
+        </div>
+        <div class="sl-st-pill" id="slStepPill2">
+          <div class="sl-st-num">2</div>
+          <div style="min-width:0;">
+            <div class="sl-st-k">STEP 2</div>
+            <div class="sl-st-v">템플릿 · 보관함 선택</div>
+          </div>
+        </div>
+        <div class="sl-st-pill" id="slStepPill3">
+          <div class="sl-st-num">3</div>
+          <div style="min-width:0;">
+            <div class="sl-st-k">STEP 3</div>
+            <div class="sl-st-v">실시간 편집 · 저장</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guide-Style Main White Stage Card -->
+      <div class="sl-stage">
+
+      <!-- STEP 1: 작업 선택 (시안 05 · 5열 한눈에 파노라마형) -->
+      <div id="launcherStep1" style="width: 100%; display: flex; flex-direction: column; align-items: stretch;">
+        <div class="sl-stage-hd">
+          <div>
+            <div class="sl-stage-k">STEP 1 · ALL-IN-ONE STUDIO</div>
+            <h1 class="sl-stage-title">어떤 디자인을 만들어 볼까요?</h1>
+            <p class="sl-stage-sub">5가지 브랜딩 도구를 한눈에 비교하고 바로 시작하세요.</p>
+          </div>
+          <span class="sl-pill-sky">1클릭 즉시 실행</span>
         </div>
 
-        <h1 class="launcher-title" style="margin: 8px 0 8px 0; text-align: center;">디자인편집 스튜디오</h1>
-        <p class="launcher-desc" style="margin-bottom: 24px;">
-          원하시는 작업 유형을 선택하세요. 누끼·로고 제작부터 표지·디지털 명함까지 한 번에 완성할 수 있습니다.
-        </p>
-
-        <div class="launcher-cards-grid cols-5-studio">
+        <div class="sl-pano-grid">
           <!-- 1. AI 누끼 제작소 -->
-          <div class="launcher-card card-cutout" onclick="openCutoutStudioModal()">
-            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #10b981, #06b6d4);">
-              <i class="fa-solid fa-scissors" style="font-size: 24px;"></i>
+          <div class="sl-pcard" onclick="openCutoutStudioModal()">
+            <div class="sl-pvis sl-vis-cutout">
+              <span class="sl-pnum">1</span>
+              <span class="sl-ptag-right sl-pill-live">AI 제거</span>
+              <img class="sl-cover-img" src="assets/tpl_bg/default_advisor_cutout.png" alt="누끼 제작소">
             </div>
-            <div class="launcher-card-title">
-              <span>누끼 제작소</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(16,185,129,0.16); color: #059669; font-weight: 800; white-space: nowrap;">AI 배경 제거</span>
+            <div class="sl-pbody">
+              <div class="sl-pnm">누끼 제작소</div>
+              <div class="sl-pds">인물·로고 사진의 배경을 1클릭 자동 제거</div>
+              <button type="button" class="sl-pbtn">누끼 열기 →</button>
             </div>
-            <p class="launcher-card-desc">
-              배경 없이 깔끔한 인물·로고 이미지를 만들어드립니다. 1클릭 자동 배경 제거 후 표지와 명함에 바로 적용하세요.
-            </p>
-            <button type="button" class="launcher-card-btn btn-launcher-emerald" style="background: linear-gradient(135deg, #059669, #0891b2);">
-              <span>누끼 제작소 열기</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </button>
           </div>
 
           <!-- 2. 로고 디자인 -->
-          <div class="launcher-card card-logo" onclick="openLogoDesignModal()">
-            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #2563eb, #4f46e5);">
-              <i class="fa-solid fa-pen-nib" style="font-size: 22px;"></i>
+          <div class="sl-pcard featured" onclick="openLogoDesignModal()">
+            <div class="sl-pvis sl-vis-logo">
+              <span class="sl-pnum">2</span>
+              <span class="sl-ptag-right sl-pill-sky">추천</span>
+              <img id="slLiveLogoImg" src="" alt="내 브랜드 로고" style="display:none; max-width:92%; max-height:110px; object-fit:contain;">
+              <div id="slDefaultLogoPreview" class="sl-logo-sample-badge">
+                <div class="sl-logo-sample-main" id="slDefaultLogoName">안심플랜</div>
+                <div class="sl-logo-sample-sub" id="slDefaultLogoSub">맞춤 보험 설계</div>
+              </div>
             </div>
-            <div class="launcher-card-title">
-              <span>로고 디자인</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(37,99,235,0.14); color: #2563eb; font-weight: 800; white-space: nowrap;">마이페이지 자동 저장</span>
+            <div class="sl-pbody">
+              <div class="sl-pnm">로고 디자인</div>
+              <div class="sl-pds">18종 추천 샘플로 나만의 브랜드 로고 자동 저장</div>
+              <button type="button" class="sl-pbtn">로고 만들기 →</button>
             </div>
-            <p class="launcher-card-desc">
-              마이페이지 성함·슬로건으로 깔끔한 타이포 로고를 제작하고, 저장 즉시 전략플랜·타겟관리·표지에 자동 반영하세요.
-            </p>
-            <button type="button" class="launcher-card-btn btn-launcher-primary" style="background: linear-gradient(135deg, #2563eb, #4f46e5);">
-              <span>로고 디자인 열기</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </button>
           </div>
 
-          <!-- 2. 보장분석 표지 -->
-          <div class="launcher-card card-cover" onclick="selectLauncherMode('cover')">
-            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0284c7, #2563eb);">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <line x1="10" y1="9" x2="8" y2="9"></line>
-              </svg>
+          <!-- 3. 보장분석 표지 -->
+          <div class="sl-pcard" onclick="selectLauncherMode('cover')">
+            <div class="sl-pvis sl-vis-a4">
+              <span class="sl-pnum">3</span>
+              <span id="launcherCountCover" class="sl-ptag-right sl-pill-vault launcher-count-pill"></span>
+              <img class="sl-cover-img" src="assets/tpl_bg/tpl_general_a.jpg" alt="보장분석 표지">
             </div>
-            <div class="launcher-card-title">
-              <span>보장분석 표지</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.18); color: #0284c7; font-weight: 800; white-space: nowrap;">A4 표지</span>
-              <span id="launcherCountCover" class="launcher-count-pill"></span>
+            <div class="sl-pbody">
+              <div class="sl-pnm">보장분석 표지</div>
+              <div class="sl-pds">고객 맞춤 제목·로고 A4 리포트 표지 제작</div>
+              <button type="button" class="sl-pbtn">표지 시작 →</button>
             </div>
-            <p class="launcher-card-desc">
-              고객 성함, 대제목, 다짐 슬로건, 설계사 정보와 로고를 원하는 테마와 함께 직관적으로 편집합니다.
-            </p>
-            <button type="button" class="launcher-card-btn btn-launcher-primary">
-              <span>보장분석 표지 시작</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </button>
           </div>
 
-          <!-- 3. 가입제안서 표지 -->
-          <div class="launcher-card card-proposal" onclick="selectLauncherMode('proposal')">
-            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <path d="M9 15l2 2 4-4"></path>
-              </svg>
+          <!-- 4. 가입제안서 표지 -->
+          <div class="sl-pcard" onclick="selectLauncherMode('proposal')">
+            <div class="sl-pvis sl-vis-a4">
+              <span class="sl-pnum">4</span>
+              <span id="launcherCountProposal" class="sl-ptag-right sl-pill-vault launcher-count-pill"></span>
+              <img class="sl-cover-img" src="../branding/assets/sol_proposal.png" alt="가입제안서 표지">
             </div>
-            <div class="launcher-card-title">
-              <span>가입제안서 표지</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(13,148,136,0.16); color: #0f766e; font-weight: 800; white-space: nowrap;">A4 표지</span>
-              <span id="launcherCountProposal" class="launcher-count-pill"></span>
+            <div class="sl-pbody">
+              <div class="sl-pnm">가입제안서 표지</div>
+              <div class="sl-pds">제안서 요약 브리핑 결합용 맞춤 A4 표지</div>
+              <button type="button" class="sl-pbtn">표지 시작 →</button>
             </div>
-            <p class="launcher-card-desc">
-              가입제안서 요약·비교 브리핑에 바로 결합되는 맞춤 A4 표지를 동일한 테마와 템플릿으로 간편하게 제작합니다.
-            </p>
-            <button type="button" class="launcher-card-btn btn-launcher-primary" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
-              <span>가입제안서 표지 시작</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </button>
           </div>
 
-          <!-- 4. 디지털 명함 -->
-          <div class="launcher-card card-card" onclick="selectLauncherMode('card')">
-            <div class="launcher-card-icon" style="background: linear-gradient(135deg, #6366f1, #a855f7);">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="3" width="20" height="18" rx="3"></rect>
-                <circle cx="8" cy="10" r="3"></circle>
-                <path d="M14 9h4"></path>
-                <path d="M14 13h4"></path>
-                <path d="M4 18c0-2.2 2.5-3.5 5-3.5s5 1.3 5 3.5"></path>
-              </svg>
+          <!-- 5. 디지털 명함 -->
+          <div class="sl-pcard" onclick="selectLauncherMode('card')">
+            <div class="sl-pvis sl-vis-a4">
+              <span class="sl-pnum">5</span>
+              <span id="launcherCountCard" class="sl-ptag-right sl-pill-vault launcher-count-pill"></span>
+              <img class="sl-cover-img" src="../branding/assets/sol_card.png" alt="디지털 명함">
             </div>
-            <div class="launcher-card-title">
-              <span>디지털 명함</span>
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(168,85,247,0.16); color: #7c3aed; font-weight: 800; white-space: nowrap;">모바일 명함</span>
-              <span id="launcherCountCard" class="launcher-count-pill"></span>
+            <div class="sl-pbody">
+              <div class="sl-pnm">디지털 명함</div>
+              <div class="sl-pds">스마트폰으로 바로 공유하는 모바일 명함</div>
+              <button type="button" class="sl-pbtn">명함 시작 →</button>
             </div>
-            <p class="launcher-card-desc">
-              스마트폰에서 바로 열리는 모바일 디지털 명함. 프로필 사진, 연락처, 주요 태그와 컬러 테마를 맞춤 제작합니다.
-            </p>
-            <button type="button" class="launcher-card-btn btn-launcher-purple">
-              <span>디지털 명함 시작</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </button>
           </div>
+        </div>
+
+        <div class="sl-stage-foot">
+          <span>✨ 1번 누끼 → 2번 로고 → 3~5번 표지·명함 순서로 제작하면 가장 깔끔하게 통일됩니다.</span>
+          <button type="button" class="sl-foot-link" onclick="openLauncherAllVault()" id="slFooterVaultCount">내 보관함 전체 보기 →</button>
         </div>
       </div>
 
@@ -2586,6 +3021,7 @@
         </button>
       </div>
 
+      </div><!-- /.sl-stage -->
     </div>
   </div>
 
@@ -2783,6 +3219,6 @@
   <script src="../login/config.js"></script>
   <script src="../login/auth.js"></script>
   <script src="../shared.js?v=20261209_iso1"></script>
-  <script src="studio_logic.js?v=20261209_iso1"></script>
+  <script src="studio_logic.js?v=20261209_v5"></script>
 </body>
 </html>

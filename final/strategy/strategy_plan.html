@@ -348,186 +348,373 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <link href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/static/woff2/SUIT.css" rel="stylesheet">
-    <style id="weracle-strategy-toss-v4">
+    <style id="weracle-strategy-unified-v2">
         /* =====================================================================
-         * 시안 04: 전략 플랜 토스 스타일 통일 + 우측 아이스블루 전송 창 겹침 방지
+         * 전략 플랜 2번 통일 UI: 54px 위라클 통일 헤더 + 4열 갤러리 + 쇼케이스 상세
+         * (영업소식지 · 한장비교표 · 타겟관리 100% 통일 + 우측 아이스블루 창 겹침 0%)
          * ===================================================================== */
         body {
-            background: #f4f6f9 !important;
+            background: radial-gradient(circle at 50% 30%, #f4f8fc 0%, #e2edf7 100%) !important;
             color: #191f28 !important;
             font-family: "SUIT", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif !important;
-            transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+            padding: 14px 22px 72px 22px !important;
             box-sizing: border-box !important;
+            transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
         }
         @media (min-width: 1080px) {
             body.wls-drawer-open {
-                padding-right: 440px !important;
+                padding-right: 454px !important;
             }
             body.wls-drawer-open #ssDetailView {
-                padding-right: 462px !important;
+                padding-right: 454px !important;
             }
             body.wls-drawer-open .ss-grid {
                 grid-template-columns: repeat(3, 1fr) !important;
             }
         }
 
-        /* 상단 토스 스타일 알약 네비 & 검색바 */
+        /* 통합 외곽 라운드 화이트 윈도우 쉘 */
+        #wStrategyShell {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 24px;
+            border: 1px solid rgba(203, 213, 225, 0.85);
+            box-shadow: 0 20px 48px rgba(15, 23, 42, 0.08);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 1) 54px 위라클 통일 헤더 */
         .bento-panel.filter-panel {
-            margin: 18px 28px 0 28px !important;
+            margin: 0 !important;
             padding: 0 !important;
             background: transparent !important;
             border: none !important;
-            box-shadow: none !important;
             border-radius: 0 !important;
+            box-shadow: none !important;
+            flex-shrink: 0 !important;
         }
         .theme-tabs {
-            border-bottom: none !important;
-            margin-bottom: 12px !important;
+            height: 54px !important;
+            padding: 0 22px !important;
+            margin: 0 !important;
+            background: linear-gradient(180deg, #f0f8ff 0%, #ffffff 100%) !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+            display: flex !important;
             align-items: center !important;
+            justify-content: space-between !important;
             gap: 12px !important;
+            flex-wrap: nowrap !important;
         }
-        .theme-tabs .t-tab {
-            padding: 9px 17px !important;
-            border-radius: 999px !important;
-            border: 1px solid #e5e8eb !important;
-            border-bottom: 1px solid #e5e8eb !important;
-            background: #ffffff !important;
-            color: #4e5968 !important;
-            font-size: 14px !important;
+        .w-page-title {
+            font-size: 17px;
+            font-weight: 900;
+            color: #0284c7;
+            letter-spacing: -0.4px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .w-seg-tabs {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            background: #f5f5f7 !important;
+            padding: 4px !important;
+            border-radius: 15px !important;
+            border: 1px solid #e2e8f0 !important;
+            flex-shrink: 0 !important;
+        }
+        .w-seg-tabs .t-tab {
+            padding: 7px 15px !important;
+            border-radius: 11px !important;
+            border: none !important;
+            border-bottom: none !important;
+            background: transparent !important;
+            color: #475569 !important;
+            font-size: 12.5px !important;
             font-weight: 700 !important;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
-            transition: all 0.18s ease !important;
+            white-space: nowrap !important;
+            transition: all 0.16s ease !important;
         }
-        .theme-tabs .t-tab:hover:not(.active) {
-            background: #f9fafb !important;
-            color: #191f28 !important;
+        .w-seg-tabs .t-tab:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.85) !important;
+            color: #0f172a !important;
         }
-        .theme-tabs .t-tab.active {
-            background: #191f28 !important;
+        .w-seg-tabs .t-tab.active {
+            background: #0284c7 !important;
             color: #ffffff !important;
-            border-color: #191f28 !important;
-            font-weight: 800 !important;
-            box-shadow: 0 4px 12px rgba(25, 31, 40, 0.16) !important;
+            font-weight: 900 !important;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.28) !important;
+        }
+
+        .w-right-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
         }
         .ss-center-search {
-            margin: 0 8px !important;
+            margin: 0 !important;
+            max-width: 210px !important;
+            width: 195px !important;
+            flex: none !important;
         }
         #ssMainSearchInput {
-            border-radius: 999px !important;
-            border: 1.5px solid #e5e8eb !important;
-            background: #ffffff !important;
-            padding: 10px 18px 10px 42px !important;
-            font-size: 13.5px !important;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
+            height: 34px !important;
+            padding: 0 12px 0 32px !important;
+            border-radius: 11px !important;
+            border: 1px solid #e2e8f0 !important;
+            background: #f5f5f7 !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            color: #191f28 !important;
+            box-shadow: none !important;
         }
         #ssMainSearchInput:focus {
+            background: #ffffff !important;
             border-color: #0284c7 !important;
-            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12) !important;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12) !important;
+        }
+        .ss-center-search i {
+            left: 11px !important;
+            font-size: 12.5px !important;
+            color: #86868b !important;
         }
         #ssMonthSelector {
-            border-radius: 999px !important;
-            border: 1px solid #e5e8eb !important;
-            background: #ffffff !important;
-            padding: 9px 15px !important;
-            font-size: 13px !important;
-            color: #333d4b !important;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+            height: 34px !important;
+            padding: 0 12px !important;
+            border-radius: 11px !important;
+            border: 1px solid #e2e8f0 !important;
+            background: #f5f5f7 !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            color: #334155 !important;
+        }
+        .w-upload-btn {
+            height: 34px !important;
+            padding: 0 13px !important;
+            border-radius: 11px !important;
+            border: 1.5px solid #7dd3fc !important;
+            background: #f0f9ff !important;
+            color: #0284c7 !important;
+            font-size: 12px !important;
+            font-weight: 900 !important;
+            cursor: pointer !important;
+            white-space: nowrap !important;
+            transition: all 0.16s ease !important;
+        }
+        .w-upload-btn:hover {
+            background: #e0f2fe !important;
+            border-color: #0284c7 !important;
+        }
+
+        /* 2) 슬림 1줄 하위 카테고리 바 */
+        .w-sub-row {
+            padding: 8px 22px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-shrink: 0;
         }
         .ss-sub-tabs {
             border-bottom: none !important;
             margin-bottom: 0 !important;
-            padding-bottom: 2px !important;
-            gap: 8px !important;
+            padding-bottom: 0 !important;
+            gap: 6px !important;
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            scrollbar-width: none;
         }
+        .ss-sub-tabs::-webkit-scrollbar { display: none; }
         .pill-tab {
-            padding: 8px 15px !important;
-            border-radius: 13px !important;
-            border: 1px solid #e5e8eb !important;
+            padding: 5px 13px !important;
+            border-radius: 99px !important;
+            border: 1px solid #e2e8f0 !important;
             background: #ffffff !important;
-            color: #4e5968 !important;
-            font-size: 13px !important;
+            color: #475569 !important;
+            font-size: 12.5px !important;
             font-weight: 700 !important;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.025) !important;
+            white-space: nowrap !important;
+            box-shadow: none !important;
+        }
+        .pill-tab:hover:not(.active) {
+            border-color: #93c5fd !important;
+            color: #0284c7 !important;
         }
         .pill-tab.active {
             background: #ffffff !important;
             color: #0284c7 !important;
-            border: 2px solid #0284c7 !important;
+            border: 1.8px solid #0284c7 !important;
             font-weight: 900 !important;
-            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.14) !important;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.14) !important;
         }
 
-        /* 메인 카드 리스트 & 상세 보기 토스화 */
+        /* 3) 4열 갤러리 캔버스 (영업소식지와 동일한 스카이블루 소프트 배경) */
         .insight-content {
-            padding: 14px 28px 82px 28px !important;
+            flex: 1 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            min-height: 0 !important;
         }
         .ss-workspace {
-            background: #ffffff !important;
-            border-radius: 26px !important;
-            border: 1px solid #e5e8eb !important;
-            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04) !important;
-            padding: 24px 26px !important;
+            background: radial-gradient(circle at 50% 30%, #f4f8fc 0%, #eaf2f9 100%) !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 20px 24px !important;
+        }
+        .ss-grid {
+            grid-template-columns: repeat(4, 1fr) !important;
+            gap: 18px !important;
+            margin-bottom: 24px !important;
         }
         .ss-card {
-            border-radius: 20px !important;
-            border: 1px solid #e5e8eb !important;
-            box-shadow: 0 3px 12px rgba(15, 23, 42, 0.03) !important;
+            border-radius: 18px !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04) !important;
         }
         .ss-card:hover {
             transform: translateY(-4px) !important;
             border-color: #0284c7 !important;
-            box-shadow: 0 12px 26px rgba(2, 132, 199, 0.12) !important;
+            box-shadow: 0 14px 28px rgba(2, 132, 199, 0.14) !important;
         }
+
+        /* 4) 2단계 상세 보기 (통일 54px 헤더 + 쿨그레이 듀얼 쇼케이스) */
         #ssDetailView {
-            background: #f4f6f9 !important;
-            padding: 26px 32px 82px 32px !important;
+            background: radial-gradient(circle at 50% 30%, #f4f8fc 0%, #e2edf7 100%) !important;
+            padding: 14px 22px 72px 22px !important;
             transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
         }
-        .ss-img-box {
-            border-radius: 22px !important;
-            border: 1px solid #e5e8eb !important;
-            box-shadow: 0 6px 22px rgba(15, 23, 42, 0.04) !important;
+        .w-detail-shell {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 24px;
+            border: 1px solid rgba(203, 213, 225, 0.85);
+            box-shadow: 0 20px 48px rgba(15, 23, 42, 0.09);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ss-detail-header-main {
+            height: 54px !important;
+            padding: 0 20px !important;
+            margin-bottom: 0 !important;
+            background: linear-gradient(180deg, #f0f8ff 0%, #ffffff 100%) !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+            justify-content: space-between !important;
+        }
+        .w-detail-head-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+            flex: 1;
+        }
+        .ss-back-btn {
+            width: auto !important;
+            height: 32px !important;
+            padding: 0 12px !important;
+            border-radius: 10px !important;
+            font-size: 12.5px !important;
+            font-weight: 800 !important;
+            gap: 6px !important;
+        }
+        .ss-detail-title {
+            font-size: 16.5px !important;
+            font-weight: 900 !important;
+            color: #0f172a !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .ss-detail-body {
+            flex: 1 !important;
+            min-height: 0 !important;
+        }
+        .ss-col-group {
+            gap: 0 !important;
+            margin-right: 0 !important;
+        }
+        .ss-detail-col:first-child {
+            border-right: 1px solid #e2e8f0;
+        }
+        .ss-col-header-wrap {
+            padding: 11px 20px !important;
+            margin-bottom: 0 !important;
+            background: #f8fafc !important;
+            border-bottom: 1px solid #e2e8f0 !important;
         }
         .ss-col-header {
-            color: #191f28 !important;
+            font-size: 14.5px !important;
             font-weight: 900 !important;
+            color: #0f172a !important;
+        }
+        .ss-img-box {
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: radial-gradient(circle at 50% 45%, #f1f5f9 0%, #e2e8f0 100%) !important;
+            padding: 20px 24px !important;
+        }
+        .ss-img-box img {
+            border-radius: 14px !important;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14) !important;
         }
         .ss-btn-action {
-            border-radius: 11px !important;
-            padding: 9px 14px !important;
+            padding: 7px 13px !important;
+            border-radius: 9px !important;
+            font-size: 12px !important;
             font-weight: 800 !important;
+        }
+
+        @media (max-width: 1120px) {
+            .ss-grid { grid-template-columns: repeat(3, 1fr) !important; }
+            .ss-center-search { width: 155px !important; }
+        }
+        @media (max-width: 820px) {
+            body { padding: 8px 8px 78px 8px !important; }
+            .theme-tabs { height: auto !important; padding: 10px 14px !important; flex-wrap: wrap !important; }
+            .ss-grid { grid-template-columns: repeat(2, 1fr) !important; }
+            .ss-col-group { flex-direction: column !important; overflow-y: auto !important; }
         }
     </style>
 </head>
 <body>
-    <!-- [개편] 타겟관리와 완벽히 통일된 초슬림 Bento Filter Panel (중앙 확대 검색창) -->
-    <div class="bento-panel filter-panel" style="margin: 14px 24px 0 24px; padding: 12px 24px 14px; background: #fff; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; flex-shrink: 0;">
-        <!-- 1행: 대메뉴 탭 (좌측) + 중앙 확대 스마트 검색창 + 우측 월 선택 -->
-        <div class="theme-tabs" style="display: flex; gap: 20px; border-bottom: 1px solid #e2e8f0; margin-bottom: 12px; align-items: flex-end; justify-content: space-between;">
-            <!-- 좌측 대메뉴 탭 -->
-            <div style="display: flex; gap: 20px; align-items: flex-end; flex-shrink: 0;">
+    <div id="wStrategyShell">
+    <!-- 54px 위라클 통일 헤더 + 1줄 슬림 하위 카테고리 -->
+    <div class="bento-panel filter-panel">
+        <div class="theme-tabs">
+            <span class="w-page-title">전략 플랜</span>
+            <div class="w-seg-tabs">
                 <div class="t-tab filter-item sales-link active" data-gid="779884536">보장성</div>
                 <div class="t-tab filter-item sales-link" data-gid="1628117194">손보전략</div>
                 <div class="t-tab filter-item sales-link" data-gid="1751391635">생보전략</div>
                 <div class="t-tab filter-item sales-link" data-gid="185061505">보장성기타</div>
             </div>
-
-            <!-- [요청 반영] 중앙: 조금 더 크고 돋보이는 스마트 검색창 -->
-            <div class="ss-center-search" style="flex: 1; max-width: 480px; margin: 0 20px 6px 20px; position: relative;">
-                <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 15px; color: #0284c7;"></i>
-                <input type="text" id="ssMainSearchInput" placeholder="보험사명 또는 키워드로 검색 (예: 현대해상, 메리츠, 간병, 암)" onkeyup="applySsFilters()" style="width: 100%; padding: 9px 18px 9px 42px; border-radius: 25px; border: 1.5px solid #0284c7; font-size: 14px; font-weight: 600; color: #1e293b; outline: none; transition: all 0.2s; background: #ffffff; box-sizing: border-box; box-shadow: 0 2px 8px rgba(2,132,199,0.06);" onfocus="this.style.borderColor='#0284c7'; this.style.boxShadow='0 0 0 4px rgba(2,132,199,0.12)';" onblur="this.style.boxShadow='0 2px 8px rgba(2,132,199,0.06)';">
-            </div>
-
-            <!-- 우측 월 선택 셀렉터 + 파일 직접 업로드 버튼 -->
-            <div style="margin-bottom: 6px; flex-shrink: 0; display: flex; align-items: center; gap: 8px;">
-                <select class="month-selector" id="ssMonthSelector" onchange="applySsFilters()" style="padding: 7px 14px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 13px; font-weight: 700; color: #334155; background: #f8fafc; outline: none; cursor: pointer;"></select>
-                <button type="button" onclick="openFloatingPcUpload()" style="padding: 7px 14px; border-radius: 10px; border: 1.5px solid #7dd3fc; background: #f0f9ff; color: #0284c7; font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.2s; white-space: nowrap; box-shadow: 0 2px 8px rgba(14,165,233,0.12);" onmouseover="this.style.background='#e0f2fe'; this.style.borderColor='#0284c7';" onmouseout="this.style.background='#f0f9ff'; this.style.borderColor='#7dd3fc';">+ 파일 직접 업로드</button>
+            <div class="w-right-tools">
+                <select class="month-selector" id="ssMonthSelector" onchange="applySsFilters()"></select>
+                <div class="ss-center-search" style="position: relative;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; top: 50%; transform: translateY(-50%);"></i>
+                    <input type="text" id="ssMainSearchInput" placeholder="보험사 · 키워드 검색..." onkeyup="applySsFilters()" style="width: 100%; outline: none; box-sizing: border-box;">
+                </div>
+                <button type="button" class="w-upload-btn" onclick="openFloatingPcUpload()">+ 파일 직접 업로드</button>
             </div>
         </div>
 
-        <!-- 2행: 하위 카테고리 알약 탭 (전폭 활용) -->
-        <div style="display: flex; align-items: center; justify-content: flex-start;">
-            <div class="ss-sub-tabs" id="ssSubTabContainer" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;"></div>
+        <div class="w-sub-row">
+            <div class="ss-sub-tabs" id="ssSubTabContainer" style="display: flex; align-items: center;"></div>
             <div id="ssMainTitle" style="display: none;"></div>
         </div>
 
@@ -575,9 +762,13 @@
 
                 <!-- 2단계: 상세 보기 -->
                 <div id="ssDetailView">
+                    <div class="w-detail-shell">
                     <div class="ss-detail-header-main">
-                        <button class="ss-back-btn" onclick="closeSsDetail()" title="목록으로 돌아가기"><i class="fa-solid fa-arrow-left"></i></button>
-                        <div class="ss-detail-title" id="ssDetailTitle">타이틀이 여기에 표시됩니다.</div>
+                        <div class="w-detail-head-left">
+                            <button class="ss-back-btn" onclick="closeSsDetail()" title="목록으로 돌아가기"><i class="fa-solid fa-arrow-left"></i> <span>목록</span></button>
+                            <div class="ss-detail-title" id="ssDetailTitle">타이틀이 여기에 표시됩니다.</div>
+                        </div>
+                        <button type="button" class="w-upload-btn" onclick="openFloatingPcUpload()">+ 파일 직접 업로드</button>
                     </div>
 
                     <div class="ss-detail-body">
@@ -642,11 +833,13 @@
                         </div>
 
                     </div>
+                    </div>
                 </div>
 
             </div>
         </div>
     </main>
+    </div>
 
     <!-- 원본 텍스트 저장을 위한 숨김 요소 -->
     <div id="ssRawScriptLeft" style="display:none;"></div>

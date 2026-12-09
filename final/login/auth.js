@@ -359,7 +359,7 @@ async function loginWithGoogle() {
                 redirectTo: redirectUrl,
                 skipBrowserRedirect: true,
                 scopes: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events',
-                queryParams: { access_type: 'offline', prompt: 'select_account' }
+                queryParams: { access_type: 'offline', prompt: 'select_account', include_granted_scopes: 'true' }
             }
         });
         if(error) throw error;

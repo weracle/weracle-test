@@ -1122,22 +1122,131 @@ loadGoogleLibraries();
 loadCRMData();
 }
 }
+// ==========================================
+// 구글 시트 권한(Scope) 부족 감지 · 재동의 · 위라클 기본 디자인 안내 모달
+// ==========================================
+function isGoogleScopeError(err) {
+    if (!err) return false;
+    const status = err.status || (err.result && err.result.error && err.result.error.code) || 0;
+    const rawMsg = String(
+        err.message ||
+        (err.result && err.result.error && err.result.error.message) ||
+        (err.body ? err.body : '') ||
+        err
+    ).toLowerCase();
+    if (
+        rawMsg.includes('insufficient authentication scopes') ||
+        rawMsg.includes('access_token_scope_insufficient') ||
+        rawMsg.includes('insufficientpermissions') ||
+        rawMsg.includes('insufficient permission') ||
+        (status === 403 && (rawMsg.includes('scope') || rawMsg.includes('permission') || rawMsg.includes('does not have permission')))
+    ) {
+        return true;
+    }
+    return false;
+}
+window.isGoogleScopeError = isGoogleScopeError;
+
+function hasRequiredSheetScope(scopeStr) {
+    if (!scopeStr || typeof scopeStr !== 'string') return true; // scope 문자열 미제공 시 통과
+    const s = scopeStr.toLowerCase();
+    return s.includes('drive.file') || s.includes('/auth/drive') || s.includes('/auth/spreadsheets');
+}
+
+function showWeracleGoogleScopeModal(opts) {
+    if (typeof window === "undefined" || window.isHeadless) return;
+    const reason = (opts && opts.reason) || 'api_403';
+    const existing = document.getElementById('weracleGoogleScopeModal');
+    if (existing) existing.remove();
+
+    const titleText = reason === 'unchecked'
+        ? '구글 시트 권한 체크가 필요합니다'
+        : '구글 시트 저장 권한이 부족합니다';
+    const descHtml = reason === 'unchecked'
+        ? '구글 동의 화면에서 <b>드라이브·시트 접근 권한 체크박스</b>가 선택되지 않아 고객 등록을 진행할 수 없습니다.'
+        : '현재 연동된 구글 계정에 <b>시트 쓰기 권한</b>이 빠져 있어 고객 등록이 차단되었습니다.';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'weracleGoogleScopeModal';
+    overlay.style.cssText = 'position:fixed; inset:0; width:100vw; height:100vh; background:rgba(15,23,42,0.48); backdrop-filter:blur(2.5px); -webkit-backdrop-filter:blur(2.5px); z-index:999999; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;';
+
+    overlay.innerHTML = `
+      <div style="background:#ffffff; width:410px; max-width:94%; border-radius:16px; padding:24px 22px 20px 22px; box-shadow:0 20px 35px -10px rgba(15,23,42,0.22), 0 0 0 1px rgba(0,0,0,0.05); text-align:center; box-sizing:border-box;">
+        <div style="width:46px; height:46px; border-radius:50%; margin:0 auto 14px auto; background:#fee2e2; color:#e11d48; display:flex; align-items:center; justify-content:center;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        </div>
+        <div style="font-size:16.5px; font-weight:800; color:#0f172a; letter-spacing:-0.3px; margin-bottom:8px; word-break:keep-all;">${titleText}</div>
+        <div style="font-size:14px; font-weight:500; color:#1e293b; line-height:1.6; margin-bottom:14px; word-break:keep-all;">${descHtml}</div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; text-align:left; font-size:12.5px; color:#334155; line-height:1.65; margin-bottom:18px; word-break:keep-all;">
+          <div style="font-weight:800; color:#0284c7; margin-bottom:4px;">✓ 해결 방법 (10초 완료)</div>
+          <div>1. 아래 <b>[권한 다시 허용하기]</b> 버튼을 눌러주세요.</div>
+          <div>2. 구글 화면에서 <b>권한 체크박스를 모두 체크</b>한 뒤 <b>[계속]</b>을 누르세요.</div>
+          <div style="font-size:11.5px; color:#64748b; margin-top:4px;">※ 연동이 완료되면 바로 고객 등록을 다시 저장하실 수 있습니다.</div>
+        </div>
+        <div style="display:flex; gap:10px; width:100%;">
+          <button type="button" id="wScopeModalCloseBtn" style="flex:1; padding:11px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">닫기</button>
+          <button type="button" id="wScopeModalReauthBtn" style="flex:1.4; padding:11px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; box-shadow:0 2px 8px rgba(2,132,199,0.28);">권한 다시 허용하기</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const closeBtn = overlay.querySelector('#wScopeModalCloseBtn');
+    const reauthBtn = overlay.querySelector('#wScopeModalReauthBtn');
+    if (closeBtn) closeBtn.onclick = () => overlay.remove();
+    if (reauthBtn) reauthBtn.onclick = () => {
+        overlay.remove();
+        reauthGoogleWithConsent();
+    };
+}
+window.showWeracleGoogleScopeModal = showWeracleGoogleScopeModal;
+
+function reauthGoogleWithConsent() {
+    forceConsentOnNextAuth = true;
+    clearAllStoredGoogleTokens(true);
+    try { sessionStorage.removeItem("last_google_auth_alert"); } catch(e) {}
+
+    // 부모 창(index.html)이 있으면 부모의 GIS 강제 재동의 호출 (최우선)
+    try {
+        if (window.parent && window.parent !== window) {
+            if (typeof window.parent.triggerGoogleLogin === 'function') {
+                window.parent.triggerGoogleLogin(false, true);
+                return;
+            }
+            window.parent.postMessage({ type: 'REQUEST_GOOGLE_CONSENT_REAUTH' }, '*');
+            return;
+        }
+    } catch (e) {}
+
+    // 단독 창 또는 부모 미연동 시 CRM 자체 GIS로 prompt: 'consent' 강제 요청
+    if (typeof tokenClient !== 'undefined' && tokenClient) {
+        const userEmail = (window.currentUser && window.currentUser.email) || (window.currentProfile && window.currentProfile.email) || "";
+        const authReq = { prompt: 'consent' };
+        if (userEmail && userEmail.includes('@')) authReq.login_hint = userEmail;
+        tokenClient.requestAccessToken(authReq);
+    } else {
+        handleAuthClick(true);
+    }
+}
+window.reauthGoogleWithConsent = reauthGoogleWithConsent;
+
 // 구글 연동 팝업 명시적 호출
-let forceConsentOnNextAuth = false; // 토큰 무효화 후에만 강제 재동의
-function handleAuthClick() {
+let forceConsentOnNextAuth = false; // 토큰 무효화·권한 부족 후 강제 재동의
+function handleAuthClick(explicitForceConsent = false) {
 if (isDemoMode) {
 localStorage.setItem("demo_auth", "true");
 loadCRMData();
 return;
 }
 isSilentAuthAttempted = false;
+const needConsent = Boolean(explicitForceConsent || forceConsentOnNextAuth);
 
-    if (!memoryAccessToken || (typeof gapi !== 'undefined' && gapi.client && gapi.client.getToken() === null)) {
+    if (needConsent || !memoryAccessToken || (typeof gapi !== 'undefined' && gapi.client && gapi.client.getToken() === null)) {
         if (!isSilentAuthAttempted && typeof tokenClient !== 'undefined' && tokenClient) {
-            console.log("Requesting Google Auth with explicit account selection...");
+            console.log("Requesting Google Auth...", needConsent ? "(prompt: consent)" : "(prompt: select_account)");
             isSilentAuthAttempted = true;
             const userEmail = (window.currentUser && window.currentUser.email) || (window.currentProfile && window.currentProfile.email) || "";
-            const authReq = { prompt: 'select_account' };
+            const authReq = { prompt: needConsent ? 'consent' : 'select_account' };
             if (userEmail && userEmail.includes('@')) authReq.login_hint = userEmail;
             tokenClient.requestAccessToken(authReq);
         } else {
@@ -1157,9 +1266,18 @@ showLoading(false);
 
 async function handleTokenResponse(tokenResponse) {
 if (tokenResponse && tokenResponse.access_token) {
+    console.log(' Token received. Scope:', tokenResponse.scope || 'N/A');
+    // 사용자가 구글 동의 화면에서 드라이브/시트 체크박스를 해제한 경우 즉시 감지 및 재동의 안내
+    if (tokenResponse.scope && !hasRequiredSheetScope(tokenResponse.scope)) {
+        console.warn('[Google Auth] Required drive.file/spreadsheets scope missing:', tokenResponse.scope);
+        forceConsentOnNextAuth = true;
+        clearAllStoredGoogleTokens(true);
+        showWeracleGoogleScopeModal({ reason: 'unchecked' });
+        return;
+    }
+    forceConsentOnNextAuth = false;
     try { sessionStorage.removeItem("last_google_auth_alert"); } catch(e) {}
 isSilentAuthAttempted = false;
-console.log(' Token received. Scope:', tokenResponse.scope || 'N/A');
 
 const _tUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || "";
 saveAllStoredGoogleTokens(tokenResponse.access_token, _tUid, Date.now());
@@ -2989,7 +3107,11 @@ async function saveClientToServer(clientObj, insRows) {
     } catch (err) {
         console.error("Save Client Error:", err);
         let msg = err.message || err.result?.error?.message || "";
-        if (msg === "Failed to fetch" || msg.includes("A network error occurred")) {
+        if (isGoogleScopeError(err)) {
+            forceConsentOnNextAuth = true;
+            clearAllStoredGoogleTokens(true);
+            showWeracleGoogleScopeModal({ reason: 'api_403' });
+        } else if (msg === "Failed to fetch" || msg.includes("A network error occurred") || (err.status === 401)) {
             notifyGoogleExpiredOnce("구글 계정 연동 세션이 만료되었습니다.\n안전한 데이터 저장을 위해 화면 우측 상단의 [연동하기] 버튼을 눌러 다시 연동해 주세요.");
         } else {
             showCustomAlert("저장 실패", "오류: " + msg);
@@ -3055,7 +3177,13 @@ showCustomAlert(" 삭제 완료", `고객 [${name}] 님의 정보가 구글 시�
 await loadCRMData();
 } catch (err) {
 console.error("Delete Error:", err);
-alert("고객 삭제 실패: " + (err.message || err.result?.error?.message));
+if (isGoogleScopeError(err)) {
+    forceConsentOnNextAuth = true;
+    clearAllStoredGoogleTokens(true);
+    showWeracleGoogleScopeModal({ reason: 'api_403' });
+} else {
+    showCustomAlert("삭제 실패", "고객 삭제 실패: " + (err.message || err.result?.error?.message || ""));
+}
 } finally { if (!window.isFamilySubmit) { showLoading(false); } }
 }
 async function executeChangeId() {
@@ -5941,11 +6069,31 @@ document.getElementById("customConfirmModal").style.display = "none";
 }
 function showCustomAlert(title, message) {
 const modal = document.getElementById("customAlertModal");
-document.getElementById("alertTitle").innerText = title;
+if (!modal) { alert((title ? title + "\n" : "") + String(message || "").replace(/<br\s*\/?>/gi, "\n")); return; }
+const titleStr = String(title || "안내");
+document.getElementById("alertTitle").innerText = titleStr;
 document.getElementById("alertMessage").innerHTML = message;
 
-      modal.style.display = "flex"; setTimeout(() => modal.classList.add("active"), 10);
+const iconWrap = document.getElementById("alertIconWrap");
+if (iconWrap) {
+  const isWarn = /실패|오류|누락|중복|경고|만료|부족|제한/.test(titleStr);
+  const isSuccess = /완료|성공|반영|복사/.test(titleStr);
+  if (isWarn) {
+    iconWrap.style.background = "#fee2e2";
+    iconWrap.style.color = "#e11d48";
+    iconWrap.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+  } else if (isSuccess) {
+    iconWrap.style.background = "#d1fae5";
+    iconWrap.style.color = "#059669";
+    iconWrap.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+  } else {
+    iconWrap.style.background = "#e0f2fe";
+    iconWrap.style.color = "#0284c7";
+    iconWrap.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+  }
+}
 
+modal.style.display = "flex"; setTimeout(() => modal.classList.add("active"), 10);
 }
 function closeCustomAlert() {
 document.getElementById("customAlertModal").style.display = "none";

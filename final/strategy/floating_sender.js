@@ -6,7 +6,7 @@
   if (window.WeracleListSender) return;
 
   const BRIDGE_HTTP_URL = 'http://127.0.0.1:48291/api/bridge_content';
-  const GUIDE_INTRO_URL = 'strategy/macro_intro.html?v=20261209_guide1';
+  const GUIDE_INTRO_URL = 'strategy/macro_intro.html?v=20261209_fast1';
   const PAGE_SIZE = 100;
 
   const state = {
@@ -893,9 +893,7 @@
       #wls-guide-modal {
         position: fixed;
         inset: 0;
-        background: rgba(15, 23, 42, 0.56);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
+        background: rgba(15, 23, 42, 0.58);
         z-index: 9800;
         display: none;
         align-items: center;

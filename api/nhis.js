@@ -203,18 +203,22 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
     return new Promise((resolve) => {
         const started = Date.now();
         const payloadStr = JSON.stringify(payloadObj);
+        const reqHeaders = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'user-id': HYPHEN_USER_ID,
+            'Hkey': HYPHEN_HKEY,
+            'Content-Length': Buffer.byteLength(payloadStr)
+        };
+        if (process.env.HYPHEN_GUSTATION === 'Y') {
+            reqHeaders['hyphen-gustation'] = 'Y';
+        }
         const options = {
             hostname: 'api.hyphen.im',
             port: 443,
             path: endpoint,
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'user-id': HYPHEN_USER_ID,
-                'Hkey': HYPHEN_HKEY,
-                'hyphen-gustation': HYPHEN_EKEY,
-                'Content-Length': Buffer.byteLength(payloadStr)
-            }
+            headers: reqHeaders
         };
 
         let settled = false;
@@ -228,9 +232,10 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
         };
 
         const req = https.request(options, (res) => {
-            let data = '';
-            res.on('data', chunk => data += chunk);
+            const chunks = [];
+            res.on('data', chunk => chunks.push(chunk));
             res.on('end', () => {
+                const data = Buffer.concat(chunks).toString('utf8');
                 try {
                     const parsed = JSON.parse(data);
                     finish({
@@ -239,14 +244,21 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
                         data: parsed
                     });
                 } catch (e) {
-                    const is504 = res.statusCode === 504 || String(data).includes('504');
+                    const is504 = res.statusCode === 504 || data.includes('504');
+                    const isWafBlocked = /Web firewall security policies|Detect client IP/i.test(data);
+                    const ipMatch = data.match(/x-forward-fors*:s*([0-9a-fA-F.:]+)/i);
+                    const detectedIp = ipMatch ? ipMatch[1] : '';
                     finish({
                         statusCode: res.statusCode || 502,
                         success: false,
-                        raw: String(data || '').substring(0, 300),
-                        error: is504
-                            ? ('하이픈 서버 응답 시간 초과 (' + Math.round((Date.now() - started) / 1000) + '초 소요)')
-                            : ('하이픈 응답 파싱 실패 (HTTP ' + res.statusCode + ')')
+                        wafBlocked: isWafBlocked,
+                        detectedIp: detectedIp || undefined,
+                        raw: data.substring(0, 350),
+                        error: isWafBlocked
+                            ? ('하이픈 웹방화벽(WAF)에 의해 서버 IP' + (detectedIp ? ' (' + detectedIp + ')' : '') + ' 요청이 차단되었습니다. 서버 한국 리전(icn1) 또는 허용 IP 설정을 확인해 주세요.')
+                            : (is504
+                                ? ('하이픈 서버 응답 시간 초과 (' + Math.round((Date.now() - started) / 1000) + '초 소요)')
+                                : ('하이픈 응답 파싱 실패 (HTTP ' + res.statusCode + ')'))
                     });
                 }
             });

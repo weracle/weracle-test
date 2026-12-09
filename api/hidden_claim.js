@@ -252,6 +252,7 @@ async function callHyphen(endpoint, payload) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'Accept': 'application/json',
             'user-id': HYPHEN_USER_ID,
             'Hkey': HYPHEN_HKEY
         },
@@ -262,6 +263,11 @@ async function callHyphen(endpoint, payload) {
     try {
         return JSON.parse(text);
     } catch {
+        if (/Web firewall security policies|Detect client IP/i.test(text)) {
+            const ipMatch = text.match(/x-forward-for\s*:\s*([0-9a-fA-F.:]+)/i);
+            const detectedIp = ipMatch ? ipMatch[1] : '';
+            throw new Error('하이픈 웹방화벽(WAF)에 의해 서버 IP' + (detectedIp ? ' (' + detectedIp + ')' : '') + ' 요청이 차단되었습니다. 서버 한국 리전(icn1) 또는 허용 IP 설정을 확인해 주세요.');
+        }
         throw new Error(`하이픈 응답 JSON 파싱 실패 [${resp.status}]: ${text.slice(0, 200)}`);
     }
 }

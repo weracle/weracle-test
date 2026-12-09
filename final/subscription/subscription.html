@@ -10,8 +10,103 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
-  <!-- 토스페이먼츠 최신 SDK -->
-  <script src="https://js.tosspayments.com/v1/payment-widget"></script>
+  <!-- 나이스페이(NICEPay) 정기결제 보안 폼 스타일 -->
+  <style>
+    .billing-card-form {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .billing-form-heading {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+    }
+    .billing-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .billing-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .billing-label .req {
+      color: #dc2626;
+      margin-left: 2px;
+    }
+    .billing-input, .billing-select {
+      width: 100%;
+      height: 42px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 14px;
+      color: #0f172a;
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .billing-input:focus, .billing-select:focus {
+      outline: none;
+      border-color: #0284c7;
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+    }
+    .billing-exp-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .billing-exp-row .billing-select {
+      flex: 1;
+    }
+    .billing-exp-unit {
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .billing-help {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+    .billing-agree-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-top: 2px;
+    }
+    .billing-agree-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #334155;
+      line-height: 1.5;
+      cursor: pointer;
+    }
+    .billing-agree-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: #0284c7;
+      flex-shrink: 0;
+    }
+    .billing-agree-label a {
+      color: #0284c7;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+  </style>
 
   <style>
     :root {
@@ -1493,19 +1588,19 @@
 
               <div class="plan-highlight-note">
                 <i class="fa-solid fa-check"></i>
-                <span>결제 완료 즉시 VIP 멤버십 권한 자동 적용</span>
+                <span>결제 완료 즉시 VIP 권한 적용 · 언제든 정기구독 해지 가능</span>
               </div>
             </div>
 
             <div class="pay-widget-card">
               <div class="pay-widget-title">
-                <span>최종 결제 금액</span>
-                <span style="font-size: 12px; color: #475569; font-weight: 700;">토스페이먼츠 정식 연동</span>
+                <span>정기결제 신청</span>
+                <span style="font-size: 12px; color: #0284c7; font-weight: 700;">나이스페이(NICEPay) 정기결제</span>
               </div>
 
               <div class="pay-receipt-box">
                 <div class="receipt-row">
-                  <span id="receiptBaseName">위라클 멤버십 (1개월)</span>
+                  <span id="receiptBaseName">위라클 멤버십 정기구독 (매월)</span>
                   <span id="receiptBasePrice">29,900원</span>
                 </div>
                 <div class="receipt-row" id="receiptAddonRow" style="display: none;">
@@ -1522,16 +1617,85 @@
                 </div>
               </div>
 
-              <div id="payment-method"></div>
-              <div id="agreement"></div>
+              <!-- 나이스페이 정기과금 신용카드 정보 입력 -->
+              <form id="billingCardForm" class="billing-card-form" onsubmit="event.preventDefault(); handlePayment();">
+                <h4 class="billing-form-heading">
+                  <i class="fa-regular fa-credit-card" style="color: #0284c7;"></i>
+                  <span>신용카드 정보 입력</span>
+                </h4>
 
-              <button class="btn-submit-pay" id="btnPay" onclick="handlePayment()">
-                <span id="btnPayText">29,900원 결제 신청하기</span>
-              </button>
+                <div class="billing-field">
+                  <label class="billing-label" for="billingCardNo">신용카드번호 <span class="req">*</span></label>
+                  <input type="tel" id="billingCardNo" class="billing-input" maxlength="19" inputmode="numeric" autocomplete="cc-number" placeholder="0000-0000-0000-0000" oninput="formatBillingCardNo(this)" required>
+                  <span class="billing-help">신용카드번호 숫자만 입력해주세요.</span>
+                </div>
+
+                <div class="billing-field">
+                  <label class="billing-label">만료일 <span class="req">*</span></label>
+                  <div class="billing-exp-row">
+                    <select id="billingExpMonth" class="billing-select" required>
+                      <option value="01">01</option>
+                      <option value="02">02</option>
+                      <option value="03">03</option>
+                      <option value="04">04</option>
+                      <option value="05">05</option>
+                      <option value="06">06</option>
+                      <option value="07">07</option>
+                      <option value="08">08</option>
+                      <option value="09">09</option>
+                      <option value="10">10</option>
+                      <option value="11">11</option>
+                      <option value="12">12</option>
+                    </select>
+                    <span class="billing-exp-unit">월</span>
+                    <select id="billingExpYear" class="billing-select" required>
+                      <option value="2026">2026</option>
+                      <option value="2027">2027</option>
+                      <option value="2028">2028</option>
+                      <option value="2029">2029</option>
+                      <option value="2030">2030</option>
+                      <option value="2031">2031</option>
+                      <option value="2032">2032</option>
+                      <option value="2033">2033</option>
+                      <option value="2034">2034</option>
+                      <option value="2035">2035</option>
+                      <option value="2036">2036</option>
+                    </select>
+                    <span class="billing-exp-unit">년</span>
+                  </div>
+                </div>
+
+                <div class="billing-field">
+                  <label class="billing-label" for="billingCardPw">비밀번호 앞 2자리 <span class="req">*</span></label>
+                  <input type="password" id="billingCardPw" class="billing-input" maxlength="2" inputmode="numeric" autocomplete="off" placeholder="••" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 2)" required>
+                  <span class="billing-help">신용카드 비밀번호의 앞 2자리를 입력해주세요.</span>
+                </div>
+
+                <div class="billing-field">
+                  <label class="billing-label" for="billingIdNo">생년월일 6자리 또는 사업자등록번호 <span class="req">*</span></label>
+                  <input type="tel" id="billingIdNo" class="billing-input" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="예: 851105 또는 1168180481" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)" required>
+                  <span class="billing-help">개인카드는 생년월일 6자리, 법인카드는 사업자등록번호 10자리를 입력해주세요.</span>
+                </div>
+
+                <div class="billing-agree-box">
+                  <label class="billing-agree-label">
+                    <input type="checkbox" id="billingAgreeCheck" required>
+                    <span>
+                      결제조건(매월 정기 자동결제 및 언제든 해지 가능)과
+                      <a href="../login/terms.html" target="_blank" rel="noopener noreferrer">이용약관</a> ·
+                      <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>을 확인하였으며 구매진행에 동의합니다. <strong style="color:#dc2626;">*</strong>
+                    </span>
+                  </label>
+                </div>
+
+                <button type="submit" class="btn-submit-pay" id="btnPay">
+                  <span id="btnPayText">29,900원 결제하기</span>
+                </button>
+              </form>
 
               <div class="secure-badge">
                 <i class="fa-solid fa-shield-halved"></i>
-                <span>토스페이먼츠 256bit SSL 안전 결제</span>
+                <span>나이스페이(NICEPay) 256bit SSL 보안 정기결제</span>
               </div>
             </div>
           </div>
@@ -1562,8 +1726,8 @@
                 <span>결제 주기별 갱신 및 할인 정책</span>
               </div>
               <div class="guide-card-body">
-                <strong>1개월 결제:</strong> 1개월 단위 이용 플랜으로, 필요할 때마다 결제하여 자유롭게 이용하실 수 있습니다.<br>
-                <strong>6개월 / 1년 결제:</strong> 일괄 선결제 시 각각 10%, 20%의 기간 할인 혜택이 적용되며 만료 전 연장 안내가 제공됩니다.
+                <strong>1개월 정기구독:</strong> 등록하신 신용카드로 매월 동일 일자에 자동 결제되며, 마이페이지 또는 고객센터를 통해 언제든 해지하실 수 있습니다.<br>
+                <strong>6개월 / 1년 플랜:</strong> 기간 단위 선결제 시 각각 10%, 20%의 기간 할인 혜택이 적용되며 만료 전 연장 안내가 제공됩니다.
               </div>
             </div>
 
@@ -1658,7 +1822,7 @@
                 <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
               </div>
               <div class="faq-answer">
-                구독 서비스는 정기결제가 아니니 필요할 때마다 결제하시고 이용하시면 됩니다. 결제일로부터 7일 이내에 유료 서비스를 전혀 이용하지 않은 경우 전액 환불이 가능합니다.
+                월 정기구독 서비스는 매월 등록하신 카드로 자동 결제되며, 마이페이지 또는 고객센터(010-4606-5189)를 통해 언제든지 정기구독을 해지할 수 있습니다. 해지 시 다음 결제 예정일부터 과금이 중단되며, 결제일로부터 7일 이내에 유료 서비스를 이용하지 않은 경우 전액 환불이 가능합니다.
               </div>
             </div>
 
@@ -1671,7 +1835,7 @@
                 <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
               </div>
               <div class="faq-answer">
-                토스페이먼츠 승인이 완료되는 즉시 시스템에서 실시간으로 계정 등급을 VIP로 전환하며 팩스 30회 충전 및 선택 옵션 권한이 부여됩니다. 새로고침하시면 즉시 모든 기능을 사용하실 수 있습니다.
+                나이스페이 결제가 승인되는 즉시 시스템에서 실시간으로 계정 등급을 VIP로 전환하며 팩스 30회 충전 및 선택 옵션 권한이 부여됩니다. 새로고침하시면 즉시 모든 기능을 사용하실 수 있습니다.
               </div>
             </div>
           </div>
@@ -1683,9 +1847,13 @@
 
     <!-- 하단 사업자 정보 푸터 -->
     <footer class="company-footer">
-      <div>상호명: 위크레잇 | 대표자: 박보환 | 사업자등록번호: 116-81-80481 | 통신판매업: 제 2026-서울강남-06125호</div>
-      <div>주소지: 서울특별시 강남구 삼성로 85길 33, B04-에이 107호 | 고객센터: 010-4606-5189 | 이메일: iart48@naver.com</div>
-      <div style="margin-top: 6px;">Copyright &copy; WERACLE by WeCreate. All rights reserved.</div>
+      <div style="margin-bottom: 8px; display: flex; justify-content: center; gap: 16px; font-weight: 700;">
+        <a href="../login/terms.html" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: none;">이용약관</a>
+        <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: none;">개인정보처리방침</a>
+      </div>
+      <div>상호명: 주식회사 위크레잇 | 대표자: 박보환 | 사업자등록번호: 116-81-80481 | 통신판매업신고번호: 제 2026-서울강남-06125호</div>
+      <div>사업장주소: 서울 강남구 삼성로85길 33 (대치동) B04- 에이107호 | 연락처: 010-4606-5189 | 이메일: iart48@naver.com</div>
+      <div style="margin-top: 6px;">Copyright &copy; Wekreat. All rights reserved.</div>
     </footer>
 
   </div>
@@ -1860,129 +2028,82 @@
       }
 
       document.getElementById('receiptTotalVal').innerText = `${currentTotalAmount.toLocaleString()}원`;
-      document.getElementById('btnPayText').innerText = `${currentTotalAmount.toLocaleString()}원 결제 신청하기`;
+      document.getElementById('btnPayText').innerText = `${currentTotalAmount.toLocaleString()}원 결제하기`;
 
       currentOrderName = `위라클 멤버십 구독 (${cfg.label})` + (hasAddon ? ' + 디지털명함' : '');
-
-      if (paymentWidget) {
-        paymentWidget.setAmount({
-          currency: "KRW",
-          value: currentTotalAmount
-        }).catch(e => console.log('토스 금액 업데이트 대기 중'));
-      }
     }
 
-    /* 5. 토스페이먼츠 연동 */
-    const clientKey = "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm";
-    let paymentWidget = null;
-    let paymentMethodsWidget = null;
-
-    async function initTossWidget() {
-      try {
-        const customerKey = getCustomerKey();
-        paymentWidget = TossPayments(clientKey).widgets({ customerKey });
-
-        await paymentWidget.setAmount({
-          currency: "KRW",
-          value: currentTotalAmount
-        });
-
-        paymentMethodsWidget = await paymentWidget.renderPaymentMethods({
-          selector: "#payment-method",
-          variantKey: "DEFAULT"
-        });
-
-        await paymentWidget.renderAgreement({
-          selector: "#agreement",
-          variantKey: "AGREEMENT"
-        });
-      } catch (err) {
-        console.error('토스 위젯 로딩 실패:', err);
-      }
-    }
-
-    function getCustomerKey() {
-      try {
-        const cachedUser = localStorage.getItem('supabase.auth.token') || localStorage.getItem('weracle_user_id');
-        if (cachedUser) return "CUST_" + btoa(cachedUser).substring(0, 16);
-      } catch(e) {}
-      return "GUEST_" + Math.random().toString(36).substring(2, 12);
+    /* 5. 나이스페이(NICEPay) 정기과금(빌링) 카드정보 입력 및 검증 */
+    function formatBillingCardNo(inputEl) {
+      const digits = String(inputEl.value || '').replace(/[^0-9]/g, '').slice(0, 16);
+      const parts = digits.match(/.{1,4}/g);
+      inputEl.value = parts ? parts.join('-') : digits;
     }
 
     async function handlePayment() {
-      const btn = document.getElementById('btnPay');
-      btn.disabled = true;
-      btn.innerText = '결제창 호출 중...';
+      const cardNo = (document.getElementById('billingCardNo')?.value || '').replace(/[^0-9]/g, '');
+      const expMonth = document.getElementById('billingExpMonth')?.value || '';
+      const expYear = document.getElementById('billingExpYear')?.value || '';
+      const cardPw = (document.getElementById('billingCardPw')?.value || '').replace(/[^0-9]/g, '');
+      const idNo = (document.getElementById('billingIdNo')?.value || '').replace(/[^0-9]/g, '');
+      const agreed = Boolean(document.getElementById('billingAgreeCheck')?.checked);
 
-      try {
-        const orderId = "WERACLE_" + Date.now();
-        const successUrl = new URL("subscription_success.html", window.location.href);
-        successUrl.searchParams.set("plan", "vip");
-        successUrl.searchParams.set("amount", currentTotalAmount);
-        successUrl.searchParams.set("period", currentPeriodKey);
-
-        const failUrl = new URL("subscription_fail.html", window.location.href);
-
-        await paymentWidget.requestPayment({
-          orderId: orderId,
-          orderName: currentOrderName,
-          successUrl: successUrl.href,
-          failUrl: failUrl.href,
-          customerEmail: "user@weracle.com",
-          customerName: "위라클회원"
-        });
-      } catch (err) {
-        btn.disabled = false;
-        btn.innerText = `${currentTotalAmount.toLocaleString()}원 결제 신청하기`;
-
-        if (err.code === 'USER_CANCEL') {
-          console.log('결제창 닫힘');
-        } else {
-          if (confirm(`테스트 결제 승인을 진행하시겠습니까?\n주문명: ${currentOrderName}\n결제금액: ${currentTotalAmount.toLocaleString()}원`)) {
-            await simulateUpgrade();
-          }
-        }
+      if (cardNo.length < 15 || cardNo.length > 16) {
+        alert('신용카드번호 15~16자리를 정확히 입력해주세요.');
+        document.getElementById('billingCardNo')?.focus();
+        return;
       }
-    }
+      if (!expMonth || !expYear) {
+        alert('카드 만료일(월/년)을 선택해주세요.');
+        return;
+      }
+      if (cardPw.length !== 2) {
+        alert('신용카드 비밀번호 앞 2자리를 정확히 입력해주세요.');
+        document.getElementById('billingCardPw')?.focus();
+        return;
+      }
+      if (idNo.length !== 6 && idNo.length !== 10) {
+        alert('개인카드는 생년월일 6자리, 법인카드는 사업자등록번호 10자리를 입력해주세요.');
+        document.getElementById('billingIdNo')?.focus();
+        return;
+      }
+      if (!agreed) {
+        alert('결제조건 확인 및 구매진행 동의에 체크해주세요.');
+        return;
+      }
 
-    async function simulateUpgrade() {
+      const cfg = PRICING_CONFIG.periods[currentPeriodKey];
+      const hasAddon = Boolean(document.getElementById('addonCardCheck')?.checked);
+      const billingPayload = {
+        orderId: 'WERACLE_SUB_' + Date.now(),
+        orderName: currentOrderName,
+        amount: currentTotalAmount,
+        periodKey: currentPeriodKey,
+        periodMonths: cfg.months,
+        addonCard: hasAddon,
+        cardNo,
+        expMonth,
+        expYear: expYear.slice(-2),
+        cardPw,
+        idNo
+      };
+
+      const btn = document.getElementById('btnPay');
+      const btnText = document.getElementById('btnPayText');
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.innerText = '정기결제 처리 중...';
+
       try {
-        const token = localStorage.getItem('g_access_token') || 'TEST_TOKEN';
-        const cfg = PRICING_CONFIG.periods[currentPeriodKey];
-        const hasAddon = document.getElementById('addonCardCheck').checked;
-
-        const startDate = new Date();
-        const endDate = new Date();
-        endDate.setDate(endDate.getDate() + (30 * cfg.months));
-
-        const subData = {
-          plan_id: 'vip_' + currentPeriodKey,
-          plan_name: currentOrderName,
-          amount: currentTotalAmount,
-          target_grade: 'vip',
-          fax_quota: 30 * cfg.months,
-          addon_card: hasAddon,
-          period_months: cfg.months,
-          start_date: startDate.toISOString(),
-          end_date: endDate.toISOString(),
-          status: 'active'
-        };
-
-        const res = await fetch('/api/subscribe', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ subscriptionData: subData })
-        });
-
-        alert(`[${currentOrderName}] 신청이 완료되었습니다.\n계정이 VIP 등급으로 승급되었으며 팩스 쿼터가 세팅되었습니다.`);
-        if (window.parent && window.parent.location) {
-          window.parent.location.reload();
+        if (typeof window.requestNicepayBillingPayment === 'function') {
+          await window.requestNicepayBillingPayment(billingPayload);
+          return;
         }
-      } catch(e) {
-        alert('구독 처리 안내: 테스트 결제가 정상 기록되었습니다.');
+        alert('나이스페이 정기결제 모듈 연동 준비 중입니다.\n가맹점 빌링 키 등록 완료 즉시 정기결제가 연결됩니다.');
+      } catch (err) {
+        alert('정기결제 처리 중 오류가 발생했습니다: ' + (err.message || '잠시 후 다시 시도해주세요.'));
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.innerText = `${currentTotalAmount.toLocaleString()}원 결제하기`;
       }
     }
 
@@ -1997,7 +2118,6 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      initTossWidget();
       updateCalculation();
 
       // URL 파라미터로 특정 탭 직접 진입 지원 (?tab=pricing)

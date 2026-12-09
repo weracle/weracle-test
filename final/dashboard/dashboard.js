@@ -1689,11 +1689,84 @@ function closeDayDetailModal() {
 // ==========================================
 // 7. 상단 프로필, 실적 통계 및 데이터 동기화
 // ==========================================
+let _lastDashLogoKey = '';
+function renderDashboardBrandLogo(profile) {
+  const imgEl = document.getElementById('dashBrandLogoImg');
+  const fallbackEl = document.getElementById('dashBrandLogoFallback');
+  if (!imgEl) return;
+
+  const p = profile || getParentProp('currentProfile') || null;
+  const currentUser = getParentProp('currentUser');
+  const isLoggedIn = Boolean(p || currentUser);
+
+  if (!isLoggedIn) {
+    _lastDashLogoKey = 'guest';
+    imgEl.style.display = 'none';
+    imgEl.removeAttribute('src');
+    if (fallbackEl) fallbackEl.style.display = 'inline-block';
+    return;
+  }
+
+  let customLogo = '';
+  if (p && p.logo_url && String(p.logo_url).trim()) {
+    customLogo = String(p.logo_url).trim();
+  } else {
+    try {
+      const cached = localStorage.getItem('weracle_user_logo') || localStorage.getItem('user_logo') || '';
+      if (cached && cached.trim()) customLogo = cached.trim();
+    } catch (e) {}
+  }
+
+  const brandName = (p && (p.full_name || p.nickname)) || (currentUser && currentUser.email ? currentUser.email.split('@')[0] : '') || '안심플랜';
+  const slogan = (p && p.slogan) ? String(p.slogan).trim() : (brandName + ' 맞춤 보험 설계');
+  const fontReady = (() => {
+    try { return document.fonts && document.fonts.check('700 48px "GmarketSansBold"'); } catch (e) { return false; }
+  })();
+
+  const logoKey = customLogo ? ('custom|' + customLogo) : ('default|' + brandName + '|' + slogan + '|' + (fontReady ? '1' : '0'));
+  if (_lastDashLogoKey === logoKey && imgEl.style.display === 'block' && imgEl.src) return;
+  _lastDashLogoKey = logoKey;
+
+  const applyDefaultLogo = () => {
+    if (window.WeracleBrandBadge && typeof window.WeracleBrandBadge.renderDefaultLogoDataUrl === 'function') {
+      const defUrl = window.WeracleBrandBadge.renderDefaultLogoDataUrl(brandName, slogan);
+      if (defUrl) {
+        imgEl.onerror = null;
+        imgEl.src = defUrl;
+        imgEl.style.display = 'block';
+        if (fallbackEl) fallbackEl.style.display = 'none';
+        return;
+      }
+    }
+    imgEl.style.display = 'none';
+    if (fallbackEl) {
+      fallbackEl.textContent = brandName;
+      fallbackEl.style.display = 'inline-block';
+    }
+  };
+
+  if (customLogo) {
+    imgEl.onerror = () => applyDefaultLogo();
+    imgEl.src = customLogo;
+    imgEl.style.display = 'block';
+    if (fallbackEl) fallbackEl.style.display = 'none';
+  } else {
+    applyDefaultLogo();
+  }
+}
+window.renderDashboardBrandLogo = renderDashboardBrandLogo;
+
+if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => {
+    _lastDashLogoKey = '';
+    renderDashboardBrandLogo();
+  }).catch(() => {});
+}
+
 function updateDashboardV3Stats() {
   const p = getParentProp('currentProfile');
+  renderDashboardBrandLogo(p);
   if (!p) return;
-  const elInfo = document.getElementById('dashPlannerInfo');
-  if (elInfo) elInfo.innerText = (p.company || '소속 미기입') + ' |  ' + (p.phone || '번호 미기입');
 
   const globalCust = getParentProp('globalCustomerData');
   if (globalCust && globalCust.length > 0) {
@@ -1834,9 +1907,8 @@ async function initDashboard() {
   }
 
   const profile = getParentProp('currentProfile');
+  renderDashboardBrandLogo(profile);
   if (profile) {
-    const welcomeMsgEl = document.getElementById('welcome-msg');
-    if (welcomeMsgEl) welcomeMsgEl.innerText = `${profile.nickname || '설계사'} 님, 환영합니다!`;
 
     const gradeTokens = String(profile.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
     const myLimits = gradeTokens.some(t => ['manager', 'admin', 'family', '식구', 'svip'].includes(t))
@@ -1873,6 +1945,7 @@ async function initDashboard() {
     checkDataInterval = setInterval(() => {
       const currentUser = getParentProp('currentUser');
       const currentProfile = getParentProp('currentProfile');
+      renderDashboardBrandLogo(currentProfile);
       if (!currentUser && !currentProfile) {
         if (crmData.length > 0 || crmEventsList.length > 0) {
           crmData = [];

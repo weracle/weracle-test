@@ -461,11 +461,11 @@ async function handleGemini(req, res) {
     return res.status(400).json({ error: '분석할 콘텐츠(parts)가 비어 있습니다.' });
   }
 
-  // 속도·가성비 최우선 + 504 타임아웃 방지용 검증 모델 순서
+  // 속도·가성비 최우선 + 타임아웃 방지용 검증 모델 순서 (고속 모델 우선)
   const defaultModels = [
-    'gemini-3.8-flash',
     'gemini-3.5-flash',
     'gemini-3-flash-preview',
+    'gemini-3.8-flash',
     'gemini-3.5-flash-lite'
   ];
   const models = Array.isArray(body.preferredModels) && body.preferredModels.length
@@ -489,16 +489,16 @@ async function handleGemini(req, res) {
   }
 
   const startTs = Date.now();
-  const HARD_DEADLINE_MS = 53000;
+  const HARD_DEADLINE_MS = 260000;
   const errs = [];
 
   for (const m of models) {
     const elapsed = Date.now() - startTs;
     const remain = HARD_DEADLINE_MS - elapsed;
-    if (remain < 8000) break;
+    if (remain < 15000) break;
 
     const controller = new AbortController();
-    const perAttemptMs = Math.min(42000, remain);
+    const perAttemptMs = Math.min(115000, remain);
     const timer = setTimeout(() => controller.abort(), perAttemptMs);
 
     try {

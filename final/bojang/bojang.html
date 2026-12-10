@@ -2279,25 +2279,25 @@
         const allPages = unit.pages;
         const totalChars = allPages.reduce((s, p) => s + p.text.length, 0);
 
-        // Pass 1 입력 구성: 전체 계약리스트 + 담보현황표 페이지 우선 선별 (총 26,000자 이하면 전체 포함)
+        // Pass 1 입력 구성: 전체 계약리스트 + 담보현황표 페이지 우선 선별 (총 20,000자 이하면 전체 포함)
         let masterPages = [];
-        if (totalChars <= 26000) {
+        if (totalChars <= 20000) {
           masterPages = allPages;
         } else {
           const pickedSet = new Set();
           allPages.forEach((p, idx) => {
-            const isFront = idx < 12;
+            const isFront = idx < 10;
             const isMasterKey = /(계약\s*리스트|보유\s*계약|전체\s*계약|계약\s*현황|담보\s*현황|보장\s*현황|보장\s*진단|가입\s*현황|총\s*월\s*보험료|월\s*납입)/i.test(p.text);
             if (isFront || isMasterKey) pickedSet.add(p.pageNum);
           });
           let acc = 0;
           for (const p of allPages) {
             if (!pickedSet.has(p.pageNum)) continue;
-            if (acc + p.text.length > 34000 && masterPages.length >= 4) break;
+            if (acc + p.text.length > 26000 && masterPages.length >= 4) break;
             masterPages.push(p);
             acc += p.text.length;
           }
-          if (!masterPages.length) masterPages = allPages.slice(0, 10);
+          if (!masterPages.length) masterPages = allPages.slice(0, 8);
         }
 
         const masterText = `[${labelText} : ${unit.fileName} - 총 ${unit.numPages}쪽 중 마스터 요약 구간 (${masterPages.length}쪽)]\n`
@@ -2314,12 +2314,12 @@
           overrideModels
         );
 
-        // Pass 2: 전 페이지를 ~15,000자 단위 청크로 나누어 상품별 가입담보 상세(특약 전체) 병렬 추출
+        // Pass 2: 전 페이지를 ~10,000자 단위 소형 청크로 나누어 타임아웃 없이 빠르게 병렬 추출
         const chunks = [];
         let curChunk = [];
         let curLen = 0;
         for (const p of allPages) {
-          if (curLen + p.text.length > 15000 && curChunk.length > 0) {
+          if (curLen + p.text.length > 10000 && curChunk.length > 0) {
             chunks.push(curChunk);
             curChunk = [];
             curLen = 0;
@@ -2380,9 +2380,9 @@
 
         mergeChunkDetailsIntoMaster(masterData, chunkResults);
       } else {
-        // 스캔/이미지 PDF 분할 추출
+        // 스캔/이미지 PDF 분할 추출 (타임아웃 방지용 소형 배치)
         const allImgs = unit.imagePages;
-        const firstBatch = allImgs.slice(0, 10);
+        const firstBatch = allImgs.slice(0, 7);
         const masterParts = [
           { text: `[${labelText} : ${unit.fileName} - 스캔 PDF 총 ${unit.numPages}쪽 중 1~${firstBatch.length}쪽]` },
           ...firstBatch.map(ip => ({ inline_data: { mime_type: 'image/jpeg', data: ip.b64 } })),
@@ -2395,8 +2395,8 @@
         if (!Array.isArray(masterData.coverageList)) masterData.coverageList = [];
 
         const imgChunks = [];
-        for (let i = 0; i < allImgs.length; i += 6) {
-          imgChunks.push(allImgs.slice(i, i + 6));
+        for (let i = 0; i < allImgs.length; i += 4) {
+          imgChunks.push(allImgs.slice(i, i + 4));
         }
         const masterListLines = masterData.policies.map((pl, idx) =>
           `${pl.no || (idx + 1)}. [${pl.insurer || ''}] ${pl.productName || ''}`

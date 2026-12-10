@@ -3190,6 +3190,7 @@ let _favDraftSelection = [];
 
 const HOME_MAX_FAVS = 6;
 const HOME_MAX_TODOS = 10;
+const HOME_TODO_DONE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 완료(체크)된 업무 7일 보관 후 자동 삭제
 
 const HOME_MENU_CATALOG = [
   { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리 CRM', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261209_v3' },
@@ -3598,10 +3599,12 @@ function syncHomeWorkspaceUserIfNeeded(userObj, profileObj, force) {
       }
     }
 
+    const normInit = normalizeAndSortHomeTodos(nextTodos);
     _homeQuickLinks = nextFavs;
-    _homeTodoList = nextTodos;
+    _homeTodoList = normInit.todos;
     renderHomeFavorites();
     renderHomeTodos();
+    if (normInit.mutated) saveHomeWorkspaceToSupabase();
 
     // 3) Supabase 백그라운드 최신 동기화 (다른 기기/모바일에서 변경한 내용 반영)
     fetchHomeWorkspaceFromSupabase(uid);
@@ -3621,12 +3624,15 @@ async function fetchHomeWorkspaceFromSupabase(uid) {
     if (!error && data && data.settings && typeof data.settings === 'object') {
       const st = data.settings;
       let changed = false;
+      let pruned = false;
       if (Array.isArray(st.home_quick_links) && st.home_quick_links.length > 0) {
         _homeQuickLinks = st.home_quick_links.slice(0, HOME_MAX_FAVS);
         changed = true;
       }
       if (Array.isArray(st.home_todos)) {
-        _homeTodoList = st.home_todos.slice(0, HOME_MAX_TODOS);
+        const norm = normalizeAndSortHomeTodos(st.home_todos);
+        _homeTodoList = norm.todos;
+        pruned = norm.mutated;
         changed = true;
       }
       if (changed) {
@@ -3639,6 +3645,7 @@ async function fetchHomeWorkspaceFromSupabase(uid) {
         } catch (e) {}
         renderHomeFavorites();
         renderHomeTodos();
+        if (pruned) saveHomeWorkspaceToSupabase();
         return;
       }
     }
@@ -3647,10 +3654,16 @@ async function fetchHomeWorkspaceFromSupabase(uid) {
     if (psRow && psRow.value) {
       const parsed = typeof psRow.value === 'string' ? JSON.parse(psRow.value) : psRow.value;
       if (parsed && typeof parsed === 'object') {
+        let pruned = false;
         if (Array.isArray(parsed.quickLinks) && parsed.quickLinks.length > 0) _homeQuickLinks = parsed.quickLinks.slice(0, HOME_MAX_FAVS);
-        if (Array.isArray(parsed.todos)) _homeTodoList = parsed.todos.slice(0, HOME_MAX_TODOS);
+        if (Array.isArray(parsed.todos)) {
+          const norm = normalizeAndSortHomeTodos(parsed.todos);
+          _homeTodoList = norm.todos;
+          pruned = norm.mutated;
+        }
         renderHomeFavorites();
         renderHomeTodos();
+        if (pruned) saveHomeWorkspaceToSupabase();
       }
     }
   } catch (e) {
@@ -3790,13 +3803,45 @@ async function saveHomeFavorites() {
   await saveHomeWorkspaceToSupabase();
 }
 
-// ---- 해야 할 업무 리스트 (최대 10개) ----
+// ---- 해야 할 업무 리스트 (최대 10개 · 완료 항목 맨 아래 정렬 · 완료 7일 후 자동 삭제) ----
+function normalizeAndSortHomeTodos(list) {
+  const now = Date.now();
+  let mutated = false;
+  const cleaned = [];
+  (Array.isArray(list) ? list : []).forEach(item => {
+    if (!item || !item.text) return;
+    const copy = Object.assign({}, item);
+    if (copy.done) {
+      if (!copy.doneAt) {
+        copy.doneAt = now;
+        mutated = true;
+      }
+      if (now - Number(copy.doneAt) >= HOME_TODO_DONE_TTL_MS) {
+        mutated = true;
+        return; // 완료 후 7일 경과 → 자동 삭제
+      }
+    } else if (copy.doneAt) {
+      delete copy.doneAt;
+      mutated = true;
+    }
+    cleaned.push(copy);
+  });
+  const pending = cleaned.filter(t => !t.done);
+  const completed = cleaned.filter(t => t.done);
+  const sorted = [...pending, ...completed].slice(0, HOME_MAX_TODOS);
+  return { todos: sorted, mutated };
+}
+
 function renderHomeTodos() {
   const listEl = originalGetElementById('whTodoList');
   const badgeEl = originalGetElementById('whTodoCountBadge');
   const mobCntEl = originalGetElementById('whMobTodoCnt');
   const inputEl = originalGetElementById('whTodoInput');
   if (!listEl) return;
+
+  const norm = normalizeAndSortHomeTodos(_homeTodoList);
+  _homeTodoList = norm.todos;
+  if (norm.mutated) saveHomeWorkspaceToSupabase();
 
   const total = _homeTodoList.length;
   if (badgeEl) badgeEl.innerText = `${total} / ${HOME_MAX_TODOS}`;
@@ -3811,7 +3856,7 @@ function renderHomeTodos() {
     listEl.innerHTML = `
       <div class="wh-day-empty" style="padding:32px 14px;">
         오늘 처리할 업무를 최대 10개까지 간단히 적어두세요.<br>
-        <span style="font-size:11px; color:#64748b;">(체크 완료 · 삭제 · PC/모바일 자동 저장)</span>
+        <span style="font-size:11px; color:#64748b;">(완료 체크 시 하단 이동 · 7일 후 자동 정리)</span>
       </div>`;
     return;
   }
@@ -3830,6 +3875,8 @@ function addHomeTodo() {
   if (!inputEl) return;
   const text = (inputEl.value || '').trim();
   if (!text) return;
+  const norm = normalizeAndSortHomeTodos(_homeTodoList);
+  _homeTodoList = norm.todos;
   if (_homeTodoList.length >= HOME_MAX_TODOS) {
     alert(`해야 할 업무는 최대 ${HOME_MAX_TODOS}개까지 등록할 수 있습니다.\n완료된 항목을 삭제한 뒤 추가해주세요.`);
     return;
@@ -3837,7 +3884,8 @@ function addHomeTodo() {
   _homeTodoList.unshift({
     id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     text: text.slice(0, 80),
-    done: false
+    done: false,
+    createdAt: Date.now()
   });
   inputEl.value = '';
   renderHomeTodos();
@@ -3845,9 +3893,18 @@ function addHomeTodo() {
 }
 
 function toggleHomeTodo(id) {
-  const target = _homeTodoList.find(t => t.id === id);
-  if (!target) return;
+  const idx = _homeTodoList.findIndex(t => t.id === id);
+  if (idx < 0) return;
+  const target = _homeTodoList[idx];
   target.done = !target.done;
+  _homeTodoList.splice(idx, 1);
+  if (target.done) {
+    target.doneAt = Date.now();
+    _homeTodoList.push(target); // 완료 체크 시 맨 아래로 이동
+  } else {
+    delete target.doneAt;
+    _homeTodoList.unshift(target); // 체크 해제 시 다시 위쪽 미완료 목록으로 복귀
+  }
   renderHomeTodos();
   saveHomeWorkspaceToSupabase();
 }

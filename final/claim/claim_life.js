@@ -1312,7 +1312,12 @@
                                 const sigImg = new Image();
                                 sigImg.src = 'data:image/png;base64,' + textToDraw;
                                 await new Promise(r => { sigImg.onload = r; sigImg.onerror = r; });
-                                ctx.drawImage(sigImg, x - 60, y - 30, 120, 60); // 서명을 뱃지 중앙(x, y)에 완벽하게 일치시키고 비율을 맞춤
+                                let sigW = 120, sigH = 60;
+                                if (payload.company === 'KDB생명') {
+                                    if (i === 1 && suffix === '2') { sigW = 76; sigH = 36; }
+                                    else if (i === 2) { sigW = 88; sigH = 34; }
+                                }
+                                ctx.drawImage(sigImg, x - (sigW / 2), y - (sigH / 2), sigW, sigH); // 서명을 뱃지 중앙(x, y)에 완벽하게 일치시키고 비율을 맞춤
                             } else if (f === 'accDetails') {
                                 const maxWidth = Math.max(200, 740 - x);
                                 const lineHeight = 24;

@@ -1355,6 +1355,47 @@
                                     }
                                 }
                                 ctx.font = origFont;
+                            } else if (f === 'docAddress') {
+                                // 주소가 같은 줄 오른쪽 연락처(guidePhone) 영역을 침범하지 않도록 폭 자동 제한·축소·줄바꿈
+                                const gPhoneX = parseFloat(row['guidePhone' + (i === 1 ? '' : '_P' + i) + '_Left'] || '');
+                                const gPhoneY = parseFloat(row['guidePhone' + (i === 1 ? '' : '_P' + i) + '_Top'] || '');
+                                const sameRowPhone = !isNaN(gPhoneX) && !isNaN(gPhoneY) && Math.abs(gPhoneY - y) < 25 && gPhoneX > x;
+                                const maxAddrW = sameRowPhone ? Math.max(180, (gPhoneX - 60) - x) : Math.max(220, 740 - x);
+                                const origFont = ctx.font;
+                                const addrStr = String(textToDraw).trim();
+                                let fittedSize = 0;
+                                for (const sz of [17, 15, 13.5]) {
+                                    ctx.font = sz + "px 'Malgun Gothic', 'Pretendard', sans-serif";
+                                    if (ctx.measureText(addrStr).width <= maxAddrW) {
+                                        fittedSize = sz;
+                                        break;
+                                    }
+                                }
+                                if (fittedSize > 0) {
+                                    ctx.fillText(addrStr, x, y + 7, maxAddrW);
+                                } else {
+                                    ctx.font = "12.5px 'Malgun Gothic', 'Pretendard', sans-serif";
+                                    const lines = [];
+                                    let curLine = '';
+                                    for (let c = 0; c < addrStr.length; c++) {
+                                        const ch = addrStr[c];
+                                        if (ctx.measureText(curLine + ch).width > maxAddrW && curLine.length > 0) {
+                                            lines.push(curLine);
+                                            curLine = ch;
+                                        } else {
+                                            curLine += ch;
+                                        }
+                                    }
+                                    if (curLine) lines.push(curLine);
+                                    const showLines = lines.slice(0, 2);
+                                    if (lines.length > 2) {
+                                        showLines[1] = showLines[1] + lines.slice(2).join('');
+                                    }
+                                    showLines.forEach((ln, idx) => {
+                                        ctx.fillText(ln, x, (y + 1) + idx * 14, maxAddrW);
+                                    });
+                                }
+                                ctx.font = origFont;
                             } else {
                                 ctx.fillText(textToDraw, x, y + 8); // 시각적 중앙을 맞추기 위해 약간 아래로(y+8) 보정
                             }

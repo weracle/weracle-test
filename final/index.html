@@ -4105,6 +4105,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 10a4 4 0 0 1 6.8-1.5L17 10"/><polyline points="17 6.5 17 10 13.5 10"/><path d="M15.5 14a4 4 0 0 1-6.8 1.5L7 14"/><polyline points="7 17.5 7 14 10.5 14"/></svg>
                 <span>구독서비스</span>
             </a>
+            <button type="button" class="mobile-portal-header-btn" id="mobilePortalHeaderBtn" onclick="openMobilePortalFromHeader()" title="업무포털 · 34개 보험사 전산">⚡ 전산</button>
             <button class="mobile-all-menu-btn" onclick="toggleMobileFullMenu(true)">
                 <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                 <span>전체메뉴</span>
@@ -4158,7 +4159,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
 <!-- 메인 영역 -->
 <main class="pb-main-wrapper">
 <div class="pb-content-area main-workspace iframe-active">
-<iframe id="mainFrame" name="mainFrame" src="dashboard/dashboard.html" scrolling="auto" style="display: block; border-top: 1px solid #e2e8f0; background: #ffffff;"></iframe>
+<iframe id="mainFrame" name="mainFrame" src="dashboard/dashboard.html?v=20261210_home1" scrolling="auto" style="display: block; border-top: 1px solid #e2e8f0; background: #ffffff;"></iframe>
 <iframe id="workerFrame" name="workerFrame" src="crm/crm_test.html?mode=headless&v=20261209_v3" style="display: none;"></iframe>
 
 
@@ -5120,7 +5121,7 @@ const bSheet = document.getElementById('mobileBottomSheetWrap');
 if (bSheet) {
     bSheet.classList.remove('subpage-hidden');
     if (window.isMobileDevice || window.innerWidth <= 900) {
-        bSheet.style.display = 'block';
+        bSheet.style.setProperty('display', 'none', 'important');
         if (typeof updateMDashSheetUI === 'function') updateMDashSheetUI();
     }
 }
@@ -8638,7 +8639,7 @@ window.openDynamicList = function(type, val) {
         if (sheet) {
             sheet.classList.remove('subpage-hidden');
             if (window.isMobileDevice || window.innerWidth <= 900) {
-                sheet.style.display = 'block';
+                sheet.style.setProperty('display', 'none', 'important');
                 isMDashSheetCollapsed = false;
                 if (typeof updateMDashSheetUI === 'function') updateMDashSheetUI();
             }
@@ -8648,7 +8649,7 @@ window.openDynamicList = function(type, val) {
         if (frame) {
             frame.style.display = 'block';
             if (!frame.src || !frame.src.includes('dashboard/dashboard.html')) {
-                frame.src = 'dashboard/dashboard.html?v=20261209_logo1';
+                frame.src = 'dashboard/dashboard.html?v=20261210_home1';
             }
         }
 
@@ -8791,11 +8792,11 @@ window.openDynamicList = function(type, val) {
                     <span class="mobile-card-title">영업전략</span>
                 </div>
                 <div class="mobile-card-links">
-                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('영업전략', '타겟 관리', 'target/target.html?v=20261209_defLogo1');">
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('영업전략', '타겟 관리', 'target/target.html?v=20261209_uni6');">
                         <span>타겟 관리</span>
                         <span style="color:#94a3b8;">→</span>
                     </a>
-                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('영업전략', '전략 플랜', 'strategy/strategy_plan.html?v=20261209_defLogo1');">
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('영업전략', '전략 플랜', 'strategy/strategy_plan.html?v=20261209_uni2');">
                         <span>전략 플랜</span>
                         <span style="color:#94a3b8;">→</span>
                     </a>
@@ -8827,6 +8828,10 @@ window.openDynamicList = function(type, val) {
                         <span>디지털 명함</span>
                         <span style="color:#94a3b8;">→</span>
                     </a>
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('브랜딩', '디자인 스튜디오', 'studio/studio.html?v=20261209_v6');">
+                        <span>디자인 스튜디오</span>
+                        <span style="color:#94a3b8;">→</span>
+                    </a>
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('브랜딩', '브랜딩 마켓', 'branding/market.html?v=20261209_pg1');">
                         <span>브랜딩 마켓</span>
                         <span style="color:#94a3b8;">→</span>
@@ -8845,6 +8850,10 @@ window.openDynamicList = function(type, val) {
                 <div class="mobile-card-links">
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('광고관리', '광고관리', 'meta_ads.html');">
                         <span>광고관리</span>
+                        <span style="color:#94a3b8;">→</span>
+                    </a>
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('광고관리', '신청 랜딩페이지', 'sns_apply.html');">
+                        <span>신청 랜딩페이지</span>
                         <span style="color:#94a3b8;">→</span>
                     </a>
                 </div>
@@ -8931,7 +8940,7 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
         const sheet = document.getElementById('mobileBottomSheetWrap');
         if (sheet && (window.isMobileDevice || window.innerWidth <= 900)) {
             sheet.classList.remove('subpage-hidden');
-            sheet.style.display = 'block';
+            sheet.style.setProperty('display', 'none', 'important');
             isMDashSheetCollapsed = false;
             updateMDashSheetUI();
         }
@@ -8964,7 +8973,7 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
         if (mHub) mHub.style.display = 'none';
         const sheet = document.getElementById('mobileBottomSheetWrap');
         if (sheet && (window.isMobileDevice || window.innerWidth <= 900)) {
-            sheet.style.display = 'block';
+            sheet.style.setProperty('display', 'none', 'important');
             isMDashSheetCollapsed = false;
             updateMDashSheetUI();
         }
@@ -9489,6 +9498,306 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
 <!-- ===================================================================== -->
 <!-- [END] PG(결제) 심사용 이메일 로그인 완전 격리 모듈                      -->
 <!-- ===================================================================== -->
+
+<!-- ===================================================================== -->
+<!-- [2026-12-10] 모바일 M1안 하단 고정 5탭 바 & 카테고리 퀵시트 (모바일 전용) -->
+<!-- ===================================================================== -->
+<style>
+.mobile-portal-header-btn {
+  display: none;
+}
+#mobileBottomNavM1,
+#mobileCatSheetOverlay {
+  display: none;
+}
+@media (max-width: 900px) {
+  html #mobileBottomSheetWrap,
+  body #mobileBottomSheetWrap,
+  #mobileBottomSheetWrap.mobile-bottom-sheet-wrap {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  .mobile-portal-header-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    color: #0284c7;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #mobileBottomNavM1 {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 62px;
+    padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+    z-index: 9500;
+  }
+  .m1-bnav-btn {
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #64748b;
+    cursor: pointer;
+    padding: 4px 2px;
+    font-family: 'Pretendard', sans-serif;
+  }
+  .m1-bnav-btn svg {
+    width: 21px;
+    height: 21px;
+    stroke: #64748b;
+    stroke-width: 1.65;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .m1-bnav-btn span {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+  .m1-bnav-btn.active {
+    color: #0284c7;
+  }
+  .m1-bnav-btn.active svg {
+    stroke: #0284c7;
+    stroke-width: 2.05;
+  }
+  .m1-bnav-btn.active span {
+    font-weight: 900;
+  }
+  #mobileCatSheetOverlay.open {
+    display: flex !important;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    z-index: 9600;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .m1-cat-sheet {
+    width: 100%;
+    max-width: 540px;
+    background: #ffffff;
+    border-radius: 22px 22px 0 0;
+    padding: 12px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18);
+    animation: m1SheetUp 0.18s ease-out;
+  }
+  @keyframes m1SheetUp {
+    from { transform: translateY(24px); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .m1-cat-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: #cbd5e1;
+    margin: 0 auto 12px;
+  }
+  .m1-cat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .m1-cat-head h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 900;
+    color: #0f172a;
+  }
+  .m1-cat-close {
+    border: none;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .m1-cat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .m1-cat-tile {
+    border: 1px solid #e2ecf6;
+    background: #f8fbff;
+    border-radius: 13px;
+    padding: 12px 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-family: 'Pretendard', sans-serif;
+  }
+  .m1-cat-tile:active {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+  }
+  .m1-cat-tile .mt1 {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .m1-cat-tile .mt2 {
+    font-size: 10.5px;
+    color: #64748b;
+    font-weight: 600;
+  }
+}
+</style>
+
+<nav id="mobileBottomNavM1" aria-label="모바일 하단 메뉴">
+  <button type="button" class="m1-bnav-btn active" data-m1tab="홈" onclick="closeMobileCatSheet(); showDashboardHome();">
+    <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20V10.5z"/><polyline points="9 21.5 9 13 15 13 15 21.5"/></svg>
+    <span>홈</span>
+  </button>
+  <button type="button" class="m1-bnav-btn" data-m1tab="고객관리" onclick="openMobileCatSheet('고객관리')">
+    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>고객관리</span>
+  </button>
+  <button type="button" class="m1-bnav-btn" data-m1tab="영업전략" onclick="openMobileCatSheet('영업전략')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+    <span>영업전략</span>
+  </button>
+  <button type="button" class="m1-bnav-btn" data-m1tab="브랜딩" onclick="openMobileCatSheet('브랜딩')">
+    <svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9l4-6z"/><line x1="2" y1="9" x2="22" y2="9"/></svg>
+    <span>브랜딩</span>
+  </button>
+  <button type="button" class="m1-bnav-btn" data-m1tab="전체메뉴" onclick="closeMobileCatSheet(); toggleMobileFullMenu(true);">
+    <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    <span>전체메뉴</span>
+  </button>
+</nav>
+
+<div id="mobileCatSheetOverlay" onclick="if(event.target===this) closeMobileCatSheet();">
+  <div class="m1-cat-sheet">
+    <div class="m1-cat-handle"></div>
+    <div class="m1-cat-head">
+      <h4 id="mobileCatSheetTitle">메뉴 선택</h4>
+      <button type="button" class="m1-cat-close" onclick="closeMobileCatSheet()">닫기 ✕</button>
+    </div>
+    <div id="mobileCatSheetGrid" class="m1-cat-grid"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const M1_CAT_ITEMS = {
+    '고객관리': [
+      { label: '👥 고객관리 CRM', desc: '고객 등록 · 일정 관리', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261209_v3' },
+      { label: '📋 보장리포트', desc: '보장분석 · 전후비교', tab: '영업전략', sub: '보장리포트', url: 'bojang/bojang.html?v=20261209_full1' },
+      { label: '🧾 보험금 청구', desc: '모바일 팩스 간편접수', tab: '고객관리', sub: '보험금 청구', url: 'claim/claim.html?v=20261124_storage_direct_v2' },
+      { label: '🩺 언더라이팅', desc: '질병·인수 간편심사', tab: '고객관리', sub: '언더라이팅', url: 'underwriting/underwriting.html?v=20261124_2' },
+      { label: '🔎 숨은보험금찾기', desc: '미청구 보험금 조회', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261204_1' }
+    ],
+    '영업전략': [
+      { label: '🎯 타겟 관리', desc: '맞춤 타겟 카드 · 전송', tab: '영업전략', sub: '타겟 관리', url: 'target/target.html?v=20261209_uni6' },
+      { label: '🚀 전략 플랜', desc: '보장성 · 손보 · 생보', tab: '영업전략', sub: '전략 플랜', url: 'strategy/strategy_plan.html?v=20261209_uni2' },
+      { label: '📰 영업 소식지', desc: '이달의 고객 안내자료', tab: '보험인사이트', sub: '영업 소식지', url: 'insight/insight_news_v4.html?v=V20261201_1' },
+      { label: '📊 한장 비교표', desc: '담보별 핵심 비교표', tab: '보험인사이트', sub: '한장 비교표', url: 'insight/insight_compare_v2.html?v=V20261102_2' },
+      { label: '🎬 보험 영상', desc: '상담용 숏폼 · 영상', tab: '보험인사이트', sub: '보험 영상', url: 'insight/video.html' },
+      { label: '☀ 데일리 뉴스', desc: '매일 아침 금융 브리핑', tab: '영업전략', sub: '데일리 뉴스', url: 'branding/dailynews.html' }
+    ],
+    '브랜딩': [
+      { label: '💎 위라클 브랜딩', desc: '내 브랜드 홈 관리', tab: '브랜딩', sub: '위라클 브랜딩', url: 'branding/branding.html?v=20261208_v2' },
+      { label: '🪪 디지털 명함', desc: '모바일 명함 편집·공유', tab: '브랜딩', sub: '디지털 명함', url: 'card/card_edit.html' },
+      { label: '🎨 디자인 스튜디오', desc: '내 로고 직접 제작', tab: '브랜딩', sub: '디자인 스튜디오', url: 'studio/studio.html?v=20261209_v6' },
+      { label: '🛍 브랜딩 마켓', desc: '마케팅 굿즈 · 템플릿', tab: '브랜딩', sub: '브랜딩 마켓', url: 'branding/market.html?v=20261209_pg1' },
+      { label: '📣 광고관리', desc: '메타 광고 실시간 DB', tab: '광고관리', sub: '광고관리', url: 'meta_ads.html' },
+      { label: '📝 신청 랜딩페이지', desc: '상담 신청 링크 관리', tab: '광고관리', sub: '신청 랜딩페이지', url: 'sns_apply.html' }
+    ]
+  };
+
+  function setM1ActiveTab(tabKey) {
+    document.querySelectorAll('#mobileBottomNavM1 .m1-bnav-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-m1tab') === tabKey);
+    });
+  }
+
+  window.openMobileCatSheet = function(catKey) {
+    const list = M1_CAT_ITEMS[catKey];
+    const overlay = document.getElementById('mobileCatSheetOverlay');
+    const titleEl = document.getElementById('mobileCatSheetTitle');
+    const gridEl = document.getElementById('mobileCatSheetGrid');
+    if (!list || !overlay || !gridEl) return;
+    if (titleEl) titleEl.innerText = catKey + ' 메뉴';
+    gridEl.innerHTML = list.map(item => `
+      <button type="button" class="m1-cat-tile" onclick="closeMobileCatSheet(); loadSubPage('${item.tab}','${item.sub}','${item.url}');">
+        <span class="mt1">${item.label}</span>
+        <span class="mt2">${item.desc}</span>
+      </button>`).join('');
+    overlay.classList.add('open');
+  };
+
+  window.closeMobileCatSheet = function() {
+    const overlay = document.getElementById('mobileCatSheetOverlay');
+    if (overlay) overlay.classList.remove('open');
+  };
+
+  window.openMobilePortalFromHeader = function() {
+    const frame = document.getElementById('mainFrame');
+    if (frame && frame.src && frame.src.includes('dashboard/dashboard.html') && frame.contentWindow) {
+      frame.contentWindow.postMessage({ type: 'OPEN_MOBILE_PORTAL_SHEET' }, '*');
+      return;
+    }
+    if (typeof window.showDashboardHome === 'function') {
+      window.showDashboardHome();
+      setTimeout(() => {
+        const mf = document.getElementById('mainFrame');
+        if (mf && mf.contentWindow) mf.contentWindow.postMessage({ type: 'OPEN_MOBILE_PORTAL_SHEET' }, '*');
+      }, 450);
+    }
+  };
+
+  // loadSubPage / showDashboardHome 호출 시 모바일 하단 5탭 활성 상태 자동 동기화
+  const _origLoadSub = window.loadSubPage;
+  if (typeof _origLoadSub === 'function') {
+    window.loadSubPage = function(menuName, subName, url) {
+      const res = _origLoadSub.apply(this, arguments);
+      if (url === 'home' || menuName === '홈') setM1ActiveTab('홈');
+      else if (menuName === '고객관리') setM1ActiveTab('고객관리');
+      else if (menuName === '영업전략' || menuName === '보험인사이트') setM1ActiveTab('영업전략');
+      else if (menuName === '브랜딩' || menuName === '광고관리') setM1ActiveTab('브랜딩');
+      else setM1ActiveTab('전체메뉴');
+      return res;
+    };
+  }
+  const _origShowHomeM1 = window.showDashboardHome;
+  if (typeof _origShowHomeM1 === 'function') {
+    window.showDashboardHome = function() {
+      const res = _origShowHomeM1.apply(this, arguments);
+      setM1ActiveTab('홈');
+      return res;
+    };
+  }
+})();
+</script>
 <script src="strategy/floating_sender.js?v=20261209_fast1"></script>
 </body>
 </html>

@@ -111,12 +111,12 @@ function updateGoogleStatusUI() {
   if (!btn || !label) return;
 
   if (window.gToken) {
-    btn.className = 'google-sync-btn linked';
-    label.innerText = '구글 연동됨 (새로고침)';
+    btn.className = 'wh-cal-fbtn google-sync-btn linked';
+    label.innerText = '구글 연동됨';
     btn.title = '구글 캘린더와 연결되어 있습니다. 클릭 시 최신 일정을 동기화합니다.';
   } else {
-    btn.className = 'google-sync-btn unlinked';
-    label.innerText = '구글 캘린더 연동하기';
+    btn.className = 'wh-cal-fbtn google-sync-btn unlinked';
+    label.innerText = '구글 연동';
     btn.title = '구글 계정과 연동하여 개인 일정을 캘린더에서 바로 확인하고 관리하세요.';
   }
 }
@@ -383,12 +383,13 @@ function getStartOfWeek(date) {
 }
 
 function navigateWeek(offset) {
-  if (calViewMode === 'horizontal') {
-    // 가로형 월간 뷰일 때는 1달 단위로 이전/다음 달 이동 (Item 5)
-    currentCalDate.setMonth(currentCalDate.getMonth() + offset);
+  // V5 미니달력 및 큰 달력 모두 안전하게 1달 단위 이동 (31일 오버플로 방지)
+  currentCalDate = new Date(currentCalDate.getFullYear(), currentCalDate.getMonth() + offset, 1);
+  const today = new Date();
+  if (currentCalDate.getFullYear() === today.getFullYear() && currentCalDate.getMonth() === today.getMonth()) {
+    window.selectedCalDate = formatYMD(today);
   } else {
-    // 세로형 주간 뷰일 때는 1주일 단위로 이동
-    currentCalDate.setDate(currentCalDate.getDate() + (offset * 7));
+    window.selectedCalDate = formatYMD(currentCalDate);
   }
   renderV3Calendar();
   fetchGoogleCalendarEvents();
@@ -396,6 +397,7 @@ function navigateWeek(offset) {
 
 function navigateToday() {
   currentCalDate = new Date();
+  window.selectedCalDate = formatYMD(currentCalDate);
   renderV3Calendar();
   fetchGoogleCalendarEvents();
 }
@@ -411,17 +413,8 @@ function getFilterKoreanName(type) {
 }
 
 function setCalendarFilter(filterType) {
-  // 모바일에서 이미 활성화된 버튼을 다시 누르면 전체 보기(all)로 토글
-  if (window.isMobileDevice && activeFilter === filterType) {
-    activeFilter = 'all';
-    document.querySelectorAll('.cal-filter-chip, .cal-filter-tab').forEach(chip => {
-      chip.classList.remove('active');
-    });
-    renderV3Calendar();
-    return;
-  }
   activeFilter = filterType;
-  document.querySelectorAll('.cal-filter-chip, .cal-filter-tab').forEach(chip => {
+  document.querySelectorAll('.cal-filter-chip, .cal-filter-tab, .wh-fbtn').forEach(chip => {
     if (chip.getAttribute('data-filter') === filterType) {
       chip.classList.add('active');
     } else {
@@ -709,7 +702,25 @@ function renderV3Calendar() {
   grid.innerHTML = "";
 
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = formatYMD(new Date());
+
+  // [2026-12-10] V5 미니달력 + 선택날짜 일정 + 만남 일정은 항상 즉시 렌더링
+  if (typeof renderV5MiniCalendar === 'function') {
+    renderV5MiniCalendar();
+  }
+  if (typeof renderMeetingList === 'function') {
+    renderMeetingList();
+  }
+
+  // 큰 달력 모달(#bigCalendarModal) 내부는 항상 가로 월간 전체 뷰로 렌더링
+  calViewMode = 'horizontal';
+  const bigCalModalEl = originalGetElementById('bigCalendarModal');
+  if (bigCalModalEl && bigCalModalEl.style.display !== 'flex') {
+    if (typeof sendResize === 'function' && window.innerWidth <= 900) {
+      sendResize();
+    }
+    return;
+  }
 
   // ----------------------------------------------------
   // [A] 세로 타임라인 뷰 (Vertical Agenda - 주간 7일)
@@ -936,8 +947,9 @@ function renderV3Calendar() {
     const curYear = currentCalDate.getFullYear();
     const curMonth = currentCalDate.getMonth(); // 0-based
 
-    if (periodText) {
-      periodText.innerText = `${curYear}. ${String(curMonth + 1).padStart(2, "0")}월 전체 일정`;
+    const bigCalPeriodEl = originalGetElementById("bigCalPeriodText");
+    if (bigCalPeriodEl) {
+      bigCalPeriodEl.innerText = `${curYear}년 ${curMonth + 1}월`;
     }
 
     // 당월의 1일 및 마지막 일자
@@ -1196,6 +1208,10 @@ async function fetchGoogleCalendarEvents() {
           const data = await res.json();
           (data.items || []).forEach(e => {
             if (e && e.id && !seenEventIds.has(e.id)) {
+              // [중복 방지] 알림 연동으로 구글에 전송한 [위라클] 고객 알림은 내일정/만남에서 자동 제외
+              if (calId === 'primary' && typeof isDashboardCustomerEvent === 'function' && isDashboardCustomerEvent(e)) {
+                return;
+              }
               seenEventIds.add(e.id);
               e._calId = calId;
               allItems.push(e);
@@ -1879,14 +1895,13 @@ function getInitialMockData() {
 }
 
 async function initDashboard() {
-  // 모바일 전용 초기 뷰 동기화 (세로형 고정, 데이터는 전체 정상 노출)
-  if (window.isMobileDevice) {
-    calViewMode = 'vertical';
-    activeFilter = 'all';
-    // 모바일에서는 전체 칩이 숨겨져 있으므로 개별 칩은 비활성 상태(전체 모드)로 시작
-    document.querySelectorAll('.cal-filter-chip, .cal-filter-tab').forEach(chip => {
-      chip.classList.remove('active');
-    });
+  activeFilter = 'all';
+  window.selectedCalDate = formatYMD(new Date());
+  calViewMode = 'horizontal';
+
+  // 자주 쓰는 기능 & 해야 할 업무(10개) 초기 로드
+  if (typeof initHomeWorkspace === 'function') {
+    initHomeWorkspace();
   }
 
   // 슬라이더 초기 렌더링 (Items 6-3, 6-4)
@@ -1946,6 +1961,9 @@ async function initDashboard() {
       const currentUser = getParentProp('currentUser');
       const currentProfile = getParentProp('currentProfile');
       renderDashboardBrandLogo(currentProfile);
+      if (typeof syncHomeWorkspaceUserIfNeeded === 'function') {
+        syncHomeWorkspaceUserIfNeeded(currentUser, currentProfile);
+      }
       if (!currentUser && !currentProfile) {
         if (crmData.length > 0 || crmEventsList.length > 0) {
           crmData = [];
@@ -1994,6 +2012,16 @@ window.addEventListener("message", (event) => {
     crmData = event.data.data || [];
     analyzeCrmData();
     renderV3Calendar();
+  }
+  if (event.data && event.data.type === 'SB_SESSION_SYNC') {
+    if (typeof syncHomeWorkspaceUserIfNeeded === 'function') {
+      syncHomeWorkspaceUserIfNeeded(event.data.user, event.data.profile);
+    }
+  }
+  if (event.data && event.data.type === 'OPEN_MOBILE_PORTAL_SHEET') {
+    if (typeof openMobilePortalModal === 'function') {
+      openMobilePortalModal();
+    }
   }
 });
 
@@ -2944,4 +2972,743 @@ window.executeDashboardCalendarSync = executeDashboardCalendarSync;
 window.downloadDashboardIcsNow = downloadDashboardIcsNow;
 window.deleteSyncedDashboardEvents = deleteSyncedDashboardEvents;
 window.isDashboardCustomerEvent = isDashboardCustomerEvent;
+
+// ============================================================================
+// [2026-12-10] 위라클랩 홈 리뉴얼 엔진 (V5 미니달력 · 만남 일정 · 자주 쓰는 기능 · 업무 10개 · 모바일 M1)
+// ============================================================================
+window.selectedCalDate = formatYMD(new Date());
+let currentMeetingFilter = 'upcoming';
+let currentMobileHomeTab = 'cal';
+let currentMobilePortalTab = 'portal';
+let _homeWorkspaceLoadedUid = '__init__';
+let _homeQuickLinks = ['crm', 'bojang', 'claim', 'target', 'strategy', 'card'];
+let _homeTodoList = [];
+let _favDraftSelection = [];
+
+const HOME_MAX_FAVS = 6;
+const HOME_MAX_TODOS = 10;
+
+const HOME_MENU_CATALOG = [
+  { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리 CRM', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261209_v3' },
+  { id: 'bojang', icon: '📋', bg: '#ede9fe', label: '보장분석 리포트', tab: '영업전략', sub: '보장리포트', url: 'bojang/bojang.html?v=20261209_full1' },
+  { id: 'claim', icon: '🧾', bg: '#dcfce7', label: '보험금 청구', tab: '고객관리', sub: '보험금 청구', url: 'claim/claim.html?v=20261124_storage_direct_v2' },
+  { id: 'target', icon: '🎯', bg: '#ffe4e6', label: '타겟 관리', tab: '영업전략', sub: '타겟 관리', url: 'target/target.html?v=20261209_uni6' },
+  { id: 'strategy', icon: '🚀', bg: '#fef3c7', label: '전략 플랜', tab: '영업전략', sub: '전략 플랜', url: 'strategy/strategy_plan.html?v=20261209_uni2' },
+  { id: 'card', icon: '🪪', bg: '#ccfbf1', label: '디지털 명함', tab: '브랜딩', sub: '디지털 명함', url: 'card/card_edit.html' },
+  { id: 'news', icon: '📰', bg: '#e0f2fe', label: '영업 소식지', tab: '보험인사이트', sub: '영업 소식지', url: 'insight/insight_news_v4.html?v=V20261201_1' },
+  { id: 'compare', icon: '📊', bg: '#e0e7ff', label: '한장 비교표', tab: '보험인사이트', sub: '한장 비교표', url: 'insight/insight_compare_v2.html?v=V20261102_2' },
+  { id: 'video', icon: '🎬', bg: '#fee2e2', label: '보험 영상', tab: '보험인사이트', sub: '보험 영상', url: 'insight/video.html' },
+  { id: 'underwriting', icon: '🩺', bg: '#ecfdf5', label: '언더라이팅', tab: '고객관리', sub: '언더라이팅', url: 'underwriting/underwriting.html?v=20261124_2' },
+  { id: 'hiddenclaim', icon: '🔎', bg: '#fef9c3', label: '숨은보험금찾기', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261204_1' },
+  { id: 'studio', icon: '🎨', bg: '#fce7f3', label: '디자인 스튜디오', tab: '브랜딩', sub: '디자인 스튜디오', url: 'studio/studio.html?v=20261209_v6' },
+  { id: 'branding', icon: '💎', bg: '#f3e8ff', label: '위라클 브랜딩', tab: '브랜딩', sub: '위라클 브랜딩', url: 'branding/branding.html?v=20261208_v2' },
+  { id: 'market', icon: '🛍', bg: '#ffedd5', label: '브랜딩 마켓', tab: '브랜딩', sub: '브랜딩 마켓', url: 'branding/market.html?v=20261209_pg1' },
+  { id: 'ads', icon: '📣', bg: '#ede9fe', label: '광고관리', tab: '광고관리', sub: '광고관리', url: 'meta_ads.html' },
+  { id: 'landing', icon: '📝', bg: '#e0f2fe', label: '신청 랜딩페이지', tab: '광고관리', sub: '신청 랜딩페이지', url: 'sns_apply.html' },
+  { id: 'dailynews', icon: '☀', bg: '#fef3c7', label: '데일리 뉴스', tab: '영업전략', sub: '데일리 뉴스', url: 'branding/dailynews.html' },
+  { id: 'partners', icon: '👑', bg: '#eef2ff', label: '파트너스', tab: '위라클', sub: '파트너스', url: 'management/management.html' }
+];
+
+function getHomeUserId(userOverride, profileOverride) {
+  const u = userOverride || getParentProp('currentUser') || window.currentUser;
+  const p = profileOverride || getParentProp('currentProfile') || window.currentProfile;
+  return (u && u.id) || (p && p.id) || '';
+}
+
+function getParentSbClient() {
+  return getParentProp('sb') || window.sb || null;
+}
+
+// ------------------------------------------------------------
+// 1. V5 미니달력 + 하단 선택 날짜 일정 리스트
+// ------------------------------------------------------------
+function getFilteredDayEvents(ymd) {
+  const dayGoogle = agentEvents.filter(e => e.fullDate === ymd);
+  const dayCrm = crmEventsList.filter(e => e.fullDate === ymd);
+  const list = [];
+
+  if (activeFilter === 'all' || activeFilter === 'google') {
+    dayGoogle.filter(e => !e.isShared).forEach(e => {
+      list.push({
+        isGoogle: true,
+        color: '#10b981',
+        tag: e.timeText || (e.isAllDay ? '종일' : '내일정'),
+        title: e.name,
+        sub: e.description || '구글 캘린더 일정',
+        raw: e
+      });
+    });
+  }
+  if (activeFilter === 'all' || activeFilter === 'weracle') {
+    dayGoogle.filter(e => e.isShared).forEach(e => {
+      list.push({
+        isGoogle: true,
+        isShared: true,
+        color: '#6366f1',
+        tag: e.timeText || '위라클',
+        title: e.name,
+        sub: e.description || '위라클 공식 일정',
+        raw: e
+      });
+    });
+  }
+  if (activeFilter === 'all' || ['bday', 'sang', 'expiry', 'pay'].includes(activeFilter)) {
+    const colorMap = { bday: '#f43f5e', sang: '#6366f1', expiry: '#f59e0b', pay: '#0284c7' };
+    const tagMap = { bday: '생일', sang: '상령일', expiry: '만기', pay: '결제일' };
+    dayCrm
+      .filter(e => activeFilter === 'all' || e.type === activeFilter)
+      .forEach(e => {
+        list.push({
+          isGoogle: false,
+          type: e.type,
+          color: colorMap[e.type] || '#0284c7',
+          tag: tagMap[e.type] || '고객',
+          title: `${e.name} 고객님`,
+          sub: [e.phone, e.prod].filter(Boolean).join(' · ') || 'CRM 고객 일정',
+          raw: e
+        });
+      });
+  }
+  return list;
+}
+
+function renderV5MiniCalendar() {
+  const gridEl = originalGetElementById('whMiniCalGrid');
+  if (!gridEl) return;
+
+  const curYear = currentCalDate.getFullYear();
+  const curMonth = currentCalDate.getMonth();
+  const todayStr = formatYMD(new Date());
+  if (!window.selectedCalDate) window.selectedCalDate = todayStr;
+
+  const periodText = originalGetElementById('cal-period-text');
+  if (periodText) {
+    periodText.innerText = `${curYear}년 ${curMonth + 1}월`;
+  }
+
+  const firstDayObj = new Date(curYear, curMonth, 1);
+  const lastDayObj = new Date(curYear, curMonth + 1, 0);
+  const firstDow = firstDayObj.getDay();
+  const daysInMonth = lastDayObj.getDate();
+  const prevLastDay = new Date(curYear, curMonth, 0).getDate();
+
+  const cells = [];
+  for (let i = firstDow - 1; i >= 0; i--) {
+    const dNum = prevLastDay - i;
+    const dObj = new Date(curYear, curMonth - 1, dNum);
+    cells.push({ dateNum: dNum, ymd: formatYMD(dObj), inMonth: false });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dObj = new Date(curYear, curMonth, d);
+    cells.push({ dateNum: d, ymd: formatYMD(dObj), inMonth: true });
+  }
+  const rem = (7 - (cells.length % 7)) % 7;
+  for (let d = 1; d <= rem; d++) {
+    const dObj = new Date(curYear, curMonth + 1, d);
+    cells.push({ dateNum: d, ymd: formatYMD(dObj), inMonth: false });
+  }
+
+  // 당월 날짜 기준 필터 카운트 계산
+  const monthOnlyDates = cells.filter(c => c.inMonth).map(c => c.ymd);
+  updateFilterCounts(monthOnlyDates);
+
+  const countAllEl = originalGetElementById('count-all');
+  const totalBadgeEl = originalGetElementById('whCalTotalCount');
+  if (totalBadgeEl && countAllEl) {
+    totalBadgeEl.innerText = `(${countAllEl.innerText}건)`;
+  }
+
+  // 날짜별 도트 색 맵 생성 (최대 3개 도트)
+  const dotsByDate = {};
+  const addDot = (ymd, color) => {
+    if (!dotsByDate[ymd]) dotsByDate[ymd] = [];
+    if (!dotsByDate[ymd].includes(color) && dotsByDate[ymd].length < 3) {
+      dotsByDate[ymd].push(color);
+    }
+  };
+  agentEvents.forEach(e => {
+    if (!e.fullDate) return;
+    if (activeFilter === 'all' || (activeFilter === 'google' && !e.isShared) || (activeFilter === 'weracle' && e.isShared)) {
+      addDot(e.fullDate, e.isShared ? '#6366f1' : '#10b981');
+    }
+  });
+  const crmDotColor = { bday: '#f43f5e', sang: '#6366f1', expiry: '#f59e0b', pay: '#0284c7' };
+  crmEventsList.forEach(e => {
+    if (!e.fullDate) return;
+    if (activeFilter === 'all' || activeFilter === e.type) {
+      addDot(e.fullDate, crmDotColor[e.type] || '#0284c7');
+    }
+  });
+
+  gridEl.innerHTML = cells.map(c => {
+    const isToday = c.ymd === todayStr;
+    const isSel = c.ymd === window.selectedCalDate;
+    const dots = dotsByDate[c.ymd] || [];
+    const cls = [
+      'wh-mcal-cell',
+      !c.inMonth ? 'other-month' : '',
+      isToday ? 'is-today' : '',
+      isSel ? 'is-selected' : ''
+    ].filter(Boolean).join(' ');
+    const dotsHtml = dots.length
+      ? `<span class="wh-mcal-dots">${dots.map(col => `<span class="wh-mcal-dot" style="background:${col};"></span>`).join('')}</span>`
+      : '';
+    return `<button type="button" class="${cls}" onclick="selectCalendarDate('${c.ymd}')"><span>${c.dateNum}</span>${dotsHtml}</button>`;
+  }).join('');
+
+  renderSelectedDayList();
+}
+
+function selectCalendarDate(ymd) {
+  if (!ymd) return;
+  window.selectedCalDate = ymd;
+  const parts = ymd.split('-').map(Number);
+  if (parts.length === 3) {
+    if (parts[0] !== currentCalDate.getFullYear() || (parts[1] - 1) !== currentCalDate.getMonth()) {
+      currentCalDate = new Date(parts[0], parts[1] - 1, 1);
+      fetchGoogleCalendarEvents();
+    }
+  }
+  renderV5MiniCalendar();
+}
+
+function renderSelectedDayList() {
+  const headEl = originalGetElementById('whSelectedDayHeader');
+  const cntEl = originalGetElementById('whSelectedDayCount');
+  const listEl = originalGetElementById('whSelectedDayList');
+  if (!listEl) return;
+
+  const ymd = window.selectedCalDate || formatYMD(new Date());
+  const todayStr = formatYMD(new Date());
+  const parts = ymd.split('-').map(Number);
+  const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+  const dow = ['일', '월', '화', '수', '목', '금', '토'][dObj.getDay()];
+
+  if (headEl) {
+    headEl.innerText = `${parts[1]}월 ${parts[2]}일 (${dow})${ymd === todayStr ? ' · 오늘' : ' 선택됨'}`;
+  }
+
+  const items = getFilteredDayEvents(ymd);
+  if (cntEl) cntEl.innerText = `${items.length}건`;
+
+  if (items.length === 0) {
+    const label = activeFilter === 'all' ? '등록된 일정이 없습니다.' : `'${getFilterKoreanName(activeFilter)}' 일정이 없습니다.`;
+    listEl.innerHTML = `<div class="wh-day-empty">${escapeHtml(label)}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items.map(item => {
+    if (item.isGoogle) {
+      const e = item.raw;
+      return `
+        <div class="wh-day-item" onclick="openGoogleEventDetail('${escapeJs(e.id)}')">
+          <span class="wh-day-dot" style="background:${item.color};"></span>
+          <div class="wh-day-info">
+            <div class="wh-day-row1">
+              <span class="wh-day-tag" style="color:${item.color};">${escapeHtml(item.tag)}</span>
+              <span class="wh-day-name">${escapeHtml(item.title)}</span>
+            </div>
+            <div class="wh-day-sub">${escapeHtml(item.sub)}</div>
+          </div>
+          <span class="wh-day-act">상세</span>
+        </div>`;
+    } else {
+      const e = item.raw;
+      const actBtn = e.phone
+        ? `<a href="tel:${escapeHtml(e.phone)}" class="wh-day-act" onclick="event.stopPropagation()">전화</a>`
+        : `<span class="wh-day-act">확인</span>`;
+      return `
+        <div class="wh-day-item" onclick="openCrmEventDetail('${escapeJs(e.type)}','${escapeJs(e.name)}','${escapeJs(e.phone)}','${escapeJs(e.prod)}','${escapeJs(e.note)}','${escapeJs(ymd)}')">
+          <span class="wh-day-dot" style="background:${item.color};"></span>
+          <div class="wh-day-info">
+            <div class="wh-day-row1">
+              <span class="wh-day-tag" style="color:${item.color};">${escapeHtml(item.tag)}</span>
+              <span class="wh-day-name">${escapeHtml(item.title)}</span>
+            </div>
+            <div class="wh-day-sub">${escapeHtml(item.sub)}</div>
+          </div>
+          ${actBtn}
+        </div>`;
+    }
+  }).join('');
+}
+
+function openScheduleModalForSelectedDate() {
+  openScheduleModalForDate(window.selectedCalDate || formatYMD(new Date()));
+}
+
+function openBigCalendarModal() {
+  const modal = originalGetElementById('bigCalendarModal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  renderV3Calendar();
+}
+
+function closeBigCalendarModal() {
+  const modal = originalGetElementById('bigCalendarModal');
+  if (modal) modal.style.display = 'none';
+}
+
+// ------------------------------------------------------------
+// 2. 🤝 만남 일정 (구글 캘린더 개인 약속 전용 · 다가오는/오늘/이번주)
+// ------------------------------------------------------------
+function setMeetingFilter(mode) {
+  currentMeetingFilter = mode || 'upcoming';
+  document.querySelectorAll('.wh-mchip').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mfilter') === currentMeetingFilter);
+  });
+  renderMeetingList();
+}
+
+function renderMeetingList() {
+  const listEl = originalGetElementById('whMeetList');
+  const badgeEl = originalGetElementById('whMeetBadge');
+  const todayCntEl = originalGetElementById('whMeetTodayCnt');
+  const weekCntEl = originalGetElementById('whMeetWeekCnt');
+  const mobCntEl = originalGetElementById('whMobMeetCnt');
+  if (!listEl) return;
+
+  const today = new Date();
+  const todayStr = formatYMD(today);
+  const weekEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6);
+  const weekEndStr = formatYMD(weekEnd);
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const tomorrowStr = formatYMD(tomorrow);
+
+  // 개인 구글 일정만 (위라클 공유 일정 및 [위라클] 고객 알림 제외됨)
+  const personal = agentEvents.filter(e => !e.isShared && e.fullDate);
+  const upcomingAll = personal.filter(e => e.fullDate >= todayStr);
+  const todayOnly = personal.filter(e => e.fullDate === todayStr);
+  const weekOnly = personal.filter(e => e.fullDate >= todayStr && e.fullDate <= weekEndStr);
+
+  if (todayCntEl) todayCntEl.innerText = String(todayOnly.length);
+  if (weekCntEl) weekCntEl.innerText = String(weekOnly.length);
+  if (mobCntEl) mobCntEl.innerText = String(upcomingAll.length);
+  if (badgeEl) {
+    badgeEl.innerText = window.gToken ? `구글 연동 · ${upcomingAll.length}건` : '구글 미연동';
+  }
+
+  let targetList = upcomingAll;
+  if (currentMeetingFilter === 'today') targetList = todayOnly;
+  else if (currentMeetingFilter === 'week') targetList = weekOnly;
+
+  if (!window.gToken) {
+    listEl.innerHTML = `
+      <div class="wh-day-empty" style="padding:32px 14px;">
+        <div style="font-size:22px; margin-bottom:6px;">📅</div>
+        <div style="color:#334155; font-weight:800; margin-bottom:4px;">구글 캘린더를 연동해보세요</div>
+        <div style="font-size:11px; color:#64748b; margin-bottom:12px;">폰 구글 캘린더에 적은 고객 만남 일정이 자동으로 표시됩니다.</div>
+        <button type="button" class="wh-add-mini-btn" onclick="handleGoogleSyncClick()">구글 캘린더 연동하기</button>
+      </div>`;
+    return;
+  }
+
+  if (targetList.length === 0) {
+    const emptyLabel = currentMeetingFilter === 'today' ? '오늘 예정된 만남 일정이 없습니다.' : '다가오는 만남 일정이 없습니다.';
+    listEl.innerHTML = `
+      <div class="wh-day-empty" style="padding:32px 14px;">
+        <div style="margin-bottom:10px;">${emptyLabel}</div>
+        <button type="button" class="wh-add-mini-btn" onclick="openScheduleModalForSelectedDate()">+ 새 만남 추가</button>
+      </div>`;
+    return;
+  }
+
+  const dowNames = ['일', '월', '화', '수', '목', '금', '토'];
+  listEl.innerHTML = targetList.slice(0, 15).map(e => {
+    const isToday = e.fullDate === todayStr;
+    const isTmrw = e.fullDate === tomorrowStr;
+    const p = e.fullDate.split('-').map(Number);
+    const dObj = new Date(p[0], p[1] - 1, p[2]);
+    const dayPrefix = isToday ? '오늘' : (isTmrw ? '내일' : `${p[1]}/${p[2]} (${dowNames[dObj.getDay()]})`);
+    const timeLabel = e.timeText ? `${dayPrefix} ${e.timeText}` : `${dayPrefix} (종일)`;
+    return `
+      <div class="wh-meet-row ${isToday ? 'is-today' : ''}" onclick="openGoogleEventDetail('${escapeJs(e.id)}')">
+        <div class="wh-meet-top">
+          <span class="wh-meet-time"><span class="wh-meet-dot"></span>${escapeHtml(timeLabel)}</span>
+          <span class="wh-day-act">상세</span>
+        </div>
+        <div class="wh-meet-title">${escapeHtml(e.name)}</div>
+        <div class="wh-meet-sub">${escapeHtml(e.description || '구글 캘린더 만남 일정')}</div>
+      </div>`;
+  }).join('');
+}
+
+// ------------------------------------------------------------
+// 3. ⭐ 자주 쓰는 기능 (6칸 맞춤 편집) & ✅ 해야 할 업무 (최대 10개) + Supabase 동기화
+// ------------------------------------------------------------
+function initHomeWorkspace() {
+  const u = getParentProp('currentUser') || window.currentUser;
+  const p = getParentProp('currentProfile') || window.currentProfile;
+  syncHomeWorkspaceUserIfNeeded(u, p, true);
+}
+
+function syncHomeWorkspaceUserIfNeeded(userObj, profileObj, force) {
+  const uid = getHomeUserId(userObj, profileObj) || 'guest';
+  if (!force && uid === _homeWorkspaceLoadedUid) return;
+  _homeWorkspaceLoadedUid = uid;
+
+  // 기본값 초기화 (계정 전환 시 이전 계정 데이터 잔류 원천 차단)
+  let nextFavs = ['crm', 'bojang', 'claim', 'target', 'strategy', 'card'];
+  let nextTodos = [];
+
+  if (uid !== 'guest') {
+    // 1) localStorage 즉시 복원 (0ms)
+    try {
+      const raw = localStorage.getItem('weracle_home_ws_' + uid);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.quickLinks) && parsed.quickLinks.length > 0) nextFavs = parsed.quickLinks.slice(0, HOME_MAX_FAVS);
+        if (Array.isArray(parsed.todos)) nextTodos = parsed.todos.slice(0, HOME_MAX_TODOS);
+      }
+    } catch (e) {}
+
+    // 2) currentProfile.settings에 저장된 최신 값 우선 적용
+    const p = profileObj || getParentProp('currentProfile');
+    const st = (p && p.settings && typeof p.settings === 'object') ? p.settings : null;
+    if (st) {
+      if (Array.isArray(st.home_quick_links) && st.home_quick_links.length > 0) {
+        nextFavs = st.home_quick_links.slice(0, HOME_MAX_FAVS);
+      }
+      if (Array.isArray(st.home_todos)) {
+        nextTodos = st.home_todos.slice(0, HOME_MAX_TODOS);
+      }
+    }
+
+    _homeQuickLinks = nextFavs;
+    _homeTodoList = nextTodos;
+    renderHomeFavorites();
+    renderHomeTodos();
+
+    // 3) Supabase 백그라운드 최신 동기화 (다른 기기/모바일에서 변경한 내용 반영)
+    fetchHomeWorkspaceFromSupabase(uid);
+  } else {
+    _homeQuickLinks = nextFavs;
+    _homeTodoList = [];
+    renderHomeFavorites();
+    renderHomeTodos();
+  }
+}
+
+async function fetchHomeWorkspaceFromSupabase(uid) {
+  const sb = getParentSbClient();
+  if (!sb || !uid || uid === 'guest') return;
+  try {
+    const { data, error } = await sb.from('profiles').select('settings').eq('id', uid).maybeSingle();
+    if (!error && data && data.settings && typeof data.settings === 'object') {
+      const st = data.settings;
+      let changed = false;
+      if (Array.isArray(st.home_quick_links) && st.home_quick_links.length > 0) {
+        _homeQuickLinks = st.home_quick_links.slice(0, HOME_MAX_FAVS);
+        changed = true;
+      }
+      if (Array.isArray(st.home_todos)) {
+        _homeTodoList = st.home_todos.slice(0, HOME_MAX_TODOS);
+        changed = true;
+      }
+      if (changed) {
+        try {
+          localStorage.setItem('weracle_home_ws_' + uid, JSON.stringify({
+            quickLinks: _homeQuickLinks,
+            todos: _homeTodoList,
+            updatedAt: Date.now()
+          }));
+        } catch (e) {}
+        renderHomeFavorites();
+        renderHomeTodos();
+        return;
+      }
+    }
+    // Fallback: partners_settings 체크
+    const { data: psRow } = await sb.from('partners_settings').select('value').eq('key', 'home_workspace_' + uid).maybeSingle();
+    if (psRow && psRow.value) {
+      const parsed = typeof psRow.value === 'string' ? JSON.parse(psRow.value) : psRow.value;
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.quickLinks) && parsed.quickLinks.length > 0) _homeQuickLinks = parsed.quickLinks.slice(0, HOME_MAX_FAVS);
+        if (Array.isArray(parsed.todos)) _homeTodoList = parsed.todos.slice(0, HOME_MAX_TODOS);
+        renderHomeFavorites();
+        renderHomeTodos();
+      }
+    }
+  } catch (e) {
+    console.warn('[HomeWorkspace] Supabase sync notice:', e);
+  }
+}
+
+async function saveHomeWorkspaceToSupabase() {
+  const uid = getHomeUserId();
+  const payload = {
+    quickLinks: _homeQuickLinks.slice(0, HOME_MAX_FAVS),
+    todos: _homeTodoList.slice(0, HOME_MAX_TODOS),
+    updatedAt: Date.now()
+  };
+
+  if (uid) {
+    try {
+      localStorage.setItem('weracle_home_ws_' + uid, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  const sb = getParentSbClient();
+  if (!sb || !uid) return;
+
+  try {
+    // 기존 profiles.settings 전체를 보존하면서 home_quick_links / home_todos만 안전하게 병합
+    const { data: row } = await sb.from('profiles').select('settings').eq('id', uid).maybeSingle();
+    const curSettings = (row && row.settings && typeof row.settings === 'object') ? Object.assign({}, row.settings) : {};
+    curSettings.home_quick_links = payload.quickLinks;
+    curSettings.home_todos = payload.todos;
+    curSettings.home_ws_updated_at = new Date().toISOString();
+
+    const { error } = await sb.from('profiles').update({ settings: curSettings }).eq('id', uid);
+    if (!error) {
+      const parentProf = getParentProp('currentProfile');
+      if (parentProf && parentProf.id === uid) {
+        parentProf.settings = curSettings;
+      }
+      return;
+    }
+    console.warn('[HomeWorkspace] profiles.settings update fallback:', error.message);
+  } catch (e) {
+    console.warn('[HomeWorkspace] profiles.settings error:', e);
+  }
+
+  // Fallback: partners_settings 테이블에 유저별 키로 안전 저장
+  try {
+    await sb.from('partners_settings').upsert({
+      key: 'home_workspace_' + uid,
+      value: JSON.stringify(payload),
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'key' });
+  } catch (e2) {
+    console.warn('[HomeWorkspace] fallback save notice:', e2);
+  }
+}
+
+function renderHomeFavorites() {
+  const grid = originalGetElementById('whFavGrid');
+  if (!grid) return;
+  const byId = new Map(HOME_MENU_CATALOG.map(m => [m.id, m]));
+  const items = _homeQuickLinks.map(id => byId.get(id)).filter(Boolean);
+  const displayList = items.length > 0 ? items : HOME_MENU_CATALOG.slice(0, HOME_MAX_FAVS);
+
+  grid.innerHTML = displayList.map(m => `
+    <button type="button" class="wh-fav-item" onclick="navigateHomeShortcut('${escapeJs(m.id)}')">
+      <span class="wh-fav-left">
+        <span class="wh-fav-icon" style="background:${m.bg};">${m.icon}</span>
+        <span class="wh-fav-label">${escapeHtml(m.label)}</span>
+      </span>
+      <span class="wh-fav-arrow">›</span>
+    </button>
+  `).join('');
+}
+
+function navigateHomeShortcut(menuId) {
+  const item = HOME_MENU_CATALOG.find(m => m.id === menuId);
+  if (!item) return;
+  if (window.parent && typeof window.parent.loadSubPage === 'function') {
+    window.parent.loadSubPage(item.tab, item.sub, item.url);
+  } else {
+    window.location.href = '../' + item.url.replace(/^\/final\//, '');
+  }
+}
+
+function openFavEditModal() {
+  _favDraftSelection = _homeQuickLinks.slice(0, HOME_MAX_FAVS);
+  renderFavEditGrid();
+  const modal = originalGetElementById('favEditModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeFavEditModal() {
+  const modal = originalGetElementById('favEditModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderFavEditGrid() {
+  const grid = originalGetElementById('favEditGrid');
+  const cntText = originalGetElementById('favEditCountText');
+  if (!grid) return;
+
+  if (cntText) cntText.innerText = `선택됨: ${_favDraftSelection.length} / ${HOME_MAX_FAVS}개`;
+  const selSet = new Set(_favDraftSelection);
+  grid.innerHTML = HOME_MENU_CATALOG.map(m => {
+    const on = selSet.has(m.id);
+    return `
+      <button type="button" class="wh-fav-opt ${on ? 'selected' : ''}" onclick="toggleFavDraft('${escapeJs(m.id)}')">
+        <span>${m.icon} ${escapeHtml(m.label)}</span>
+        <strong>${on ? '✓' : '+'}</strong>
+      </button>`;
+  }).join('');
+}
+
+function toggleFavDraft(menuId) {
+  const idx = _favDraftSelection.indexOf(menuId);
+  if (idx >= 0) {
+    if (_favDraftSelection.length <= 1) {
+      alert('최소 1개 이상의 기능을 선택해주세요.');
+      return;
+    }
+    _favDraftSelection.splice(idx, 1);
+  } else {
+    if (_favDraftSelection.length >= HOME_MAX_FAVS) {
+      alert(`자주 쓰는 기능은 최대 ${HOME_MAX_FAVS}개까지 선택할 수 있습니다.\n기존 항목을 해제한 뒤 추가해주세요.`);
+      return;
+    }
+    _favDraftSelection.push(menuId);
+  }
+  renderFavEditGrid();
+}
+
+async function saveHomeFavorites() {
+  _homeQuickLinks = _favDraftSelection.slice(0, HOME_MAX_FAVS);
+  renderHomeFavorites();
+  closeFavEditModal();
+  await saveHomeWorkspaceToSupabase();
+}
+
+// ---- 해야 할 업무 리스트 (최대 10개) ----
+function renderHomeTodos() {
+  const listEl = originalGetElementById('whTodoList');
+  const badgeEl = originalGetElementById('whTodoCountBadge');
+  const mobCntEl = originalGetElementById('whMobTodoCnt');
+  const inputEl = originalGetElementById('whTodoInput');
+  if (!listEl) return;
+
+  const total = _homeTodoList.length;
+  if (badgeEl) badgeEl.innerText = `${total} / ${HOME_MAX_TODOS}`;
+  if (mobCntEl) mobCntEl.innerText = `${total}/${HOME_MAX_TODOS}`;
+  if (inputEl) {
+    inputEl.placeholder = total >= HOME_MAX_TODOS
+      ? '최대 10개까지 등록 가능합니다 (완료 항목 삭제 후 추가)'
+      : '업무 입력 후 Enter...';
+  }
+
+  if (total === 0) {
+    listEl.innerHTML = `
+      <div class="wh-day-empty" style="padding:32px 14px;">
+        오늘 처리할 업무를 최대 10개까지 간단히 적어두세요.<br>
+        <span style="font-size:11px; color:#64748b;">(체크 완료 · 삭제 · PC/모바일 자동 저장)</span>
+      </div>`;
+    return;
+  }
+
+  listEl.innerHTML = _homeTodoList.map(item => `
+    <div class="wh-todo-row ${item.done ? 'is-done' : ''}">
+      <button type="button" class="wh-todo-chk ${item.done ? 'is-done' : ''}" onclick="toggleHomeTodo('${escapeJs(item.id)}')" title="완료 체크">${item.done ? '✓' : ''}</button>
+      <span class="wh-todo-text" onclick="toggleHomeTodo('${escapeJs(item.id)}')">${escapeHtml(item.text)}</span>
+      <button type="button" class="wh-todo-del" onclick="deleteHomeTodo('${escapeJs(item.id)}')" title="삭제">✕</button>
+    </div>
+  `).join('');
+}
+
+function addHomeTodo() {
+  const inputEl = originalGetElementById('whTodoInput');
+  if (!inputEl) return;
+  const text = (inputEl.value || '').trim();
+  if (!text) return;
+  if (_homeTodoList.length >= HOME_MAX_TODOS) {
+    alert(`해야 할 업무는 최대 ${HOME_MAX_TODOS}개까지 등록할 수 있습니다.\n완료된 항목을 삭제한 뒤 추가해주세요.`);
+    return;
+  }
+  _homeTodoList.unshift({
+    id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    text: text.slice(0, 80),
+    done: false
+  });
+  inputEl.value = '';
+  renderHomeTodos();
+  saveHomeWorkspaceToSupabase();
+}
+
+function toggleHomeTodo(id) {
+  const target = _homeTodoList.find(t => t.id === id);
+  if (!target) return;
+  target.done = !target.done;
+  renderHomeTodos();
+  saveHomeWorkspaceToSupabase();
+}
+
+function deleteHomeTodo(id) {
+  _homeTodoList = _homeTodoList.filter(t => t.id !== id);
+  renderHomeTodos();
+  saveHomeWorkspaceToSupabase();
+}
+
+// ------------------------------------------------------------
+// 4. 모바일 M1 3탭 전환 & 모바일 전산/업무포털 모달
+// ------------------------------------------------------------
+function switchMobileHomeTab(tabName) {
+  currentMobileHomeTab = tabName || 'cal';
+  const grid = originalGetElementById('whMainGrid');
+  if (grid) grid.setAttribute('data-mobile-tab', currentMobileHomeTab);
+  document.querySelectorAll('.wh-mob-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mtab') === currentMobileHomeTab);
+  });
+  if (typeof sendResize === 'function' && window.innerWidth <= 900) {
+    setTimeout(sendResize, 60);
+  }
+}
+
+function openMobilePortalModal() {
+  const modal = originalGetElementById('mobilePortalModal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  switchMobilePortalTab(currentMobilePortalTab || 'portal');
+}
+
+function closeMobilePortalModal() {
+  const modal = originalGetElementById('mobilePortalModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function switchMobilePortalTab(tab) {
+  currentMobilePortalTab = tab === 'ins' ? 'ins' : 'portal';
+  document.querySelectorAll('.wh-mportal-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mptab') === currentMobilePortalTab);
+  });
+  const area = originalGetElementById('mobilePortalListArea');
+  if (!area) return;
+
+  if (currentMobilePortalTab === 'portal') {
+    const portals = [
+      { name: '보험금 청구', emoji: '📄', action: 'closeMobilePortalModal(); openClaimPage();' },
+      { name: '보장 브랜딩', emoji: '📊', action: 'closeMobilePortalModal(); openAnalysisPage();' },
+      { name: '실손24', emoji: '🏥', link: 'https://www.silson24.or.kr/' },
+      { name: '34개사 연락처', emoji: '📞', action: 'closeMobilePortalModal(); openInsurerContacts();' },
+      { name: '보험개발원', emoji: '📈', link: 'https://www.kidi.or.kr' },
+      { name: '보험연수원', emoji: '🎓', link: 'https://www.inbi.or.kr/' },
+      { name: '손해보험협회', emoji: '☂️', link: 'https://www.knia.or.kr' },
+      { name: '생명보험협회', emoji: '❤️', link: 'https://www.klia.or.kr' }
+    ];
+    area.innerHTML = portals.map(p => p.link
+      ? `<a href="${p.link}" target="_blank" class="wh-mportal-item"><span style="font-size:18px;">${p.emoji}</span><span>${p.name}</span></a>`
+      : `<a href="javascript:void(0)" onclick="${p.action}" class="wh-mportal-item"><span style="font-size:18px;">${p.emoji}</span><span>${p.name}</span></a>`
+    ).join('');
+  } else {
+    area.innerHTML = insData.map(ins => `
+      <a href="${ins.link}" target="_blank" class="wh-mportal-item">
+        <img src="${ins.logoUrl}" alt="${escapeHtml(ins.name)}" onerror="this.style.display='none'">
+        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(ins.name)}</span>
+      </a>
+    `).join('');
+  }
+}
+
+window.selectCalendarDate = selectCalendarDate;
+window.openScheduleModalForSelectedDate = openScheduleModalForSelectedDate;
+window.openBigCalendarModal = openBigCalendarModal;
+window.closeBigCalendarModal = closeBigCalendarModal;
+window.setMeetingFilter = setMeetingFilter;
+window.navigateHomeShortcut = navigateHomeShortcut;
+window.openFavEditModal = openFavEditModal;
+window.closeFavEditModal = closeFavEditModal;
+window.toggleFavDraft = toggleFavDraft;
+window.saveHomeFavorites = saveHomeFavorites;
+window.addHomeTodo = addHomeTodo;
+window.toggleHomeTodo = toggleHomeTodo;
+window.deleteHomeTodo = deleteHomeTodo;
+window.switchMobileHomeTab = switchMobileHomeTab;
+window.openMobilePortalModal = openMobilePortalModal;
+window.closeMobilePortalModal = closeMobilePortalModal;
+window.switchMobilePortalTab = switchMobilePortalTab;
 

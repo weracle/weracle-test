@@ -4,538 +4,437 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>위라클 멤버십 구독 | WERACLE</title>
-  
-  <!-- Pretendard Variable & Outfit 폰트 -->
+
+  <!-- 가이드 파일 동일 폰트 (NanumSquareNeo CORS 지원 CDN + Pretendard + Font Awesome) -->
+  <link href="https://webfontworld.github.io/NanumSquareNeo/NanumSquareNeo.css" rel="stylesheet">
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  
-  <!-- 나이스페이(NICEPay) 정기결제 보안 폼 스타일 -->
-  <style>
-    .billing-card-form {
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 1px solid #e2e8f0;
-      display: flex;
-      flex-direction: column;
-      gap: 13px;
-    }
-    .billing-form-heading {
-      font-size: 15px;
-      font-weight: 800;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      margin: 0;
-    }
-    .billing-field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .billing-label {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #1e293b;
-    }
-    .billing-label .req {
-      color: #dc2626;
-      margin-left: 2px;
-    }
-    .billing-input, .billing-select {
-      width: 100%;
-      height: 42px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 0 12px;
-      font-size: 14px;
-      color: #0f172a;
-      background: #f8fafc;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .billing-input:focus, .billing-select:focus {
-      outline: none;
-      border-color: #0284c7;
-      background: #ffffff;
-      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
-    }
-    .billing-exp-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .billing-exp-row .billing-select {
-      flex: 1;
-    }
-    .billing-exp-unit {
-      font-size: 13px;
-      font-weight: 700;
-      color: #475569;
-    }
-    .billing-help {
-      font-size: 11.5px;
-      color: #64748b;
-      line-height: 1.4;
-    }
-    .billing-agree-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 11px 13px;
-      margin-top: 2px;
-    }
-    .billing-agree-label {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      font-size: 12.5px;
-      color: #334155;
-      line-height: 1.5;
-      cursor: pointer;
-    }
-    .billing-agree-label input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      margin-top: 2px;
-      accent-color: #0284c7;
-      flex-shrink: 0;
-    }
-    .billing-agree-label a {
-      color: #0284c7;
-      font-weight: 700;
-      text-decoration: underline;
-    }
-  </style>
 
   <style>
     :root {
-      --bg-outer: #f8fafc;
-      --frame-left-bg: #f8fafc;      /* 좌측: 밝고 깨끗한 소프트 배경 */
-      --frame-right-bg: #ffffff;
-      --ink-black: #0f172a;
-      --ink-dark: #1e293b;
-      --ink-muted: #64748b;
-      --ink-caption: #94a3b8;
-      
-      /* 위라클 홈페이지 시그니처 컬러 (밝고 경쾌한 스카이블루) */
-      --primary: #0284c7;
-      --primary-hover: #0369a1;
-      --accent-brand: #0284c7;
-      --accent-soft: #e0f2fe;
-      --border-frame: #e2e8f0;
-      --border-subtle: #edf2f7;
-      --shadow-frame: 0 16px 40px -12px rgba(15, 23, 42, 0.06), 0 2px 8px -2px rgba(15, 23, 42, 0.02);
-      --radius-outer: 24px;
-      --radius-inner: 16px;
+      --ink: #0f172a;
+      --ink-sub: #334155;
+      --muted: #64748b;
+      --caption: #94a3b8;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --accent-soft: #f0f9ff;
+      --accent-bd: #bae6fd;
+      --bd: #cbd5e1;
+      --bd-light: #e2e8f0;
+      --bg: #f4f6f9;
+      --card: #ffffff;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased;
+      font-family: "NanumSquareNeo", "NanumSquareNeoVariable", "Pretendard Variable", Pretendard, -apple-system, sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .fa-solid, .fa-regular, .fa-brands, .fas, .far, .fab {
+      font-family: "Font Awesome 6 Free" !important;
     }
 
     body {
-      background-color: var(--bg-outer);
-      color: var(--ink-dark);
-      line-height: 1.6;
-      padding: 30px 20px 80px;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 20px 14px 64px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .page-wrap {
-      max-width: 1080px;
+    .app {
+      max-width: 1180px;
       margin: 0 auto;
     }
 
-    /* ------------------------------------------
-       UNIFIED SINGLE FRAME (클린 & 미니멀)
-       ------------------------------------------ */
-    .unified-frame {
+    /* ================= CLEAN PURE WHITE TOP BAR (가이드 형식) ================= */
+    .topbar {
       background: #ffffff;
-      border: 1px solid var(--border-frame);
-      border-radius: var(--radius-outer);
-      box-shadow: var(--shadow-frame);
-      display: grid;
-      grid-template-columns: 320px 1fr;
-      min-height: 800px;
-      overflow: hidden;
-    }
-
-    /* ------------------------------------------
-       LEFT SIDE: 차분하고 고급스러운 모노톤 네비게이션
-       (원색 배지, 무지개색 그라데이션, 인위적인 라인 전면 제거)
-       ------------------------------------------ */
-    .frame-left {
-      background-color: var(--frame-left-bg);
-      border-right: 1px solid var(--border-frame);
-      padding: 40px 26px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    .meta-pill {
-      font-family: 'Outfit', sans-serif;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--primary);
-      background: var(--accent-soft);
-      padding: 4px 12px;
-      border-radius: 9999px;
-      display: inline-block;
+      border: 1.5px solid var(--bd);
+      border-radius: 16px;
+      padding: 14px 22px;
       margin-bottom: 14px;
-    }
-
-    .frame-title {
-      font-size: 26px;
-      font-weight: 900;
-      line-height: 1.3;
-      letter-spacing: -1px;
-      color: var(--ink-black);
-      margin-bottom: 8px;
-      word-break: keep-all;
-    }
-
-    .frame-sub {
-      font-size: 13.5px;
-      color: var(--ink-muted);
-      line-height: 1.6;
-      word-break: keep-all;
-      margin-bottom: 30px;
-    }
-
-    /* 질문형 세로 탭 네비게이션 (클린 모노톤 디자인) */
-    .nav-questions {
       display: flex;
-      flex-direction: column;
-      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
     }
 
-    .btn-q-nav {
-      text-align: left;
-      background: transparent;
-      border: 1px solid transparent;
-      padding: 14px 16px;
-      border-radius: 12px;
-      cursor: pointer;
-      transition: all 0.2s ease;
+    .brand {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-t {
+      font-family: 'Outfit', "NanumSquareNeo", sans-serif;
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--ink);
+      letter-spacing: -0.5px;
+    }
+
+    .brand-b {
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+    }
+
+    .brand-b span {
+      color: #38bdf8;
+    }
+
+    .brand-pill {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-bd);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-cs {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px solid var(--bd-light);
+      padding: 6px 11px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-top-cta {
+      background: var(--ink);
+      border: 1.5px solid var(--ink);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s;
+    }
+
+    .btn-top-cta:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* ================= 4-STEP HORIZONTAL PROGRESS BAR (가이드 형식) ================= */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .st-pill {
+      background: #ffffff;
+      border: 1.5px solid var(--bd-light);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s;
+      opacity: 0.72;
+      cursor: pointer;
+      text-align: left;
       width: 100%;
     }
 
-    .btn-q-nav:hover {
-      background: rgba(255, 255, 255, 0.7);
+    .st-pill:hover {
+      opacity: 1;
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
 
-    /* 활성화 시: 깔끔한 화이트 카드 + 세련된 브랜드 블루 포인트 */
-    .btn-q-nav.active {
-      background: #ffffff;
-      border-color: #cbd5e1;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    .st-pill.active {
+      opacity: 1;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.12);
     }
 
-    .btn-q-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .btn-q-index {
+    .st-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #475569;
       font-family: 'Outfit', sans-serif;
       font-size: 11.5px;
-      font-weight: 800;
-      color: #94a3b8;
-      letter-spacing: 0.5px;
-      background: #f1f5f9;
-      padding: 3px 8px;
-      border-radius: 6px;
-      transition: all 0.2s;
-    }
-
-    .btn-q-nav.active .btn-q-index {
-      background: #eff6ff;
-      color: var(--primary);
-    }
-
-    .btn-q-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #64748b;
-      letter-spacing: -0.3px;
-      transition: color 0.2s;
-    }
-
-    .btn-q-nav.active .btn-q-title {
-      color: var(--ink-black);
       font-weight: 900;
-    }
-
-    .btn-q-arrow {
-      font-size: 11px;
-      color: #cbd5e1;
-      transition: transform 0.2s, color 0.2s;
-    }
-
-    .btn-q-nav.active .btn-q-arrow {
-      color: var(--primary);
-      transform: translateX(2px);
-    }
-
-    /* 좌측 하단 미니멀 안내 카드 */
-    .left-footer-card {
-      background: #ffffff;
-      border: 1px solid var(--border-frame);
-      border-radius: 14px;
-      padding: 16px 18px;
-      margin-top: 24px;
-    }
-
-    .left-footer-title {
-      font-size: 12.5px;
-      font-weight: 800;
-      color: var(--ink-dark);
-      margin-bottom: 6px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
     }
 
-    .left-footer-card p {
-      font-size: 12px;
-      color: var(--ink-muted);
-      line-height: 1.5;
+    .st-pill.active .st-num {
+      background: var(--accent);
+      color: #ffffff;
     }
 
-    /* ------------------------------------------
-       RIGHT SIDE: 본문 캔버스 & 탭 패널 컨텐츠
-       ------------------------------------------ */
-    .frame-right {
-      background-color: var(--frame-right-bg);
-      padding: 42px 38px;
-      overflow-y: auto;
-      max-height: 840px;
+    .st-txt {
+      min-width: 0;
     }
 
+    .st-k {
+      font-family: 'Outfit', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+
+    .st-pill.active .st-k {
+      color: var(--accent-dark);
+    }
+
+    .st-v {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ================= MAIN STAGE CARD (가이드 형식) ================= */
     .pane-container {
       display: none;
-      animation: softFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .pane-container.active {
       display: block;
     }
 
-    @keyframes softFadeIn {
-      from { opacity: 0; transform: translateY(6px); }
+    .stage {
+      background: #ffffff;
+      border: 1.5px solid var(--bd);
+      border-radius: 20px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+      animation: stageIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes stageIn {
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .pane-heading {
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border-frame);
-    }
-
-    .pane-meta {
-      font-family: 'Outfit', sans-serif;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      color: #64748b;
-      display: block;
-      margin-bottom: 4px;
-      text-transform: uppercase;
-    }
-
-    .pane-headline {
-      font-size: 24px;
-      font-weight: 900;
-      letter-spacing: -0.6px;
-      color: var(--ink-black);
-      margin-bottom: 6px;
-    }
-
-    .pane-desc {
-      font-size: 14px;
-      color: var(--ink-muted);
-      line-height: 1.6;
-    }
-
-    /* ------------------------------------------
-       서브탭 세그먼트 (단정한 미니멀 스타일)
-       ------------------------------------------ */
-    .service-subnav {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      background: #f1f5f9;
-      padding: 6px;
-      border-radius: 12px;
-      margin-bottom: 24px;
-    }
-
-    .btn-subnav-item {
-      background: transparent;
-      border: none;
-      padding: 10px 6px;
-      border-radius: 8px;
-      cursor: pointer;
+    .stage-hd {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #64748b;
-      transition: all 0.2s;
-      white-space: nowrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1.5px solid var(--bd-light);
+      flex-wrap: wrap;
     }
 
-    .btn-subnav-item .sub-idx {
+    .stage-hl {
+      position: relative;
+      padding-left: 14px;
+    }
+
+    .stage-hl::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 3px;
+      bottom: 3px;
+      width: 4px;
+      background: linear-gradient(to bottom, #0f172a, #0284c7);
+      border-radius: 4px;
+    }
+
+    .stage-k {
       font-family: 'Outfit', sans-serif;
       font-size: 11px;
-      font-weight: 800;
-      background: rgba(0, 0, 0, 0.05);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: #94a3b8;
+      font-weight: 900;
+      color: var(--accent);
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
     }
 
-    .btn-subnav-item:hover {
-      color: #0f172a;
-      background: rgba(255, 255, 255, 0.6);
+    .stage-title {
+      font-size: 21px;
+      font-weight: 900;
+      color: var(--ink);
+      letter-spacing: -0.03em;
     }
 
-    .btn-subnav-item.active {
+    .stage-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 600;
+      word-break: keep-all;
+    }
+
+    .stage-foot {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1.5px solid var(--bd-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-nav {
       background: #ffffff;
-      color: var(--primary);
+      border: 1.5px solid var(--bd);
+      color: var(--ink-sub);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 12.8px;
       font-weight: 800;
-      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s;
+      text-decoration: none;
     }
 
-    .btn-subnav-item.active .sub-idx {
-      background: #e0f2fe;
-      color: var(--primary);
+    .btn-nav:hover {
+      background: #f1f5f9;
+      color: var(--ink);
+      border-color: #94a3b8;
     }
 
-    /* ------------------------------------------
-       PANE 01: 제공 서비스 요약 & 쇼케이스 이동 배너
-       ------------------------------------------ */
+    .btn-nav.pri {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.24);
+    }
+
+    .btn-nav.pri:hover {
+      background: var(--accent-dark);
+      border-color: var(--accent-dark);
+    }
+
+    /* ================= STEP 1: 제공 서비스 (가이드 카드 그리드 형식) ================= */
     .showcase-lead-banner {
-      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-      border: 1px solid #bae6fd;
-      border-radius: 16px;
-      padding: 22px 24px;
+      background: var(--accent-soft);
+      border: 1.5px solid var(--accent-bd);
+      border-radius: 15px;
+      padding: 16px 20px;
+      margin-bottom: 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
-      margin-bottom: 24px;
-      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.06);
-    }
-
-    .lead-banner-left {
-      flex: 1;
+      gap: 16px;
+      flex-wrap: wrap;
     }
 
     .lead-pill {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--primary);
-      background: #ffffff;
-      padding: 3px 10px;
-      border-radius: 9999px;
-      border: 1px solid #bae6fd;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      margin-bottom: 8px;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent-dark);
+      background: #ffffff;
+      border: 1px solid var(--accent-bd);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
     }
 
     .lead-banner-left h3 {
-      font-size: 17px;
+      font-size: 15.5px;
       font-weight: 900;
-      color: var(--ink-black);
-      margin-bottom: 4px;
-      letter-spacing: -0.3px;
+      color: var(--ink);
+      margin-bottom: 3px;
     }
 
     .lead-banner-left p {
-      font-size: 13px;
-      color: var(--ink-muted);
-      line-height: 1.5;
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .btn-goto-showcase {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      background: var(--primary);
+      gap: 7px;
+      padding: 10px 16px;
+      background: var(--ink);
       color: #ffffff;
-      font-size: 13.5px;
-      font-weight: 800;
-      padding: 12px 20px;
       border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
       text-decoration: none;
       white-space: nowrap;
-      transition: all 0.2s;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+      transition: all 0.15s;
     }
 
     .btn-goto-showcase:hover {
-      background: var(--primary-hover);
+      background: var(--accent);
       transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
     }
 
-    /* 5대 핵심 서비스 한눈에 보기 카드 리스트 */
     .service-overview-grid {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
       gap: 14px;
-      margin-bottom: 24px;
     }
 
     .service-overview-card {
       background: #ffffff;
-      border: 1px solid var(--border-frame);
-      border-radius: 14px;
-      padding: 20px 22px;
-      transition: all 0.2s ease;
+      border: 1.5px solid var(--bd);
+      border-radius: 15px;
+      padding: 18px 20px;
       display: flex;
-      gap: 18px;
-      align-items: flex-start;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.16s;
     }
 
     .service-overview-card:hover {
-      border-color: #bae6fd;
-      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.08);
-      transform: translateY(-1px);
+      border-color: var(--accent);
+      background: #fafdff;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(2, 132, 199, 0.1);
     }
 
-    .srv-icon-box {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: var(--accent-soft);
-      border: 1px solid #bae6fd;
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      flex-shrink: 0;
-    }
-
-    .srv-content-box {
-      flex: 1;
+    .service-overview-card.span-2 {
+      grid-column: span 2;
     }
 
     .srv-title-row {
@@ -543,109 +442,117 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 6px;
+      flex-wrap: wrap;
     }
 
     .srv-title-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .srv-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-bd);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
     }
 
     .srv-idx-tag {
       font-family: 'Outfit', sans-serif;
       font-size: 11px;
-      font-weight: 800;
-      color: var(--primary);
-      background: var(--accent-soft);
-      padding: 3px 8px;
+      font-weight: 900;
+      color: #ffffff;
+      background: var(--ink);
+      padding: 2px 7px;
       border-radius: 6px;
     }
 
     .srv-name {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--ink-black);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      font-size: 15.5px;
+      font-weight: 900;
+      color: var(--ink);
     }
 
     .srv-name-sub {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
-      color: var(--primary);
+      color: var(--muted);
+    }
+
+    .srv-option-badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-bd);
+      padding: 2px 8px;
+      border-radius: 999px;
     }
 
     .srv-detail-link {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      font-size: 12px;
+      font-size: 11.8px;
       font-weight: 800;
-      color: var(--primary);
-      background: var(--primary-tint);
-      border: 1px solid var(--primary-border);
-      padding: 4px 12px;
-      border-radius: 20px;
+      color: var(--accent-dark);
       text-decoration: none;
-      transition: all 0.2s ease;
-      white-space: nowrap;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--bd-light);
+      transition: all 0.14s;
     }
 
     .srv-detail-link:hover {
-      background: var(--primary);
+      background: var(--accent);
+      border-color: var(--accent);
       color: #ffffff;
-      border-color: var(--primary);
-      transform: translateX(2px);
-    }
-
-    .srv-option-badge {
-      font-size: 11px;
-      font-weight: 800;
-      color: #0284c7;
-      background: #f0f9ff;
-      border: 1px solid #bae6fd;
-      padding: 2px 8px;
-      border-radius: 6px;
-      white-space: nowrap;
     }
 
     .srv-desc {
-      font-size: 13.5px;
-      color: var(--ink-muted);
+      font-size: 12.8px;
+      color: var(--ink-sub);
       line-height: 1.6;
-      margin-bottom: 12px;
       word-break: keep-all;
+      font-weight: 600;
     }
 
-    /* 심플 태그 칩 */
     .srv-tags-row {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      margin-top: auto;
+      padding-top: 4px;
     }
 
     .srv-tag-chip {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink-dark);
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      padding: 4px 10px;
-      border-radius: 6px;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-sub);
+      background: #f8fafc;
+      border: 1px solid var(--bd-light);
+      padding: 4px 10px;
+      border-radius: 8px;
     }
 
     .srv-tag-chip i {
-      color: var(--primary);
+      color: var(--accent);
       font-size: 10px;
     }
 
-    /* 보험인사이트 3대 핵심 구성 (영업소식지, 한장비교표, 보험영상) */
     .srv-insight-group {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -653,387 +560,494 @@
       margin-top: 4px;
     }
 
-    @media (max-width: 680px) {
-      .srv-insight-group {
-        grid-template-columns: 1fr;
-      }
-    }
-
     .srv-insight-item {
       background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
+      border: 1px solid var(--bd-light);
+      border-radius: 10px;
       padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 4px;
-      transition: all 0.2s;
-    }
-
-    .srv-insight-item:hover {
-      background: #f0f9ff;
-      border-color: #bae6fd;
     }
 
     .insight-badge {
-      font-size: 12.5px;
-      font-weight: 800;
-      color: var(--primary);
-      display: flex;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: var(--accent-dark);
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
 
     .insight-text {
       font-size: 11.5px;
-      color: var(--ink-muted);
+      color: var(--muted);
+      font-weight: 600;
       line-height: 1.45;
+      word-break: keep-all;
     }
 
-    /* 하단 결제 전환 안내 배너 */
     .services-bottom-cta {
-      background: #ffffff;
-      border: 2px solid var(--primary);
-      border-radius: 16px;
-      padding: 20px 24px;
+      margin-top: 18px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #ffffff;
+      border-radius: 15px;
+      padding: 18px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.08);
+      gap: 14px;
+      flex-wrap: wrap;
     }
 
     .cta-text-wrap h4 {
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 900;
-      color: var(--ink-black);
       margin-bottom: 3px;
     }
 
     .cta-text-wrap p {
-      font-size: 13px;
-      color: var(--ink-muted);
+      font-size: 12.5px;
+      color: #cbd5e1;
+      font-weight: 600;
     }
 
     .btn-cta-pricing {
-      background: var(--primary);
-      color: #ffffff;
+      background: #38bdf8;
+      color: #0f172a;
       border: none;
-      padding: 12px 22px;
       border-radius: 10px;
-      font-size: 14.5px;
-      font-weight: 800;
+      padding: 11px 18px;
+      font-size: 13px;
+      font-weight: 900;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      transition: all 0.2s;
-      white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+      gap: 7px;
+      transition: all 0.15s;
     }
 
     .btn-cta-pricing:hover {
-      background: var(--primary-hover);
+      background: #7dd3fc;
       transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
     }
 
-    .btn-jump-pricing {
-      background: var(--primary);
-      color: #ffffff;
-      border: none;
-      padding: 10px 20px;
-      border-radius: 8px;
-      font-size: 13.5px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-
-    .btn-jump-pricing:hover {
-      background: var(--primary-hover);
-    }
-
-    /* ------------------------------------------
-       TAB 02: 구독 플랜 및 결제
-       ------------------------------------------ */
+    /* ================= STEP 2: 구독 플랜 & 나이스페이 결제 (가이드 스플릿 형식) ================= */
     .period-selector-wrap {
+      background: #f8fafc;
+      border: 1.5px solid var(--bd-light);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      margin-bottom: 24px;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .period-label {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink-sub);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .period-selector {
       display: flex;
-      background: #f1f5f9;
-      border-radius: 12px;
-      padding: 4px;
-      gap: 4px;
-      border: 1px solid var(--border-frame);
+      gap: 7px;
+      flex-wrap: wrap;
     }
 
     .btn-period {
-      border: none;
-      background: transparent;
-      padding: 10px 20px;
-      border-radius: 8px;
-      font-size: 13.5px;
+      border: 1.5px solid var(--bd);
+      background: #ffffff;
+      color: var(--ink-sub);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
       font-weight: 800;
-      color: var(--ink-muted);
       cursor: pointer;
-      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
     }
 
     .btn-period:hover {
-      color: var(--ink-black);
+      border-color: var(--accent);
+      color: var(--accent-dark);
     }
 
     .btn-period.active {
-      background: #ffffff;
-      color: var(--primary);
-      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
     }
 
     .badge-discount {
-      display: inline-block;
-      font-family: 'Outfit', sans-serif;
       font-size: 10.5px;
-      font-weight: 800;
-      color: #ffffff;
-      background: #ef4444;
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-left: 4px;
-      letter-spacing: 0.3px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+    }
+
+    .btn-period.active .badge-discount {
+      background: #38bdf8;
+      color: #0f172a;
     }
 
     .pricing-split {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+      grid-template-columns: 1fr 1.05fr;
+      gap: 18px;
       align-items: start;
     }
 
-    .plan-summary-card {
+    .plan-summary-card,
+    .pay-widget-card {
       background: #ffffff;
-      border: 2px solid var(--primary);
+      border: 1.5px solid var(--bd);
       border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 8px 24px rgba(2, 132, 199, 0.08);
+      padding: 22px;
+    }
+
+    .plan-summary-card {
+      border-color: var(--accent);
+      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.08);
     }
 
     .plan-badge {
       display: inline-block;
       font-family: 'Outfit', sans-serif;
       font-size: 11px;
-      font-weight: 800;
-      color: #ffffff;
-      background: var(--primary);
+      font-weight: 900;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-bd);
       padding: 3px 10px;
-      border-radius: 6px;
-      margin-bottom: 12px;
-      letter-spacing: 1px;
+      border-radius: 999px;
+      margin-bottom: 8px;
     }
 
     .plan-name {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 900;
-      color: var(--ink-black);
-      margin-bottom: 8px;
+      color: var(--ink);
+      margin-bottom: 10px;
     }
 
     .plan-pricing-row {
       display: flex;
       align-items: baseline;
       gap: 6px;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
 
     .plan-price {
-      font-size: 32px;
+      font-family: 'Outfit', "NanumSquareNeo", sans-serif;
+      font-size: 34px;
       font-weight: 900;
-      color: var(--primary);
+      color: var(--ink);
       letter-spacing: -1px;
     }
 
     .plan-cycle {
-      font-size: 13.5px;
-      color: var(--ink-muted);
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
     }
 
     .plan-discount-sub {
       font-size: 12px;
-      color: #475569;
-      font-weight: 700;
-      margin-bottom: 16px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border-frame);
+      font-weight: 800;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-bd);
+      padding: 5px 10px;
+      border-radius: 8px;
+      margin-bottom: 12px;
     }
 
     .plan-benefits {
       list-style: none;
+      margin: 14px 0 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--bd-light);
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 18px;
+      gap: 9px;
     }
 
     .plan-benefits li {
       font-size: 13px;
-      color: var(--ink-dark);
+      font-weight: 700;
+      color: var(--ink-sub);
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
     .plan-benefits li i {
-      color: var(--primary);
-      font-size: 14px;
+      color: var(--accent);
+      font-size: 13.5px;
+      flex-shrink: 0;
     }
 
     .addon-option-box {
       background: #f8fafc;
-      border: 1px solid var(--border-frame);
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
+      border: 1.5px solid var(--bd);
+      border-radius: 12px;
+      padding: 13px 15px;
+      margin-bottom: 14px;
       display: flex;
       align-items: flex-start;
-      gap: 12px;
+      gap: 11px;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.16s;
     }
 
     .addon-option-box:hover {
-      border-color: #bae6fd;
+      border-color: var(--accent);
     }
 
     .addon-option-box.active {
-      border-color: var(--primary);
-      background: #f0f9ff;
-      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.08);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.1);
     }
 
     .addon-checkbox {
       width: 17px;
       height: 17px;
-      accent-color: var(--primary);
+      accent-color: var(--accent);
       cursor: pointer;
       margin-top: 2px;
+      flex-shrink: 0;
     }
 
-    .addon-text-wrap {
-      flex: 1;
-    }
+    .addon-text-wrap { flex: 1; }
 
     .addon-title-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 2px;
+      gap: 8px;
+      margin-bottom: 3px;
+      flex-wrap: wrap;
     }
 
     .addon-name {
-      font-size: 13.5px;
-      font-weight: 800;
-      color: #0f172a;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--ink);
     }
 
     .addon-price {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 900;
-      color: var(--primary);
+      color: var(--accent);
     }
 
     .addon-desc {
-      font-size: 12px;
-      color: #64748b;
-      line-height: 1.45;
+      font-size: 11.8px;
+      color: var(--muted);
+      line-height: 1.48;
+      font-weight: 600;
     }
 
     .plan-highlight-note {
-      background: #f0f9ff;
-      color: #0369a1;
-      border: 1px solid #e0f2fe;
-      border-radius: 8px;
-      padding: 10px 14px;
+      background: #f8fafc;
+      color: var(--accent-dark);
+      border: 1px solid var(--accent-bd);
+      border-radius: 9px;
+      padding: 10px 13px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
 
-    .pay-widget-card {
-      background: #ffffff;
-      border: 1px solid var(--border-frame);
-      border-radius: 16px;
-      padding: 24px;
-    }
-
+    /* 나이스페이 정기결제 폼 (기존 100% 보존 + 가이드 톤 정렬) */
     .pay-widget-title {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--ink-black);
+      font-size: 15.5px;
+      font-weight: 900;
+      color: var(--ink);
       margin-bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .pay-receipt-box {
       background: #f8fafc;
-      border: 1px solid var(--border-frame);
-      border-radius: 10px;
+      border: 1.5px solid var(--bd-light);
+      border-radius: 12px;
       padding: 14px 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .receipt-row {
       display: flex;
       justify-content: space-between;
       font-size: 12.5px;
-      color: var(--ink-muted);
+      font-weight: 700;
+      color: var(--muted);
       margin-bottom: 6px;
     }
 
     .receipt-row.total {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 900;
-      color: var(--ink-black);
+      color: var(--ink);
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px dashed var(--border-frame);
+      border-top: 1.5px dashed var(--bd);
       margin-bottom: 0;
+      align-items: center;
     }
 
     .receipt-total-val {
+      font-family: 'Outfit', "NanumSquareNeo", sans-serif;
       font-size: 22px;
       font-weight: 900;
-      color: var(--primary);
+      color: var(--accent);
+    }
+
+    .billing-card-form {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--bd-light);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .billing-form-heading {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+    }
+
+    .billing-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .billing-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-sub);
+    }
+
+    .billing-label .req {
+      color: #dc2626;
+      margin-left: 2px;
+    }
+
+    .billing-input, .billing-select {
+      width: 100%;
+      height: 41px;
+      border: 1.5px solid var(--bd);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .billing-input:focus, .billing-select:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+    }
+
+    .billing-exp-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .billing-exp-row .billing-select { flex: 1; }
+
+    .billing-exp-unit {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .billing-help {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .billing-agree-box {
+      background: #f8fafc;
+      border: 1.5px solid var(--bd-light);
+      border-radius: 10px;
+      padding: 11px 13px;
+    }
+
+    .billing-agree-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      line-height: 1.5;
+      cursor: pointer;
+    }
+
+    .billing-agree-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .billing-agree-label a {
+      color: var(--accent-dark);
+      font-weight: 800;
+      text-decoration: underline;
     }
 
     .btn-submit-pay {
       width: 100%;
-      padding: 16px;
-      background: var(--primary);
+      padding: 15px;
+      background: var(--accent);
       color: #ffffff;
       border: none;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 800;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 900;
       cursor: pointer;
-      transition: all 180ms ease;
-      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.25);
-      margin-top: 8px;
+      transition: all 0.15s;
+      box-shadow: 0 5px 14px rgba(2, 132, 199, 0.25);
+      margin-top: 4px;
     }
 
     .btn-submit-pay:hover {
-      background: var(--primary-hover);
+      background: var(--accent-dark);
       transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35);
     }
 
     .secure-badge {
@@ -1042,71 +1056,102 @@
       justify-content: center;
       gap: 6px;
       font-size: 11.5px;
-      color: var(--ink-caption);
+      font-weight: 700;
+      color: var(--caption);
       margin-top: 12px;
     }
 
-    /* ------------------------------------------
-       TAB 03: 이용안내
-       ------------------------------------------ */
+    /* ================= STEP 3: 이용안내 (가이드 2x2 카드 형식) ================= */
     .guide-cards {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
     }
 
     .guide-card {
       background: #ffffff;
-      border: 1px solid var(--border-frame);
-      border-radius: 12px;
-      padding: 18px 22px;
+      border: 1.5px solid var(--bd);
+      border-radius: 14px;
+      padding: 18px 20px;
+      transition: border-color 0.15s;
+    }
+
+    .guide-card:hover {
+      border-color: var(--accent);
     }
 
     .guide-card-head {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--ink-black);
+      gap: 9px;
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--ink);
       margin-bottom: 8px;
     }
 
     .guide-card-head i {
-      color: var(--primary);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
     }
 
     .guide-card-body {
-      font-size: 13px;
-      color: var(--ink-muted);
+      font-size: 12.8px;
+      color: var(--ink-sub);
       line-height: 1.65;
+      font-weight: 600;
+      word-break: keep-all;
     }
 
     .guide-terms-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
       margin-top: 18px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1.5px solid var(--bd-light);
+      border-radius: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .terms-btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .btn-terms-modal {
-      background: #f8fafc;
-      border: 1px solid var(--border-frame);
-      padding: 9px 14px;
-      border-radius: 6px;
+      background: #ffffff;
+      border: 1.5px solid var(--bd);
+      padding: 8px 13px;
+      border-radius: 9px;
       font-size: 12px;
-      font-weight: 700;
-      color: var(--ink-dark);
+      font-weight: 800;
+      color: var(--ink-sub);
       cursor: pointer;
-      transition: background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s;
     }
 
     .btn-terms-modal:hover {
-      background: #e2e8f0;
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
     }
 
-    /* ------------------------------------------
-       TAB 04: FAQ (자주 묻는 질문)
-       ------------------------------------------ */
+    /* ================= STEP 4: FAQ (가이드 미니 인덱스/카드 스타일) ================= */
     .faq-list {
       display: flex;
       flex-direction: column;
@@ -1115,27 +1160,29 @@
 
     .faq-item {
       background: #ffffff;
-      border: 1px solid var(--border-frame);
-      border-radius: 10px;
+      border: 1.5px solid var(--bd);
+      border-radius: 13px;
       overflow: hidden;
-      transition: border-color 0.2s;
+      transition: border-color 0.15s;
     }
 
-    .faq-item:hover {
-      border-color: #bae6fd;
-    }
-
+    .faq-item:hover,
     .faq-item.active {
-      border-color: #7dd3fc;
+      border-color: var(--accent);
     }
 
     .faq-question {
-      padding: 16px 20px;
+      padding: 15px 18px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       user-select: none;
+    }
+
+    .faq-item.active .faq-question {
+      background: var(--accent-soft);
     }
 
     .faq-q-left {
@@ -1147,54 +1194,60 @@
     .faq-q-badge {
       font-family: 'Outfit', sans-serif;
       font-size: 11px;
-      font-weight: 800;
-      color: var(--primary);
-      background: var(--accent-soft);
-      padding: 2px 7px;
-      border-radius: 4px;
+      font-weight: 900;
+      color: #ffffff;
+      background: var(--ink);
+      padding: 3px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .faq-item.active .faq-q-badge {
+      background: var(--accent);
     }
 
     .faq-q-text {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--ink-black);
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
     }
 
     .faq-toggle-icon {
       font-size: 12px;
-      color: var(--ink-caption);
+      color: var(--muted);
       transition: transform 0.2s ease;
     }
 
     .faq-item.active .faq-toggle-icon {
       transform: rotate(180deg);
-      color: var(--primary);
+      color: var(--accent);
     }
 
     .faq-answer {
       display: none;
-      padding: 0 20px 18px 45px;
+      padding: 14px 20px 18px 52px;
       font-size: 13px;
-      color: var(--ink-muted);
-      line-height: 1.65;
-      border-top: 1px solid #f8fafc;
+      font-weight: 600;
+      color: var(--ink-sub);
+      line-height: 1.7;
+      border-top: 1px solid var(--bd-light);
+      word-break: keep-all;
     }
 
     .faq-item.active .faq-answer {
       display: block;
     }
 
-    /* ------------------------------------------
-       하단 사업자 정보 푸터
-       ------------------------------------------ */
+    /* ================= 하단 사업자 정보 푸터 (기존 100% 유지) ================= */
     .company-footer {
-      max-width: 1080px;
-      margin: 30px auto 0;
-      padding: 0 8px;
+      max-width: 1180px;
+      margin: 24px auto 0;
+      padding: 16px 14px 0;
       font-size: 11.5px;
-      color: var(--ink-caption);
+      color: var(--muted);
       line-height: 1.7;
       text-align: center;
+      font-weight: 600;
     }
 
     /* 약관 모달 공통 */
@@ -1202,7 +1255,8 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
       z-index: 9999;
       align-items: center;
       justify-content: center;
@@ -1211,11 +1265,12 @@
 
     .modal-box {
       background: #ffffff;
-      border-radius: 14px;
+      border: 1.5px solid var(--bd);
+      border-radius: 16px;
       max-width: 520px;
       width: 100%;
-      padding: 26px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+      padding: 24px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.22);
       max-height: 80vh;
       overflow-y: auto;
     }
@@ -1224,10 +1279,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--bd-light);
       font-size: 16px;
-      font-weight: 800;
-      color: var(--ink-black);
+      font-weight: 900;
+      color: var(--ink);
     }
 
     .modal-close-btn {
@@ -1237,522 +1294,508 @@
       width: 30px;
       height: 30px;
       cursor: pointer;
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink-muted);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--muted);
     }
 
     .modal-body {
       font-size: 13px;
-      color: var(--ink-muted);
+      color: var(--ink-sub);
       line-height: 1.7;
+      font-weight: 600;
     }
 
-    /* 반응형 레이아웃 */
-    @media (max-width: 860px) {
-      body {
-        padding: 16px 12px 60px;
+    @media (max-width: 960px) {
+      .stepper {
+        grid-template-columns: repeat(2, 1fr);
       }
-      .unified-frame {
-        grid-template-columns: 1fr;
-        border-radius: var(--radius-inner);
-        min-height: auto;
-      }
-      .frame-left {
-        border-right: none;
-        border-bottom: 1px solid var(--border-frame);
-        padding: 26px 20px;
-      }
-      .frame-title {
-        font-size: 22px;
-      }
-      .nav-questions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-      }
-      .frame-right {
-        padding: 24px 18px;
-        max-height: none;
-      }
-      .service-subnav {
-        grid-template-columns: repeat(3, 1fr);
-      }
-      .sol-cards-grid, .pricing-split {
+      .service-overview-grid,
+      .pricing-split,
+      .guide-cards,
+      .srv-insight-group {
         grid-template-columns: 1fr;
       }
-      .sol-hero-card {
-        flex-direction: column;
-        align-items: flex-start;
+      .service-overview-card.span-2 {
+        grid-column: span 1;
+      }
+      .stage {
+        padding: 20px 16px 18px;
       }
     }
 
     @media (max-width: 540px) {
-      .nav-questions {
-        grid-template-columns: 1fr;
+      body {
+        padding: 12px 10px 48px;
       }
-      .service-subnav {
-        grid-template-columns: 1fr 1fr;
+      .topbar {
+        padding: 12px 14px;
+      }
+      .topbar-cs {
+        display: none;
+      }
+      .faq-answer {
+        padding: 12px 14px 16px;
       }
     }
   </style>
 </head>
 <body>
 
-  <div class="page-wrap">
+  <div class="app">
 
-    <div class="unified-frame">
+    <!-- 가이드 형식 상단 화이트 바 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-t">WERACLE</span>
+        <span class="brand-b"><span>❖</span> <strong>MEMBERSHIP</strong></span>
+        <span class="brand-pill">올인원 멤버십 구독 안내</span>
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-cs"><i class="fa-solid fa-headset" style="color:var(--accent);"></i> 고객센터 010-4606-5189 (평일 09~18시)</span>
+        <button type="button" class="btn-top-cta" onclick="switchFramePane('pane-pricing')">
+          <i class="fa-regular fa-credit-card"></i> 바로 구독 신청하기
+        </button>
+      </div>
+    </header>
 
-      <!-- LEFT SIDE (인위적인 파란색/하늘색 라인을 빼고 차분한 모노톤으로 정돈) -->
-      <aside class="frame-left">
-        <div>
-          <div class="meta-pill">WERACLE MEMBERSHIP</div>
-          <h1 class="frame-title">위라클 멤버십 구독</h1>
-          <p class="frame-sub">현장 영업부터 고객관리까지 실전 세일즈를 완벽 지원하는 올인원 멤버십입니다.</p>
+    <!-- 가이드 형식 4-STEP 가로 프로그레스 바 -->
+    <nav class="stepper" role="tablist">
+      <button type="button" class="st-pill btn-q-nav active" data-pane="pane-services" onclick="switchFramePane('pane-services', this)">
+        <div class="st-num">1</div>
+        <div class="st-txt">
+          <div class="st-k">STEP 01</div>
+          <div class="st-v">제공 서비스</div>
+        </div>
+      </button>
 
-          <nav class="nav-questions">
-            <!-- 01. 제공 서비스 -->
-            <button type="button" class="btn-q-nav active" onclick="switchFramePane('pane-services', this)">
-              <div class="btn-q-left">
-                <span class="btn-q-index">01</span>
-                <span class="btn-q-title">제공 서비스</span>
-              </div>
-              <i class="fa-solid fa-chevron-right btn-q-arrow"></i>
-            </button>
+      <button type="button" class="st-pill btn-q-nav" data-pane="pane-pricing" onclick="switchFramePane('pane-pricing', this)">
+        <div class="st-num">2</div>
+        <div class="st-txt">
+          <div class="st-k">STEP 02</div>
+          <div class="st-v">구독 플랜 & 결제</div>
+        </div>
+      </button>
 
-            <!-- 02. 구독 플랜 & 결제 -->
-            <button type="button" class="btn-q-nav" onclick="switchFramePane('pane-pricing', this)">
-              <div class="btn-q-left">
-                <span class="btn-q-index">02</span>
-                <span class="btn-q-title">구독 플랜 & 결제</span>
-              </div>
-              <i class="fa-solid fa-chevron-right btn-q-arrow"></i>
-            </button>
+      <button type="button" class="st-pill btn-q-nav" data-pane="pane-guide" onclick="switchFramePane('pane-guide', this)">
+        <div class="st-num">3</div>
+        <div class="st-txt">
+          <div class="st-k">STEP 03</div>
+          <div class="st-v">이용안내</div>
+        </div>
+      </button>
 
-            <!-- 03. 이용안내 -->
-            <button type="button" class="btn-q-nav" onclick="switchFramePane('pane-guide', this)">
-              <div class="btn-q-left">
-                <span class="btn-q-index">03</span>
-                <span class="btn-q-title">이용안내</span>
-              </div>
-              <i class="fa-solid fa-chevron-right btn-q-arrow"></i>
-            </button>
+      <button type="button" class="st-pill btn-q-nav" data-pane="pane-faq" onclick="switchFramePane('pane-faq', this)">
+        <div class="st-num">4</div>
+        <div class="st-txt">
+          <div class="st-k">STEP 04</div>
+          <div class="st-v">자주 묻는 질문 FAQ</div>
+        </div>
+      </button>
+    </nav>
 
-            <!-- 04. FAQ -->
-            <button type="button" class="btn-q-nav" onclick="switchFramePane('pane-faq', this)">
-              <div class="btn-q-left">
-                <span class="btn-q-index">04</span>
-                <span class="btn-q-title">자주 묻는 질문 FAQ</span>
-              </div>
-              <i class="fa-solid fa-chevron-right btn-q-arrow"></i>
-            </button>
-          </nav>
+    <!-- ==================== STEP 01: 제공 서비스 ==================== -->
+    <section id="pane-services" class="pane-container active">
+      <div class="stage">
+        <div class="stage-hd">
+          <div class="stage-hl">
+            <div class="stage-k">STEP 01 · WERACLE 5 CORE SOLUTIONS</div>
+            <h1 class="stage-title">위라클 멤버십 제공 서비스 요약</h1>
+            <p class="stage-sub">설계사님의 영업 활동 전 과정을 서포트하는 5가지 실전 핵심 솔루션이 멤버십 하나로 무제한 제공됩니다.</p>
+          </div>
+          <button type="button" class="btn-nav pri" onclick="switchFramePane('pane-pricing')">
+            구독 플랜 보기 <i class="fa-solid fa-arrow-right"></i>
+          </button>
         </div>
 
-        <div class="left-footer-card">
-          <div class="left-footer-title">
-            <i class="fa-solid fa-headset" style="color: #0f172a;"></i>
-            <span>구독 및 이용 문의</span>
+        <!-- 실제 화면 & 상세 스펙 쇼케이스 이동 배너 -->
+        <div class="showcase-lead-banner">
+          <div class="lead-banner-left">
+            <span class="lead-pill"><i class="fa-solid fa-camera"></i> 실제 구동 화면 & 스펙 미리보기</span>
+            <h3>CRM, 팩스, 비교표, 명함 실제 작동 화면이 궁금하신가요?</h3>
+            <p>각 솔루션의 고해상도 구동 캡처와 상세 활용 가이드를 전용 쇼케이스 페이지에서 확인하실 수 있습니다.</p>
           </div>
-          <p>고객센터: 010-4606-5189<br>운영시간: 평일 09:00 ~ 18:00 (공휴일 제외)</p>
+          <a href="services.html" class="btn-goto-showcase">
+            <span>서비스 상세 화면 전체보기</span>
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+          </a>
         </div>
-      </aside>
 
-      <!-- RIGHT SIDE -->
-      <main class="frame-right">
+        <!-- 5대 핵심 서비스 카드 -->
+        <div class="service-overview-grid">
 
-        <!-- [PANE 01] 제공 서비스 (서브탭 세그먼트 전환) -->
-        <!-- [PANE 01] 제공 서비스 (간결한 5대 핵심 솔루션 요약 + 상세 쇼케이스 연결) -->
-        <section id="pane-services" class="pane-container active">
-          <div class="pane-heading">
-            <span class="pane-meta">WERACLE 5 CORE SOLUTIONS</span>
-            <h2 class="pane-headline">위라클 멤버십 제공 서비스 요약</h2>
-            <p class="pane-desc">설계사님의 영업 활동 전 과정을 서포트하는 5가지 실전 핵심 솔루션이 멤버십 하나로 무제한 제공됩니다.</p>
+          <!-- 01 고객관리 프로그램 -->
+          <div class="service-overview-card">
+            <div class="srv-title-row">
+              <div class="srv-title-left">
+                <div class="srv-icon-box"><i class="fa-solid fa-users"></i></div>
+                <span class="srv-idx-tag">01</span>
+                <h3 class="srv-name">고객관리 프로그램</h3>
+              </div>
+              <a href="services.html?tab=crm" class="srv-detail-link">
+                <span>상세보기</span><i class="fa-solid fa-arrow-right"></i>
+              </a>
+            </div>
+            <p class="srv-desc">단순 연락처 저장을 넘어, 가족 관계도 기반의 보장 분석과 카카오톡 상담 이력 기록, 신규부터 청약·사후관리까지 세일즈 파이프라인을 체계적으로 관리합니다.</p>
+            <div class="srv-tags-row">
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 가족 통합 관계도 & 보장 분석</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 카카오톡 상담 메모 1초 자동 파싱</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 기존 DB 엑셀 대량 일괄 등록</span>
+            </div>
           </div>
 
-          <!-- 실제 화면 & 상세 스펙 쇼케이스 이동 배너 -->
-          <div class="showcase-lead-banner">
-            <div class="lead-banner-left">
-              <span class="lead-pill"><i class="fa-solid fa-camera"></i> 실제 구동 화면 & 스펙 미리보기</span>
-              <h3>CRM, 팩스, 비교표, 명함 실제 작동 화면이 궁금하신가요?</h3>
-              <p>각 솔루션의 고해상도 구동 캡처와 상세 활용 가이드를 전용 쇼케이스 페이지에서 확인하실 수 있습니다.</p>
+          <!-- 02 보험금 청구 -->
+          <div class="service-overview-card">
+            <div class="srv-title-row">
+              <div class="srv-title-left">
+                <div class="srv-icon-box"><i class="fa-solid fa-fax"></i></div>
+                <span class="srv-idx-tag">02</span>
+                <h3 class="srv-name">보험금 청구</h3>
+              </div>
+              <a href="services.html?tab=fax" class="srv-detail-link">
+                <span>상세보기</span><i class="fa-solid fa-arrow-right"></i>
+              </a>
             </div>
-            <a href="services.html" class="btn-goto-showcase">
-              <span>서비스 상세 화면 전체보기</span>
-              <i class="fa-solid fa-arrow-up-right-from-square"></i>
-            </a>
+            <p class="srv-desc">30여 개 손보·생보사 표준 청구 서식에 고객 정보를 자동 입력하고, 스마트폰으로 서류를 촬영하여 상담 현장에서 팩스기 없이 원수사로 즉시 전송합니다.</p>
+            <div class="srv-tags-row">
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 30여 개 원수사 청구서 자동 완성</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 스마트폰 촬영 후 모바일 팩스 발송</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 발송 결과 실시간 웹훅 추적</span>
+            </div>
           </div>
 
-          <!-- 5대 핵심 서비스 요약 카드 리스트 -->
-          <div class="service-overview-grid">
-
-            <!-- 01 고객관리 프로그램 -->
-            <div class="service-overview-card">
-              <div class="srv-icon-box">
-                <i class="fa-solid fa-users"></i>
+          <!-- 03 보험인사이트 -->
+          <div class="service-overview-card span-2">
+            <div class="srv-title-row">
+              <div class="srv-title-left">
+                <div class="srv-icon-box"><i class="fa-solid fa-chart-line"></i></div>
+                <span class="srv-idx-tag">03</span>
+                <h3 class="srv-name">보험인사이트 <span class="srv-name-sub">(영업소식지, 한장비교표, 보험영상)</span></h3>
               </div>
-              <div class="srv-content-box">
-                <div class="srv-title-row">
-                  <div class="srv-title-left">
-                    <span class="srv-idx-tag">01</span>
-                    <h3 class="srv-name">고객관리 프로그램</h3>
-                  </div>
-                  <a href="services.html?tab=crm" class="srv-detail-link">
-                    <span>상세보기</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                  </a>
-                </div>
-                <p class="srv-desc">단순 연락처 저장을 넘어, 가족 관계도 기반의 보장 분석과 카카오톡 상담 이력 기록, 신규부터 청약·사후관리까지 세일즈 파이프라인을 체계적으로 관리합니다.</p>
-                <div class="srv-tags-row">
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 가족 통합 관계도 & 보장 분석</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 카카오톡 상담 메모 1초 자동 파싱</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 기존 DB 엑셀 대량 일괄 등록</span>
-                </div>
+              <a href="services.html?tab=news" class="srv-detail-link">
+                <span>상세보기</span><i class="fa-solid fa-arrow-right"></i>
+              </a>
+            </div>
+            <p class="srv-desc">매월 개정되는 상품 정보와 인수 지침을 핵심만 집약하여, 상담석에서 고객을 1초 만에 설득할 수 있는 3가지 핵심 영업 콘텐츠를 정기 제공합니다.</p>
+            <div class="srv-insight-group">
+              <div class="srv-insight-item">
+                <div class="insight-badge"><i class="fa-solid fa-newspaper"></i> 영업소식지</div>
+                <span class="insight-text">전 원수사 당월 개정 이슈 및 인수 지침 요약 총정리</span>
+              </div>
+              <div class="srv-insight-item">
+                <div class="insight-badge"><i class="fa-solid fa-table-list"></i> 한장비교표</div>
+                <span class="insight-text">한눈에 비교되는 원수사별 보장 & 보험료 1장 요약표</span>
+              </div>
+              <div class="srv-insight-item">
+                <div class="insight-badge"><i class="fa-solid fa-circle-play"></i> 보험영상</div>
+                <span class="insight-text">핵심만 빠르게 파악하는 3분 월간 트렌드 브리핑</span>
               </div>
             </div>
-
-            <!-- 02 보험금 청구 -->
-            <div class="service-overview-card">
-              <div class="srv-icon-box">
-                <i class="fa-solid fa-fax"></i>
-              </div>
-              <div class="srv-content-box">
-                <div class="srv-title-row">
-                  <div class="srv-title-left">
-                    <span class="srv-idx-tag">02</span>
-                    <h3 class="srv-name">보험금 청구</h3>
-                  </div>
-                  <a href="services.html?tab=fax" class="srv-detail-link">
-                    <span>상세보기</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                  </a>
-                </div>
-                <p class="srv-desc">30여 개 손보·생보사 표준 청구 서식에 고객 정보를 자동 입력하고, 스마트폰으로 서류를 촬영하여 상담 현장에서 팩스기 없이 원수사로 즉시 전송합니다.</p>
-                <div class="srv-tags-row">
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 30여 개 원수사 청구서 자동 완성</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 스마트폰 촬영 후 모바일 팩스 발송</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 발송 결과 실시간 웹훅 추적</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 03 보험인사이트 (영업소식지, 한장비교표, 보험영상) -->
-            <div class="service-overview-card">
-              <div class="srv-icon-box">
-                <i class="fa-solid fa-chart-line"></i>
-              </div>
-              <div class="srv-content-box">
-                <div class="srv-title-row">
-                  <div class="srv-title-left">
-                    <span class="srv-idx-tag">03</span>
-                    <h3 class="srv-name">보험인사이트 <span class="srv-name-sub">(영업소식지, 한장비교표, 보험영상)</span></h3>
-                  </div>
-                  <a href="services.html?tab=news" class="srv-detail-link">
-                    <span>상세보기</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                  </a>
-                </div>
-                <p class="srv-desc">매월 개정되는 상품 정보와 인수 지침을 핵심만 집약하여, 상담석에서 고객을 1초 만에 설득할 수 있는 3가지 핵심 영업 콘텐츠를 정기 제공합니다.</p>
-                <div class="srv-insight-group">
-                  <div class="srv-insight-item">
-                    <div class="insight-badge"><i class="fa-solid fa-newspaper"></i> 영업소식지</div>
-                    <span class="insight-text">전 원수사 당월 개정 이슈 및 인수 지침 요약 총정리</span>
-                  </div>
-                  <div class="srv-insight-item">
-                    <div class="insight-badge"><i class="fa-solid fa-table-list"></i> 한장비교표</div>
-                    <span class="insight-text">한눈에 비교되는 원수사별 보장 & 보험료 1장 요약표</span>
-                  </div>
-                  <div class="srv-insight-item">
-                    <div class="insight-badge"><i class="fa-solid fa-circle-play"></i> 보험영상</div>
-                    <span class="insight-text">핵심만 빠르게 파악하는 3분 월간 트렌드 브리핑</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 04 영업전략 -->
-            <div class="service-overview-card">
-              <div class="srv-icon-box">
-                <i class="fa-solid fa-chess"></i>
-              </div>
-              <div class="srv-content-box">
-                <div class="srv-title-row">
-                  <div class="srv-title-left">
-                    <span class="srv-idx-tag">04</span>
-                    <h3 class="srv-name">영업전략</h3>
-                  </div>
-                  <a href="services.html?tab=strategy" class="srv-detail-link">
-                    <span>상세보기</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                  </a>
-                </div>
-                <p class="srv-desc">2030 사회초년생부터 5060 은퇴자까지 타겟별 니즈 환기 질문과 최적 설계 모델, 빈번한 거절 패턴을 반전시키는 실전 클로징 화법을 제공합니다.</p>
-                <div class="srv-tags-row">
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 세대별 4대 타겟 니즈 환기 질문집</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 3대 질병·간병·절감 최적 설계 제안 모델</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 5대 빈출 거절 패턴 반전 스크립트</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 05 모바일명함 -->
-            <div class="service-overview-card">
-              <div class="srv-icon-box">
-                <i class="fa-solid fa-id-card"></i>
-              </div>
-              <div class="srv-content-box">
-                <div class="srv-title-row">
-                  <div class="srv-title-left">
-                    <span class="srv-idx-tag">05</span>
-                    <h3 class="srv-name">모바일명함</h3>
-                    <span class="srv-option-badge">선택 부가서비스 (월 4,900원)</span>
-                  </div>
-                  <a href="services.html?tab=brand" class="srv-detail-link">
-                    <span>상세보기</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                  </a>
-                </div>
-                <p class="srv-desc">종이 명함 대신 스마트폰에 최적화된 반응형 모바일 명함으로 전화·문자·카톡 원터치 연결 및 나만의 전문성과 신뢰도를 감각적으로 전달합니다.</p>
-                <div class="srv-tags-row">
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 전화·문자·카톡 원터치 즉시 연결</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 나만의 퍼스널 브랜딩 프로필 구축</span>
-                  <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> BGM & 인터랙티브 비주얼 디자인</span>
-                </div>
-              </div>
-            </div>
-
           </div>
-          <!-- 하단 결제 전환 안내 배너 -->
-          <div class="services-bottom-cta">
-            <div class="cta-text-wrap">
-              <h4>위라클 올인원 멤버십으로 지금 바로 영업의 격차를 만드세요</h4>
-              <p>1개월부터 12개월(최대 20% 할인)까지 자유로운 플랜</p>
+
+          <!-- 04 영업전략 -->
+          <div class="service-overview-card">
+            <div class="srv-title-row">
+              <div class="srv-title-left">
+                <div class="srv-icon-box"><i class="fa-solid fa-chess"></i></div>
+                <span class="srv-idx-tag">04</span>
+                <h3 class="srv-name">영업전략</h3>
+              </div>
+              <a href="services.html?tab=strategy" class="srv-detail-link">
+                <span>상세보기</span><i class="fa-solid fa-arrow-right"></i>
+              </a>
             </div>
-            <button type="button" class="btn-cta-pricing" onclick="switchFramePane('pane-pricing')">
-              <span>멤버십 구독 신청하기</span>
-              <i class="fa-solid fa-arrow-right"></i>
+            <p class="srv-desc">2030 사회초년생부터 5060 은퇴자까지 타겟별 니즈 환기 질문과 최적 설계 모델, 빈번한 거절 패턴을 반전시키는 실전 클로징 화법을 제공합니다.</p>
+            <div class="srv-tags-row">
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 세대별 4대 타겟 니즈 환기 질문집</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 3대 질병·간병·절감 최적 설계 제안 모델</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 5대 빈출 거절 패턴 반전 스크립트</span>
+            </div>
+          </div>
+
+          <!-- 05 모바일명함 -->
+          <div class="service-overview-card">
+            <div class="srv-title-row">
+              <div class="srv-title-left">
+                <div class="srv-icon-box"><i class="fa-solid fa-id-card"></i></div>
+                <span class="srv-idx-tag">05</span>
+                <h3 class="srv-name">모바일명함</h3>
+                <span class="srv-option-badge">선택 부가서비스 (월 4,900원)</span>
+              </div>
+              <a href="services.html?tab=brand" class="srv-detail-link">
+                <span>상세보기</span><i class="fa-solid fa-arrow-right"></i>
+              </a>
+            </div>
+            <p class="srv-desc">종이 명함 대신 스마트폰에 최적화된 반응형 모바일 명함으로 전화·문자·카톡 원터치 연결 및 나만의 전문성과 신뢰도를 감각적으로 전달합니다.</p>
+            <div class="srv-tags-row">
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 전화·문자·카톡 원터치 즉시 연결</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> 나만의 퍼스널 브랜딩 프로필 구축</span>
+              <span class="srv-tag-chip"><i class="fa-solid fa-check"></i> BGM & 인터랙티브 비주얼 디자인</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 하단 결제 전환 안내 배너 -->
+        <div class="services-bottom-cta">
+          <div class="cta-text-wrap">
+            <h4>위라클 올인원 멤버십으로 지금 바로 영업의 격차를 만드세요</h4>
+            <p>1개월부터 12개월(최대 20% 할인)까지 자유로운 플랜</p>
+          </div>
+          <button type="button" class="btn-cta-pricing" onclick="switchFramePane('pane-pricing')">
+            <span>멤버십 구독 신청하기</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+        <div class="stage-foot">
+          <span style="font-size:12px; font-weight:700; color:var(--muted);">다음 단계에서 원하시는 구독 기간과 결제 금액을 바로 확인하세요.</span>
+          <button type="button" class="btn-nav pri" onclick="switchFramePane('pane-pricing')">
+            STEP 02 · 구독 플랜 & 결제 <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 02: 구독 플랜 & 결제 ==================== -->
+    <section id="pane-pricing" class="pane-container">
+      <div class="stage">
+        <div class="stage-hd">
+          <div class="stage-hl">
+            <div class="stage-k">STEP 02 · MEMBERSHIP PLAN & CHECKOUT</div>
+            <h2 class="stage-title">위라클 멤버십 구독 신청</h2>
+            <p class="stage-sub">원하시는 결제 주기와 부가서비스를 선택하시면 맞춤 결제 금액이 자동 계산됩니다.</p>
+          </div>
+        </div>
+
+        <div class="period-selector-wrap">
+          <span class="period-label"><i class="fa-regular fa-calendar-check" style="color:var(--accent);"></i> 결제 주기 선택</span>
+          <div class="period-selector">
+            <button type="button" class="btn-period active" onclick="selectPeriod('monthly', this)">
+              1개월 결제
+            </button>
+            <button type="button" class="btn-period" onclick="selectPeriod('half', this)">
+              6개월 결제 <span class="badge-discount">10% 할인</span>
+            </button>
+            <button type="button" class="btn-period" onclick="selectPeriod('yearly', this)">
+              1년 (12개월 결제) <span class="badge-discount">20% 할인</span>
             </button>
           </div>
-        </section>
+        </div>
 
-        <section id="pane-pricing" class="pane-container">
-          <div class="pane-heading">
-            <span class="pane-meta">MEMBERSHIP PLAN & CHECKOUT</span>
-            <h2 class="pane-headline">위라클 멤버십 구독 신청</h2>
-            <p class="pane-desc">원하시는 결제 주기와 부가서비스를 선택하시면 맞춤 결제 금액이 자동 계산됩니다.</p>
+        <div class="pricing-split">
+          <!-- 좌측: 플랜 혜택 & 옵션 -->
+          <div class="plan-summary-card">
+            <span class="plan-badge" id="planBadgeText">ALL-IN-ONE VIP</span>
+            <h3 class="plan-name">위라클 멤버십 구독</h3>
+
+            <div class="plan-pricing-row">
+              <span class="plan-price" id="planPriceDisplay">29,900</span>
+              <span class="plan-cycle" id="planCycleDisplay">원 / 월 (VAT 포함)</span>
+            </div>
+            <div class="plan-discount-sub" id="planDiscountNote" style="display: none;"></div>
+
+            <ul class="plan-benefits">
+              <li><i class="fa-solid fa-circle-check"></i> 위라클 CRM 고객/가족 통합 관리 무제한</li>
+              <li><i class="fa-solid fa-circle-check"></i> 모바일 팩스 발송 지원 (매월 30회 충전)</li>
+              <li><i class="fa-solid fa-circle-check"></i> 월간 보험 소식지 & 한장 비교표 전체 열람</li>
+              <li><i class="fa-solid fa-circle-check"></i> 실전 세일즈 전략 플랜 및 상담 화법 제공</li>
+              <li><i class="fa-solid fa-circle-check"></i> 나만의 데일리 뉴스 & 보장분석 PDF 생성기</li>
+            </ul>
+
+            <div class="addon-option-box" id="addonBox" onclick="toggleAddonCard()">
+              <input type="checkbox" id="addonCardCheck" class="addon-checkbox" onclick="event.stopPropagation(); updateCalculation();">
+              <div class="addon-text-wrap">
+                <div class="addon-title-row">
+                  <span class="addon-name"><i class="fa-solid fa-id-card" style="color:var(--accent);"></i> 인터랙티브 모바일 디지털 명함</span>
+                  <span class="addon-price" id="addonPriceText">+4,900원 / 월</span>
+                </div>
+                <p class="addon-desc">반응형 프로필, 감성 바이닐 BGM 플레이어, 드래그 지비츠 스티커 & 소속 로고 오버레이 이용 권한 추가</p>
+              </div>
+            </div>
+
+            <div class="plan-highlight-note">
+              <i class="fa-solid fa-check"></i>
+              <span>결제 완료 즉시 VIP 권한 적용 · 언제든 정기구독 해지 가능</span>
+            </div>
           </div>
 
-          <div class="period-selector-wrap">
-            <div class="period-selector">
-              <button type="button" class="btn-period active" onclick="selectPeriod('monthly', this)">
-                1개월 결제
+          <!-- 우측: 나이스페이 정기결제 보안 폼 (100% 보존) -->
+          <div class="pay-widget-card">
+            <div class="pay-widget-title">
+              <span>정기결제 신청</span>
+              <span style="font-size: 12px; color: #0284c7; font-weight: 800;">나이스페이(NICEPay) 정기결제</span>
+            </div>
+
+            <div class="pay-receipt-box">
+              <div class="receipt-row">
+                <span id="receiptBaseName">위라클 멤버십 정기구독 (매월)</span>
+                <span id="receiptBasePrice">29,900원</span>
+              </div>
+              <div class="receipt-row" id="receiptAddonRow" style="display: none;">
+                <span id="receiptAddonName">모바일 디지털 명함 (1개월)</span>
+                <span id="receiptAddonPrice">+4,900원</span>
+              </div>
+              <div class="receipt-row" id="receiptDiscountRow" style="display: none; color: #0f172a; font-weight: 800;">
+                <span id="receiptDiscountName">기간 할인 혜택</span>
+                <span id="receiptDiscountPrice">-0원</span>
+              </div>
+              <div class="receipt-row total">
+                <span>총 결제금액 (VAT 포함)</span>
+                <span class="receipt-total-val" id="receiptTotalVal">29,900원</span>
+              </div>
+            </div>
+
+            <!-- 나이스페이 정기과금 신용카드 정보 입력 -->
+            <form id="billingCardForm" class="billing-card-form" onsubmit="event.preventDefault(); handlePayment();">
+              <h4 class="billing-form-heading">
+                <i class="fa-regular fa-credit-card" style="color: #0284c7;"></i>
+                <span>신용카드 정보 입력</span>
+              </h4>
+
+              <div class="billing-field">
+                <label class="billing-label" for="billingCardNo">신용카드번호 <span class="req">*</span></label>
+                <input type="tel" id="billingCardNo" class="billing-input" maxlength="19" inputmode="numeric" autocomplete="cc-number" placeholder="0000-0000-0000-0000" oninput="formatBillingCardNo(this)" required>
+                <span class="billing-help">신용카드번호 숫자만 입력해주세요.</span>
+              </div>
+
+              <div class="billing-field">
+                <label class="billing-label">만료일 <span class="req">*</span></label>
+                <div class="billing-exp-row">
+                  <select id="billingExpMonth" class="billing-select" required>
+                    <option value="01">01</option>
+                    <option value="02">02</option>
+                    <option value="03">03</option>
+                    <option value="04">04</option>
+                    <option value="05">05</option>
+                    <option value="06">06</option>
+                    <option value="07">07</option>
+                    <option value="08">08</option>
+                    <option value="09">09</option>
+                    <option value="10">10</option>
+                    <option value="11">11</option>
+                    <option value="12">12</option>
+                  </select>
+                  <span class="billing-exp-unit">월</span>
+                  <select id="billingExpYear" class="billing-select" required>
+                    <option value="2026">2026</option>
+                    <option value="2027">2027</option>
+                    <option value="2028">2028</option>
+                    <option value="2029">2029</option>
+                    <option value="2030">2030</option>
+                    <option value="2031">2031</option>
+                    <option value="2032">2032</option>
+                    <option value="2033">2033</option>
+                    <option value="2034">2034</option>
+                    <option value="2035">2035</option>
+                    <option value="2036">2036</option>
+                  </select>
+                  <span class="billing-exp-unit">년</span>
+                </div>
+              </div>
+
+              <div class="billing-field">
+                <label class="billing-label" for="billingCardPw">비밀번호 앞 2자리 <span class="req">*</span></label>
+                <input type="password" id="billingCardPw" class="billing-input" maxlength="2" inputmode="numeric" autocomplete="off" placeholder="••" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 2)" required>
+                <span class="billing-help">신용카드 비밀번호의 앞 2자리를 입력해주세요.</span>
+              </div>
+
+              <div class="billing-field">
+                <label class="billing-label" for="billingIdNo">생년월일 6자리 또는 사업자등록번호 <span class="req">*</span></label>
+                <input type="tel" id="billingIdNo" class="billing-input" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="예: 851105 또는 1168180481" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)" required>
+                <span class="billing-help">개인카드는 생년월일 6자리, 법인카드는 사업자등록번호 10자리를 입력해주세요.</span>
+              </div>
+
+              <div class="billing-agree-box">
+                <label class="billing-agree-label">
+                  <input type="checkbox" id="billingAgreeCheck" required>
+                  <span>
+                    결제조건(매월 정기 자동결제 및 언제든 해지 가능)과
+                    <a href="../login/terms.html" target="_blank" rel="noopener noreferrer">이용약관</a> ·
+                    <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>을 확인하였으며 구매진행에 동의합니다. <strong style="color:#dc2626;">*</strong>
+                  </span>
+                </label>
+              </div>
+
+              <button type="submit" class="btn-submit-pay" id="btnPay">
+                <span id="btnPayText">29,900원 결제하기</span>
               </button>
-              <button type="button" class="btn-period" onclick="selectPeriod('half', this)">
-                6개월 결제 <span class="badge-discount">10% 할인</span>
-              </button>
-              <button type="button" class="btn-period" onclick="selectPeriod('yearly', this)">
-                1년 (12개월 결제) <span class="badge-discount">20% 할인</span>
-              </button>
+            </form>
+
+            <div class="secure-badge">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span>나이스페이(NICEPay) 256bit SSL 보안 정기결제</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-foot">
+          <button type="button" class="btn-nav" onclick="switchFramePane('pane-services')">
+            <i class="fa-solid fa-arrow-left"></i> 이전 · 제공 서비스
+          </button>
+          <button type="button" class="btn-nav" onclick="switchFramePane('pane-guide')">
+            다음 · 이용안내 <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 03: 이용안내 ==================== -->
+    <section id="pane-guide" class="pane-container">
+      <div class="stage">
+        <div class="stage-hd">
+          <div class="stage-hl">
+            <div class="stage-k">STEP 03 · SERVICE GUIDELINE</div>
+            <h2 class="stage-title">서비스 이용 및 결제 안내</h2>
+            <p class="stage-sub">정기 구독 신청 전 알아두시면 유용한 이용 및 환불 정책을 안내해 드립니다.</p>
+          </div>
+        </div>
+
+        <div class="guide-cards">
+          <div class="guide-card">
+            <div class="guide-card-head">
+              <i class="fa-solid fa-user-check"></i>
+              <span>계정 등급 승급 및 즉시 권한 부여</span>
+            </div>
+            <div class="guide-card-body">
+              결제가 완료되면 별도의 관리자 승인 절차 없이, 현재 로그인된 계정이 1초 이내에 <strong>VIP 회원</strong>으로 자동 승급됩니다. CRM 고객 등록, 팩스 전송, 소식지 열람 등 모든 유료 서비스가 즉시 개방됩니다.
             </div>
           </div>
 
-          <div class="pricing-split">
-            <div class="plan-summary-card">
-              <span class="plan-badge" id="planBadgeText">ALL-IN-ONE VIP</span>
-              <h3 class="plan-name">위라클 멤버십 구독</h3>
-              
-              <div class="plan-pricing-row">
-                <span class="plan-price" id="planPriceDisplay">29,900</span>
-                <span class="plan-cycle" id="planCycleDisplay">원 / 월 (VAT 포함)</span>
-              </div>
-              <div class="plan-discount-sub" id="planDiscountNote" style="display: none;"></div>
-
-              <ul class="plan-benefits">
-                <li><i class="fa-solid fa-circle-check"></i> 위라클 CRM 고객/가족 통합 관리 무제한</li>
-                <li><i class="fa-solid fa-circle-check"></i> 모바일 팩스 발송 지원 (매월 30회 충전)</li>
-                <li><i class="fa-solid fa-circle-check"></i> 월간 보험 소식지 & 한장 비교표 전체 열람</li>
-                <li><i class="fa-solid fa-circle-check"></i> 실전 세일즈 전략 플랜 및 상담 화법 제공</li>
-                <li><i class="fa-solid fa-circle-check"></i> 나만의 데일리 뉴스 & 보장분석 PDF 생성기</li>
-              </ul>
-
-              <div class="addon-option-box" id="addonBox" onclick="toggleAddonCard()">
-                <input type="checkbox" id="addonCardCheck" class="addon-checkbox" onclick="event.stopPropagation(); updateCalculation();">
-                <div class="addon-text-wrap">
-                  <div class="addon-title-row">
-                    <span class="addon-name"><i class="fa-solid fa-id-card"></i> 인터랙티브 모바일 디지털 명함</span>
-                    <span class="addon-price" id="addonPriceText">+4,900원 / 월</span>
-                  </div>
-                  <p class="addon-desc">반응형 프로필, 감성 바이닐 BGM 플레이어, 드래그 지비츠 스티커 & 소속 로고 오버레이 이용 권한 추가</p>
-                </div>
-              </div>
-
-              <div class="plan-highlight-note">
-                <i class="fa-solid fa-check"></i>
-                <span>결제 완료 즉시 VIP 권한 적용 · 언제든 정기구독 해지 가능</span>
-              </div>
+          <div class="guide-card">
+            <div class="guide-card-head">
+              <i class="fa-solid fa-calendar-check"></i>
+              <span>결제 주기별 갱신 및 할인 정책</span>
             </div>
-
-            <div class="pay-widget-card">
-              <div class="pay-widget-title">
-                <span>정기결제 신청</span>
-                <span style="font-size: 12px; color: #0284c7; font-weight: 700;">나이스페이(NICEPay) 정기결제</span>
-              </div>
-
-              <div class="pay-receipt-box">
-                <div class="receipt-row">
-                  <span id="receiptBaseName">위라클 멤버십 정기구독 (매월)</span>
-                  <span id="receiptBasePrice">29,900원</span>
-                </div>
-                <div class="receipt-row" id="receiptAddonRow" style="display: none;">
-                  <span id="receiptAddonName">모바일 디지털 명함 (1개월)</span>
-                  <span id="receiptAddonPrice">+4,900원</span>
-                </div>
-                <div class="receipt-row" id="receiptDiscountRow" style="display: none; color: #0f172a; font-weight: 700;">
-                  <span id="receiptDiscountName">기간 할인 혜택</span>
-                  <span id="receiptDiscountPrice">-0원</span>
-                </div>
-                <div class="receipt-row total">
-                  <span>총 결제금액 (VAT 포함)</span>
-                  <span class="receipt-total-val" id="receiptTotalVal">29,900원</span>
-                </div>
-              </div>
-
-              <!-- 나이스페이 정기과금 신용카드 정보 입력 -->
-              <form id="billingCardForm" class="billing-card-form" onsubmit="event.preventDefault(); handlePayment();">
-                <h4 class="billing-form-heading">
-                  <i class="fa-regular fa-credit-card" style="color: #0284c7;"></i>
-                  <span>신용카드 정보 입력</span>
-                </h4>
-
-                <div class="billing-field">
-                  <label class="billing-label" for="billingCardNo">신용카드번호 <span class="req">*</span></label>
-                  <input type="tel" id="billingCardNo" class="billing-input" maxlength="19" inputmode="numeric" autocomplete="cc-number" placeholder="0000-0000-0000-0000" oninput="formatBillingCardNo(this)" required>
-                  <span class="billing-help">신용카드번호 숫자만 입력해주세요.</span>
-                </div>
-
-                <div class="billing-field">
-                  <label class="billing-label">만료일 <span class="req">*</span></label>
-                  <div class="billing-exp-row">
-                    <select id="billingExpMonth" class="billing-select" required>
-                      <option value="01">01</option>
-                      <option value="02">02</option>
-                      <option value="03">03</option>
-                      <option value="04">04</option>
-                      <option value="05">05</option>
-                      <option value="06">06</option>
-                      <option value="07">07</option>
-                      <option value="08">08</option>
-                      <option value="09">09</option>
-                      <option value="10">10</option>
-                      <option value="11">11</option>
-                      <option value="12">12</option>
-                    </select>
-                    <span class="billing-exp-unit">월</span>
-                    <select id="billingExpYear" class="billing-select" required>
-                      <option value="2026">2026</option>
-                      <option value="2027">2027</option>
-                      <option value="2028">2028</option>
-                      <option value="2029">2029</option>
-                      <option value="2030">2030</option>
-                      <option value="2031">2031</option>
-                      <option value="2032">2032</option>
-                      <option value="2033">2033</option>
-                      <option value="2034">2034</option>
-                      <option value="2035">2035</option>
-                      <option value="2036">2036</option>
-                    </select>
-                    <span class="billing-exp-unit">년</span>
-                  </div>
-                </div>
-
-                <div class="billing-field">
-                  <label class="billing-label" for="billingCardPw">비밀번호 앞 2자리 <span class="req">*</span></label>
-                  <input type="password" id="billingCardPw" class="billing-input" maxlength="2" inputmode="numeric" autocomplete="off" placeholder="••" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 2)" required>
-                  <span class="billing-help">신용카드 비밀번호의 앞 2자리를 입력해주세요.</span>
-                </div>
-
-                <div class="billing-field">
-                  <label class="billing-label" for="billingIdNo">생년월일 6자리 또는 사업자등록번호 <span class="req">*</span></label>
-                  <input type="tel" id="billingIdNo" class="billing-input" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="예: 851105 또는 1168180481" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)" required>
-                  <span class="billing-help">개인카드는 생년월일 6자리, 법인카드는 사업자등록번호 10자리를 입력해주세요.</span>
-                </div>
-
-                <div class="billing-agree-box">
-                  <label class="billing-agree-label">
-                    <input type="checkbox" id="billingAgreeCheck" required>
-                    <span>
-                      결제조건(매월 정기 자동결제 및 언제든 해지 가능)과
-                      <a href="../login/terms.html" target="_blank" rel="noopener noreferrer">이용약관</a> ·
-                      <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>을 확인하였으며 구매진행에 동의합니다. <strong style="color:#dc2626;">*</strong>
-                    </span>
-                  </label>
-                </div>
-
-                <button type="submit" class="btn-submit-pay" id="btnPay">
-                  <span id="btnPayText">29,900원 결제하기</span>
-                </button>
-              </form>
-
-              <div class="secure-badge">
-                <i class="fa-solid fa-shield-halved"></i>
-                <span>나이스페이(NICEPay) 256bit SSL 보안 정기결제</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- [PANE 03] 이용안내 -->
-        <section id="pane-guide" class="pane-container">
-          <div class="pane-heading">
-            <span class="pane-meta">SERVICE GUIDELINE</span>
-            <h2 class="pane-headline">서비스 이용 및 결제 안내</h2>
-            <p class="pane-desc">정기 구독 신청 전 알아두시면 유용한 이용 및 환불 정책을 안내해 드립니다.</p>
-          </div>
-
-          <div class="guide-cards">
-            <div class="guide-card">
-              <div class="guide-card-head">
-                <i class="fa-solid fa-user-check"></i>
-                <span>계정 등급 승급 및 즉시 권한 부여</span>
-              </div>
-              <div class="guide-card-body">
-                결제가 완료되면 별도의 관리자 승인 절차 없이, 현재 로그인된 계정이 1초 이내에 <strong>VIP 회원</strong>으로 자동 승급됩니다. CRM 고객 등록, 팩스 전송, 소식지 열람 등 모든 유료 서비스가 즉시 개방됩니다.
-              </div>
-            </div>
-
-            <div class="guide-card">
-              <div class="guide-card-head">
-                <i class="fa-solid fa-calendar-check"></i>
-                <span>결제 주기별 갱신 및 할인 정책</span>
-              </div>
-              <div class="guide-card-body">
-                <strong>1개월 정기구독:</strong> 등록하신 신용카드로 매월 동일 일자에 자동 결제되며, 마이페이지 또는 고객센터를 통해 언제든 해지하실 수 있습니다.<br>
-                <strong>6개월 / 1년 플랜:</strong> 기간 단위 선결제 시 각각 10%, 20%의 기간 할인 혜택이 적용되며 만료 전 연장 안내가 제공됩니다.
-              </div>
-            </div>
-
-            <div class="guide-card">
-              <div class="guide-card-head">
-                <i class="fa-solid fa-id-card"></i>
-                <span>모바일 디지털 명함 부가서비스 안내</span>
-              </div>
-              <div class="guide-card-body">
-                모바일 디지털 명함은 선택 부가서비스(월 4,900원 상당)로, 멤버십 결제 주기와 연동되어 제공됩니다. 구독 기간 동안 언제든 프로필 수정 및 BGM, 지비츠 스티커 변경이 무제한 가능합니다.
-              </div>
-            </div>
-
-            <div class="guide-card">
-              <div class="guide-card-head">
-                <i class="fa-solid fa-rotate-left"></i>
-                <span>취소 및 환불 기준 (소비자보호법 준수)</span>
-              </div>
-              <div class="guide-card-body">
-                결제일로부터 <strong>7일 이내</strong>에 유료 서비스(CRM 고객 등록, 모바일 팩스 발송, 자료 다운로드 등)를 전혀 이용하지 않은 경우 전액 환불이 가능합니다. 유료 기능을 1회 이상 이용한 경우에는 잔여 기간에 대한 중도 환불이 불가하며 다음 결제 회차부터 자동 중단됩니다.
-              </div>
+            <div class="guide-card-body">
+              <strong>1개월 정기구독:</strong> 등록하신 신용카드로 매월 동일 일자에 자동 결제되며, 마이페이지 또는 고객센터를 통해 언제든 해지하실 수 있습니다.<br>
+              <strong>6개월 / 1년 플랜:</strong> 기간 단위 선결제 시 각각 10%, 20%의 기간 할인 혜택이 적용되며 만료 전 연장 안내가 제공됩니다.
             </div>
           </div>
 
-          <div class="guide-terms-actions">
+          <div class="guide-card">
+            <div class="guide-card-head">
+              <i class="fa-solid fa-id-card"></i>
+              <span>모바일 디지털 명함 부가서비스 안내</span>
+            </div>
+            <div class="guide-card-body">
+              모바일 디지털 명함은 선택 부가서비스(월 4,900원 상당)로, 멤버십 결제 주기와 연동되어 제공됩니다. 구독 기간 동안 언제든 프로필 수정 및 BGM, 지비츠 스티커 변경이 무제한 가능합니다.
+            </div>
+          </div>
+
+          <div class="guide-card">
+            <div class="guide-card-head">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>취소 및 환불 기준 (소비자보호법 준수)</span>
+            </div>
+            <div class="guide-card-body">
+              결제일로부터 <strong>7일 이내</strong>에 유료 서비스(CRM 고객 등록, 모바일 팩스 발송, 자료 다운로드 등)를 전혀 이용하지 않은 경우 전액 환불이 가능합니다. 유료 기능을 1회 이상 이용한 경우에는 잔여 기간에 대한 중도 환불이 불가하며 다음 결제 회차부터 자동 중단됩니다.
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-terms-actions">
+          <div class="terms-btn-group">
             <button type="button" class="btn-terms-modal" onclick="openModal('termsModal')">
               <i class="fa-solid fa-file-contract"></i> 서비스 이용약관
             </button>
@@ -1763,91 +1806,112 @@
               <i class="fa-solid fa-shield"></i> 환불규정 전문
             </button>
           </div>
-        </section>
+          <span style="font-size:12px; font-weight:700; color:var(--muted);">구독 문의: 010-4606-5189 (평일 09:00 ~ 18:00)</span>
+        </div>
 
-        <!-- [PANE 04] FAQ (자주 묻는 질문) -->
-        <section id="pane-faq" class="pane-container">
-          <div class="pane-heading">
-            <span class="pane-meta">FREQUENTLY ASKED QUESTIONS</span>
-            <h2 class="pane-headline">자주 묻는 질문 FAQ</h2>
-            <p class="pane-desc">설계사님들께서 자주 질문하시는 주요 궁금증을 정리해 두었습니다.</p>
+        <div class="stage-foot">
+          <button type="button" class="btn-nav" onclick="switchFramePane('pane-pricing')">
+            <i class="fa-solid fa-arrow-left"></i> 이전 · 구독 플랜 & 결제
+          </button>
+          <button type="button" class="btn-nav pri" onclick="switchFramePane('pane-faq')">
+            다음 · 자주 묻는 질문 FAQ <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 04: FAQ ==================== -->
+    <section id="pane-faq" class="pane-container">
+      <div class="stage">
+        <div class="stage-hd">
+          <div class="stage-hl">
+            <div class="stage-k">STEP 04 · FREQUENTLY ASKED QUESTIONS</div>
+            <h2 class="stage-title">자주 묻는 질문 FAQ</h2>
+            <p class="stage-sub">설계사님들께서 자주 질문하시는 주요 궁금증을 정리해 두었습니다.</p>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item active">
+            <div class="faq-question" onclick="toggleFaq(this)">
+              <div class="faq-q-left">
+                <span class="faq-q-badge">Q1</span>
+                <span class="faq-q-text">위라클 멤버십 구독 시 어떤 서비스가 포함되나요?</span>
+              </div>
+              <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
+            </div>
+            <div class="faq-answer">
+              CRM 고객/가족 통합 관리 무제한, 모바일 팩스 월 30회 충전 발송, 월간 보험 소식지 & 한장 비교표 전체 열람, 실전 세일즈 전략 플랜, 나만의 데일리 뉴스 및 보장분석 PDF 생성기가 모두 기본 포함됩니다. 인터랙티브 모바일 디지털 명함은 필요 시 월 4,900원 부가 옵션으로 함께 추가하실 수 있습니다.
+            </div>
           </div>
 
-          <div class="faq-list">
-            <div class="faq-item active">
-              <div class="faq-question" onclick="toggleFaq(this)">
-                <div class="faq-q-left">
-                  <span class="faq-q-badge">Q1</span>
-                  <span class="faq-q-text">위라클 멤버십 구독 시 어떤 서비스가 포함되나요?</span>
-                </div>
-                <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFaq(this)">
+              <div class="faq-q-left">
+                <span class="faq-q-badge">Q2</span>
+                <span class="faq-q-text">6개월이나 1년 결제 시 어떤 혜택이 있나요?</span>
               </div>
-              <div class="faq-answer">
-                CRM 고객/가족 통합 관리 무제한, 모바일 팩스 월 30회 충전 발송, 월간 보험 소식지 & 한장 비교표 전체 열람, 실전 세일즈 전략 플랜, 나만의 데일리 뉴스 및 보장분석 PDF 생성기가 모두 기본 포함됩니다. 인터랙티브 모바일 디지털 명함은 필요 시 월 4,900원 부가 옵션으로 함께 추가하실 수 있습니다.
-              </div>
+              <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
             </div>
-
-            <div class="faq-item">
-              <div class="faq-question" onclick="toggleFaq(this)">
-                <div class="faq-q-left">
-                  <span class="faq-q-badge">Q2</span>
-                  <span class="faq-q-text">6개월이나 1년 결제 시 어떤 혜택이 있나요?</span>
-                </div>
-                <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
-              </div>
-              <div class="faq-answer">
-                6개월 단위 결제 시 총금액의 10% 할인이 적용되며, 1년(12개월) 일괄 결제 시 20%의 파격적인 장기 이용 할인이 제공됩니다. 장기 이용 시 매월 결제되는 번거로움 없이 안정적으로 CRM과 자료를 이용하실 수 있습니다.
-              </div>
-            </div>
-
-            <div class="faq-item">
-              <div class="faq-question" onclick="toggleFaq(this)">
-                <div class="faq-q-left">
-                  <span class="faq-q-badge">Q3</span>
-                  <span class="faq-q-text">디지털 명함만 따로 이용할 수도 있나요?</span>
-                </div>
-                <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
-              </div>
-              <div class="faq-answer">
-                현재 디지털 명함은 위라클 멤버십과 연동되어 최적화된 시너지를 내도록 설계되어 있습니다. 멤버십 구독 시 부가 옵션(월 4,900원)을 체크하시면 멤버십 계정에 명함 편집기 및 인터랙티브 웹 프로필 링크가 함께 개방됩니다.
-              </div>
-            </div>
-
-            <div class="faq-item">
-              <div class="faq-question" onclick="toggleFaq(this)">
-                <div class="faq-q-left">
-                  <span class="faq-q-badge">Q4</span>
-                  <span class="faq-q-text">해지 신청 및 중도 환불 규정은 어떻게 되나요?</span>
-                </div>
-                <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
-              </div>
-              <div class="faq-answer">
-                월 정기구독 서비스는 매월 등록하신 카드로 자동 결제되며, 마이페이지 또는 고객센터(010-4606-5189)를 통해 언제든지 정기구독을 해지할 수 있습니다. 해지 시 다음 결제 예정일부터 과금이 중단되며, 결제일로부터 7일 이내에 유료 서비스를 이용하지 않은 경우 전액 환불이 가능합니다.
-              </div>
-            </div>
-
-            <div class="faq-item">
-              <div class="faq-question" onclick="toggleFaq(this)">
-                <div class="faq-q-left">
-                  <span class="faq-q-badge">Q5</span>
-                  <span class="faq-q-text">결제 후 계정 승급은 언제 이루어지나요?</span>
-                </div>
-                <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
-              </div>
-              <div class="faq-answer">
-                나이스페이 결제가 승인되는 즉시 시스템에서 실시간으로 계정 등급을 VIP로 전환하며 팩스 30회 충전 및 선택 옵션 권한이 부여됩니다. 새로고침하시면 즉시 모든 기능을 사용하실 수 있습니다.
-              </div>
+            <div class="faq-answer">
+              6개월 단위 결제 시 총금액의 10% 할인이 적용되며, 1년(12개월) 일괄 결제 시 20%의 파격적인 장기 이용 할인이 제공됩니다. 장기 이용 시 매월 결제되는 번거로움 없이 안정적으로 CRM과 자료를 이용하실 수 있습니다.
             </div>
           </div>
-        </section>
 
-      </main>
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFaq(this)">
+              <div class="faq-q-left">
+                <span class="faq-q-badge">Q3</span>
+                <span class="faq-q-text">디지털 명함만 따로 이용할 수도 있나요?</span>
+              </div>
+              <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
+            </div>
+            <div class="faq-answer">
+              현재 디지털 명함은 위라클 멤버십과 연동되어 최적화된 시너지를 내도록 설계되어 있습니다. 멤버십 구독 시 부가 옵션(월 4,900원)을 체크하시면 멤버십 계정에 명함 편집기 및 인터랙티브 웹 프로필 링크가 함께 개방됩니다.
+            </div>
+          </div>
 
-    </div>
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFaq(this)">
+              <div class="faq-q-left">
+                <span class="faq-q-badge">Q4</span>
+                <span class="faq-q-text">해지 신청 및 중도 환불 규정은 어떻게 되나요?</span>
+              </div>
+              <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
+            </div>
+            <div class="faq-answer">
+              월 정기구독 서비스는 매월 등록하신 카드로 자동 결제되며, 마이페이지 또는 고객센터(010-4606-5189)를 통해 언제든지 정기구독을 해지할 수 있습니다. 해지 시 다음 결제 예정일부터 과금이 중단되며, 결제일로부터 7일 이내에 유료 서비스를 이용하지 않은 경우 전액 환불이 가능합니다.
+            </div>
+          </div>
 
-    <!-- 하단 사업자 정보 푸터 -->
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFaq(this)">
+              <div class="faq-q-left">
+                <span class="faq-q-badge">Q5</span>
+                <span class="faq-q-text">결제 후 계정 승급은 언제 이루어지나요?</span>
+              </div>
+              <i class="fa-solid fa-chevron-down faq-toggle-icon"></i>
+            </div>
+            <div class="faq-answer">
+              나이스페이 결제가 승인되는 즉시 시스템에서 실시간으로 계정 등급을 VIP로 전환하며 팩스 30회 충전 및 선택 옵션 권한이 부여됩니다. 새로고침하시면 즉시 모든 기능을 사용하실 수 있습니다.
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-foot">
+          <button type="button" class="btn-nav" onclick="switchFramePane('pane-guide')">
+            <i class="fa-solid fa-arrow-left"></i> 이전 · 이용안내
+          </button>
+          <button type="button" class="btn-nav pri" onclick="switchFramePane('pane-pricing')">
+            <i class="fa-regular fa-credit-card"></i> 멤버십 구독 신청하기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 하단 사업자 정보 푸터 (기존 100% 보존) -->
     <footer class="company-footer">
-      <div style="margin-bottom: 8px; display: flex; justify-content: center; gap: 16px; font-weight: 700;">
+      <div style="margin-bottom: 8px; display: flex; justify-content: center; gap: 16px; font-weight: 800;">
         <a href="../login/terms.html" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: none;">이용약관</a>
         <a href="../login/privacy.html" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: none;">개인정보처리방침</a>
       </div>
@@ -1858,8 +1922,8 @@
 
   </div>
 
-  <!-- 약관 모달들 -->
-  <div id="termsModal" class="modal-overlay">
+  <!-- 약관 모달들 (기존 100% 보존) -->
+  <div id="termsModal" class="modal-overlay" onclick="if(event.target===this) closeModal('termsModal')">
     <div class="modal-box">
       <div class="modal-head">
         <span>서비스 이용약관</span>
@@ -1871,7 +1935,7 @@
     </div>
   </div>
 
-  <div id="privacyModal" class="modal-overlay">
+  <div id="privacyModal" class="modal-overlay" onclick="if(event.target===this) closeModal('privacyModal')">
     <div class="modal-box">
       <div class="modal-head">
         <span>개인정보 처리방침</span>
@@ -1883,7 +1947,7 @@
     </div>
   </div>
 
-  <div id="refundModal" class="modal-overlay">
+  <div id="refundModal" class="modal-overlay" onclick="if(event.target===this) closeModal('refundModal')">
     <div class="modal-box">
       <div class="modal-head">
         <span>취소 및 환불규정</span>
@@ -1896,55 +1960,27 @@
   </div>
 
   <script>
-    /* 1. 좌측 4대 메인 탭 전환 로직 */
+    /* 1. 4스텝 탭 전환 로직 */
     function switchFramePane(paneId, btnEl) {
       document.querySelectorAll('.pane-container').forEach(p => p.classList.remove('active'));
-      
       const targetPane = document.getElementById(paneId);
-      if (targetPane) {
-        targetPane.classList.add('active');
-      }
+      if (targetPane) targetPane.classList.add('active');
 
-      if (btnEl) {
-        document.querySelectorAll('.btn-q-nav').forEach(b => b.classList.remove('active'));
-        btnEl.classList.add('active');
-      } else {
-        document.querySelectorAll('.btn-q-nav').forEach(b => {
-          if (b.getAttribute('onclick') && b.getAttribute('onclick').includes(paneId)) {
-            b.classList.add('active');
-          } else {
-            b.classList.remove('active');
-          }
-        });
-      }
-
-      const rightCanvas = document.querySelector('.frame-right');
-      if (rightCanvas) rightCanvas.scrollTop = 0;
-    }
-
-    /* 2. 본문 5대 서브탭 전환 로직 */
-    function switchServiceSub(index) {
-      document.querySelectorAll('.btn-subnav-item').forEach((b, i) => {
-        b.classList.toggle('active', i === index - 1);
+      document.querySelectorAll('.st-pill').forEach(b => {
+        const isMatch = btnEl ? (b === btnEl) : (b.getAttribute('data-pane') === paneId);
+        b.classList.toggle('active', isMatch);
       });
 
-      document.querySelectorAll('.service-subpanel').forEach((p, i) => {
-        p.classList.toggle('active', i === index - 1);
-      });
-
-      const rightCanvas = document.querySelector('.frame-right');
-      if (rightCanvas) rightCanvas.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    /* 3. FAQ 아코디언 토글 로직 */
+    /* 2. FAQ 아코디언 토글 로직 */
     function toggleFaq(el) {
       const parent = el.closest('.faq-item');
-      if (parent) {
-        parent.classList.toggle('active');
-      }
+      if (parent) parent.classList.toggle('active');
     }
 
-    /* 4. 결제 주기 & 명함 옵션 계산기 */
+    /* 3. 결제 주기 & 명함 옵션 계산기 (기존 100% 보존) */
     const PRICING_CONFIG = {
       baseMonthly: 29900,
       addonCardMonthly: 4900,
@@ -1963,7 +1999,6 @@
       currentPeriodKey = periodKey;
       document.querySelectorAll('.btn-period').forEach(b => b.classList.remove('active'));
       if (btnEl) btnEl.classList.add('active');
-
       updateCalculation();
     }
 
@@ -1978,11 +2013,8 @@
       const hasAddon = document.getElementById('addonCardCheck').checked;
       const addonBox = document.getElementById('addonBox');
 
-      if (hasAddon) {
-        addonBox.classList.add('active');
-      } else {
-        addonBox.classList.remove('active');
-      }
+      if (hasAddon) addonBox.classList.add('active');
+      else addonBox.classList.remove('active');
 
       const baseOriginal = PRICING_CONFIG.baseMonthly * cfg.months;
       const baseDiscount = Math.round(baseOriginal * cfg.discountRate);
@@ -2033,7 +2065,7 @@
       currentOrderName = `위라클 멤버십 구독 (${cfg.label})` + (hasAddon ? ' + 디지털명함' : '');
     }
 
-    /* 5. 나이스페이(NICEPay) 정기과금(빌링) 카드정보 입력 및 검증 */
+    /* 4. 나이스페이(NICEPay) 정기과금(빌링) 카드정보 입력 및 검증 (기존 100% 보존) */
     function formatBillingCardNo(inputEl) {
       const digits = String(inputEl.value || '').replace(/[^0-9]/g, '').slice(0, 16);
       const parts = digits.match(/.{1,4}/g);
@@ -2119,8 +2151,6 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       updateCalculation();
-
-      // URL 파라미터로 특정 탭 직접 진입 지원 (?tab=pricing)
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       if (tabParam === 'pricing' || tabParam === 'plan') {

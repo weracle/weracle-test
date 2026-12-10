@@ -18,6 +18,44 @@ popbill.config({
 const faxService = popbill.FaxService();
 const kakaoService = popbill.KakaoService();
 
+const VIP_MONTHLY_FAX_QUOTA = 30;
+const DEFAULT_SUPABASE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+const DEFAULT_SUPABASE_ANON = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+
+function getSupabaseCreds() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON;
+  return { url, key, hasServiceRole: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY) };
+}
+
+// 한국시간(KST, UTC+9) 기준 현재 월(YYYY-MM) 반환 -> 매월 1일 00:00 KST 자동 초기화 기준
+function getCurrentKstMonth() {
+  const now = new Date();
+  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+function parseGradeTokens(rawGrade) {
+  return String(rawGrade || 'basic')
+    .toLowerCase()
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function isUnlimitedFaxGrade(rawGrade) {
+  const tokens = parseGradeTokens(rawGrade);
+  return tokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g));
+}
+
+function isVipFaxGrade(rawGrade) {
+  if (isUnlimitedFaxGrade(rawGrade)) return false;
+  const tokens = parseGradeTokens(rawGrade);
+  return tokens.some(g => ['vip', 'premium'].includes(g));
+}
+
 // 팝빌 승인 카카오 알림톡 템플릿
 const TEMPLATES = {
   ING: {
@@ -91,9 +129,8 @@ function sendAlimtalk(corpNum, templateCode, sender, content, receiver, receiver
 // 팩스 전송 메타데이터 저장 (웹훅에서 알림톡 발송 시 고객명, 보험사명, 설계사 연락처 참조용)
 async function saveFaxMeta(receiptNum, meta) {
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "https://tjohrovsvgnkrlqhjkwt.supabase.co";
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR";
-    
+    const { url, key } = getSupabaseCreds();
+
     await fetch(`${url}/rest/v1/partners_settings`, {
       method: 'POST',
       headers: {
@@ -113,79 +150,219 @@ async function saveFaxMeta(receiptNum, meta) {
   }
 }
 
-// 팩스 전송 가능 횟수 사전 검증
+// 팩스 전송 가능 횟수 사전 검증 (+ 매월 1일 KST 기준 VIP 30회 자동 초기화)
 async function checkUserFaxQuota(userId) {
-  if (!userId) return { allowed: true };
+  const currentMonth = getCurrentKstMonth();
+  if (!userId) return { allowed: true, unlimited: false, currentCount: 0, month: currentMonth };
 
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "https://tjohrovsvgnkrlqhjkwt.supabase.co";
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR";
+    const { url, key } = getSupabaseCreds();
 
-    const res = await fetch(`${url}/rest/v1/profiles?id=eq.${userId}&select=id,user_grade,fax_count`, {
+    const res = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,user_grade,fax_count,settings`, {
       headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
     });
     const users = await res.json();
-    if (!Array.isArray(users) || users.length === 0) return { allowed: true };
-
-    const u = users[0];
-    const gradeTokens = String(u.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
-
-    // 관리자(manager, admin) 및 식구(family, svip, vip+family 포함)는 무제한 전송 허용
-    if (gradeTokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g))) {
-      return { allowed: true, unlimited: true, currentCount: u.fax_count ?? 0 };
+    if (!Array.isArray(users) || users.length === 0) {
+      return { allowed: true, unlimited: false, currentCount: 0, month: currentMonth };
     }
 
-    // 일반 및 VIP는 1회 이상 잔여량 필수
-    const currentCount = Number(u.fax_count ?? 0);
+    const u = users[0];
+
+    // 관리자(manager, admin) 및 식구(family, 식구, svip, vip+family 포함)는 무제한 전송 허용
+    if (isUnlimitedFaxGrade(u.user_grade)) {
+      return { allowed: true, unlimited: true, currentCount: Number(u.fax_count ?? 0), month: currentMonth };
+    }
+
+    const isVip = isVipFaxGrade(u.user_grade);
+    const currentSettings = (u.settings && typeof u.settings === 'object') ? { ...u.settings } : {};
+    let currentCount = Number(u.fax_count ?? 0);
+    let resetApplied = false;
+
+    // 매월 1일(KST) 기준: VIP 회원의 이번 달 초기화가 아직 안 되었으면 즉시 30회로 초기화 및 DB 저장
+    if (isVip && currentSettings.fax_reset_month !== currentMonth) {
+      const nextSettings = { ...currentSettings, fax_reset_month: currentMonth };
+      const patchRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        headers: {
+          'apikey': key,
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          fax_count: VIP_MONTHLY_FAX_QUOTA,
+          settings: nextSettings
+        })
+      });
+      if (patchRes.ok) {
+        currentCount = VIP_MONTHLY_FAX_QUOTA;
+        resetApplied = true;
+        console.log(`[Fax Monthly Reset] VIP 유저 ${userId} (${currentMonth}) 팩스 횟수 ${VIP_MONTHLY_FAX_QUOTA}회 자동 초기화 완료`);
+      } else {
+        console.warn('[Fax Monthly Reset Patch Warning]', patchRes.status);
+      }
+    }
+
+    // 일반 및 VIP는 잔여 1회 이상 필수
     if (currentCount <= 0) {
       return {
         allowed: false,
+        unlimited: false,
         currentCount: 0,
-        message: '보유하신 팩스 전송 가능 횟수(0회)를 모두 소진하셨습니다. 관리자에게 충전을 요청해 주세요.'
+        resetApplied,
+        month: currentMonth,
+        message: isVip
+          ? `이번 달 제공된 VIP 팩스 발송 횟수(${VIP_MONTHLY_FAX_QUOTA}회)를 모두 소진하셨습니다. 다음 달 1일에 ${VIP_MONTHLY_FAX_QUOTA}회로 자동 초기화됩니다.`
+          : '보유하신 팩스 전송 가능 횟수(0회)를 모두 소진하셨습니다. VIP 멤버십 구독 시 매월 30회가 제공됩니다.'
       };
     }
 
-    return { allowed: true, unlimited: false, currentCount };
-  } catch(e) {
+    return { allowed: true, unlimited: false, currentCount, resetApplied, month: currentMonth };
+  } catch (e) {
     console.warn('[checkUserFaxQuota Warning]', e.message);
-    return { allowed: true };
+    return { allowed: true, unlimited: false, currentCount: 0, month: currentMonth };
   }
 }
 
-// 팩스 발송 성공 시 잔여 횟수 1회 자동 차감
+// 팩스 발송 성공 시 잔여 횟수 1회 자동 차감 (관리자/식구/위라클/SVIP는 무제한으로 미차감)
 async function deductUserFaxQuota(userId) {
-  if (!userId) return;
+  if (!userId) return null;
 
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "https://tjohrovsvgnkrlqhjkwt.supabase.co";
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR";
+    const { url, key } = getSupabaseCreds();
+    const currentMonth = getCurrentKstMonth();
 
-    const getRes = await fetch(`${url}/rest/v1/profiles?id=eq.${userId}&select=id,user_grade,fax_count`, {
+    const getRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,user_grade,fax_count,settings`, {
       headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
     });
     const users = await getRes.json();
-    if (!Array.isArray(users) || users.length === 0) return;
+    if (!Array.isArray(users) || users.length === 0) return null;
 
     const u = users[0];
-    const grade = (u.user_grade || 'basic').toLowerCase();
 
-    // 관리자/식구는 무제한이므로 차감하지 않고, 일반/VIP만 차감 (원할 경우 전체 차감도 가능)
+    // 관리자/식구/위라클(vip, family)/SVIP는 무제한이므로 차감하지 않음
+    if (isUnlimitedFaxGrade(u.user_grade)) {
+      return { deducted: false, unlimited: true, remaining: Number(u.fax_count ?? 0) };
+    }
+
+    const isVip = isVipFaxGrade(u.user_grade);
+    const currentSettings = (u.settings && typeof u.settings === 'object') ? { ...u.settings } : {};
     const currentCount = Number(u.fax_count ?? 0);
     const nextCount = Math.max(0, currentCount - 1);
 
-    await fetch(`${url}/rest/v1/profiles?id=eq.${userId}`, {
+    const patchBody = { fax_count: nextCount };
+    if (isVip && currentSettings.fax_reset_month !== currentMonth) {
+      patchBody.settings = { ...currentSettings, fax_reset_month: currentMonth };
+    }
+
+    await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
       method: 'PATCH',
       headers: {
         'apikey': key,
         'Authorization': `Bearer ${key}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ fax_count: nextCount })
+      body: JSON.stringify(patchBody)
     });
     console.log(`[Fax Deduct Success] 유저 ${userId} 팩스 잔여량: ${currentCount} -> ${nextCount}회`);
-  } catch(e) {
+    return { deducted: true, unlimited: false, remaining: nextCount };
+  } catch (e) {
     console.warn('[deductUserFaxQuota Warning]', e.message);
+    return null;
   }
+}
+
+// Vercel Cron 또는 관리자 호출 권한 검증 (월간 일괄 초기화용)
+async function verifyAdminOrCron(req) {
+  // 1. Vercel Cron 공식 헤더
+  if (req.headers['x-vercel-cron']) {
+    if (!process.env.CRON_SECRET) return true;
+    if (req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`) return true;
+  }
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return false;
+  const token = authHeader.split(' ')[1];
+
+  // 2. CRON_SECRET 직접 일치
+  if (process.env.CRON_SECRET && token === process.env.CRON_SECRET) {
+    return true;
+  }
+
+  // 3. 관리자 Supabase JWT 검증
+  try {
+    const { url, key } = getSupabaseCreds();
+    const userRes = await fetch(`${url}/auth/v1/user`, {
+      headers: { 'apikey': key, 'Authorization': `Bearer ${token}` }
+    });
+    if (!userRes.ok) return false;
+    const authUser = await userRes.json();
+    if (!authUser || !authUser.id) return false;
+
+    const email = String(authUser.email || '').toLowerCase().trim();
+    if (email === 'boheomdapda@gmail.com' || email === 'bohwan5189@gmail.com') {
+      return true;
+    }
+
+    const profRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(authUser.id)}&select=email,role,user_grade,access_grades,team`, {
+      headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+    });
+    const profs = await profRes.json();
+    if (!Array.isArray(profs) || profs.length === 0) return false;
+    const p = profs[0];
+    const combined = `${p.user_grade || ''},${p.access_grades || ''},${p.role || ''}`.toLowerCase().split(',').map(s => s.trim());
+    return (
+      combined.some(g => ['admin', 'manager', 'm', '관리자', '총괄관리자', '운영자'].includes(g)) ||
+      p.team === '관리자' ||
+      p.team === '본사'
+    );
+  } catch (e) {
+    console.warn('[verifyAdminOrCron Warning]', e.message);
+    return false;
+  }
+}
+
+// 매월 1일 전체 순수 VIP 회원 팩스 30회 일괄 초기화 (이미 이번 달 초기화된 회원은 건너뜀)
+async function resetAllVipFaxMonthly() {
+  const currentMonth = getCurrentKstMonth();
+  const { url, key } = getSupabaseCreds();
+
+  const res = await fetch(`${url}/rest/v1/profiles?select=id,user_grade,fax_count,settings`, {
+    headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+  });
+  const users = await res.json();
+  if (!Array.isArray(users)) {
+    return { success: false, month: currentMonth, message: 'Failed to load profiles' };
+  }
+
+  let totalVip = 0;
+  let resetCount = 0;
+
+  for (const u of users) {
+    if (!isVipFaxGrade(u.user_grade)) continue;
+    totalVip++;
+    const currentSettings = (u.settings && typeof u.settings === 'object') ? { ...u.settings } : {};
+    if (currentSettings.fax_reset_month === currentMonth) continue;
+
+    const nextSettings = { ...currentSettings, fax_reset_month: currentMonth };
+    const patchRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(u.id)}`, {
+      method: 'PATCH',
+      headers: {
+        'apikey': key,
+        'Authorization': `Bearer ${key}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        fax_count: VIP_MONTHLY_FAX_QUOTA,
+        settings: nextSettings
+      })
+    });
+    if (patchRes.ok) {
+      resetCount++;
+    }
+  }
+
+  console.log(`[Fax Monthly Reset All] ${currentMonth}: 대상 VIP ${totalVip}명 중 ${resetCount}명 30회 초기화 완료`);
+  return { success: true, month: currentMonth, totalVip, resetCount };
 }
 
 module.exports = async function handler(req, res) {
@@ -193,10 +370,25 @@ module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version');
+  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  // Vercel Cron: 매월 1일 VIP 팩스 30회 일괄 초기화 엔드포인트 (GET /api/send-fax?action=monthly_reset_all)
+  if (req.method === 'GET' && req.query && req.query.action === 'monthly_reset_all') {
+    try {
+      const authorized = await verifyAdminOrCron(req);
+      if (!authorized) {
+        return res.status(403).json({ success: false, message: 'Forbidden: Cron or Admin authorization required' });
+      }
+      const result = await resetAllVipFaxMonthly();
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[Fax Monthly Reset GET Error]', err);
+      return res.status(500).json({ success: false, message: err.message || 'Monthly reset error' });
+    }
   }
 
   if (req.method !== 'POST') {
@@ -215,7 +407,34 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // 1. 로그인/페이지 진입 시 VIP 월간 30회 자동 초기화 & 최신 잔여 횟수 동기화 액션
+    if (body && body.action === 'sync_quota') {
+      const targetUserId = body.userId;
+      if (!targetUserId) {
+        return res.status(400).json({ success: false, message: 'userId is required' });
+      }
+      const quota = await checkUserFaxQuota(targetUserId);
+      return res.status(200).json({
+        success: true,
+        unlimited: Boolean(quota.unlimited),
+        fax_count: quota.currentCount ?? 0,
+        resetApplied: Boolean(quota.resetApplied),
+        month: quota.month || getCurrentKstMonth()
+      });
+    }
+
+    // 2. 관리자 컨트롤타워에서 호출하는 전체 VIP 월간 30회 일괄 초기화 액션
+    if (body && body.action === 'monthly_reset_all') {
+      const authorized = await verifyAdminOrCron(req);
+      if (!authorized) {
+        return res.status(403).json({ success: false, message: 'Forbidden: Admin authorization required' });
+      }
+      const result = await resetAllVipFaxMonthly();
+      return res.status(200).json(result);
+    }
+
     const {
+      userId,
       receiverNumber,
       receiverName,
       pdfBase64,
@@ -230,10 +449,23 @@ module.exports = async function handler(req, res) {
     } = body || {};
 
     if (!receiverNumber || (!pdfBase64 && !pdfUrl)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '필수 전송 정보가 누락되었습니다. (수신번호 또는 PDF 데이터 누락)' 
+      return res.status(400).json({
+        success: false,
+        message: '필수 전송 정보가 누락되었습니다. (수신번호 또는 PDF 데이터 누락)'
       });
+    }
+
+    // 3. 서버 측 팩스 잔여 횟수 사전 검증 (+ 매월 1일 VIP 30회 자동 리셋)
+    if (userId) {
+      const quotaCheck = await checkUserFaxQuota(userId);
+      if (!quotaCheck.allowed) {
+        return res.status(403).json({
+          success: false,
+          code: 'FAX_QUOTA_EXHAUSTED',
+          currentCount: 0,
+          message: quotaCheck.message || '보유하신 팩스 전송 가능 횟수(0회)를 모두 소진하셨습니다.'
+        });
+      }
     }
 
     // 파일 생성 (/tmp 경로)
@@ -269,7 +501,7 @@ module.exports = async function handler(req, res) {
       RequestNum: ''
     };
 
-    const sendFn = typeof faxService.sendFax === 'function' 
+    const sendFn = typeof faxService.sendFax === 'function'
       ? (s, e) => faxService.sendFax(corpNum, faxOptions, s, e)
       : (typeof faxService.sendFAX === 'function'
         ? (s, e) => faxService.sendFAX(corpNum, sender, cleanReceiver, receiverName || '보험금청구담당자', [tempFilePath], '', '', '', false, '보험금청구서류', '', s, e)
@@ -283,11 +515,15 @@ module.exports = async function handler(req, res) {
       async (receiptNum) => {
         try {
           if (tempFilePath && fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
-        } catch(e){}
+        } catch (e) {}
+
+        // 0. 팩스 발송 성공 시 DB 잔여 횟수 1회 실제 차감 (관리자/식구/위라클/SVIP 제외)
+        const deductResult = userId ? await deductUserFaxQuota(userId) : null;
 
         // 1. 웹훅 콜백 및 결과 조회를 위한 메타데이터 저장
         const meta = {
           receiptNum,
+          userId: userId || '',
           plannerPhone: plannerPhone || '',
           plannerName: plannerName || '담당자',
           clientName: clientName || '고객',
@@ -316,32 +552,55 @@ module.exports = async function handler(req, res) {
           }
         }
 
-        return res.status(200).json({ 
-          success: true, 
+        // 통합 통계 서버 기록 (비동기 무차단)
+        try {
+          const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          if (sbKey) {
+            fetch(sbUrl + '/rest/v1/site_analytics_logs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: 'Bearer ' + sbKey, Prefer: 'return=minimal' },
+              body: JSON.stringify({
+                event_type: 'service_use',
+                page_key: 'claim',
+                page_label: '보험금 청구',
+                service_key: 'claim_fax',
+                service_label: '보험금 청구 · 팩스 발송',
+                user_name: (meta && meta.plannerName) || null,
+                meta: { company: (meta && meta.companyName) || '', pages: (meta && meta.pageCount) || 1 }
+              })
+            }).catch(() => {});
+          }
+        } catch (_) {}
+
+        return res.status(200).json({
+          success: true,
           receiptNum: receiptNum,
-          message: '팩스 발송이 성공적으로 접수되었습니다.' 
+          remainingFaxCount: deductResult && !deductResult.unlimited ? deductResult.remaining : undefined,
+          unlimitedFax: deductResult ? Boolean(deductResult.unlimited) : undefined,
+          message: '팩스 발송이 성공적으로 접수되었습니다.'
         });
       },
       (error) => {
         try {
           if (tempFilePath && fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
-        } catch(e){}
+        } catch (e) {}
         console.error('Popbill Fax Error Code:', error.code, 'Message:', error.message);
-        return res.status(400).json({ 
-          success: false, 
+        return res.status(400).json({
+          success: false,
           code: error.code,
-          message: error.message || '팝빌 팩스 발송 중 오류가 발생했습니다.' 
+          message: error.message || '팝빌 팩스 발송 중 오류가 발생했습니다.'
         });
       }
     );
   } catch (err) {
     try {
       if (tempFilePath && fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
-    } catch(e){}
+    } catch (e) {}
     console.error('SendFax Server Error:', err);
-    return res.status(500).json({ 
-      success: false, 
-      message: err.message || 'Internal Server Error' 
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Internal Server Error'
     });
   }
 };

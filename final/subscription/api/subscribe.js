@@ -56,8 +56,7 @@ module.exports = async function handler(req, res) {
         .from('profiles')
         .update({
           user_grade: 'basic',
-          subscription_status: 'expired',
-          updated_at: new Date().toISOString()
+          fax_count: 0
         })
         .eq('id', user.id);
 
@@ -104,16 +103,23 @@ module.exports = async function handler(req, res) {
       console.warn("Notice: Failed to insert subscription post log:", insertErr.message);
     }
 
-    // 7. profiles 테이블에 VIP 승급 및 팩스 30회 쿼터 부여
+    // 7. profiles 테이블에 VIP 승급 및 팩스 30회 잔여량 부여 (+ KST 월 초기화 마킹)
+    const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const currentKstMonth = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
+    const { data: existingProf } = await supabaseAdmin
+      .from('profiles')
+      .select('settings')
+      .eq('id', user.id)
+      .maybeSingle();
+    const mergedSettings = {
+      ...((existingProf && existingProf.settings && typeof existingProf.settings === 'object') ? existingProf.settings : {}),
+      fax_reset_month: currentKstMonth
+    };
+
     const updatePayload = {
-      user_grade: 'vip',
-      subscription_status: 'active',
-      plan_name: '위라클 VIP 멤버십',
-      plan_price: 29900,
-      fax_quota: 30,
-      fax_used: 0,
-      next_billing_date: nextBillingDate.toISOString(),
-      updated_at: now.toISOString()
+      user_grade: 'VIP',
+      fax_count: 30,
+      settings: mergedSettings
     };
 
     const { error: updateError } = await supabaseAdmin

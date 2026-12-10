@@ -2295,6 +2295,57 @@
       return { isSuccess: false, rlsBlocked, error: lastError };
     }
 
+    // 한국시간(KST) 기준 현재 월(YYYY-MM) 반환
+    function getCurrentKstMonth() {
+      const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}`;
+    }
+
+    let _monthlyVipFaxResetSynced = false;
+
+    // 매월 1일(KST) 이후 미초기화 VIP 회원이 있으면 서버 API로 일괄 30회 초기화 동기화
+    async function ensureMonthlyVipFaxReset(profiles) {
+      if (_monthlyVipFaxResetSynced || !Array.isArray(profiles)) return;
+      const curMonth = getCurrentKstMonth();
+      const needsReset = profiles.some(u => {
+        const gi = getTowerGradeInfo(u.user_grade);
+        const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+        return gi.isPureVip && st.fax_reset_month !== curMonth;
+      });
+      if (!needsReset) return;
+      _monthlyVipFaxResetSynced = true;
+
+      try {
+        const token = await getCurrentAccessToken();
+        if (!token || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
+        const resetRes = await fetch('/api/send-fax', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify({ action: 'monthly_reset_all' })
+        });
+        if (resetRes.ok) {
+          const j = await resetRes.json().catch(() => null);
+          if (j && j.success && j.resetCount > 0) {
+            allProfiles.forEach(u => {
+              const gi = getTowerGradeInfo(u.user_grade);
+              const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+              if (gi.isPureVip && st.fax_reset_month !== curMonth) {
+                u.fax_count = 30;
+                u.settings = { ...st, fax_reset_month: curMonth };
+              }
+            });
+            filterUserTable();
+            showToast(`📅 ${curMonth} 월간 VIP 팩스 30회 자동 초기화 완료 (${j.resetCount}명)`);
+          }
+        }
+      } catch (e) {
+        console.warn('[ensureMonthlyVipFaxReset Warning]', e);
+      }
+    }
+
     // ========================================================
     // [탭 1] 100% 수파베이스 실제 회원 리스트 & 원클릭 등급 컨트롤
     // ========================================================
@@ -2313,6 +2364,7 @@
           updateUserCounts(allProfiles);
           renderSubsTable();
           updateKPICards();
+          ensureMonthlyVipFaxReset(allProfiles);
         }
       } catch(err) {
         console.error('Failed to fetch profiles:', err);
@@ -2373,9 +2425,11 @@
             </td>
             <td>
               <div style="display:flex; align-items:center; gap:5px;">
-                <span style="font-weight:800; color:#0284c7;">${fCount}회</span>
+                ${(gInfo.hasFamily || gInfo.isManager)
+                  ? '<span style="font-weight:800; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:999px; font-size:12px;">무제한</span>'
+                  : `<span style="font-weight:800; color:#0284c7;">${fCount}회</span>
                 <button class="btn-action-sm outline" style="padding:2px 6px; font-size:11px;" onclick="addFaxQuota('${u.id}', 10)">+10</button>
-                <button class="btn-action-sm outline" style="padding:2px 6px; font-size:11px;" onclick="addFaxQuota('${u.id}', 30)">+30</button>
+                <button class="btn-action-sm outline" style="padding:2px 6px; font-size:11px;" onclick="addFaxQuota('${u.id}', 30)">+30</button>`}
               </div>
             </td>
             <td style="font-size:12px; color:#64748b;">${createdDate}</td>
@@ -2423,18 +2477,34 @@
       return (u.user_grade || 'basic').toLowerCase() === filter;
     }
 
-    // 원클릭 등급 즉시 변경
+    // 원클릭 등급 즉시 변경 (VIP 승급 시 팩스 30회 자동 지급 + KST 월 마킹, 일반 강등 시 0회)
     async function quickChangeGrade(userId, newGrade, userName) {
       const u = allProfiles.find(p => p.id === userId);
-      if (u && getTowerGradeInfo(u.user_grade).normalized.toLowerCase() === getTowerGradeInfo(newGrade).normalized.toLowerCase()) {
+      const targetInfo = getTowerGradeInfo(newGrade);
+      if (u && getTowerGradeInfo(u.user_grade).normalized.toLowerCase() === targetInfo.normalized.toLowerCase()) {
         return true;
       }
 
+      const payload = { user_grade: newGrade };
+      let nextSettings = null;
+      if (targetInfo.isPureVip) {
+        nextSettings = { ...((u && u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: getCurrentKstMonth() };
+        payload.fax_count = 30;
+        payload.settings = nextSettings;
+      } else if (targetInfo.isBasic) {
+        payload.fax_count = 0;
+      }
+
       try {
-        const result = await adminPatchProfile(userId, { user_grade: newGrade });
+        const result = await adminPatchProfile(userId, payload);
         if (result.isSuccess) {
-          showToast(`🎉 [${userName}] 등급이 '${newGrade}'(으)로 수파베이스 DB에 즉시 변경되었습니다.`);
-          if (u) u.user_grade = newGrade;
+          const faxMsg = targetInfo.isPureVip ? ' (팩스 30회 자동 세팅)' : (targetInfo.isBasic ? ' (팩스 0회)' : '');
+          showToast(`🎉 [${userName}] 등급이 '${newGrade}'(으)로 수파베이스 DB에 즉시 변경되었습니다.${faxMsg}`);
+          if (u) {
+            u.user_grade = newGrade;
+            if (payload.fax_count !== undefined) u.fax_count = payload.fax_count;
+            if (nextSettings) u.settings = nextSettings;
+          }
           filterUserTable();
           updateUserCounts(allProfiles);
           renderSubsTable();
@@ -2455,11 +2525,13 @@
       const u = allProfiles.find(p => p.id === userId);
       if (!u) return;
       const newCount = (u.fax_count ?? 0) + count;
+      const nextSettings = { ...((u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: getCurrentKstMonth() };
 
       try {
-        const result = await adminPatchProfile(userId, { fax_count: newCount });
+        const result = await adminPatchProfile(userId, { fax_count: newCount, settings: nextSettings });
         if (result.isSuccess) {
           u.fax_count = newCount;
+          u.settings = nextSettings;
           showToast(`팩스 ${count}회가 충전되었습니다. (현재 ${newCount}회)`);
           filterUserTable();
         } else {
@@ -2529,8 +2601,18 @@
       const ids = Array.from(selectedUserIds);
       let successCount = 0;
       let rlsBlocked = false;
+      const targetInfo = getTowerGradeInfo(newGrade);
+      const curMonth = getCurrentKstMonth();
       for (const id of ids) {
-        const result = await adminPatchProfile(id, { user_grade: newGrade });
+        const u = allProfiles.find(p => p.id === id);
+        const payload = { user_grade: newGrade };
+        if (targetInfo.isPureVip) {
+          payload.fax_count = 30;
+          payload.settings = { ...((u && u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: curMonth };
+        } else if (targetInfo.isBasic) {
+          payload.fax_count = 0;
+        }
+        const result = await adminPatchProfile(id, payload);
         if (result.isSuccess) successCount++;
         if (result.rlsBlocked) rlsBlocked = true;
       }
@@ -2547,13 +2629,15 @@
     async function batchAddFax(count) {
       if (selectedUserIds.size === 0) return;
       const ids = Array.from(selectedUserIds);
+      const curMonth = getCurrentKstMonth();
       let successCount = 0;
       let rlsBlocked = false;
       for (const id of ids) {
         const u = allProfiles.find(p => p.id === id);
         if (u) {
           const nextVal = (u.fax_count ?? 0) + count;
-          const result = await adminPatchProfile(id, { fax_count: nextVal });
+          const nextSettings = { ...((u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: curMonth };
+          const result = await adminPatchProfile(id, { fax_count: nextVal, settings: nextSettings });
           if (result.isSuccess) successCount++;
           if (result.rlsBlocked) rlsBlocked = true;
         }
@@ -2889,6 +2973,8 @@
       const payload = { settings: settings };
       if (!gInfo.hasVip && !gInfo.hasFamily && !gInfo.isManager) {
         payload.user_grade = 'VIP';
+        payload.fax_count = 30;
+        settings.fax_reset_month = getCurrentKstMonth();
       }
 
       try {
@@ -2896,6 +2982,7 @@
         if (result.isSuccess) {
           u.settings = settings;
           if (payload.user_grade) u.user_grade = payload.user_grade;
+          if (payload.fax_count !== undefined) u.fax_count = payload.fax_count;
           showToast(`🎉 [${userName}] 구독 만료일이 ${days}일 연장되었습니다! (만료일: ${newEndDate})`);
           renderSubsTable();
           filterUserTable();
@@ -3469,9 +3556,12 @@
       const grade = document.getElementById('modalGradeSelect').value;
       const fax = parseInt(document.getElementById('modalFaxInput').value, 10) || 0;
       
-      const settings = u.settings || {};
+      const settings = { ...(u.settings || {}) };
       settings.sub_start = document.getElementById('modalSubStartInput').value;
       settings.sub_end = document.getElementById('modalSubEndInput').value;
+      if (fax !== (u.fax_count ?? 0) || getTowerGradeInfo(grade).isPureVip) {
+        settings.fax_reset_month = getCurrentKstMonth();
+      }
 
       try {
         const result = await adminPatchProfile(userId, {

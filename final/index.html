@@ -27,7 +27,7 @@
 })();
 </script>
 <script src="login/config.js?v=1.0.1"></script>
-<script src="login/auth.js?v=20261209_iso1"></script>
+<script src="login/auth.js?v=20261210_fax1"></script>
 <script src="security.js?v=1.0.0"></script>
 <script src="weracle_device.js"></script>
 <script src="weracle_modal.js"></script>
@@ -5772,6 +5772,36 @@ async function checkSession() {
                 const savedAvatar = localStorage.getItem('weracle_user_avatar');
                 if (savedAvatar && (!profile.avatar_url || profile.avatar_url.includes('dicebear.com/7.x/bottts') || profile.avatar_url.includes('consultant_model.jpg'))) {
                     profile.avatar_url = savedAvatar;
+                }
+            }
+            if (profile && profile.id) {
+                const _gTokens = String(profile.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
+                const _isUnlimFax = _gTokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g));
+                const _isPureVipFax = !_isUnlimFax && _gTokens.some(g => ['vip', 'premium'].includes(g));
+                if (_isPureVipFax) {
+                    const _kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+                    const _kstMonth = `${_kstNow.getUTCFullYear()}-${String(_kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
+                    const _curSettings = (profile.settings && typeof profile.settings === 'object') ? { ...profile.settings } : {};
+                    if (_curSettings.fax_reset_month !== _kstMonth) {
+                        profile.fax_count = 30;
+                        _curSettings.fax_reset_month = _kstMonth;
+                        profile.settings = _curSettings;
+                        const _syncKey = `${profile.id}_${_kstMonth}`;
+                        if (window._faxQuotaSyncedKey !== _syncKey && (location.protocol === 'http:' || location.protocol === 'https:')) {
+                            window._faxQuotaSyncedKey = _syncKey;
+                            fetch('/api/send-fax', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'sync_quota', userId: profile.id })
+                            }).then(r => r.ok ? r.json() : null).then(res => {
+                                if (res && res.success && typeof res.fax_count === 'number' && window.currentProfile && window.currentProfile.id === profile.id) {
+                                    window.currentProfile.fax_count = res.fax_count;
+                                    window.currentProfile.settings = { ...(window.currentProfile.settings || {}), fax_reset_month: _kstMonth };
+                                    try { localStorage.setItem('cached_profile', JSON.stringify(window.currentProfile)); } catch(e) {}
+                                }
+                            }).catch(() => {});
+                        }
+                    }
                 }
             }
             window.currentProfile = profile;

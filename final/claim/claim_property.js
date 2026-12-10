@@ -1565,11 +1565,21 @@ async function confirmAndSendFax() {
   const rawFaxCount = planner.fax_count !== undefined ? planner.fax_count : (window.parent && window.parent.currentProfile && window.parent.currentProfile.fax_count !== undefined ? window.parent.currentProfile.fax_count : null);
   const currentFaxCount = rawFaxCount !== null ? Number(rawFaxCount) : 0;
 
-  // 팩스 전송 가능 횟수(0회 소진 여부) 사전 검증 (관리자/식구 및 vip,family는 무제한 통과)
+  // 팩스 전송 가능 횟수(0회 소진 여부) 사전 검증 (관리자/식구 및 vip,family는 무제한 통과, VIP는 매월 1일 KST 30회 자동 리셋)
   const userGradeTokens = String(userGrade || 'basic').toLowerCase().split(',').map(s => s.trim());
   const isUnlimited = userGradeTokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g));
-  if (!isUnlimited && currentUid && rawFaxCount !== null && currentFaxCount <= 0) {
-    alert('[팩스 발송 제한]\n\n보유하신 팩스 무료 전송 횟수(0회)를 모두 소진하셨습니다.\n관리자에게 팩스 횟수 충전을 요청해 주세요.');
+  const isPureVip = !isUnlimited && userGradeTokens.some(g => ['vip', 'premium'].includes(g));
+  const kstNowFax = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const currentKstMonth = `${kstNowFax.getUTCFullYear()}-${String(kstNowFax.getUTCMonth() + 1).padStart(2, '0')}`;
+  const plannerSettings = (planner.settings && typeof planner.settings === 'object')
+    ? planner.settings
+    : ((window.parent && window.parent.currentProfile && window.parent.currentProfile.settings && typeof window.parent.currentProfile.settings === 'object') ? window.parent.currentProfile.settings : {});
+  const effectiveFaxCount = (isPureVip && plannerSettings.fax_reset_month !== currentKstMonth) ? 30 : currentFaxCount;
+
+  if (!isUnlimited && currentUid && rawFaxCount !== null && effectiveFaxCount <= 0) {
+    alert(isPureVip
+      ? '[팩스 발송 제한]\n\n이번 달 제공된 VIP 팩스 발송 횟수(30회)를 모두 소진하셨습니다.\n다음 달 1일에 30회로 자동 초기화됩니다.'
+      : '[팩스 발송 제한]\n\n보유하신 팩스 무료 전송 횟수(0회)를 모두 소진하셨습니다.\nVIP 멤버십 구독 시 매월 30회가 제공됩니다.');
     if (sendBtn) {
       sendBtn.innerText = '팩스 발송하기';
       sendBtn.disabled = false;
@@ -1669,13 +1679,21 @@ async function confirmAndSendFax() {
       const errText = await response.text();
       let parsedErr = {};
       try { parsedErr = JSON.parse(errText); } catch(pe){}
+      if (parsedErr && parsedErr.code === 'FAX_QUOTA_EXHAUSTED') {
+        alert(parsedErr.message || '보유하신 팩스 전송 가능 횟수를 모두 소진하셨습니다.');
+        if (sendBtn) {
+          sendBtn.innerText = '팩스 발송하기';
+          sendBtn.disabled = false;
+        }
+        return;
+      }
       throw new Error(parsedErr.message || errText || ('서버 오류 (' + response.status + ')'));
     }
 
     const result = await response.json();
 
     if (!result.success && result.code === 'FAX_QUOTA_EXHAUSTED') {
-      alert(result.message || '보유하신 팩스 전송 가능 횟수를 모두 소진하셨습니다. 관리자에게 충전을 요청해 주세요.');
+      alert(result.message || '보유하신 팩스 전송 가능 횟수를 모두 소진하셨습니다.');
       if (sendBtn) {
         sendBtn.innerText = '팩스 발송하기';
         sendBtn.disabled = false;
@@ -1684,12 +1702,23 @@ async function confirmAndSendFax() {
     }
 
     if (result.success) {
-      // 팩스 발송 성공 시 잔여 횟수 실시간 차감 (-1)
-      if (!isUnlimited && rawFaxCount !== null) {
-        const nextCount = Math.max(0, currentFaxCount - 1);
+      // 팩스 발송 성공 시 서버 DB 차감 결과와 클라이언트 잔여 횟수 동기화
+      if (!isUnlimited && (typeof result.remainingFaxCount === 'number' || rawFaxCount !== null)) {
+        const nextCount = (typeof result.remainingFaxCount === 'number')
+          ? result.remainingFaxCount
+          : Math.max(0, effectiveFaxCount - 1);
         planner.fax_count = nextCount;
+        if (isPureVip) {
+          planner.settings = { ...plannerSettings, fax_reset_month: currentKstMonth };
+        }
         if (window.parent && window.parent.currentProfile) {
           window.parent.currentProfile.fax_count = nextCount;
+          if (isPureVip) {
+            window.parent.currentProfile.settings = { ...(window.parent.currentProfile.settings || {}), fax_reset_month: currentKstMonth };
+          }
+          try {
+            localStorage.setItem('cached_profile', JSON.stringify(window.parent.currentProfile));
+          } catch(e) {}
         }
       }
       // [청구관리 구글 시트 자동 기록]

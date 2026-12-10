@@ -67,10 +67,22 @@ module.exports = async function handler(req, res) {
       return res.status(500).json({ error: 'Failed to record subscription' });
     }
 
-    // 6. 대상 유저(본인)의 등급을 'VIP'로 안전하게 업데이트
+    // 6. 대상 유저(본인)의 등급을 'VIP'로 안전하게 업데이트 + 월 팩스 30회 자동 지급
+    const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const currentKstMonth = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
+    const { data: existingProf } = await supabaseAdmin
+      .from('profiles')
+      .select('settings')
+      .eq('id', user.id)
+      .maybeSingle();
+    const mergedSettings = {
+      ...((existingProf && existingProf.settings && typeof existingProf.settings === 'object') ? existingProf.settings : {}),
+      fax_reset_month: currentKstMonth
+    };
+
     const { error: updateError } = await supabaseAdmin
       .from('profiles')
-      .update({ user_grade: 'VIP' })
+      .update({ user_grade: 'VIP', fax_count: 30, settings: mergedSettings })
       .eq('id', user.id);
 
     if (updateError) {
@@ -78,7 +90,7 @@ module.exports = async function handler(req, res) {
       return res.status(500).json({ error: 'Failed to update user grade' });
     }
 
-    return res.status(200).json({ success: true, message: 'Subscription processed and grade updated to VIP' });
+    return res.status(200).json({ success: true, fax_count: 30, message: 'Subscription processed and grade updated to VIP with 30 fax credits' });
 
   } catch (error) {
     console.error('Subscription API error:', error);

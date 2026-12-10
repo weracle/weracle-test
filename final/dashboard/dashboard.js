@@ -2391,14 +2391,20 @@ async function initDashboard() {
   if (profile) {
 
     const gradeTokens = String(profile.user_grade || 'basic').toLowerCase().split(',').map(s => s.trim());
-    const myLimits = gradeTokens.some(t => ['manager', 'admin', 'family', '식구', 'svip'].includes(t))
-      ? { fax: 9999 }
-      : (gradeTokens.some(t => ['vip', 'premium'].includes(t)) ? { fax: 30 } : { fax: 0 });
+    const isUnlimitedFax = gradeTokens.some(t => ['manager', 'admin', 'family', '식구', 'svip'].includes(t));
+    const isPureVipFax = !isUnlimitedFax && gradeTokens.some(t => ['vip', 'premium'].includes(t));
+    const kstNowFax = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const kstMonthFax = `${kstNowFax.getUTCFullYear()}-${String(kstNowFax.getUTCMonth() + 1).padStart(2, '0')}`;
+    const profSettingsFax = (profile.settings && typeof profile.settings === 'object') ? profile.settings : {};
+    const remainingFax = isPureVipFax && profSettingsFax.fax_reset_month !== kstMonthFax
+      ? 30
+      : Math.max(0, Number(profile.fax_count ?? 0));
+    const faxDisplayText = isUnlimitedFax ? '무제한' : `${remainingFax}건`;
     const quotaSummaryEl = document.getElementById('quota-summary');
     if (quotaSummaryEl) {
       quotaSummaryEl.innerHTML = `
         <div style="background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13px; font-weight: 600;">
-          <span style="color: var(--text-muted);">잔여 팩스:</span> <span style="color: var(--primary); font-weight: 800;">${myLimits.fax - (profile.fax_count || 0)}건</span>
+          <span style="color: var(--text-muted);">잔여 팩스:</span> <span style="color: var(--primary); font-weight: 800;">${faxDisplayText}</span>
         </div>
       `;
     }

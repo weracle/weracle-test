@@ -113,11 +113,12 @@ async function verifySubscriptionStatus(profile) {
             console.warn('[구독 관리] 결제 실패/취소 상태로 인해 basic 등급으로 전환되었습니다.');
             profile.user_grade = 'basic';
             profile.subscription_status = 'expired';
+            profile.fax_count = 0;
             if (window.sb) {
                 try {
                     await window.sb.from('profiles').update({
                         user_grade: 'basic',
-                        subscription_status: 'expired'
+                        fax_count: 0
                     }).eq('id', profile.id);
                 } catch(e) {}
             }
@@ -138,12 +139,13 @@ async function verifySubscriptionStatus(profile) {
             console.warn('[구독 관리] 구독 기간 만료로 인해 basic 등급으로 전환되었습니다.');
             profile.user_grade = 'basic';
             profile.subscription_status = 'expired';
+            profile.fax_count = 0;
             profile._subscription_dday = 0;
             if (window.sb) {
                 try {
                     await window.sb.from('profiles').update({
                         user_grade: 'basic',
-                        subscription_status: 'expired'
+                        fax_count: 0
                     }).eq('id', profile.id);
                 } catch(e) {}
             }
@@ -175,10 +177,19 @@ function getSubscriptionDDay(profile = window.currentProfile) {
 window.getSubscriptionDDay = getSubscriptionDDay;
 
 /**
- * 모바일 팩스 발송 가능 여부 검사 (월 30회 쿼터 제한)
- * - basic (일반): 팩스 발송 불가 (VIP 구독 필요)
- * - vip (구독): 월 최대 30회 무료 제공 (30회 초과 시 즉시 차단)
- * - family, svip, manager: 무제한 제공
+ * 한국시간(KST, UTC+9) 기준 현재 월(YYYY-MM) 반환
+ */
+function getCurrentKstMonth() {
+    const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+window.getCurrentKstMonth = getCurrentKstMonth;
+
+/**
+ * 모바일 팩스 발송 가능 여부 검사 (fax_count = 잔여 횟수 기준 통일)
+ * - basic (일반): 기본 0회 (관리자 수동 충전 잔여분이 있는 경우만 발송 가능)
+ * - vip (구독): 매월 1일(KST) 30회 자동 초기화, 발송 시 1회 차감
+ * - family, 식구, vip+family(위라클), svip, manager, admin: 무제한 제공
  */
 function canSendFax(profile = window.currentProfile) {
     if (!window.currentUser || !profile) {
@@ -189,25 +200,26 @@ function canSendFax(profile = window.currentProfile) {
 
     const gradeTokens = parseUserGrades(profile.user_grade);
     const isUnlimited = gradeTokens.some(g => ['family', '식구', 'manager', 'admin', 'svip'].includes(g));
-    const isVip = gradeTokens.some(g => ['vip', 'premium'].includes(g));
+    const isVip = !isUnlimited && gradeTokens.some(g => ['vip', 'premium'].includes(g));
 
     // family, svip, manager 등급 (vip, family 포함): 무제한 발송
     if (isUnlimited) {
         return true;
     }
 
-    // basic 일반 회원: 팩스 발송 불가
-    if (!isVip) {
-        alert("[안내] 모바일 팩스 발송은 위라클 VIP 멤버십 전용 서비스입니다.\n월 29,900원 구독 시 매월 30회 무료 팩스가 제공됩니다.");
-        return false;
-    }
+    // 매월 1일(KST) 기준 아직 이번 달 초기화 전인 VIP는 30회로 간주
+    const currentMonth = getCurrentKstMonth();
+    const settings = (profile.settings && typeof profile.settings === 'object') ? profile.settings : {};
+    const remaining = (isVip && settings.fax_reset_month !== currentMonth)
+        ? 30
+        : Number(profile.fax_count ?? 0);
 
-    // vip 등급: 월 30회 쿼터 검사
-    const used = Number(profile.fax_used ?? profile.fax_count ?? 0);
-    const quota = Number(profile.fax_quota ?? 30);
-    
-    if (used >= quota) {
-        alert(`[발송 제한] 이번 달 모바일 팩스 무료 제공량(${quota}회)을 모두 소진하셨습니다.\n남용 방지를 위해 월 최대 ${quota}회까지 이용 가능합니다.`);
+    if (remaining <= 0) {
+        if (isVip) {
+            alert("[발송 제한] 이번 달 제공된 VIP 팩스 발송 횟수(30회)를 모두 소진하셨습니다.\n다음 달 1일에 30회로 자동 초기화됩니다.");
+        } else {
+            alert("[안내] 보유하신 팩스 발송 가능 횟수(0회)를 모두 소진하셨습니다.\n위라클 VIP 멤버십 구독 시 매월 30회 무료 팩스가 제공됩니다.");
+        }
         return false;
     }
 
@@ -216,24 +228,20 @@ function canSendFax(profile = window.currentProfile) {
 window.canSendFax = canSendFax;
 
 /**
- * 모바일 팩스 발송 후 카운트 차감/증가 기록 함수
+ * 모바일 팩스 발송 후 잔여 횟수(fax_count) 1회 차감 함수
  */
 async function recordFaxUsage(profile = window.currentProfile) {
     if (!profile) return;
-    const currentUsed = Number(profile.fax_used ?? profile.fax_count ?? 0);
-    profile.fax_used = currentUsed + 1;
-    profile.fax_count = profile.fax_used;
+    const gradeTokens = parseUserGrades(profile.user_grade);
+    const isUnlimited = gradeTokens.some(g => ['family', '식구', 'manager', 'admin', 'svip'].includes(g));
+    if (isUnlimited) return;
 
-    if (window.sb) {
-        try {
-            await window.sb.from('profiles').update({
-                fax_used: profile.fax_used,
-                fax_count: profile.fax_used
-            }).eq('id', profile.id);
-        } catch(e) {
-            console.warn("Failed to sync fax usage to DB:", e);
-        }
-    }
+    const currentRemaining = Number(profile.fax_count ?? 0);
+    profile.fax_count = Math.max(0, currentRemaining - 1);
+
+    try {
+        localStorage.setItem('cached_profile', JSON.stringify(profile));
+    } catch(e) {}
 }
 window.recordFaxUsage = recordFaxUsage;
 
@@ -273,18 +281,42 @@ async function updateSessionState(session) {
 }
 
 /**
- * 매월 1일 사용량 초기화 로직
+ * 매월 1일(KST) VIP 팩스 잔여 횟수 30회 자동 초기화 및 서버 DB 동기화
+ * (절대 fax_count를 0으로 덮어쓰지 않음)
  */
 async function checkAndResetQuotas(profile) {
-    if (!profile) return profile;
-    const now = new Date();
-    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    
-    if (profile.last_reset_date !== currentMonth) {
-        console.log(`[Quota] Resetting monthly quotas for ${profile.email}`);
-        profile.fax_used = 0;
-        profile.fax_count = 0;
-        profile.last_reset_date = currentMonth;
+    if (!profile || !profile.id) return profile;
+    const gradeTokens = parseUserGrades(profile.user_grade);
+    const isUnlimited = gradeTokens.some(g => ['family', '식구', 'manager', 'admin', 'svip'].includes(g));
+    const isVip = !isUnlimited && gradeTokens.some(g => ['vip', 'premium'].includes(g));
+    if (!isVip) return profile;
+
+    const currentMonth = getCurrentKstMonth();
+    const settings = (profile.settings && typeof profile.settings === 'object') ? { ...profile.settings } : {};
+
+    if (settings.fax_reset_month !== currentMonth) {
+        profile.fax_count = 30;
+        settings.fax_reset_month = currentMonth;
+        profile.settings = settings;
+
+        const syncKey = `${profile.id}_${currentMonth}`;
+        if (window._faxQuotaSyncedKey !== syncKey && (location.protocol === 'http:' || location.protocol === 'https:')) {
+            window._faxQuotaSyncedKey = syncKey;
+            fetch('/api/send-fax', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'sync_quota', userId: profile.id })
+            }).then(r => r.ok ? r.json() : null).then(res => {
+                if (res && res.success && typeof res.fax_count === 'number') {
+                    profile.fax_count = res.fax_count;
+                    if (window.currentProfile && window.currentProfile.id === profile.id) {
+                        window.currentProfile.fax_count = res.fax_count;
+                        window.currentProfile.settings = { ...(window.currentProfile.settings || {}), fax_reset_month: currentMonth };
+                        try { localStorage.setItem('cached_profile', JSON.stringify(window.currentProfile)); } catch(e) {}
+                    }
+                }
+            }).catch(() => {});
+        }
     }
     return profile;
 }

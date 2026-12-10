@@ -4105,7 +4105,6 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 10a4 4 0 0 1 6.8-1.5L17 10"/><polyline points="17 6.5 17 10 13.5 10"/><path d="M15.5 14a4 4 0 0 1-6.8 1.5L7 14"/><polyline points="7 17.5 7 14 10.5 14"/></svg>
                 <span>구독서비스</span>
             </a>
-            <button type="button" class="mobile-portal-header-btn" id="mobilePortalHeaderBtn" onclick="openMobilePortalFromHeader()" title="업무포털 · 34개 보험사 전산">⚡ 전산</button>
             <button class="mobile-all-menu-btn" onclick="toggleMobileFullMenu(true)">
                 <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                 <span>전체메뉴</span>
@@ -9503,9 +9502,6 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
 <!-- [2026-12-10] 모바일 M1안 하단 고정 5탭 바 & 카테고리 퀵시트 (모바일 전용) -->
 <!-- ===================================================================== -->
 <style>
-.mobile-portal-header-btn {
-  display: none;
-}
 #mobileBottomNavM1,
 #mobileCatSheetOverlay {
   display: none;
@@ -9517,21 +9513,6 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
     display: none !important;
     visibility: hidden !important;
     pointer-events: none !important;
-  }
-  .mobile-portal-header-btn {
-    display: inline-flex !important;
-    align-items: center;
-    gap: 4px;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 999px;
-    background: #f0f9ff;
-    border: 1px solid #bae6fd;
-    color: #0284c7;
-    font-size: 11.5px;
-    font-weight: 800;
-    cursor: pointer;
-    white-space: nowrap;
   }
   #mobileBottomNavM1 {
     display: grid !important;
@@ -9758,21 +9739,6 @@ window.toggleMobileFullMenu = toggleMobileFullMenu;
   window.closeMobileCatSheet = function() {
     const overlay = document.getElementById('mobileCatSheetOverlay');
     if (overlay) overlay.classList.remove('open');
-  };
-
-  window.openMobilePortalFromHeader = function() {
-    const frame = document.getElementById('mainFrame');
-    if (frame && frame.src && frame.src.includes('dashboard/dashboard.html') && frame.contentWindow) {
-      frame.contentWindow.postMessage({ type: 'OPEN_MOBILE_PORTAL_SHEET' }, '*');
-      return;
-    }
-    if (typeof window.showDashboardHome === 'function') {
-      window.showDashboardHome();
-      setTimeout(() => {
-        const mf = document.getElementById('mainFrame');
-        if (mf && mf.contentWindow) mf.contentWindow.postMessage({ type: 'OPEN_MOBILE_PORTAL_SHEET' }, '*');
-      }, 450);
-    }
   };
 
   // loadSubPage / showDashboardHome 호출 시 모바일 하단 5탭 활성 상태 자동 동기화

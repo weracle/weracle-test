@@ -1383,6 +1383,36 @@ function closeScheduleModal() {
   if (modal) modal.style.display = 'none';
 }
 
+let _whToastTimer = null;
+function showWhQuickToast(message, isError) {
+  let el = originalGetElementById('whQuickToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'whQuickToast';
+    el.style.cssText = [
+      'position:fixed', 'left:50%', 'bottom:24px', 'transform:translateX(-50%) translateY(10px)',
+      'z-index:100200', 'padding:10px 18px', 'border-radius:999px',
+      'font-size:13px', 'font-weight:800', 'letter-spacing:-0.2px',
+      'box-shadow:0 10px 28px rgba(15,23,42,0.22)', 'pointer-events:none',
+      'opacity:0', 'transition:opacity 0.18s ease, transform 0.18s ease',
+      'white-space:nowrap', 'max-width:92vw', 'overflow:hidden', 'text-overflow:ellipsis'
+    ].join(';');
+    document.body.appendChild(el);
+  }
+  el.style.background = isError ? '#dc2626' : '#0f172a';
+  el.style.color = '#ffffff';
+  el.textContent = message;
+  requestAnimationFrame(() => {
+    el.style.opacity = '1';
+    el.style.transform = 'translateX(-50%) translateY(0)';
+  });
+  if (_whToastTimer) clearTimeout(_whToastTimer);
+  _whToastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateX(-50%) translateY(10px)';
+  }, 2400);
+}
+
 async function saveGoogleCalendarEvent() {
   const isMeetingMode = (currentScheduleModalMode === 'meeting');
   const rawTitle = (document.getElementById('schTitle').value || '').trim();
@@ -1401,20 +1431,16 @@ async function saveGoogleCalendarEvent() {
   if (!date) return alert("날짜를 선택해주세요.");
 
   const finalSummary = isMeetingMode ? formatMeetingSummary(rawTitle) : rawTitle;
-  const saveBtn = document.getElementById('btnSaveSchedule');
-  if (saveBtn) {
-    saveBtn.disabled = true;
-    saveBtn.innerText = '저장 중...';
-  }
+  const extProps = {
+    private: isMeetingMode
+      ? { weracleType: 'meeting', clientName: rawTitle.replace(/\(미팅\)\s*$/g, '').trim() }
+      : { weracleType: 'general' }
+  };
 
   let eventPayload = {
     summary: finalSummary,
     description: memo,
-    extendedProperties: {
-      private: isMeetingMode
-        ? { weracleType: 'meeting', clientName: rawTitle.replace(/\(미팅\)\s*$/g, '').trim() }
-        : { weracleType: 'general' }
-    }
+    extendedProperties: extProps
   };
 
   if (isAllDay) {
@@ -1429,6 +1455,41 @@ async function saveGoogleCalendarEvent() {
     eventPayload.end = { dateTime: endDateTime, timeZone: 'Asia/Seoul' };
   }
 
+  // [즉시 UI 반영 - 0ms] 저장 버튼 누르자마자 화면에 즉시 띄우고 구글 API는 백그라운드 동기화
+  const tempId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  const optimisticEv = {
+    id: tempId,
+    calId: 'primary',
+    name: finalSummary,
+    description: memo,
+    startStr: isAllDay ? date : `${date}T${time}:00+09:00`,
+    fullDate: date,
+    timeText: isAllDay ? '' : time,
+    isAllDay: isAllDay,
+    htmlLink: '',
+    isAgent: true,
+    isShared: false,
+    isMeeting: isMeetingMode,
+    extendedProperties: extProps,
+    source: 'google',
+    _pendingSync: true
+  };
+
+  agentEvents.push(optimisticEv);
+  agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+
+  if (!isMeetingMode) {
+    window.selectedCalDate = date;
+    const [yy, mm] = date.split('-').map(Number);
+    if (yy && mm && (yy !== currentCalDate.getFullYear() || (mm - 1) !== currentCalDate.getMonth())) {
+      currentCalDate = new Date(yy, mm - 1, 1);
+    }
+  }
+
+  closeScheduleModal();
+  renderV3Calendar();
+  showWhQuickToast(isMeetingMode ? `✅ '${finalSummary}' 만남 일정이 등록되었습니다.` : `✅ '${finalSummary}' 일정이 등록되었습니다.`);
+
   try {
     const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
       method: "POST",
@@ -1439,26 +1500,35 @@ async function saveGoogleCalendarEvent() {
       body: JSON.stringify(eventPayload)
     });
 
+    if (res.status === 401) {
+      agentEvents = agentEvents.filter(e => e.id !== tempId);
+      window.gToken = '';
+      localStorage.removeItem('google_access_token');
+      updateGoogleStatusUI();
+      renderV3Calendar();
+      alert("구글 로그인 세션이 만료되었습니다.\n좌측 하단의 [구글 연동] 버튼을 다시 눌러 연동한 뒤 등록해주세요.");
+      return;
+    }
+
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
       throw new Error(errJson.error?.message || "등록 실패");
     }
 
-    if (!isMeetingMode) window.selectedCalDate = date;
-    closeScheduleModal();
-    alert(isMeetingMode
-      ? `'${finalSummary}' 만남 일정이 구글 캘린더에 등록되었습니다!`
-      : `'${finalSummary}' 일반 일정이 구글 캘린더에 등록되었습니다!`);
-    await fetchGoogleCalendarEvents();
-  } catch (err) {
-    alert("일정 저장 중 오류가 발생했습니다: " + err.message);
-  } finally {
-    if (saveBtn) {
-      saveBtn.disabled = false;
-      saveBtn.innerHTML = isMeetingMode
-        ? '<i class="fa-solid fa-check"></i> 구글 캘린더에 만남 저장'
-        : '<i class="fa-solid fa-check"></i> 구글 캘린더에 일정 저장';
+    const created = await res.json().catch(() => null);
+    const target = agentEvents.find(e => e.id === tempId);
+    if (target) {
+      if (created && created.id) target.id = created.id;
+      if (created && created.htmlLink) target.htmlLink = created.htmlLink;
+      delete target._pendingSync;
+      renderV3Calendar();
     }
+  } catch (err) {
+    // 저장 실패 시 즉시 롤백하고 안내
+    agentEvents = agentEvents.filter(e => e.id !== tempId);
+    renderV3Calendar();
+    showWhQuickToast('❌ 구글 캘린더 저장에 실패했습니다.', true);
+    alert("일정 저장 중 오류가 발생했습니다: " + err.message);
   }
 }
 
@@ -1506,13 +1576,20 @@ async function executeDeleteGoogleEvent() {
     return;
   }
 
+  const targetEv = agentEvents.find(e => e.id === eventId);
+  if (targetEv && targetEv._pendingSync) {
+    alert("방금 등록한 일정을 구글 캘린더에 동기화 중입니다.\n1초 후 다시 삭제를 눌러주세요.");
+    return;
+  }
+
   if (!confirm("정말 이 일정을 구글 캘린더에서 삭제하시겠습니까?")) return;
 
-  const delBtn = document.getElementById('btnDeleteGoogleEvent');
-  if (delBtn) {
-    delBtn.disabled = true;
-    delBtn.innerText = '삭제 중...';
-  }
+  // [즉시 UI 반영 - 0ms] 확인 즉시 화면에서 제거하고 실패 시 복원
+  closeGoogleEventModal();
+  const backupEv = targetEv ? Object.assign({}, targetEv) : null;
+  agentEvents = agentEvents.filter(e => e.id !== eventId);
+  renderV3Calendar();
+  showWhQuickToast('🗑 일정이 구글 캘린더에서 삭제되었습니다.');
 
   try {
     const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
@@ -1520,22 +1597,18 @@ async function executeDeleteGoogleEvent() {
       headers: { "Authorization": "Bearer " + window.gToken }
     });
 
-    if (res.status === 204 || res.ok) {
-      alert("일정이 구글 캘린더에서 삭제되었습니다.");
-      closeGoogleEventModal();
-      agentEvents = agentEvents.filter(e => e.id !== eventId);
-      renderV3Calendar();
-    } else {
+    if (!(res.status === 204 || res.ok || res.status === 404 || res.status === 410)) {
       const errJson = await res.json().catch(() => ({}));
       throw new Error(errJson.error?.message || "삭제 실패");
     }
   } catch (err) {
-    alert("일정 삭제 중 오류가 발생했습니다: " + err.message);
-  } finally {
-    if (delBtn) {
-      delBtn.disabled = false;
-      delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> 이 일정 삭제';
+    if (backupEv) {
+      agentEvents.push(backupEv);
+      agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+      renderV3Calendar();
     }
+    showWhQuickToast('❌ 일정 삭제에 실패했습니다.', true);
+    alert("일정 삭제 중 오류가 발생했습니다: " + err.message);
   }
 }
 

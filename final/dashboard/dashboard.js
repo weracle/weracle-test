@@ -1007,22 +1007,12 @@ function renderV3Calendar() {
       const isToday = (fullDateStr === todayStr);
 
       const dayGoogleEvents = agentEvents.filter(e => e.fullDate === fullDateStr && (e.isShared || !isMeetingEventObj(e)));
-      const dayGeneralEvents = (window._homeGeneralEvents || []).filter(e => e && e.fullDate === fullDateStr);
       const dayCrmEvents = crmEventsList.filter(e => e.fullDate === fullDateStr);
 
       let displayEvents = [];
       if (activeFilter === 'all') {
-        displayEvents.push(...dayGeneralEvents.map(e => ({
-          isGoogle: true,
-          source: 'supabase',
-          id: e.id,
-          title: (e.timeText ? `[${e.timeText}] ` : '') + e.name,
-          raw: e,
-          isShared: false
-        })));
         displayEvents.push(...dayGoogleEvents.map(e => ({
           isGoogle: true,
-          source: 'google',
           id: e.id,
           title: (e.timeText ? `[${e.timeText}] ` : '') + e.name,
           raw: e,
@@ -1030,18 +1020,9 @@ function renderV3Calendar() {
         })));
         displayEvents.push(...dayCrmEvents.map(e => ({ isGoogle: false, type: e.type, title: e.title, raw: e })));
       } else if (activeFilter === 'google') {
-        displayEvents.push(...dayGeneralEvents.map(e => ({
-          isGoogle: true,
-          source: 'supabase',
-          id: e.id,
-          title: (e.timeText ? `[${e.timeText}] ` : '') + e.name,
-          raw: e,
-          isShared: false
-        })));
         const personalOnly = dayGoogleEvents.filter(e => !e.isShared);
         displayEvents.push(...personalOnly.map(e => ({
           isGoogle: true,
-          source: 'google',
           id: e.id,
           title: (e.timeText ? `[${e.timeText}] ` : '') + e.name,
           raw: e,
@@ -1051,7 +1032,6 @@ function renderV3Calendar() {
         const weracleOnly = dayGoogleEvents.filter(e => e.isShared);
         displayEvents.push(...weracleOnly.map(e => ({
           isGoogle: true,
-          source: 'google',
           id: e.id,
           title: (e.timeText ? `[${e.timeText}] ` : '') + e.name,
           raw: e,
@@ -1068,13 +1048,12 @@ function renderV3Calendar() {
         eventsHtml = displayEvents.slice(0, maxShow).map(item => {
           if (item.isGoogle) {
             const e = item.raw;
-            const srcArg = item.source === 'supabase' ? 'supabase' : 'google';
             return `${item.isShared ? `
-            <div class="cal-event-chip cal-event-weracle" onclick="event.stopPropagation(); openGoogleEventDetail('${escapeJs(e.id)}', 'google')" title="위라클 공식 일정">
+            <div class="cal-event-chip cal-event-weracle" onclick="event.stopPropagation(); openGoogleEventDetail('${escapeJs(e.id)}')" title="위라클 공식 일정">
               <i class="fa-solid fa-building" style="font-size:9px; color:#6366f1;"></i>
               <span>${escapeHtml(item.title)}</span>
             </div>` : `
-            <div class="cal-event-chip cal-event-google" onclick="event.stopPropagation(); openGoogleEventDetail('${escapeJs(e.id)}', '${srcArg}')" title="${item.source === 'supabase' ? '일반 일정 (위라클 저장)' : '개인 일정'}">
+            <div class="cal-event-chip cal-event-google" onclick="event.stopPropagation(); openGoogleEventDetail('${escapeJs(e.id)}')" title="개인 일정">
               <i class="fa-solid fa-clock" style="font-size:9px;"></i>
               <span>${escapeHtml(item.title)}</span>
             </div>`}`;
@@ -1135,15 +1114,19 @@ function formatYMD(d) {
 
 function isMeetingEventObj(e) {
   if (!e) return false;
+  if (e.extendedProperties && e.extendedProperties.private) {
+    if (e.extendedProperties.private.weracleType === 'meeting') return true;
+    if (e.extendedProperties.private.weracleType === 'general') return false;
+  }
   if (e.isMeeting === true) return true;
-  if (e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.weracleType === 'meeting') return true;
+  if (e.isMeeting === false) return false;
   const title = String(e.name || e.summary || '').trim();
   return title.includes('(미팅)');
 }
 
 function updateFilterCounts(dateList) {
   const counts = { all: 0, google: 0, weracle: 0, bday: 0, sang: 0, expiry: 0, pay: 0 };
-  // 구글 개인 일정 중 (미팅)은 만남 공간 전용이므로 왼쪽 달력 카운트에서 제외
+  // 구글 개인 일정 중 (미팅)은 중앙 만남 공간 전용이므로 왼쪽 달력 카운트에서 제외
   agentEvents.forEach(e => {
     if (dateList.includes(e.fullDate)) {
       if (e.isShared) {
@@ -1155,15 +1138,6 @@ function updateFilterCounts(dateList) {
       }
     }
   });
-  // Supabase 저장 일반 일정 포함
-  if (Array.isArray(window._homeGeneralEvents)) {
-    window._homeGeneralEvents.forEach(e => {
-      if (e && dateList.includes(e.fullDate)) {
-        counts.google++;
-        counts.all++;
-      }
-    });
-  }
   crmEventsList.forEach(e => {
     if (dateList.includes(e.fullDate)) {
       if (counts[e.type] !== undefined) counts[e.type]++;
@@ -1321,11 +1295,12 @@ function updateSchedulePreviewHint() {
   const hintEl = originalGetElementById('schMeetingPreviewHint');
   const titleEl = originalGetElementById('schTitle');
   if (!hintEl || !titleEl) return;
+  const raw = (titleEl.value || '').trim();
   if (currentScheduleModalMode !== 'meeting') {
-    hintEl.style.display = 'none';
+    hintEl.style.display = 'block';
+    hintEl.innerHTML = '📅 구글 캘린더에 저장되어 <b>왼쪽 달력</b>에만 표시됩니다 (만남 일정 미노출).';
     return;
   }
-  const raw = (titleEl.value || '').trim();
   if (!raw) {
     hintEl.style.display = 'block';
     hintEl.innerHTML = '💡 구글 캘린더에 <b>ㅇㅇㅇ(미팅)</b>으로 저장되어 중앙 <b>만남 일정</b>에만 표시됩니다.';
@@ -1359,15 +1334,15 @@ function setScheduleModalMode(mode) {
     if (saveBtn) saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> 구글 캘린더에 만남 저장';
     populateCrmClientDatalist();
   } else {
-    if (headEl) headEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 일반 일정 추가 (왼쪽 캘린더)';
+    if (headEl) headEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 일반 일정 추가 (구글 캘린더)';
     if (titleLabel) titleLabel.innerText = '일정 제목 *';
     if (titleEl) {
-      titleEl.placeholder = '예: 지점 미팅, 교육 세미나, 개인 일정';
+      titleEl.placeholder = '예: 지점 조회, 교육 세미나, 개인 일정';
       titleEl.removeAttribute('list');
     }
     if (memoLabel) memoLabel.innerText = '메모 및 내용 (선택)';
-    if (memoEl) memoEl.placeholder = '간단한 메모를 입력하세요 (위라클 계정에 자동 저장)';
-    if (saveBtn) saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> 왼쪽 캘린더에 저장';
+    if (memoEl) memoEl.placeholder = '간단한 메모를 입력하세요 (구글 캘린더에 함께 저장)';
+    if (saveBtn) saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> 구글 캘린더에 일정 저장';
   }
   updateSchedulePreviewHint();
 }
@@ -1409,51 +1384,23 @@ function closeScheduleModal() {
 }
 
 async function saveGoogleCalendarEvent() {
+  const isMeetingMode = (currentScheduleModalMode === 'meeting');
   const rawTitle = (document.getElementById('schTitle').value || '').trim();
   const date = document.getElementById('schDate').value;
   const time = document.getElementById('schTime').value || '10:00';
   const memo = (document.getElementById('schMemo').value || '').trim();
   const isAllDay = document.getElementById('schAllDay').checked;
 
+  if (!window.gToken) {
+    alert("구글 캘린더에 저장하려면 먼저 좌측 하단의 [구글 연동] 버튼을 눌러 구글 캘린더를 연동해주세요.");
+    return;
+  }
   if (!rawTitle) {
-    return alert(currentScheduleModalMode === 'meeting' ? "만날 고객명을 입력해주세요." : "일정 제목을 입력해주세요.");
+    return alert(isMeetingMode ? "만날 고객명을 입력해주세요." : "일정 제목을 입력해주세요.");
   }
   if (!date) return alert("날짜를 선택해주세요.");
 
-  // [A] 일반 일정 → Supabase 저장 (왼쪽 V5 캘린더 전용, 구글 로그인 없이도 사용 가능!)
-  if (currentScheduleModalMode === 'general') {
-    const newEv = {
-      id: 'gen_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      name: rawTitle.slice(0, 80),
-      description: memo.slice(0, 300),
-      fullDate: date,
-      timeText: isAllDay ? '' : time,
-      isAllDay: isAllDay,
-      startStr: isAllDay ? date : `${date}T${time}:00`,
-      source: 'supabase',
-      isMeeting: false,
-      isShared: false
-    };
-    if (!Array.isArray(window._homeGeneralEvents)) window._homeGeneralEvents = [];
-    window._homeGeneralEvents.push(newEv);
-    window._homeGeneralEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
-    if (window._homeGeneralEvents.length > 200) {
-      window._homeGeneralEvents = window._homeGeneralEvents.slice(-200);
-    }
-    window.selectedCalDate = date;
-    closeScheduleModal();
-    renderV3Calendar();
-    await saveHomeWorkspaceToSupabase();
-    return;
-  }
-
-  // [B] 만남 일정 → 구글 캘린더에 'ㅇㅇㅇ(미팅)' 저장 (만남 공간 전용 · 왼쪽 달력 비노출)
-  if (!window.gToken) {
-    alert("만남 일정은 구글 캘린더에 저장됩니다.\n먼저 좌측 하단의 [구글 연동] 버튼을 눌러 구글 캘린더를 연동해주세요.");
-    return;
-  }
-
-  const finalSummary = formatMeetingSummary(rawTitle);
+  const finalSummary = isMeetingMode ? formatMeetingSummary(rawTitle) : rawTitle;
   const saveBtn = document.getElementById('btnSaveSchedule');
   if (saveBtn) {
     saveBtn.disabled = true;
@@ -1464,10 +1411,9 @@ async function saveGoogleCalendarEvent() {
     summary: finalSummary,
     description: memo,
     extendedProperties: {
-      private: {
-        weracleType: 'meeting',
-        clientName: rawTitle.replace(/\(미팅\)\s*$/g, '').trim()
-      }
+      private: isMeetingMode
+        ? { weracleType: 'meeting', clientName: rawTitle.replace(/\(미팅\)\s*$/g, '').trim() }
+        : { weracleType: 'general' }
     }
   };
 
@@ -1498,44 +1444,37 @@ async function saveGoogleCalendarEvent() {
       throw new Error(errJson.error?.message || "등록 실패");
     }
 
+    if (!isMeetingMode) window.selectedCalDate = date;
     closeScheduleModal();
-    alert(`'${finalSummary}' 만남 일정이 구글 캘린더에 등록되었습니다!`);
+    alert(isMeetingMode
+      ? `'${finalSummary}' 만남 일정이 구글 캘린더에 등록되었습니다!`
+      : `'${finalSummary}' 일반 일정이 구글 캘린더에 등록되었습니다!`);
     await fetchGoogleCalendarEvents();
   } catch (err) {
-    alert("만남 일정 저장 중 오류가 발생했습니다: " + err.message);
+    alert("일정 저장 중 오류가 발생했습니다: " + err.message);
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> 구글 캘린더에 만남 저장';
+      saveBtn.innerHTML = isMeetingMode
+        ? '<i class="fa-solid fa-check"></i> 구글 캘린더에 만남 저장'
+        : '<i class="fa-solid fa-check"></i> 구글 캘린더에 일정 저장';
     }
   }
 }
 
-function openGoogleEventDetail(eventId, source) {
-  let ev = null;
-  let actualSource = source || 'google';
-  if (actualSource === 'supabase') {
-    ev = (window._homeGeneralEvents || []).find(e => e.id === eventId);
-  } else {
-    ev = agentEvents.find(e => e.id === eventId);
-    if (!ev) {
-      ev = (window._homeGeneralEvents || []).find(e => e.id === eventId);
-      if (ev) actualSource = 'supabase';
-    }
-  }
+function openGoogleEventDetail(eventId) {
+  const ev = agentEvents.find(e => e.id === eventId);
   if (!ev) return;
 
   document.getElementById('viewEventId').value = ev.id;
-  const srcEl = originalGetElementById('viewEventSource');
-  if (srcEl) srcEl.value = actualSource;
   const hdrEl = originalGetElementById('viewEventModalHeader');
   if (hdrEl) {
-    if (actualSource === 'supabase') {
-      hdrEl.innerHTML = '<i class="fa-regular fa-calendar" style="color:#0284c7;"></i> 일반 일정 상세 (위라클 저장)';
-    } else if (isMeetingEventObj(ev)) {
+    if (isMeetingEventObj(ev)) {
       hdrEl.innerHTML = '<i class="fa-solid fa-handshake" style="color:#10b981;"></i> 고객 만남 상세 (구글 캘린더)';
+    } else if (ev.isShared) {
+      hdrEl.innerHTML = '<i class="fa-solid fa-building" style="color:#6366f1;"></i> 위라클 공식 일정 상세';
     } else {
-      hdrEl.innerHTML = '<i class="fa-brands fa-google" style="color:#10b981;"></i> 구글 일정 상세';
+      hdrEl.innerHTML = '<i class="fa-brands fa-google" style="color:#10b981;"></i> 구글 캘린더 일정 상세';
     }
   }
   document.getElementById('viewEventTitle').innerText = ev.name;
@@ -1561,20 +1500,7 @@ function closeGoogleEventModal() {
 async function executeDeleteGoogleEvent() {
   const eventId = document.getElementById('viewEventId').value;
   if (!eventId) return;
-  const srcEl = originalGetElementById('viewEventSource');
-  const source = srcEl ? srcEl.value : 'google';
 
-  // [A] Supabase 일반 일정 삭제
-  if (source === 'supabase') {
-    if (!confirm("이 일반 일정을 삭제하시겠습니까?")) return;
-    window._homeGeneralEvents = (window._homeGeneralEvents || []).filter(e => e.id !== eventId);
-    closeGoogleEventModal();
-    renderV3Calendar();
-    await saveHomeWorkspaceToSupabase();
-    return;
-  }
-
-  // [B] 구글 캘린더 일정/만남 삭제
   if (!window.gToken) {
     alert("구글 로그인이 필요합니다.");
     return;
@@ -1721,17 +1647,15 @@ function renderDayDetailModalContent() {
   const bodyEl = document.getElementById('dayDetailModalBody');
   const btnAdd = document.getElementById('btnDayDetailAdd');
 
-  const allDayGeneral = (window._homeGeneralEvents || []).filter(e => e && e.fullDate === fullDateStr);
   const allDayGoogle = (agentEvents || []).filter(e => e.fullDate === fullDateStr && (e.isShared || !isMeetingEventObj(e)));
-  const allDaySchedule = [...allDayGeneral, ...allDayGoogle];
   const allDayCrm = (crmEventsList || []).filter(e => e.fullDate === fullDateStr);
-  const totalCount = allDaySchedule.length + allDayCrm.length;
+  const totalCount = allDayGoogle.length + allDayCrm.length;
 
   // 활성 필터에 해당하는 서브셋 추출
   let filteredGoogle = [];
   let filteredCrm = [];
   if (activeFilter === 'google') {
-    filteredGoogle = [...allDayGeneral, ...allDayGoogle.filter(e => !e.isShared)];
+    filteredGoogle = allDayGoogle.filter(e => !e.isShared);
     filteredCrm = [];
   } else if (activeFilter === 'weracle') {
     filteredGoogle = allDayGoogle.filter(e => e.isShared);
@@ -1740,13 +1664,13 @@ function renderDayDetailModalContent() {
     filteredGoogle = [];
     filteredCrm = allDayCrm.filter(e => e.type === activeFilter);
   } else {
-    filteredGoogle = allDaySchedule;
+    filteredGoogle = allDayGoogle;
     filteredCrm = allDayCrm;
   }
   const filteredCount = filteredGoogle.length + filteredCrm.length;
 
   const isFiltered = (activeFilter !== 'all') && (currentDayModalMode === 'filtered');
-  const displayGoogle = isFiltered ? filteredGoogle : allDaySchedule;
+  const displayGoogle = isFiltered ? filteredGoogle : allDayGoogle;
   const displayCrm = isFiltered ? filteredCrm : allDayCrm;
   const currentCount = displayGoogle.length + displayCrm.length;
 
@@ -1822,18 +1746,16 @@ function renderDayDetailModalContent() {
   } else {
     let rowsHtml = '';
 
-    // 1. 일반 일정 (Supabase) & 구글 일정 (미팅 제외) (1줄 컴팩트)
+    // 1. 구글 캘린더 일반 일정 & 위라클 공유 일정 (미팅 제외 · 1줄 컴팩트)
     displayGoogle.forEach(e => {
       const timeStr = e.isAllDay ? '종일' : (e.timeText || e.timeStr || '');
-      const eventTitle = e.name || e.summary || e.title || '일정';
+      const eventTitle = e.name || e.summary || e.title || '구글 일정';
       const descStr = (e.description || e.note) ? ` · ${escapeHtml(e.description || e.note)}` : '';
-      const isSupa = (e.source === 'supabase');
-      const srcArg = isSupa ? 'supabase' : 'google';
-      const badgeStyle = isSupa
-        ? 'background:#e0f2fe; color:#0284c7; border:1px solid #bae6fd;'
-        : (e.isShared ? 'background:#eef2ff; color:#4f46e5; border:1px solid #c7d2fe;' : 'background:#ecfdf5; color:#059669; border:1px solid #a7f3d0;');
-      const badgeText = isSupa ? '📅 일반일정' : (e.isShared ? '🏢 위라클' : '🟢 내일정');
-      const timeColor = isSupa ? '#0284c7' : (e.isShared ? '#4f46e5' : '#059669');
+      const badgeStyle = e.isShared
+        ? 'background:#eef2ff; color:#4f46e5; border:1px solid #c7d2fe;'
+        : 'background:#ecfdf5; color:#059669; border:1px solid #a7f3d0;';
+      const badgeText = e.isShared ? '🏢 위라클' : '🟢 내일정';
+      const timeColor = e.isShared ? '#4f46e5' : '#059669';
       rowsHtml += `
         <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid #f1f5f9; gap:10px; font-size:13px; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
           <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
@@ -1845,7 +1767,7 @@ function renderDayDetailModalContent() {
             <span style="font-size:12px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">${descStr}</span>
           </div>
           <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-            <button type="button" class="modal-btn secondary" style="padding:4px 9px; font-size:11.5px;" onclick="closeDayDetailModal(); openGoogleEventDetail('${escapeJs(e.id)}', '${srcArg}')">상세</button>
+            <button type="button" class="modal-btn secondary" style="padding:4px 9px; font-size:11.5px;" onclick="closeDayDetailModal(); openGoogleEventDetail('${escapeJs(e.id)}')">상세</button>
           </div>
         </div>
       `;
@@ -2027,7 +1949,6 @@ async function loadDataAndRender() {
     targetData = [];
     agentEvents = [];
     crmEventsList = [];
-    window._homeGeneralEvents = [];
     analyzeCrmData();
     renderV3Calendar();
     return;
@@ -3186,7 +3107,6 @@ window.isDashboardCustomerEvent = isDashboardCustomerEvent;
 // [2026-12-10] 위라클랩 홈 리뉴얼 엔진 (V5 미니달력 · 만남 일정 · 자주 쓰는 기능 · 업무 10개 · 모바일 M1)
 // ============================================================================
 window.selectedCalDate = formatYMD(new Date());
-window._homeGeneralEvents = Array.isArray(window._homeGeneralEvents) ? window._homeGeneralEvents : [];
 let currentMeetingFilter = 'upcoming';
 let currentMobileHomeTab = 'cal';
 let currentMobilePortalTab = 'portal';
@@ -3197,7 +3117,6 @@ let _favDraftSelection = [];
 
 const HOME_MAX_FAVS = 6;
 const HOME_MAX_TODOS = 10;
-const HOME_MAX_GENERAL_EVENTS = 200;
 
 const HOME_MENU_CATALOG = [
   { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리 CRM', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261209_v3' },
@@ -3234,29 +3153,15 @@ function getParentSbClient() {
 // 1. V5 미니달력 + 하단 선택 날짜 일정 리스트
 // ------------------------------------------------------------
 function getFilteredDayEvents(ymd) {
-  const dayGeneral = (window._homeGeneralEvents || []).filter(e => e && e.fullDate === ymd);
   const dayGoogle = agentEvents.filter(e => e.fullDate === ymd);
   const dayCrm = crmEventsList.filter(e => e.fullDate === ymd);
   const list = [];
 
   if (activeFilter === 'all' || activeFilter === 'google') {
-    // (1) Supabase 저장 일반 일정 (왼쪽 캘린더 전용)
-    dayGeneral.forEach(e => {
-      list.push({
-        isGoogle: true,
-        source: 'supabase',
-        color: '#0284c7',
-        tag: e.timeText || (e.isAllDay ? '종일' : '일반일정'),
-        title: e.name,
-        sub: e.description || '위라클 저장 일반 일정',
-        raw: e
-      });
-    });
-    // (2) 구글 개인 일정 중 (미팅) 제외 항목만 표시 — (미팅)은 중앙 만남 공간 전용!
+    // 구글 개인 일정 중 (미팅) 제외 항목만 표시 — (미팅)은 중앙 만남 공간 전용!
     dayGoogle.filter(e => !e.isShared && !isMeetingEventObj(e)).forEach(e => {
       list.push({
         isGoogle: true,
-        source: 'google',
         color: '#10b981',
         tag: e.timeText || (e.isAllDay ? '종일' : '내일정'),
         title: e.name,
@@ -3269,7 +3174,6 @@ function getFilteredDayEvents(ymd) {
     dayGoogle.filter(e => e.isShared).forEach(e => {
       list.push({
         isGoogle: true,
-        source: 'google',
         isShared: true,
         color: '#6366f1',
         tag: e.timeText || '위라클',
@@ -3360,14 +3264,6 @@ function renderV5MiniCalendar() {
       addDot(e.fullDate, e.isShared ? '#6366f1' : '#10b981');
     }
   });
-  if (Array.isArray(window._homeGeneralEvents)) {
-    window._homeGeneralEvents.forEach(e => {
-      if (!e || !e.fullDate) return;
-      if (activeFilter === 'all' || activeFilter === 'google') {
-        addDot(e.fullDate, '#0284c7');
-      }
-    });
-  }
   const crmDotColor = { bday: '#f43f5e', sang: '#6366f1', expiry: '#f59e0b', pay: '#0284c7' };
   crmEventsList.forEach(e => {
     if (!e.fullDate) return;
@@ -3436,9 +3332,8 @@ function renderSelectedDayList() {
   listEl.innerHTML = items.map(item => {
     if (item.isGoogle) {
       const e = item.raw;
-      const srcArg = item.source === 'supabase' ? 'supabase' : 'google';
       return `
-        <div class="wh-day-item" onclick="openGoogleEventDetail('${escapeJs(e.id)}', '${srcArg}')">
+        <div class="wh-day-item" onclick="openGoogleEventDetail('${escapeJs(e.id)}')">
           <span class="wh-day-dot" style="background:${item.color};"></span>
           <div class="wh-day-info">
             <div class="wh-day-row1">
@@ -3578,7 +3473,7 @@ function renderMeetingList() {
          </div>`
       : `<span class="wh-day-act">상세</span>`;
     return `
-      <div class="wh-meet-row ${isToday ? 'is-today' : ''}" onclick="openGoogleEventDetail('${escapeJs(e.id)}', 'google')">
+      <div class="wh-meet-row ${isToday ? 'is-today' : ''}" onclick="openGoogleEventDetail('${escapeJs(e.id)}')">
         <div class="wh-meet-top">
           <span class="wh-meet-time"><span class="wh-meet-dot"></span>${escapeHtml(timeLabel)}</span>
           ${actionsHtml}
@@ -3606,7 +3501,6 @@ function syncHomeWorkspaceUserIfNeeded(userObj, profileObj, force) {
   // 기본값 초기화 (계정 전환 시 이전 계정 데이터 잔류 원천 차단)
   let nextFavs = ['crm', 'bojang', 'claim', 'target', 'strategy', 'card'];
   let nextTodos = [];
-  let nextGeneralEvents = [];
 
   if (uid !== 'guest') {
     // 1) localStorage 즉시 복원 (0ms)
@@ -3616,7 +3510,6 @@ function syncHomeWorkspaceUserIfNeeded(userObj, profileObj, force) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.quickLinks) && parsed.quickLinks.length > 0) nextFavs = parsed.quickLinks.slice(0, HOME_MAX_FAVS);
         if (Array.isArray(parsed.todos)) nextTodos = parsed.todos.slice(0, HOME_MAX_TODOS);
-        if (Array.isArray(parsed.generalEvents)) nextGeneralEvents = parsed.generalEvents.slice(-HOME_MAX_GENERAL_EVENTS);
       }
     } catch (e) {}
 
@@ -3630,27 +3523,20 @@ function syncHomeWorkspaceUserIfNeeded(userObj, profileObj, force) {
       if (Array.isArray(st.home_todos)) {
         nextTodos = st.home_todos.slice(0, HOME_MAX_TODOS);
       }
-      if (Array.isArray(st.home_general_events)) {
-        nextGeneralEvents = st.home_general_events.slice(-HOME_MAX_GENERAL_EVENTS);
-      }
     }
 
     _homeQuickLinks = nextFavs;
     _homeTodoList = nextTodos;
-    window._homeGeneralEvents = nextGeneralEvents;
     renderHomeFavorites();
     renderHomeTodos();
-    renderV3Calendar();
 
     // 3) Supabase 백그라운드 최신 동기화 (다른 기기/모바일에서 변경한 내용 반영)
     fetchHomeWorkspaceFromSupabase(uid);
   } else {
     _homeQuickLinks = nextFavs;
     _homeTodoList = [];
-    window._homeGeneralEvents = [];
     renderHomeFavorites();
     renderHomeTodos();
-    renderV3Calendar();
   }
 }
 
@@ -3670,22 +3556,16 @@ async function fetchHomeWorkspaceFromSupabase(uid) {
         _homeTodoList = st.home_todos.slice(0, HOME_MAX_TODOS);
         changed = true;
       }
-      if (Array.isArray(st.home_general_events)) {
-        window._homeGeneralEvents = st.home_general_events.slice(-HOME_MAX_GENERAL_EVENTS);
-        changed = true;
-      }
       if (changed) {
         try {
           localStorage.setItem('weracle_home_ws_' + uid, JSON.stringify({
             quickLinks: _homeQuickLinks,
             todos: _homeTodoList,
-            generalEvents: window._homeGeneralEvents,
             updatedAt: Date.now()
           }));
         } catch (e) {}
         renderHomeFavorites();
         renderHomeTodos();
-        renderV3Calendar();
         return;
       }
     }
@@ -3696,10 +3576,8 @@ async function fetchHomeWorkspaceFromSupabase(uid) {
       if (parsed && typeof parsed === 'object') {
         if (Array.isArray(parsed.quickLinks) && parsed.quickLinks.length > 0) _homeQuickLinks = parsed.quickLinks.slice(0, HOME_MAX_FAVS);
         if (Array.isArray(parsed.todos)) _homeTodoList = parsed.todos.slice(0, HOME_MAX_TODOS);
-        if (Array.isArray(parsed.generalEvents)) window._homeGeneralEvents = parsed.generalEvents.slice(-HOME_MAX_GENERAL_EVENTS);
         renderHomeFavorites();
         renderHomeTodos();
-        renderV3Calendar();
       }
     }
   } catch (e) {
@@ -3709,13 +3587,9 @@ async function fetchHomeWorkspaceFromSupabase(uid) {
 
 async function saveHomeWorkspaceToSupabase() {
   const uid = getHomeUserId();
-  const safeGeneralEvents = Array.isArray(window._homeGeneralEvents)
-    ? window._homeGeneralEvents.slice(-HOME_MAX_GENERAL_EVENTS)
-    : [];
   const payload = {
     quickLinks: _homeQuickLinks.slice(0, HOME_MAX_FAVS),
     todos: _homeTodoList.slice(0, HOME_MAX_TODOS),
-    generalEvents: safeGeneralEvents,
     updatedAt: Date.now()
   };
 
@@ -3729,12 +3603,11 @@ async function saveHomeWorkspaceToSupabase() {
   if (!sb || !uid) return;
 
   try {
-    // 기존 profiles.settings 전체를 보존하면서 home_quick_links / home_todos / home_general_events만 안전하게 병합
+    // 기존 profiles.settings 전체를 보존하면서 home_quick_links / home_todos만 안전하게 병합
     const { data: row } = await sb.from('profiles').select('settings').eq('id', uid).maybeSingle();
     const curSettings = (row && row.settings && typeof row.settings === 'object') ? Object.assign({}, row.settings) : {};
     curSettings.home_quick_links = payload.quickLinks;
     curSettings.home_todos = payload.todos;
-    curSettings.home_general_events = payload.generalEvents;
     curSettings.home_ws_updated_at = new Date().toISOString();
 
     const { error } = await sb.from('profiles').update({ settings: curSettings }).eq('id', uid);

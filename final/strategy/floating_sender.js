@@ -1005,7 +1005,6 @@
           </div>
         </div>
         <div class="wls-header-actions">
-          <button type="button" class="wls-mode-pill" id="wls-toggle-upload-btn">+ 파일 업로드</button>
           <button type="button" class="wls-close-btn" id="wls-close-btn" title="닫기">✕</button>
         </div>
       </div>

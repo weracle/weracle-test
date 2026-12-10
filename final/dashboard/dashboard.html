@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   
   <!-- 모듈화된 대시보드 스타일 -->
-  <link rel="stylesheet" href="dashboard.css?v=20261210_home1">
+  <link rel="stylesheet" href="dashboard.css?v=20261210_home2">
 
 <style>
 /* [PC 데스크톱 무결성 보장] 우측 기존 원클릭 전산바 상시 노출 */
@@ -135,7 +135,7 @@ html.is-mobile-device .ins-sidebar-container {
         <button type="button" id="btnSyncDashboardEvents" class="wh-cal-fbtn" onclick="openDashboardCalendarSyncModal()" title="고객 일정(생일, 상령일, 만기, 결제일)을 구글/스마트폰 캘린더 알림으로 연동합니다">
           <i class="fa-solid fa-cloud-arrow-up"></i> 알림 연동
         </button>
-        <button type="button" class="wh-cal-fbtn primary" onclick="openScheduleModalForSelectedDate()">
+        <button type="button" class="wh-cal-fbtn primary" onclick="openScheduleModalMode('general')">
           <i class="fa-solid fa-plus"></i> 일정 추가
         </button>
       </div>
@@ -173,7 +173,7 @@ html.is-mobile-device .ins-sidebar-container {
               <span>🤝 만남 일정</span>
               <span id="whMeetBadge" class="wh-pill-badge green">구글 연동</span>
             </div>
-            <button type="button" class="wh-add-mini-btn" onclick="openScheduleModalForSelectedDate()">+ 만남 추가</button>
+            <button type="button" class="wh-add-mini-btn" onclick="openScheduleModalMode('meeting')">+ 만남 추가</button>
           </div>
           <div class="wh-meet-filters">
             <button type="button" class="wh-mchip active" data-mfilter="upcoming" onclick="setMeetingFilter('upcoming')">다가오는 만남</button>
@@ -283,27 +283,33 @@ html.is-mobile-device .ins-sidebar-container {
 </div>
 
 <!-- ==========================================
-     모달 1: 📅 내 구글 일정 등록 모달
+     모달 1: 📅 일정 / 🤝 만남 등록 모달 (일반=Supabase / 만남=구글캘린더 'ㅇㅇㅇ(미팅)')
      ========================================== -->
-<div id="scheduleModal" class="modal-overlay">
+<div id="scheduleModal" class="modal-overlay" onclick="if(event.target===this) closeScheduleModal();">
   <div class="modal-content-card">
     <div class="modal-card-header">
-      <h3><i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 내 일정 추가 (구글 캘린더)</h3>
+      <h3 id="schModalHeaderTitle"><i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 일정 추가</h3>
       <button type="button" class="modal-close-btn" onclick="closeScheduleModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-card-body">
+      <div class="wh-sch-tabs">
+        <button type="button" class="wh-sch-tab active" data-schmode="meeting" onclick="setScheduleModalMode('meeting')">🤝 만남 일정 (구글 캘린더)</button>
+        <button type="button" class="wh-sch-tab" data-schmode="general" onclick="setScheduleModalMode('general')">📅 일반 일정 (왼쪽 캘린더)</button>
+      </div>
       <div>
-        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">일정 제목 *</label>
-        <input type="text" id="schTitle" placeholder="예: 고객 상담 미팅, 증권 전달" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; font-weight:600; box-sizing:border-box;">
+        <label id="schTitleLabel" style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">만날 고객명 *</label>
+        <input type="text" id="schTitle" list="crmClientDatalist" placeholder="예: 홍길동 (CRM 고객 검색 또는 직접 입력)" oninput="updateSchedulePreviewHint()" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700; box-sizing:border-box;">
+        <datalist id="crmClientDatalist"></datalist>
+        <div id="schMeetingPreviewHint" class="wh-sch-hint" style="display:none;"></div>
       </div>
       <div style="display:flex; gap:10px;">
         <div style="flex:1;">
           <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">날짜 *</label>
-          <input type="date" id="schDate" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; box-sizing:border-box;">
+          <input type="date" id="schDate" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;">
         </div>
         <div style="flex:1;">
           <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">시간</label>
-          <input type="time" id="schTime" value="09:00" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; box-sizing:border-box;">
+          <input type="time" id="schTime" value="10:00" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;">
         </div>
       </div>
       <div>
@@ -313,8 +319,8 @@ html.is-mobile-device .ins-sidebar-container {
         </label>
       </div>
       <div>
-        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">메모 및 내용 (선택)</label>
-        <textarea id="schMemo" placeholder="상담 장소, 전달 사항 등 메모" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; box-sizing:border-box; height:65px; resize:none;"></textarea>
+        <label id="schMemoLabel" style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">장소 / 상담 메모 (선택)</label>
+        <textarea id="schMemo" placeholder="예: 강남 스타벅스 2층 · 보장 리모델링 상담" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box; height:65px; resize:none;"></textarea>
       </div>
     </div>
     <div class="modal-card-footer">
@@ -327,16 +333,17 @@ html.is-mobile-device .ins-sidebar-container {
 </div>
 
 <!-- ==========================================
-     모달 2: 🟢 구글 개인 일정 상세 & 삭제 컨트롤 모달
+     모달 2: 🟢 일정 상세 & 삭제 컨트롤 모달 (구글 만남 / Supabase 일반일정 공용)
      ========================================== -->
-<div id="googleEventModal" class="modal-overlay">
+<div id="googleEventModal" class="modal-overlay" onclick="if(event.target===this) closeGoogleEventModal();">
   <div class="modal-content-card">
     <div class="modal-card-header">
-      <h3><i class="fa-brands fa-google" style="color:#10b981;"></i> 구글 일정 상세</h3>
+      <h3 id="viewEventModalHeader"><i class="fa-brands fa-google" style="color:#10b981;"></i> 일정 상세</h3>
       <button type="button" class="modal-close-btn" onclick="closeGoogleEventModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-card-body">
       <input type="hidden" id="viewEventId">
+      <input type="hidden" id="viewEventSource" value="google">
       <div>
         <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-bottom:2px;">일정 제목</div>
         <div id="viewEventTitle" style="font-size:16px; font-weight:800; color:#0f172a; word-break:break-all;">-</div>
@@ -679,6 +686,6 @@ html.is-mobile-device .ins-sidebar-container {
 </div>
 
 <!-- 모듈화된 대시보드 스크립트 -->
-<script src="dashboard.js?v=20261210_home1"></script>
+<script src="dashboard.js?v=20261210_home2"></script>
 </body>
 </html>

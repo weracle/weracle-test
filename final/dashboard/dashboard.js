@@ -84,7 +84,14 @@ const parentProfile = getParentProp('currentProfile');
 let crmData = [];
 let targetData = [];
 let crmEventsList = [];   // 파싱된 모든 CRM 고객 이벤트 리스트
-let agentEvents = [];     // 구글 캘린더에서 가져온 개인 일정 리스트
+let agentEvents = [];     // 구글 캘린더에서 가져온 현재 조회 범위 일정 리스트
+let upcomingMeetingEvents = []; // 중앙 '만남 일정' 전용 (오늘~향후 6개월 · 왼쪽 달력 월 이동과 완전 독립)
+let _gcalFetchSeq = 0;
+let _lastGcalSuccessAt = 0;
+let _lastGcalTokenUsed = '';
+let _lastGcalFetchKey = '';
+let _lastGcalFetchStartedAt = 0;
+let _gcalCacheHydratedUid = '';
 let currentCalDate = new Date(); // 현재 캘린더가 가리키는 기준일 (기본: 오늘)
 let activeFilter = 'all'; // 전체 데이터가 기본으로 정상 노출되도록 설정
 let calViewMode = (window.isMobileDevice) ? 'vertical' : (localStorage.getItem('weracle_cal_view_mode') || 'horizontal');
@@ -95,12 +102,115 @@ if (!window.isMobileDevice && (!calViewMode || calViewMode === 'vertical')) {
 let currentMonthStr = new Date().toISOString().substring(0, 7);
 let checkDataInterval = null;
 
-// 구글 토큰 초기화 (메모리, 상위 프레임, 로컬스토리지 순차 탐색)
-window.gToken = window.gToken || 
-  (parentProfile && parentProfile.google_access_token) || 
-  localStorage.getItem('google_access_token') || 
-  localStorage.getItem('g_access_token') || 
-  '';
+function isDeadGoogleToken(tok) {
+  if (!tok || tok === 'undefined' || tok === 'null') return true;
+  try {
+    const deadSig = localStorage.getItem('g_dead_token_sig');
+    if (deadSig && String(tok).slice(-24) === deadSig) return true;
+  } catch (e) {}
+  return false;
+}
+
+function resolveValidDashboardGToken() {
+  const curUser = getParentProp('currentUser') || window.currentUser;
+  const curProf = getParentProp('currentProfile') || window.currentProfile || parentProfile;
+  const uid = (curUser && curUser.id) || (curProf && curProf.id) || '';
+
+  // 1순위: 부모창 통합 토큰 검증기 (만료 59분 및 좀비 토큰 시그니처 일괄 검증)
+  try {
+    if (window.parent && window.parent !== window && typeof window.parent.getValidUnifiedGoogleToken === 'function') {
+      const parentTok = window.parent.getValidUnifiedGoogleToken(uid, curProf && curProf.google_access_token);
+      if (parentTok && !isDeadGoogleToken(parentTok)) return parentTok;
+      return '';
+    }
+  } catch (e) {}
+
+  // 2순위: 단독 실행 시 localStorage TTL(59분) 직접 검증
+  try {
+    const savedTime = parseInt(localStorage.getItem('g_token_time') || '0', 10);
+    if (savedTime > 0 && Date.now() > savedTime + 3540000) {
+      return '';
+    }
+    const cand =
+      (uid ? localStorage.getItem('g_access_token_' + uid) : '') ||
+      localStorage.getItem('g_access_token') ||
+      localStorage.getItem('google_access_token') ||
+      (curProf && curProf.google_access_token) ||
+      '';
+    if (cand && !isDeadGoogleToken(cand)) return cand;
+  } catch (e) {}
+  return '';
+}
+
+function handleGoogleTokenExpired(expiredToken) {
+  const failedTok = expiredToken || window.gToken || '';
+  window.gToken = '';
+  _lastGcalTokenUsed = '';
+  _lastGcalSuccessAt = 0;
+  try {
+    if (failedTok) {
+      localStorage.setItem('g_dead_token_sig', String(failedTok).slice(-24));
+    }
+    const curUser = getParentProp('currentUser') || window.currentUser;
+    const uid = (curUser && curUser.id) || localStorage.getItem('g_token_owner_uid') || '';
+    localStorage.removeItem('google_access_token');
+    localStorage.removeItem('g_access_token');
+    localStorage.removeItem('g_token_time');
+    if (uid) localStorage.removeItem('g_access_token_' + uid);
+  } catch (e) {}
+
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'CRM_TOKEN_EXPIRED', expiredToken: failedTok }, '*');
+    }
+  } catch (e) {}
+
+  updateGoogleStatusUI();
+  if (typeof renderMeetingList === 'function') renderMeetingList();
+}
+
+function getGcalCacheStorageKey() {
+  const curUser = getParentProp('currentUser') || window.currentUser;
+  const curProf = getParentProp('currentProfile') || window.currentProfile || parentProfile;
+  const uid = (curUser && curUser.id) || (curProf && curProf.id) || localStorage.getItem('g_token_owner_uid') || '';
+  return uid ? ('weracle_gcal_cache_v2_' + uid) : '';
+}
+
+function hydrateGcalFromCache() {
+  try {
+    const key = getGcalCacheStorageKey();
+    if (!key || _gcalCacheHydratedUid === key) return false;
+    const raw = localStorage.getItem(key);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.savedAt || (Date.now() - parsed.savedAt) > 12 * 60 * 60 * 1000) return false;
+    _gcalCacheHydratedUid = key;
+    if (Array.isArray(parsed.agentEvents) && agentEvents.length === 0) {
+      agentEvents = parsed.agentEvents;
+    }
+    if (Array.isArray(parsed.upcomingMeetings) && upcomingMeetingEvents.length === 0) {
+      upcomingMeetingEvents = parsed.upcomingMeetings;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function persistGcalToCache() {
+  try {
+    const key = getGcalCacheStorageKey();
+    if (!key) return;
+    localStorage.setItem(key, JSON.stringify({
+      savedAt: Date.now(),
+      agentEvents: agentEvents.filter(e => !e._pendingSync).slice(0, 600),
+      upcomingMeetings: upcomingMeetingEvents.filter(e => !e._pendingSync).slice(0, 200)
+    }));
+  } catch (e) {}
+}
+
+// 구글 토큰 초기화 (만료·좀비 토큰 자동 필터링)
+window.gToken = (window.gToken && !isDeadGoogleToken(window.gToken)) ? window.gToken : resolveValidDashboardGToken();
 
 // ==========================================
 // 1. 구글 연동 및 상태 UI 제어
@@ -125,7 +235,7 @@ function handleGoogleSyncClick() {
   if (window.gToken) {
     const label = document.getElementById('googleStatusLabel');
     if (label) label.innerText = '동기화 중...';
-    fetchGoogleCalendarEvents().finally(() => {
+    fetchGoogleCalendarEvents({ force: true, refreshMeetings: true }).finally(() => {
       updateGoogleStatusUI();
     });
   } else {
@@ -1174,102 +1284,215 @@ function escapeJs(str) {
 // ==========================================
 // 5. 구글 캘린더 REST API CRUD (조회 / 등록 / 삭제)
 // ==========================================
-async function fetchGoogleCalendarEvents() {
+function mapGoogleApiEvent(e, calId) {
+  const startStr = (e.start && (e.start.dateTime || e.start.date)) || '';
+  const isAllDay = !e.start || !e.start.dateTime;
+  const fullDate = startStr.split('T')[0];
+  let timeText = "";
+  if (!isAllDay && startStr.includes('T')) {
+    timeText = startStr.split('T')[1].substring(0, 5);
+  }
+  const isSharedCal = (calId && calId !== 'primary');
+  return {
+    id: e.id,
+    calId: calId || 'primary',
+    name: e.summary || '(제목 없음)',
+    description: e.description || '',
+    startStr: startStr,
+    fullDate: fullDate,
+    timeText: timeText,
+    isAllDay: isAllDay,
+    htmlLink: e.htmlLink || '',
+    isAgent: true,
+    isShared: isSharedCal,
+    isMeeting: !isSharedCal && isMeetingEventObj(e),
+    extendedProperties: e.extendedProperties || undefined,
+    source: 'google'
+  };
+}
+
+async function fetchSingleCalendarRange(calId, timeMin, timeMax, token) {
+  const items = [];
+  let pageToken = '';
+  let pageCount = 0;
+  while (pageCount < 3) {
+    pageCount++;
+    let url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&orderBy=startTime&maxResults=2500`;
+    if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
+    const res = await fetch(url, {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    if (res.status === 401) {
+      return { ok: false, unauthorized: true, items: [] };
+    }
+    if (!res.ok) {
+      return { ok: false, unauthorized: false, status: res.status, items: [] };
+    }
+    const data = await res.json();
+    (data.items || []).forEach(e => {
+      if (!e || !e.id) return;
+      // [중복 방지] 알림 연동으로 구글에 전송한 [위라클] 고객 알림은 내일정/만남에서 자동 제외
+      if (calId === 'primary' && typeof isDashboardCustomerEvent === 'function' && isDashboardCustomerEvent(e)) {
+        return;
+      }
+      items.push(e);
+    });
+    if (!data.nextPageToken) break;
+    pageToken = data.nextPageToken;
+  }
+  return { ok: true, unauthorized: false, items };
+}
+
+async function fetchGoogleCalendarEvents(opts) {
+  const options = opts || {};
+  // 토큰이 비었거나 만료 시그니처라면 최신 유효 토큰 재확인
+  if (!window.gToken || isDeadGoogleToken(window.gToken)) {
+    window.gToken = resolveValidDashboardGToken();
+  }
   if (!window.gToken) {
     updateGoogleStatusUI();
+    if (typeof renderMeetingList === 'function') renderMeetingList();
     return;
   }
 
-  try {
-    const curYear = currentCalDate.getFullYear();
-    const curMonth = currentCalDate.getMonth();
-    // 당월 전체 일정 (이전 달 말일 ~ 다음 달 초까지 넉넉하게 2개월 범위 커버하여 월간 일정 누락 방지)
-    const timeMin = new Date(curYear, curMonth - 1, 20).toISOString();
-    const timeMax = new Date(curYear, curMonth + 2, 10).toISOString();
+  const usedToken = window.gToken;
+  const curYear = currentCalDate.getFullYear();
+  const curMonth = currentCalDate.getMonth();
+  const today = new Date();
+  const todayStr = formatYMD(today);
 
+  // 달력 조회 범위 (이전 달 20일 ~ 다음 달 +1개월 10일)
+  const calMinDate = new Date(curYear, curMonth - 1, 20);
+  const calMaxDate = new Date(curYear, curMonth + 2, 10);
+  // 중앙 '만남 일정' 전용 범위 (어제 ~ 향후 6개월 — 왼쪽 달력 월 이동과 독립 보장)
+  const meetMinDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const meetMaxDate = new Date(today.getFullYear(), today.getMonth() + 6, today.getDate());
+
+  // 달력 조회 범위가 오늘 기준 2개월 이내이거나 최초/강제 동기화면 1회 요청으로 만남 6개월까지 통합 커버
+  const monthDiffFromToday = Math.abs((curYear - today.getFullYear()) * 12 + (curMonth - today.getMonth()));
+  const shouldRefreshMeetings = Boolean(options.refreshMeetings || options.force || upcomingMeetingEvents.length === 0 || monthDiffFromToday <= 2);
+
+  const primaryMinDate = (shouldRefreshMeetings && monthDiffFromToday <= 2 && meetMinDate < calMinDate) ? meetMinDate : calMinDate;
+  const primaryMaxDate = (shouldRefreshMeetings && monthDiffFromToday <= 2 && meetMaxDate > calMaxDate) ? meetMaxDate : calMaxDate;
+
+  const calTimeMin = calMinDate.toISOString();
+  const calTimeMax = calMaxDate.toISOString();
+  const primaryTimeMin = primaryMinDate.toISOString();
+  const primaryTimeMax = primaryMaxDate.toISOString();
+
+  // 단시간(450ms) 동일 요청 중복 발사 방지 (onload + REQUEST_GOOGLE_TOKEN + checkSession 겹침 차단)
+  const fetchKey = `${curYear}-${curMonth}|${shouldRefreshMeetings ? 1 : 0}|${usedToken.slice(-12)}`;
+  const nowTs = Date.now();
+  if (!options.force && fetchKey === _lastGcalFetchKey && (nowTs - _lastGcalFetchStartedAt) < 450) {
+    return;
+  }
+  _lastGcalFetchKey = fetchKey;
+  _lastGcalFetchStartedAt = nowTs;
+  const mySeq = ++_gcalFetchSeq;
+
+  try {
     updatePartnersTabVisibility();
     const isPartner = checkIsPartnerUser();
-    // 기본(primary) 캘린더 + 파트너스 권한일 때만 보험답다 공유 캘린더(boheomdapda@gmail.com) 조회
-    const targetCals = ['primary'];
+    const sharedCals = [];
     if (isPartner) {
-      targetCals.push('boheomdapda@gmail.com');
+      sharedCals.push('boheomdapda@gmail.com');
       try {
         const gcs = JSON.parse(localStorage.getItem('weracle_google_cal_settings') || '{}');
-        if (gcs && gcs.calId && !targetCals.includes(gcs.calId)) {
-          targetCals.push(gcs.calId);
+        if (gcs && gcs.calId && gcs.calId !== 'primary' && !sharedCals.includes(gcs.calId)) {
+          sharedCals.push(gcs.calId);
         }
       } catch(e) {}
     }
 
-    let allItems = [];
+    // 1) primary 조회 (+ 달력이 먼 달이면 만남 전용 6개월 창도 필요 시 병렬 1회 조회)
+    const needSeparateMeetingFetch = shouldRefreshMeetings && monthDiffFromToday > 2;
+    const [primaryRes, separateMeetRes, ...sharedResults] = await Promise.all([
+      fetchSingleCalendarRange('primary', primaryTimeMin, primaryTimeMax, usedToken).catch(() => ({ ok: false, unauthorized: false, items: [] })),
+      needSeparateMeetingFetch
+        ? fetchSingleCalendarRange('primary', meetMinDate.toISOString(), meetMaxDate.toISOString(), usedToken).catch(() => ({ ok: false, unauthorized: false, items: [] }))
+        : Promise.resolve(null),
+      ...sharedCals.map(cId => fetchSingleCalendarRange(cId, calTimeMin, calTimeMax, usedToken).catch(() => ({ ok: false, unauthorized: false, items: [] })))
+    ]);
+
+    // 더 최신 요청이 이미 시작되었으면 늦게 도착한 응답은 폐기 (race condition 방지)
+    if (mySeq !== _gcalFetchSeq) return;
+
+    // 401 만료 감지 시 즉시 모든 만료 토큰·부모창·DB 정리 (좀비 토큰 부활 루프 차단)
+    if (primaryRes.unauthorized || (separateMeetRes && separateMeetRes.unauthorized)) {
+      console.warn("구글 토큰이 만료되었습니다 (401). 통합 만료 처리를 실행합니다.");
+      handleGoogleTokenExpired(usedToken);
+      return;
+    }
+
+    // 네트워크/일시 오류 시 기존 화면 일정·만남 유지 (빈 배열 덮어쓰기 방지!)
+    if (!primaryRes.ok) {
+      console.warn("구글 기본 캘린더 일시 조회 실패(기존 일정 유지):", primaryRes.status || 'network');
+      updateGoogleStatusUI();
+      return;
+    }
+
     const seenEventIds = new Set();
+    const nextAgentEvents = [];
 
-    await Promise.allSettled(targetCals.map(async (calId) => {
-      try {
-        const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&orderBy=startTime`;
-        const res = await fetch(url, {
-          headers: { "Authorization": "Bearer " + window.gToken }
-        });
-
-        if (res.status === 401) {
-          console.warn("구글 토큰이 만료되었습니다.");
-          window.gToken = '';
-          localStorage.removeItem('google_access_token');
-          updateGoogleStatusUI();
-          return;
-        }
-
-        if (res.ok) {
-          const data = await res.json();
-          (data.items || []).forEach(e => {
-            if (e && e.id && !seenEventIds.has(e.id)) {
-              // [중복 방지] 알림 연동으로 구글에 전송한 [위라클] 고객 알림은 내일정/만남에서 자동 제외
-              if (calId === 'primary' && typeof isDashboardCustomerEvent === 'function' && isDashboardCustomerEvent(e)) {
-                return;
-              }
-              seenEventIds.add(e.id);
-              e._calId = calId;
-              allItems.push(e);
-            }
-          });
-        }
-      } catch (errCal) {
-        console.warn(`캘린더(${calId}) 일정 조회 예외:`, errCal);
-      }
-    }));
-
-    agentEvents = allItems.map(e => {
-      const startStr = (e.start && (e.start.dateTime || e.start.date)) || '';
-      const isAllDay = !e.start || !e.start.dateTime;
-      const fullDate = startStr.split('T')[0];
-      let timeText = "";
-      if (!isAllDay && startStr.includes('T')) {
-        timeText = startStr.split('T')[1].substring(0, 5);
-      }
-      const isSharedCal = (e._calId && e._calId !== 'primary');
-      return {
-        id: e.id,
-        calId: e._calId || 'primary',
-        name: e.summary || '(제목 없음)',
-        description: e.description || '',
-        startStr: startStr,
-        fullDate: fullDate,
-        timeText: timeText,
-        isAllDay: isAllDay,
-        htmlLink: e.htmlLink || '',
-        isAgent: true,
-        isShared: isSharedCal,
-        isMeeting: !isSharedCal && isMeetingEventObj(e),
-        source: 'google'
-      };
+    primaryRes.items.forEach(e => {
+      if (seenEventIds.has(e.id)) return;
+      seenEventIds.add(e.id);
+      nextAgentEvents.push(mapGoogleApiEvent(e, 'primary'));
     });
 
-    agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+    sharedCals.forEach((cId, idx) => {
+      const sRes = sharedResults[idx];
+      if (sRes && sRes.ok) {
+        sRes.items.forEach(e => {
+          if (seenEventIds.has(e.id)) return;
+          seenEventIds.add(e.id);
+          nextAgentEvents.push(mapGoogleApiEvent(e, cId));
+        });
+      }
+    });
 
+    // 방금 등록해서 백그라운드 POST 진행 중인 임시 일정(_pendingSync)은 덮어쓰지 않고 보존
+    const pendingList = agentEvents.filter(e => e && e._pendingSync);
+    pendingList.forEach(pEv => {
+      const dup = nextAgentEvents.some(n => n.id === pEv.id || (n.name === pEv.name && n.fullDate === pEv.fullDate && n.timeText === pEv.timeText));
+      if (!dup) nextAgentEvents.push(pEv);
+    });
+    nextAgentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+    agentEvents = nextAgentEvents;
+
+    // 중앙 '만남 일정' 전용 리스트 갱신 (오늘 이후 6개월 구간이 포함된 정상 응답일 때만 갱신)
+    if (shouldRefreshMeetings) {
+      const meetingSource = (needSeparateMeetingFetch && separateMeetRes && separateMeetRes.ok)
+        ? separateMeetRes.items.map(e => mapGoogleApiEvent(e, 'primary'))
+        : (!needSeparateMeetingFetch ? nextAgentEvents : null);
+
+      if (meetingSource) {
+        const nextMeetings = [];
+        const seenMeetIds = new Set();
+        meetingSource.forEach(ev => {
+          if (!ev || ev.isShared || !isMeetingEventObj(ev) || !ev.fullDate) return;
+          if (ev.fullDate < todayStr) return;
+          if (seenMeetIds.has(ev.id)) return;
+          seenMeetIds.add(ev.id);
+          nextMeetings.push(ev);
+        });
+        // 진행 중인 임시 만남(_pendingSync) 보존
+        upcomingMeetingEvents.filter(e => e && e._pendingSync && e.fullDate >= todayStr).forEach(pEv => {
+          const dup = nextMeetings.some(n => n.id === pEv.id || (n.name === pEv.name && n.fullDate === pEv.fullDate && n.timeText === pEv.timeText));
+          if (!dup) nextMeetings.push(pEv);
+        });
+        nextMeetings.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+        upcomingMeetingEvents = nextMeetings;
+      }
+    }
+
+    _lastGcalSuccessAt = Date.now();
+    _lastGcalTokenUsed = usedToken;
+    persistGcalToCache();
     updateGoogleStatusUI();
     renderV3Calendar();
   } catch (err) {
-    console.error("구글 캘린더 일정 가져오기 실패:", err);
+    console.error("구글 캘린더 일정 가져오기 실패(기존 일정 유지):", err);
   }
 }
 
@@ -1478,6 +1701,12 @@ async function saveGoogleCalendarEvent() {
   agentEvents.push(optimisticEv);
   agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
 
+  const todayStrNow = formatYMD(new Date());
+  if (isMeetingMode && date >= todayStrNow) {
+    upcomingMeetingEvents.push(optimisticEv);
+    upcomingMeetingEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+  }
+
   if (!isMeetingMode) {
     window.selectedCalDate = date;
     const [yy, mm] = date.split('-').map(Number);
@@ -1490,11 +1719,12 @@ async function saveGoogleCalendarEvent() {
   renderV3Calendar();
   showWhQuickToast(isMeetingMode ? `✅ '${finalSummary}' 만남 일정이 등록되었습니다.` : `✅ '${finalSummary}' 일정이 등록되었습니다.`);
 
+  const usedToken = window.gToken;
   try {
     const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + window.gToken,
+        "Authorization": "Bearer " + usedToken,
         "Content-Type": "application/json"
       },
       body: JSON.stringify(eventPayload)
@@ -1502,9 +1732,8 @@ async function saveGoogleCalendarEvent() {
 
     if (res.status === 401) {
       agentEvents = agentEvents.filter(e => e.id !== tempId);
-      window.gToken = '';
-      localStorage.removeItem('google_access_token');
-      updateGoogleStatusUI();
+      upcomingMeetingEvents = upcomingMeetingEvents.filter(e => e.id !== tempId);
+      handleGoogleTokenExpired(usedToken);
       renderV3Calendar();
       alert("구글 로그인 세션이 만료되었습니다.\n좌측 하단의 [구글 연동] 버튼을 다시 눌러 연동한 뒤 등록해주세요.");
       return;
@@ -1517,15 +1746,19 @@ async function saveGoogleCalendarEvent() {
 
     const created = await res.json().catch(() => null);
     const target = agentEvents.find(e => e.id === tempId);
-    if (target) {
-      if (created && created.id) target.id = created.id;
-      if (created && created.htmlLink) target.htmlLink = created.htmlLink;
-      delete target._pendingSync;
-      renderV3Calendar();
-    }
+    const meetTarget = upcomingMeetingEvents.find(e => e.id === tempId);
+    [target, meetTarget].forEach(t => {
+      if (!t) return;
+      if (created && created.id) t.id = created.id;
+      if (created && created.htmlLink) t.htmlLink = created.htmlLink;
+      delete t._pendingSync;
+    });
+    persistGcalToCache();
+    renderV3Calendar();
   } catch (err) {
     // 저장 실패 시 즉시 롤백하고 안내
     agentEvents = agentEvents.filter(e => e.id !== tempId);
+    upcomingMeetingEvents = upcomingMeetingEvents.filter(e => e.id !== tempId);
     renderV3Calendar();
     showWhQuickToast('❌ 구글 캘린더 저장에 실패했습니다.', true);
     alert("일정 저장 중 오류가 발생했습니다: " + err.message);
@@ -1533,7 +1766,7 @@ async function saveGoogleCalendarEvent() {
 }
 
 function openGoogleEventDetail(eventId) {
-  const ev = agentEvents.find(e => e.id === eventId);
+  const ev = agentEvents.find(e => e.id === eventId) || upcomingMeetingEvents.find(e => e.id === eventId);
   if (!ev) return;
 
   document.getElementById('viewEventId').value = ev.id;
@@ -1576,7 +1809,7 @@ async function executeDeleteGoogleEvent() {
     return;
   }
 
-  const targetEv = agentEvents.find(e => e.id === eventId);
+  const targetEv = agentEvents.find(e => e.id === eventId) || upcomingMeetingEvents.find(e => e.id === eventId);
   if (targetEv && targetEv._pendingSync) {
     alert("방금 등록한 일정을 구글 캘린더에 동기화 중입니다.\n1초 후 다시 삭제를 눌러주세요.");
     return;
@@ -1587,24 +1820,46 @@ async function executeDeleteGoogleEvent() {
   // [즉시 UI 반영 - 0ms] 확인 즉시 화면에서 제거하고 실패 시 복원
   closeGoogleEventModal();
   const backupEv = targetEv ? Object.assign({}, targetEv) : null;
+  const wasInAgent = agentEvents.some(e => e.id === eventId);
+  const wasInMeet = upcomingMeetingEvents.some(e => e.id === eventId);
   agentEvents = agentEvents.filter(e => e.id !== eventId);
+  upcomingMeetingEvents = upcomingMeetingEvents.filter(e => e.id !== eventId);
   renderV3Calendar();
   showWhQuickToast('🗑 일정이 구글 캘린더에서 삭제되었습니다.');
 
+  const usedToken = window.gToken;
   try {
     const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
       method: "DELETE",
-      headers: { "Authorization": "Bearer " + window.gToken }
+      headers: { "Authorization": "Bearer " + usedToken }
     });
+
+    if (res.status === 401) {
+      if (backupEv) {
+        if (wasInAgent) { agentEvents.push(backupEv); agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || '')); }
+        if (wasInMeet) { upcomingMeetingEvents.push(backupEv); upcomingMeetingEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || '')); }
+      }
+      handleGoogleTokenExpired(usedToken);
+      renderV3Calendar();
+      alert("구글 로그인 세션이 만료되었습니다.\n좌측 하단의 [구글 연동] 버튼을 다시 눌러 연동한 뒤 삭제해주세요.");
+      return;
+    }
 
     if (!(res.status === 204 || res.ok || res.status === 404 || res.status === 410)) {
       const errJson = await res.json().catch(() => ({}));
       throw new Error(errJson.error?.message || "삭제 실패");
     }
+    persistGcalToCache();
   } catch (err) {
     if (backupEv) {
-      agentEvents.push(backupEv);
-      agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+      if (wasInAgent) {
+        agentEvents.push(backupEv);
+        agentEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+      }
+      if (wasInMeet) {
+        upcomingMeetingEvents.push(backupEv);
+        upcomingMeetingEvents.sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+      }
       renderV3Calendar();
     }
     showWhQuickToast('❌ 일정 삭제에 실패했습니다.', true);
@@ -2013,15 +2268,22 @@ function updateDashboardV3Stats() {
 }
 
 async function loadDataAndRender() {
-  const currentProfile = getParentProp('currentProfile');
-  const currentUser = getParentProp('currentUser');
+  const currentProfile = getParentProp('currentProfile') || window.currentProfile;
+  const currentUser = getParentProp('currentUser') || window.currentUser;
+  const parentSessionChecked = (window.parent && window.parent !== window)
+    ? Boolean(getParentProp('isSessionChecked'))
+    : true;
 
-  // [계정간 데이터 혼입 완벽 방지] 로그인 사용자가 없거나 게스트인 경우 캐시 무효화 및 데이터 백지화
+  // [계정간 데이터 혼입 완벽 방지] 부모창 세션 체크가 완료된 뒤 실제 비로그인일 때만 일정 초기화
+  // (초기 로딩 중 checkSession 완료 전 agentEvents/upcomingMeetingEvents 조기 삭제 방지!)
   if (!currentUser && !currentProfile) {
     crmData = [];
     targetData = [];
-    agentEvents = [];
     crmEventsList = [];
+    if (parentSessionChecked) {
+      agentEvents = [];
+      upcomingMeetingEvents = [];
+    }
     analyzeCrmData();
     renderV3Calendar();
     return;
@@ -2141,10 +2403,20 @@ async function initDashboard() {
       `;
     }
 
-    if (profile.google_access_token) {
+    // 만료·좀비 토큰 필터링 후 유효한 토큰만 적용
+    const validTok = resolveValidDashboardGToken();
+    if (validTok) {
+      window.gToken = validTok;
+    } else if (profile.google_access_token && !isDeadGoogleToken(profile.google_access_token)) {
       window.gToken = profile.google_access_token;
-      localStorage.setItem('google_access_token', window.gToken);
     }
+  } else {
+    window.gToken = resolveValidDashboardGToken();
+  }
+
+  // 유효 토큰이 있으면 로컬 캐시에서 0ms 즉시 복원하여 첫 화면 깜빡임 제거
+  if (window.gToken) {
+    hydrateGcalFromCache();
   }
 
   updateGoogleStatusUI();
@@ -2156,25 +2428,39 @@ async function initDashboard() {
   }
 
   if (window.gToken) {
-    fetchGoogleCalendarEvents();
+    fetchGoogleCalendarEvents({ refreshMeetings: true });
   }
 
   if (!checkDataInterval) {
     checkDataInterval = setInterval(() => {
-      const currentUser = getParentProp('currentUser');
-      const currentProfile = getParentProp('currentProfile');
+      const currentUser = getParentProp('currentUser') || window.currentUser;
+      const currentProfile = getParentProp('currentProfile') || window.currentProfile;
+      const parentChecked = (window.parent && window.parent !== window)
+        ? Boolean(getParentProp('isSessionChecked'))
+        : true;
       renderDashboardBrandLogo(currentProfile);
       if (typeof syncHomeWorkspaceUserIfNeeded === 'function') {
         syncHomeWorkspaceUserIfNeeded(currentUser, currentProfile);
       }
       if (!currentUser && !currentProfile) {
-        if (crmData.length > 0 || crmEventsList.length > 0) {
+        if (parentChecked && (crmData.length > 0 || crmEventsList.length > 0 || agentEvents.length > 0 || upcomingMeetingEvents.length > 0)) {
           crmData = [];
           crmEventsList = [];
           agentEvents = [];
+          upcomingMeetingEvents = [];
           renderV3Calendar();
         }
         return;
+      }
+      // 세션 체크가 뒤늦게 완료되어 토큰이 생긴 경우 1회 자동 동기화
+      if (!window.gToken) {
+        const lateTok = resolveValidDashboardGToken();
+        if (lateTok) {
+          window.gToken = lateTok;
+          hydrateGcalFromCache();
+          updateGoogleStatusUI();
+          fetchGoogleCalendarEvents({ refreshMeetings: true });
+        }
       }
       const gCust = getParentProp('globalCustomerData');
       if (gCust && gCust.length > 0) {
@@ -2199,10 +2485,41 @@ window.addEventListener('resize', sendResize);
 
 window.addEventListener("message", (event) => {
   if (event.data && event.data.type === "GOOGLE_TOKEN") {
-    window.gToken = event.data.token;
-    localStorage.setItem('google_access_token', window.gToken);
+    const incomingTok = event.data.token;
+    if (!incomingTok || isDeadGoogleToken(incomingTok)) {
+      updateGoogleStatusUI();
+      if (typeof renderMeetingList === 'function') renderMeetingList();
+      return;
+    }
+    const isSameToken = (incomingTok === _lastGcalTokenUsed);
+    const recentlySynced = isSameToken && (Date.now() - _lastGcalSuccessAt) < 1500;
+    window.gToken = incomingTok;
+    try {
+      localStorage.setItem('google_access_token', window.gToken);
+      if (event.data.tokenTime) {
+        localStorage.setItem('g_token_time', String(event.data.tokenTime));
+      }
+      const deadSig = localStorage.getItem('g_dead_token_sig');
+      if (deadSig && String(incomingTok).slice(-24) !== deadSig) {
+        localStorage.removeItem('g_dead_token_sig');
+      }
+    } catch (e) {}
+    if (agentEvents.length === 0 && upcomingMeetingEvents.length === 0) {
+      if (hydrateGcalFromCache()) renderV3Calendar();
+    }
     updateGoogleStatusUI();
-    fetchGoogleCalendarEvents();
+    if (!recentlySynced) {
+      fetchGoogleCalendarEvents({ refreshMeetings: true });
+    }
+  }
+  if (event.data && event.data.type === 'WERACLE_LOGOUT') {
+    window.gToken = '';
+    agentEvents = [];
+    upcomingMeetingEvents = [];
+    crmData = [];
+    crmEventsList = [];
+    updateGoogleStatusUI();
+    renderV3Calendar();
   }
   if (event.data && event.data.type === 'syncData') {
     crmData = event.data.data || [];
@@ -2219,6 +2536,15 @@ window.addEventListener("message", (event) => {
   if (event.data && event.data.type === 'SB_SESSION_SYNC') {
     if (typeof syncHomeWorkspaceUserIfNeeded === 'function') {
       syncHomeWorkspaceUserIfNeeded(event.data.user, event.data.profile);
+    }
+    if (!window.gToken) {
+      const tok = resolveValidDashboardGToken();
+      if (tok) {
+        window.gToken = tok;
+        hydrateGcalFromCache();
+        updateGoogleStatusUI();
+        fetchGoogleCalendarEvents({ refreshMeetings: true });
+      }
     }
   }
   if (event.data && event.data.type === 'OPEN_MOBILE_PORTAL_SHEET') {
@@ -3492,9 +3818,25 @@ function renderMeetingList() {
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const tomorrowStr = formatYMD(tomorrow);
 
-  // [전용 분리] 구글 캘린더의 'ㅇㅇㅇ(미팅)' 일정만 표시 (일반 일정 · 위라클 공유 일정 · [위라클] 알림 제외)
-  const meetings = agentEvents.filter(e => !e.isShared && isMeetingEventObj(e) && e.fullDate);
-  const upcomingAll = meetings.filter(e => e.fullDate >= todayStr);
+  // [전용 분리] 중앙 만남 일정 전용 배열(upcomingMeetingEvents) 우선 사용
+  // 왼쪽 미니달력을 다른 달로 이동해도 다가오는 고객 만남이 사라지지 않음!
+  const mergedMap = new Map();
+  const baseSource = upcomingMeetingEvents.length > 0 ? upcomingMeetingEvents : agentEvents;
+  baseSource.forEach(e => {
+    if (!e || e.isShared || !isMeetingEventObj(e) || !e.fullDate) return;
+    if (e.fullDate >= todayStr && !mergedMap.has(e.id)) {
+      mergedMap.set(e.id, e);
+    }
+  });
+  // 방금 추가한 임시 미팅(_pendingSync)이나 agentEvents에만 있는 당월 이후 미팅도 안전하게 병합
+  agentEvents.forEach(e => {
+    if (!e || e.isShared || !isMeetingEventObj(e) || !e.fullDate) return;
+    if (e.fullDate >= todayStr && !mergedMap.has(e.id)) {
+      mergedMap.set(e.id, e);
+    }
+  });
+  const meetings = Array.from(mergedMap.values()).sort((a, b) => (a.startStr || '').localeCompare(b.startStr || ''));
+  const upcomingAll = meetings;
   const todayOnly = meetings.filter(e => e.fullDate === todayStr);
   const weekOnly = meetings.filter(e => e.fullDate >= todayStr && e.fullDate <= weekEndStr);
 

@@ -4982,8 +4982,15 @@ triggerGoogleLogin();
     mfSync.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: newTok, tokenTime: nowTs }, '*');
   }
 } else if (event.data && event.data.type === 'CRM_TOKEN_EXPIRED') {
+  const _expUid = window.currentUser ? window.currentUser.id : '';
+  const _expTok = event.data.expiredToken || (window.currentProfile && window.currentProfile.google_access_token) || localStorage.getItem('g_access_token') || '';
   if (typeof window.clearUnifiedGoogleToken === 'function') {
-    window.clearUnifiedGoogleToken(window.currentUser ? window.currentUser.id : '');
+    window.clearUnifiedGoogleToken(_expUid, _expTok);
+  }
+  if (window.sb && _expUid) {
+    try {
+      window.sb.from('profiles').update({ google_access_token: null }).eq('id', _expUid).then(() => {}).catch(() => {});
+    } catch(e) {}
   }
   if (typeof updateProfileUI === 'function' && window.currentUser) {
     updateProfileUI(window.currentUser, window.currentProfile);
@@ -5032,6 +5039,12 @@ if (event.source) {
 // --- Unified Google Token Lifecycle Helpers (Zombie Token Loop Prevention) ---
 window.saveUnifiedGoogleToken = function(token, uid, tokenTime) {
   if (!token || token === 'undefined' || token === 'null') return;
+  const sig = String(token).slice(-24);
+  try {
+    const deadSig = localStorage.getItem('g_dead_token_sig');
+    if (deadSig && sig === deadSig) return; // 이미 401 만료 판정된 토큰 재저장 차단
+    if (deadSig && sig !== deadSig) localStorage.removeItem('g_dead_token_sig');
+  } catch(e) {}
   const resolvedUid = uid || (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || '';
   const ts = tokenTime ? String(tokenTime) : Date.now().toString();
   try {
@@ -5042,21 +5055,41 @@ window.saveUnifiedGoogleToken = function(token, uid, tokenTime) {
       localStorage.setItem('g_access_token_' + resolvedUid, token);
       localStorage.setItem('g_token_owner_uid', resolvedUid);
     }
+    const rawCp = localStorage.getItem('cached_profile');
+    if (rawCp) {
+      const cp = JSON.parse(rawCp);
+      if (cp && typeof cp === 'object') {
+        cp.google_access_token = token;
+        localStorage.setItem('cached_profile', JSON.stringify(cp));
+      }
+    }
   } catch(e) {}
   if (window.currentProfile) {
     window.currentProfile.google_access_token = token;
   }
 };
 
-window.clearUnifiedGoogleToken = function(uid) {
+window.clearUnifiedGoogleToken = function(uid, expiredToken) {
   const resolvedUid = uid || (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || '';
   try {
+    const curTok = expiredToken || localStorage.getItem('g_access_token') || localStorage.getItem('google_access_token') || (window.currentProfile && window.currentProfile.google_access_token) || '';
+    if (curTok && curTok !== 'undefined' && curTok !== 'null') {
+      localStorage.setItem('g_dead_token_sig', String(curTok).slice(-24));
+    }
     const ownerUid = localStorage.getItem('g_token_owner_uid');
     localStorage.removeItem('g_access_token');
     localStorage.removeItem('google_access_token');
     localStorage.removeItem('g_token_time');
     if (resolvedUid) localStorage.removeItem('g_access_token_' + resolvedUid);
     if (ownerUid && ownerUid !== resolvedUid) localStorage.removeItem('g_access_token_' + ownerUid);
+    const rawCp = localStorage.getItem('cached_profile');
+    if (rawCp) {
+      const cp = JSON.parse(rawCp);
+      if (cp && typeof cp === 'object' && cp.google_access_token) {
+        cp.google_access_token = null;
+        localStorage.setItem('cached_profile', JSON.stringify(cp));
+      }
+    }
   } catch(e) {}
   if (window.currentProfile) {
     window.currentProfile.google_access_token = null;
@@ -5065,12 +5098,19 @@ window.clearUnifiedGoogleToken = function(uid) {
 
 window.getValidUnifiedGoogleToken = function(uid, profileToken) {
   const resolvedUid = uid || (window.currentUser && window.currentUser.id) || '';
-  const clean = (v) => (v && v !== 'undefined' && v !== 'null') ? v : null;
+  let deadSig = '';
+  try { deadSig = localStorage.getItem('g_dead_token_sig') || ''; } catch(e) {}
+  const clean = (v) => {
+    if (!v || v === 'undefined' || v === 'null') return null;
+    if (deadSig && String(v).slice(-24) === deadSig) return null;
+    return v;
+  };
   try {
     const savedTime = parseInt(localStorage.getItem('g_token_time') || '0', 10);
     if (savedTime > 0 && Date.now() > savedTime + 3540000) {
       // 59분 초과 만료 토큰 즉시 정리 (만료 토큰 부활·401 팝업 루프 차단)
-      window.clearUnifiedGoogleToken(resolvedUid);
+      const staleTok = localStorage.getItem('g_access_token') || localStorage.getItem('google_access_token') || profileToken || '';
+      window.clearUnifiedGoogleToken(resolvedUid, staleTok);
       return null;
     }
     const ownerUid = localStorage.getItem('g_token_owner_uid');
@@ -5620,6 +5660,10 @@ async function checkSession() {
                 if (isOffAdmin && quickProf && quickProf.user_grade === 'basic') {
                     quickProf.user_grade = 'manager';
                 }
+                if (quickProf && typeof window.getValidUnifiedGoogleToken === 'function') {
+                    const quickValidTok = window.getValidUnifiedGoogleToken(window.currentUser.id, quickProf.google_access_token);
+                    quickProf.google_access_token = quickValidTok || null;
+                }
                 window.currentProfile = quickProf;
                 if (typeof updateProfileUI === 'function') {
                     updateProfileUI(window.currentUser, window.currentProfile);
@@ -5843,6 +5887,7 @@ async function checkSession() {
         if (typeof showDashboardHome === 'function') showDashboardHome();
     } finally {
         isSessionChecked = true;
+        window.isSessionChecked = true;
     }
 }
 
@@ -6347,7 +6392,7 @@ async function handleLogout() {
         'cached_profile', 'weracle_current_profile', 'weracle_user_profile', 'user_profile', 'weracle_profile',
         'weracle_user_logo', 'weracle_logo_slots', 'weracle_user_avatar', 'weracle_user_avatar_orig', 'user_logo',
         'g_sheet_id', 'user_spreadsheet_id', 'g_access_token', 'google_access_token',
-        'g_token_owner_uid', 'g_token_time', 'g_agent_name', 'g_agent_email',
+        'g_token_owner_uid', 'g_token_time', 'g_dead_token_sig', 'g_agent_name', 'g_agent_email',
         'weracle_crm_customers_cache', 'weracle_crm_insurance_cache', 'weracle_crm_cached_data', 'demo_crm_data', 'weracle_cache_user_id',
         'weracle_simple_cover_vault', 'weracle_a4_cover_library_v2', 'weracle_active_cover_id',
         'weracle_card_vault_v2', 'weracle_digital_cards', 'weracle_active_card_id',
@@ -8815,7 +8860,7 @@ window.openDynamicList = function(type, val) {
         if (frame) {
             frame.style.display = 'block';
             if (!frame.src || !frame.src.includes('dashboard/dashboard.html')) {
-                frame.src = 'dashboard/dashboard.html?v=20261210_home5';
+                frame.src = 'dashboard/dashboard.html?v=20261210_home6';
             }
         }
 

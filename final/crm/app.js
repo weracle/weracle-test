@@ -10968,7 +10968,7 @@ window.addEventListener('message', async function(event) {
             const meta = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: targetSpreadsheetId });
             let targetSheetObj = (meta.result.sheets || []).find(s => s.properties.title === sName);
             
-            const headers = ['등록일시', '고객명', '전화번호', '출처', '태그', '상태'];
+            const headers = ['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모'];
 
             if (!targetSheetObj) {
                 console.log('Creating missing sheet: ' + sName);
@@ -10979,10 +10979,10 @@ window.addEventListener('message', async function(event) {
                 targetSheetObj = addResp.result.replies[0].addSheet;
             }
             
-            // 헤더 보장
+            // 헤더 보장 (기존 A:F 호환 + G:J 성별·연령대·인사이트·메모 확장)
             await gapi.client.sheets.spreadsheets.values.update({
                 spreadsheetId: targetSpreadsheetId,
-                range: sName + '!A1:F1',
+                range: sName + '!A1:J1',
                 valueInputOption: 'USER_ENTERED',
                 resource: { values: [headers] }
             });
@@ -10990,19 +10990,28 @@ window.addEventListener('message', async function(event) {
             //  [핵심] 기존 미등록 연락처 영역 초기화 (활성 관리 풀 동기화)
             await gapi.client.sheets.spreadsheets.values.clear({
                 spreadsheetId: targetSpreadsheetId,
-                range: sName + '!A2:F'
+                range: sName + '!A2:J'
             });
 
             if (event.data.payload && Array.isArray(event.data.payload) && event.data.payload.length > 0) {
                 const nowStr = new Date().toLocaleString('ko-KR');
-                const toInsert = event.data.payload.map(row => [
-                    row.date || nowStr,
-                    row.name || '미등록 고객',
-                    row.phone || '',
-                    row.source || '파일 업로드',
-                    row.tags || row.tag || '신규 가망고객',
-                    row.status || '미등록'
-                ]);
+                const toInsert = event.data.payload.map(row => {
+                    const insightsStr = Array.isArray(row.insights)
+                        ? row.insights.filter(Boolean).join(', ')
+                        : (row.insights || row.groups || row['인사이트'] || row['그룹'] || '');
+                    return [
+                        row.date || row['등록일시'] || nowStr,
+                        row.name || row['고객명'] || '미등록 고객',
+                        row.phone || row['전화번호'] || '',
+                        row.source || row['출처'] || '연락처 관리부',
+                        row.tags || row.tag || row['태그'] || insightsStr || '연락처',
+                        row.status || row['상태'] || '관리중',
+                        row.gender || row['성별'] || '',
+                        row.ageGroup || row['연령대'] || '',
+                        insightsStr,
+                        row.memo || row['메모'] || ''
+                    ];
+                });
 
                 const neededRowCount = toInsert.length + 50;
                 const currentGridRowCount = (targetSheetObj && targetSheetObj.properties && targetSheetObj.properties.gridProperties) 
@@ -11178,9 +11187,9 @@ window.addEventListener('message', async function(event) {
                     });
                     await gapi.client.sheets.spreadsheets.values.update({
                         spreadsheetId: targetSpreadsheetId,
-                        range: 'CRM_Contacts!A1:F1',
+                        range: 'CRM_Contacts!A1:J1',
                         valueInputOption: 'USER_ENTERED',
-                        resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태']] }
+                        resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모']] }
                     });
                 }
                 
@@ -11219,9 +11228,9 @@ window.addEventListener('message', async function(e) {
                         });
                         await gapi.client.sheets.spreadsheets.values.update({
                             spreadsheetId: targetSpreadsheetId,
-                            range: 'CRM_Contacts!A1:F1',
+                            range: 'CRM_Contacts!A1:J1',
                             valueInputOption: 'USER_ENTERED',
-                            resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태']] }
+                            resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모']] }
                         });
                     }
                     

@@ -1,0 +1,2971 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>연락처 관리부 · WERACLE</title>
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --blue: #0284c7;
+      --blue-dark: #0369a1;
+      --blue-deep: #0c4a6e;
+      --blue-soft: #eff8ff;
+      --blue-border: #bae6fd;
+      --bg: #f5f9fe;
+      --card: #ffffff;
+      --border: #e2edf8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --light: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom Scrollbar (Chromium 121+ safe: webkit only) */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* S2 Ice-Blue Hero Header */
+    .hero {
+      background: linear-gradient(120deg, #0284c7 0%, #0369a1 58%, #0c4a6e 100%);
+      color: #ffffff;
+      padding: 20px 30px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 6px 22px rgba(12, 74, 110, 0.14);
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .h-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .h-left h1 {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #ffffff;
+    }
+
+    .hero-seg {
+      display: inline-flex;
+      background: rgba(8, 47, 73, 0.3);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .hero-seg button {
+      border: none;
+      background: transparent;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #bae6fd;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.16s ease;
+    }
+
+    .hero-seg button.on {
+      background: #ffffff;
+      color: var(--blue);
+      box-shadow: 0 2px 6px rgba(8, 47, 73, 0.18);
+    }
+
+    .hero-seg button.on.bl-on {
+      color: #dc2626;
+    }
+
+    .h-acts {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .h-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .h-btn:hover { background: rgba(255, 255, 255, 0.24); transform: translateY(-1px); }
+
+    .h-btn.solid {
+      background: #ffffff;
+      color: var(--blue);
+      border-color: #ffffff;
+      box-shadow: 0 3px 10px rgba(8, 47, 73, 0.2);
+    }
+
+    .h-btn.solid:hover { background: #f0f9ff; }
+
+    .hero-bar {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .h-search {
+      height: 44px;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 20px rgba(12, 74, 110, 0.16);
+    }
+
+    .h-search input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      font-family: inherit;
+      background: transparent;
+    }
+
+    .h-search input::placeholder { color: #94a3b8; font-weight: 500; }
+
+    .h-search-clear {
+      border: none;
+      background: #f1f5f9;
+      color: #64748b;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 11px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .h-search-clear.show { display: inline-flex; }
+
+    .h-ins {
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 0 10px 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+
+    .h-ins select {
+      border: none;
+      outline: none;
+      background: #38bdf8;
+      color: #082f49;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-weight: 900;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      max-width: 155px;
+    }
+
+    /* Main Workspace Grid */
+    .c-body {
+      flex: 1;
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 26px 26px;
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Left Sidebar */
+    .c-sb {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 16px;
+    }
+
+    .all-btn {
+      width: 100%;
+      border: 1.5px solid #e2edf8;
+      background: #f8fbff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 900;
+      color: #334155;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.16s ease;
+    }
+
+    .all-btn:hover { border-color: #7dd3fc; background: #eff8ff; }
+
+    .all-btn.on {
+      background: linear-gradient(135deg, #eff8ff 0%, #e0f2fe 100%);
+      border-color: #7dd3fc;
+      color: var(--blue-dark);
+    }
+
+    .all-btn .num {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--blue);
+    }
+
+    .sb-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sb-block.div {
+      border-top: 1px solid #eef4fb;
+      padding-top: 13px;
+    }
+
+    .sb-hd {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sb-hd.blue {
+      color: var(--blue-dark);
+      font-size: 12.5px;
+    }
+
+    .sb-add {
+      border: none;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #ffffff;
+      background: var(--blue);
+      padding: 5px 10px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.15s;
+    }
+
+    .sb-add:hover { background: var(--blue-dark); }
+
+    .gender-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .g-btn {
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: #f8fbff;
+      border: 1.2px solid #dce8f5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #334155;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .g-btn:hover { border-color: #7dd3fc; background: #eff8ff; }
+    .g-btn b { font-size: 13px; color: var(--blue); }
+    .g-btn.on {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+      box-shadow: 0 3px 8px rgba(2, 132, 199, 0.22);
+    }
+    .g-btn.on b { color: #bae6fd; }
+
+    .age-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .age-btn {
+      padding: 8px 4px;
+      border-radius: 9px;
+      background: #f8fbff;
+      border: 1px solid #dce8f5;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .age-btn:hover { border-color: #7dd3fc; background: #eff8ff; color: var(--blue-dark); }
+    .age-btn.on {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.22);
+    }
+
+    .ins-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 330px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .ins-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f8fbff;
+      border: 1px solid #e4eef8;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .ins-item:hover { border-color: #7dd3fc; background: #f2f9ff; }
+    .ins-item.on { background: #eff8ff; border-color: #38bdf8; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08); }
+
+    .ins-l {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #1e293b;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ins-l span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ins-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ins-r {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ins-cnt {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--blue);
+    }
+
+    .ins-edit-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #475569;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 3px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.14s;
+    }
+
+    .ins-edit-pill:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: #eff8ff;
+    }
+
+    .ins-empty {
+      text-align: center;
+      padding: 18px 10px;
+      border-radius: 10px;
+      background: #f8fbff;
+      border: 1px dashed #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--light);
+      line-height: 1.5;
+    }
+
+    /* Right Table Panel */
+    .c-main {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .sheet-bar {
+      padding: 10px 16px;
+      background: #f4f9ff;
+      border-bottom: 1px solid #e4eef8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--blue-dark);
+      font-weight: 700;
+    }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #dcfce7;
+      color: #047857;
+    }
+
+    .sync-badge.saving { background: #fef3c7; color: #b45309; }
+    .sync-badge.local { background: #e2e8f0; color: #475569; }
+
+    .cond-bar {
+      padding: 11px 16px;
+      border-bottom: 1px solid #eef5fc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #fafdff;
+    }
+
+    .cond-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--blue-dark);
+    }
+
+    .cond-reset {
+      border: none;
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .cond-reset:hover { background: #e2e8f0; color: #0f172a; }
+
+    .cond-acts {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      height: 31px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid #d5e3f2;
+      background: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.14s;
+      white-space: nowrap;
+    }
+
+    .mini-btn:hover { border-color: var(--blue); color: var(--blue); background: #f8fbff; }
+    .mini-btn.pri { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+    .mini-btn.pri:hover { background: var(--blue-dark); }
+    .mini-btn.danger { color: #dc2626; border-color: #fecaca; background: #fff5f5; }
+    .mini-btn.danger:hover { background: #fee2e2; }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .tbl-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .c-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+
+    .c-tbl th {
+      text-align: left;
+      padding: 11px 14px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--light);
+      background: #f8fbff;
+      border-bottom: 1px solid #e6eff8;
+      white-space: nowrap;
+    }
+
+    .c-tbl td {
+      padding: 11px 14px;
+      font-size: 13px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+
+    .c-tbl tbody tr:hover { background: #f9fcff; }
+    .c-tbl tbody tr.checked-row { background: #eff8ff; }
+
+    .chk-box {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .a-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      margin: 2px 4px 2px 0;
+      white-space: nowrap;
+    }
+
+    .row-edit-btn {
+      padding: 5px 11px;
+      border-radius: 7px;
+      background: #f1f5f9;
+      border: 1px solid #dbe4ef;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.14s;
+    }
+
+    .row-edit-btn:hover {
+      background: #eff8ff;
+      border-color: #7dd3fc;
+      color: var(--blue);
+    }
+
+    .empty-state {
+      padding: 64px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-state i {
+      font-size: 38px;
+      color: #bae6fd;
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    .empty-state h3 {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .empty-state p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .pager-bar {
+      padding: 12px 16px;
+      background: #fafdff;
+      border-top: 1px solid #eef5fc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .pager-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9000;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      background: #ffffff;
+      border-radius: 20px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 22px 54px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: popIn 0.16s ease-out;
+    }
+
+    .modal-card.wide { max-width: 1040px; height: 84vh; }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .m-hd {
+      background: linear-gradient(120deg, #0284c7, #0369a1);
+      color: #ffffff;
+      padding: 16px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .m-hd h2 {
+      font-size: 16.5px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .m-close {
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .m-close:hover { background: rgba(255, 255, 255, 0.3); }
+
+    .m-body {
+      flex: 1;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .m-ft {
+      padding: 14px 22px;
+      background: #f8fbff;
+      border-top: 1px solid #e6eff8;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.14s;
+    }
+
+    .btn:hover { background: #f8fafc; border-color: #94a3b8; }
+    .btn.pri {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.25);
+    }
+    .btn.pri:hover { background: var(--blue-dark); }
+    .btn.danger {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fff5f5;
+      margin-right: auto;
+    }
+    .btn.danger:hover { background: #fee2e2; }
+
+    /* Form Controls inside Modal 1 */
+    .f-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .fg { display: flex; flex-direction: column; gap: 6px; }
+    .fg label { font-size: 12px; font-weight: 800; color: #475569; }
+    .inp {
+      height: 40px;
+      border-radius: 10px;
+      border: 1.5px solid #dbe6f2;
+      padding: 0 13px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      background: #f9fcff;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+    }
+    .inp:focus { border-color: var(--blue); background: #ffffff; }
+
+    .seg-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .seg-b {
+      padding: 7px 13px;
+      border-radius: 9px;
+      background: #f8fbff;
+      border: 1.2px solid #dce8f5;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.14s;
+    }
+    .seg-b:hover { border-color: #7dd3fc; }
+    .seg-b.on { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+
+    .ins-picker {
+      background: #f5faff;
+      border: 1.5px solid #bae6fd;
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ip-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ip-hd span { font-size: 13px; font-weight: 900; color: var(--blue-dark); }
+    .ip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .ip-chk {
+      background: #ffffff;
+      border: 1.2px solid #dce8f5;
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.14s;
+    }
+    .ip-chk:hover { border-color: #7dd3fc; }
+    .ip-chk.on { background: #eff8ff; border-color: var(--blue); color: var(--blue-dark); }
+    .ip-box {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .ip-chk.on .ip-box { background: var(--blue); border-color: var(--blue); }
+
+    .inline-add-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    /* Modal 2: Split Insight Manager */
+    .name-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #f5faff;
+      border: 1px solid #dbe9f8;
+      border-radius: 12px;
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+
+    .color-dots { display: inline-flex; gap: 6px; align-items: center; }
+    .c-dot-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+    .c-dot-btn:hover { transform: scale(1.12); }
+    .c-dot-btn.on { border-color: #0f172a; box-shadow: 0 0 0 2px #ffffff inset; }
+
+    .split-mgr {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .pane {
+      border: 1.5px solid #e2edf8;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #ffffff;
+      min-height: 0;
+    }
+
+    .pane.right { border-color: #7dd3fc; }
+
+    .p-hd {
+      padding: 11px 14px;
+      background: #f8fbff;
+      border-bottom: 1px solid #e6eff8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .pane.right .p-hd { background: #eff8ff; }
+    .p-hd h3 { font-size: 13.5px; font-weight: 900; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .p-cnt { font-size: 12px; font-weight: 900; padding: 2px 9px; border-radius: 999px; background: #e0f2fe; color: var(--blue); }
+
+    .p-tools {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      background: #fcfdff;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .p-search {
+      flex: 1;
+      min-width: 120px;
+      height: 33px;
+      border-radius: 8px;
+      border: 1px solid #dbe6f2;
+      background: #ffffff;
+      padding: 0 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .p-search input {
+      border: none;
+      outline: none;
+      width: 100%;
+      font-size: 12px;
+      font-family: inherit;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .p-flt {
+      height: 33px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid #dbe6f2;
+      background: #f8fbff;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .p-list {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .p-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 13px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 12.5px;
+      gap: 8px;
+    }
+    .p-row.chk { background: #f0f9ff; }
+    .p-row:hover { background: #f8fbff; }
+    .p-rl { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .p-meta { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .p-tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+    .p-rm {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #dc2626;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+    .p-rm:hover { background: #fee2e2; }
+
+    .p-ft {
+      padding: 10px 14px;
+      background: #f8fbff;
+      border-top: 1px solid #e6eff8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .put-btn {
+      border: none;
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .put-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* Dropzone for Import Modal */
+    .dropzone {
+      border: 2px dashed #7dd3fc;
+      background: #f5faff;
+      border-radius: 14px;
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.16s;
+    }
+    .dropzone:hover, .dropzone.drag { background: #e0f2fe; border-color: var(--blue); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 1020px) {
+      .hero { padding: 16px 16px 18px; }
+      .hero-bar { grid-template-columns: 1fr; }
+      .c-body { grid-template-columns: 1fr; padding: 14px; }
+      .c-sb { position: static; }
+      .split-mgr { grid-template-columns: 1fr; overflow-y: auto; }
+      .modal-card.wide { height: 92vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top S2 Ice-Blue Hero Header -->
+    <header class="hero">
+      <div class="hero-top">
+        <div class="h-left">
+          <h1><i class="fa-solid fa-address-book"></i>연락처 관리부</h1>
+          <div class="hero-seg">
+            <button type="button" id="tabActiveBtn" class="on" onclick="switchMode('active')">전체 관리 리스트 <span id="topActiveCnt">0</span></button>
+            <button type="button" id="tabBlackBtn" onclick="switchMode('blacklist')">블랙리스트 <span id="topBlackCnt">0</span></button>
+          </div>
+        </div>
+        <div class="h-acts">
+          <button type="button" class="h-btn" onclick="openImportModal()"><i class="fa-solid fa-file-import"></i>파일 가져오기</button>
+          <button type="button" class="h-btn" id="btnSheetSync" onclick="syncFromGoogleSheet(true)"><i class="fa-solid fa-rotate" id="syncIcon"></i>시트 동기화</button>
+          <button type="button" class="h-btn solid" onclick="openContactModal(null)"><i class="fa-solid fa-plus"></i>연락처 추가</button>
+        </div>
+      </div>
+
+      <div class="hero-bar">
+        <div class="h-search">
+          <i class="fa-solid fa-magnifying-glass" style="color:#0284c7"></i>
+          <input type="text" id="mainSearchInput" placeholder="이름 · 휴대폰 번호 · 인사이트명 · 메모 빠른 검색..." oninput="onSearchInput(this.value)" />
+          <button type="button" class="h-search-clear" id="mainSearchClear" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="h-ins">
+          <span><i class="fa-solid fa-table" style="margin-right:6px"></i>시트 인사이트별 불러오기</span>
+          <select id="sheetInsightSelect" onchange="selectInsightFromDropdown(this.value)">
+            <option value="">전체 리스트</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Body -->
+    <div class="c-body">
+      <!-- Left Sidebar -->
+      <aside class="c-sb" id="leftSidebar">
+        <button type="button" class="all-btn on" id="btnAllList" onclick="resetAllFilters()">
+          <span><i class="fa-solid fa-layer-group" style="margin-right:7px"></i>전체 리스트</span>
+          <span class="num" id="sbAllCnt">0명</span>
+        </button>
+
+        <!-- 성별 리스트 -->
+        <div class="sb-block">
+          <div class="sb-hd"><span>성별 리스트</span><span>중복 필터 가능</span></div>
+          <div class="gender-grid">
+            <button type="button" class="g-btn" id="btnGenderMale" onclick="toggleGender('남성')">
+              <span>남성 리스트</span><b id="cntMale">0</b>
+            </button>
+            <button type="button" class="g-btn" id="btnGenderFemale" onclick="toggleGender('여성')">
+              <span>여성 리스트</span><b id="cntFemale">0</b>
+            </button>
+          </div>
+        </div>
+
+        <!-- 연령대 리스트 (6단계) -->
+        <div class="sb-block div">
+          <div class="sb-hd"><span>연령대 리스트</span><span>6단계</span></div>
+          <div class="age-grid" id="ageGrid"></div>
+        </div>
+
+        <!-- 나만의 인사이트 -->
+        <div class="sb-block div">
+          <div class="sb-hd blue">
+            <span><i class="fa-solid fa-sparkles" style="color:#0284c7;margin-right:4px"></i>나만의 인사이트</span>
+            <button type="button" class="sb-add" onclick="openCreateInsightModal()"><i class="fa-solid fa-plus"></i>인사이트 만들기</button>
+          </div>
+          <div class="ins-list" id="insightSidebarList"></div>
+        </div>
+      </aside>
+
+      <!-- Right Main Table Card -->
+      <section class="c-main">
+        <div class="sheet-bar">
+          <span>
+            <i class="fa-solid fa-table" style="margin-right:6px"></i>
+            구글 시트 <b id="sheetTitleLabel">CRM_Contacts</b> 전체 리스트 · <b>나만의 인사이트</b> 컬럼별 저장 및 불러오기 연동
+          </span>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span id="sheetCountSummary" style="font-size:11.5px;color:#64748b">전체 0명 중 0명 표시</span>
+            <span class="sync-badge" id="syncStatusBadge"><i class="fa-solid fa-circle-check"></i>동기화 대기</span>
+          </div>
+        </div>
+
+        <div class="cond-bar" id="condBar">
+          <div class="cond-chips" id="condChips"></div>
+          <div class="cond-acts" id="condActs"></div>
+        </div>
+
+        <div class="tbl-wrap">
+          <table class="c-tbl">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pager-bar" id="pagerBar" style="display:none">
+          <span id="pagerInfo"></span>
+          <div class="pager-btns" id="pagerBtns"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal 1: 고객 추가 / 수정창 (나만의 인사이트 선택창 포함) -->
+  <div class="modal-backdrop" id="contactModal">
+    <div class="modal-card">
+      <div class="m-hd">
+        <h2 id="contactModalTitle"><i class="fa-solid fa-user-pen"></i>고객 정보 수정</h2>
+        <button type="button" class="m-close" onclick="closeModal('contactModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="m-body">
+        <div class="f-row2">
+          <div class="fg">
+            <label>성함 *</label>
+            <input type="text" class="inp" id="cmName" placeholder="예: 홍길동" />
+          </div>
+          <div class="fg">
+            <label>휴대폰 번호 *</label>
+            <input type="text" class="inp" id="cmPhone" placeholder="010-0000-0000" oninput="formatPhoneInput(this)" />
+          </div>
+        </div>
+
+        <div class="fg">
+          <label>성별</label>
+          <div class="seg-row" id="cmGenderRow"></div>
+        </div>
+
+        <div class="fg">
+          <label>연령대</label>
+          <div class="seg-row" id="cmAgeRow"></div>
+        </div>
+
+        <div class="ins-picker">
+          <div class="ip-hd">
+            <span><i class="fa-solid fa-sparkles" style="margin-right:5px"></i>나만의 인사이트 선택 (중복 가능)</span>
+            <small style="font-size:11px;font-weight:700;color:#64748b">체크 후 저장 시 시트 반영</small>
+          </div>
+          <div class="ip-grid" id="cmInsightGrid"></div>
+          <div class="inline-add-row">
+            <input type="text" class="inp" id="cmQuickInsightInput" style="height:34px;font-size:12.5px;background:#fff" placeholder="새 인사이트 이름 바로 입력 후 추가..." onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddInsightInContactModal();}" />
+            <button type="button" class="mini-btn pri" style="height:34px" onclick="quickAddInsightInContactModal()"><i class="fa-solid fa-plus"></i>추가</button>
+          </div>
+        </div>
+
+        <div class="fg">
+          <label>메모</label>
+          <input type="text" class="inp" id="cmMemo" placeholder="상담 메모, 지인 소개 관계 등 입력" />
+        </div>
+      </div>
+      <div class="m-ft">
+        <button type="button" class="btn danger" id="cmBlacklistBtn" onclick="moveEditingContactToBlacklist()"><i class="fa-solid fa-ban"></i>블랙리스트 이동</button>
+        <button type="button" class="btn" onclick="closeModal('contactModal')">취소</button>
+        <button type="button" class="btn pri" onclick="saveContactModal()"><i class="fa-solid fa-check"></i>저장 (시트 반영)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: 나만의 인사이트 수정하기 (포함 고객 + 미포함 고객 체크해서 넣기) -->
+  <div class="modal-backdrop" id="insightEditModal">
+    <div class="modal-card wide">
+      <div class="m-hd">
+        <h2 id="imModalTitle"><i class="fa-solid fa-sliders"></i>인사이트 수정하기</h2>
+        <button type="button" class="m-close" onclick="closeModal('insightEditModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="m-body" style="overflow:hidden">
+        <div class="name-bar">
+          <span style="font-size:12.5px;font-weight:900;color:#0369a1;white-space:nowrap">인사이트명</span>
+          <input type="text" class="inp" id="imNameInput" style="height:36px;flex:1;min-width:180px;background:#fff" placeholder="인사이트 이름 입력" />
+          <span style="font-size:11.5px;font-weight:800;color:#64748b">색상</span>
+          <div class="color-dots" id="imColorDots"></div>
+        </div>
+
+        <div class="split-mgr">
+          <!-- Left: 현재 포함된 고객 리스트 -->
+          <div class="pane">
+            <div class="p-hd">
+              <h3><i class="fa-solid fa-circle-check" style="color:#10b981"></i>현재 포함된 고객 리스트</h3>
+              <span class="p-cnt" style="background:#dcfce7;color:#047857" id="imInCount">0명</span>
+            </div>
+            <div class="p-tools">
+              <div class="p-search">
+                <i class="fa-solid fa-magnifying-glass" style="color:#94a3b8"></i>
+                <input type="text" id="imInSearch" placeholder="포함 고객 이름·번호 검색..." oninput="renderInsightModalLists()" />
+              </div>
+            </div>
+            <div class="p-list" id="imInList"></div>
+            <div class="p-ft">
+              <span style="font-size:11.5px;color:#64748b;font-weight:700">제외 클릭 시 이 인사이트에서만 빠집니다</span>
+            </div>
+          </div>
+
+          <!-- Right: 인사이트에 포함 안 된 리스트 -->
+          <div class="pane right">
+            <div class="p-hd">
+              <h3><i class="fa-solid fa-user-plus" style="color:#0284c7"></i>포함 안 된 고객 리스트 (체크해서 추가)</h3>
+              <span class="p-cnt" id="imOutCount">0명</span>
+            </div>
+            <div class="p-tools">
+              <div class="p-search">
+                <i class="fa-solid fa-magnifying-glass" style="color:#94a3b8"></i>
+                <input type="text" id="imOutSearch" placeholder="미포함 고객 검색..." oninput="renderInsightModalLists()" />
+              </div>
+              <select class="p-flt" id="imOutGender" onchange="renderInsightModalLists()">
+                <option value="">성별 전체</option>
+                <option value="남성">남성</option>
+                <option value="여성">여성</option>
+              </select>
+              <select class="p-flt" id="imOutAge" onchange="renderInsightModalLists()">
+                <option value="">연령대 전체</option>
+                <option value="20대 미만">20대 미만</option>
+                <option value="20대">20대</option>
+                <option value="30대">30대</option>
+                <option value="40대">40대</option>
+                <option value="50대">50대</option>
+                <option value="60대 이상">60대 이상</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:#0369a1;cursor:pointer;white-space:nowrap">
+                <input type="checkbox" class="chk-box" id="imOutCheckAll" onchange="toggleAllOutCandidates(this.checked)" />전체
+              </label>
+            </div>
+            <div class="p-list" id="imOutList"></div>
+            <div class="p-ft">
+              <span style="font-size:12px;font-weight:800;color:#0369a1">체크된 고객 <b id="imCheckedCnt">0명</b> 선택됨</span>
+              <button type="button" class="put-btn" id="imPutBtn" onclick="addCheckedToInsight()" disabled>
+                <i class="fa-solid fa-arrow-left"></i>인사이트에 넣기 (<span id="imPutBtnCnt">0</span>명)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="m-ft">
+        <button type="button" class="btn danger" id="imDeleteBtn" onclick="deleteEditingInsight()"><i class="fa-solid fa-trash"></i>인사이트 삭제</button>
+        <button type="button" class="btn" onclick="closeModal('insightEditModal')">닫기</button>
+        <button type="button" class="btn pri" onclick="saveInsightModal()"><i class="fa-solid fa-check"></i>변경사항 저장 (구글시트 동기화)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: 선택 고객 일괄 인사이트 넣기 -->
+  <div class="modal-backdrop" id="bulkAssignModal">
+    <div class="modal-card" style="max-width:460px">
+      <div class="m-hd">
+        <h2><i class="fa-solid fa-user-plus"></i>선택 고객 인사이트 넣기</h2>
+        <button type="button" class="m-close" onclick="closeModal('bulkAssignModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="m-body">
+        <div style="font-size:13px;font-weight:800;color:#0369a1">선택한 <b id="bulkTargetCount">0명</b>을 넣을 나만의 인사이트를 선택하세요.</div>
+        <div class="ip-grid" id="bulkInsightGrid"></div>
+      </div>
+      <div class="m-ft">
+        <button type="button" class="btn" onclick="closeModal('bulkAssignModal')">취소</button>
+        <button type="button" class="btn pri" onclick="commitBulkAssign()"><i class="fa-solid fa-check"></i>적용하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: 파일 가져오기 (VCF / CSV / Excel) -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal-card" style="max-width:740px">
+      <div class="m-hd">
+        <h2><i class="fa-solid fa-file-import"></i>연락처 파일 가져오기 (VCF · CSV · 엑셀)</h2>
+        <button type="button" class="m-close" onclick="closeModal('importModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="m-body">
+        <div class="dropzone" id="importDropzone" onclick="document.getElementById('importFileInput').click()">
+          <i class="fa-solid fa-cloud-arrow-up" style="font-size:30px;color:#0284c7;margin-bottom:8px;display:block"></i>
+          <div style="font-size:14px;font-weight:900;color:#0f172a">클릭하거나 연락처 파일을 여기에 끌어다 놓으세요</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px">지원 형식: 휴대폰 주소록 (.vcf), 엑셀 (.xlsx / .xls), CSV (.csv)</div>
+          <input type="file" id="importFileInput" accept=".vcf,.csv,.xlsx,.xls,.txt" style="display:none" onchange="handleImportFile(this.files[0])" />
+        </div>
+
+        <div id="importPreviewArea" style="display:none;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#f5faff;padding:10px 13px;border-radius:10px;border:1px solid #dbe9f8">
+            <span style="font-size:12.5px;font-weight:800;color:#0369a1" id="importSummaryText">0건 인식됨</span>
+            <div style="display:flex;align-items:center;gap:7px">
+              <span style="font-size:11.5px;font-weight:800;color:#475569">바로 넣을 인사이트:</span>
+              <select class="p-flt" id="importDefaultInsight" style="height:30px"></select>
+            </div>
+          </div>
+          <div style="max-height:280px;overflow-y:auto;border:1px solid #e2edf8;border-radius:10px">
+            <table class="c-tbl" style="min-width:520px">
+              <thead><tr><th style="width:32px"><input type="checkbox" class="chk-box" id="importCheckAll" checked onchange="toggleAllImportRows(this.checked)" /></th><th>성함</th><th>휴대폰 번호</th><th>성별·연령대</th><th>상태</th></tr></thead>
+              <tbody id="importPreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="m-ft">
+        <button type="button" class="btn" onclick="closeModal('importModal')">닫기</button>
+        <button type="button" class="btn pri" id="importCommitBtn" onclick="commitImportRows()" disabled><i class="fa-solid fa-check"></i>선택 연락처 등록 (시트 반영)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toastEl"></div>
+
+  <script>
+    const AGE_GROUPS = ['20대 미만', '20대', '30대', '40대', '50대', '60대 이상'];
+    const INSIGHT_COLORS = ['#10b981', '#0284c7', '#6366f1', '#f59e0b', '#ec4899', '#0f172a'];
+    const PAGE_SIZE = 100;
+
+    const LS_CONTACTS = 'weracle_unreg_contacts';
+    const LS_BLACKLIST = 'weracle_blacklist';
+    const LS_INSIGHTS = 'weracle_contact_insights_meta';
+
+    const state = {
+      mode: 'active', // 'active' | 'blacklist'
+      contacts: [],
+      blacklist: [],
+      insightsMeta: [], // [{ name, color }]
+      filters: {
+        search: '',
+        gender: '', // '' | '남성' | '여성'
+        ages: new Set(),
+        insights: new Set()
+      },
+      selectedKeys: new Set(),
+      page: 0,
+      // Modal 1
+      editingContactKey: null,
+      cmGender: '',
+      cmAge: '',
+      cmInsights: new Set(),
+      // Modal 2
+      editingInsightOriginalName: null, // null if creating new
+      imColor: '#0284c7',
+      imMemberKeys: new Set(),
+      imOutCheckedKeys: new Set(),
+      // Modal 3
+      bulkSelectedInsights: new Set(),
+      // Modal 4
+      importRows: [],
+      syncState: 'ready'
+    };
+
+    /* ================= Utility Helpers ================= */
+    function normalizePhone(phone) {
+      if (!phone) return '';
+      let d = String(phone).replace(/[^0-9]/g, '');
+      if (d.startsWith('82') && d.length >= 11) d = '0' + d.substring(2);
+      if (d.startsWith('10') && d.length === 10) d = '0' + d;
+      return d;
+    }
+
+    function formatPhone(phone) {
+      const d = normalizePhone(phone);
+      if (d.length === 11) return d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+      if (d.length === 10) return d.replace(/(\d{3})(\d{3,4})(\d{4})/, '$1-$2-$3');
+      return String(phone || '').trim();
+    }
+
+    function formatPhoneInput(el) {
+      const d = normalizePhone(el.value);
+      if (d.length >= 10) el.value = formatPhone(d);
+    }
+
+    function makeKey(name, phone) {
+      const p = normalizePhone(phone);
+      if (p) return 'p:' + p;
+      return 'n:' + String(name || '').trim().toLowerCase();
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function parseInsightsField(raw) {
+      if (Array.isArray(raw)) return [...new Set(raw.map(s => String(s || '').trim()).filter(Boolean))];
+      return [...new Set(String(raw || '').split(/[,/|]/).map(s => s.trim()).filter(Boolean))];
+    }
+
+    function normalizeGender(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (s.includes('남') || s.toLowerCase() === 'm' || s.toLowerCase() === 'male') return '남성';
+      if (s.includes('여') || s.toLowerCase() === 'f' || s.toLowerCase() === 'female') return '여성';
+      return '';
+    }
+
+    function normalizeAgeGroup(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (AGE_GROUPS.includes(s)) return s;
+      if (s.includes('미만') || s.includes('10대')) return '20대 미만';
+      if (s.includes('60') || s.includes('70') || s.includes('80') || s.includes('이상')) return '60대 이상';
+      const m = s.match(/(\d{2})/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n < 20) return '20대 미만';
+        if (n < 30) return '20대';
+        if (n < 40) return '30대';
+        if (n < 50) return '40대';
+        if (n < 60) return '50대';
+        return '60대 이상';
+      }
+      return '';
+    }
+
+    function getInsightColor(name) {
+      const found = state.insightsMeta.find(m => m.name === name);
+      if (found && found.color) return found.color;
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash = ((hash << 5) - hash) + name.charCodeAt(i);
+      return INSIGHT_COLORS[Math.abs(hash) % INSIGHT_COLORS.length];
+    }
+
+    function getTagStyleByColor(hex) {
+      const map = {
+        '#10b981': 'background:#dcfce7;color:#047857;',
+        '#0284c7': 'background:#e0f2fe;color:#0369a1;',
+        '#6366f1': 'background:#ede9fe;color:#6d28d9;',
+        '#f59e0b': 'background:#ffedd5;color:#c2410c;',
+        '#ec4899': 'background:#fce7f3;color:#be185d;',
+        '#0f172a': 'background:#e2e8f0;color:#1e293b;'
+      };
+      return map[hex] || 'background:#e0f2fe;color:#0369a1;';
+    }
+
+    function showToast(msg, icon = 'fa-circle-check') {
+      const el = document.getElementById('toastEl');
+      el.innerHTML = `<i class="fa-solid ${icon}" style="color:#38bdf8"></i><span>${escapeHtml(msg)}</span>`;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    function setSyncBadge(mode, text) {
+      const el = document.getElementById('syncStatusBadge');
+      if (!el) return;
+      el.className = 'sync-badge' + (mode === 'saving' ? ' saving' : (mode === 'local' ? ' local' : ''));
+      const ico = mode === 'saving' ? 'fa-spinner fa-spin' : (mode === 'local' ? 'fa-hard-drive' : 'fa-circle-check');
+      el.innerHTML = `<i class="fa-solid ${ico}"></i>${escapeHtml(text)}`;
+    }
+
+    /* ================= Data Normalization & Hydration ================= */
+    function normalizeContactRow(row) {
+      if (!row || typeof row !== 'object') return null;
+      const name = String(row.name || row['고객명'] || row['성함'] || row['이름'] || '').trim();
+      const phone = formatPhone(row.phone || row['전화번호'] || row['휴대폰'] || row['연락처'] || '');
+      if (!name && !phone) return null;
+      const rawIns = row.insights !== undefined ? row.insights : (row['인사이트'] || row['그룹'] || row.groups || '');
+      const insights = parseInsightsField(rawIns);
+      return {
+        key: makeKey(name, phone),
+        date: String(row.date || row['등록일시'] || new Date().toLocaleString('ko-KR')).trim(),
+        name: name || '미등록 고객',
+        phone,
+        source: String(row.source || row['출처'] || '연락처 관리부').trim(),
+        tags: String(row.tags || row.tag || row['태그'] || '').trim(),
+        status: String(row.status || row['상태'] || '관리중').trim(),
+        gender: normalizeGender(row.gender || row['성별']),
+        ageGroup: normalizeAgeGroup(row.ageGroup || row['연령대'] || row['나이대']),
+        insights,
+        memo: String(row.memo || row['메모'] || '').trim()
+      };
+    }
+
+    function normalizeBlacklistRow(row) {
+      if (!row) return null;
+      if (typeof row === 'string') {
+        const phone = formatPhone(row);
+        if (!phone) return null;
+        return { key: makeKey('', phone), date: new Date().toLocaleString('ko-KR'), name: '차단 고객', phone, reason: '수신 거부 / 차단', status: '차단중' };
+      }
+      const name = String(row.name || row['고객명'] || row['성함'] || '차단 고객').trim();
+      const phone = formatPhone(row.phone || row['전화번호'] || row['연락처'] || '');
+      if (!name && !phone) return null;
+      return {
+        key: makeKey(name, phone),
+        date: String(row.date || row['차단일시'] || new Date().toLocaleString('ko-KR')).trim(),
+        name: name || '차단 고객',
+        phone,
+        reason: String(row.reason || row['차단사유'] || '수신 거부 / 차단').trim(),
+        status: String(row.status || row['상태'] || '차단중').trim()
+      };
+    }
+
+    function mergeUniqueRows(primaryArr, secondaryArr, normalizer) {
+      const map = new Map();
+      [...(primaryArr || []), ...(secondaryArr || [])].forEach(item => {
+        const norm = normalizer(item);
+        if (!norm) return;
+        if (!map.has(norm.key)) {
+          map.set(norm.key, norm);
+        } else {
+          // Preserve richer fields if primary lacked gender/age/insights/memo
+          const cur = map.get(norm.key);
+          if (!cur.gender && norm.gender) cur.gender = norm.gender;
+          if (!cur.ageGroup && norm.ageGroup) cur.ageGroup = norm.ageGroup;
+          if ((!cur.insights || cur.insights.length === 0) && norm.insights && norm.insights.length > 0) cur.insights = norm.insights;
+          if (!cur.memo && norm.memo) cur.memo = norm.memo;
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function syncInsightMetaFromContacts() {
+      const existingNames = new Set(state.insightsMeta.map(m => m.name));
+      state.contacts.forEach(c => {
+        (c.insights || []).forEach(insName => {
+          if (insName && !existingNames.has(insName)) {
+            existingNames.add(insName);
+            state.insightsMeta.push({
+              name: insName,
+              color: INSIGHT_COLORS[state.insightsMeta.length % INSIGHT_COLORS.length]
+            });
+          }
+        });
+      });
+    }
+
+    function loadInitialData() {
+      // 1) Load Insights Meta
+      try {
+        const savedMeta = JSON.parse(localStorage.getItem(LS_INSIGHTS) || '[]');
+        if (Array.isArray(savedMeta)) {
+          state.insightsMeta = savedMeta
+            .filter(m => m && m.name)
+            .map((m, idx) => ({ name: String(m.name).trim(), color: m.color || INSIGHT_COLORS[idx % INSIGHT_COLORS.length] }));
+        }
+      } catch (_) {}
+
+      // 2) Load Contacts (parent live sheet data takes priority over localStorage cache)
+      let parentContacts = [];
+      let parentBlacklist = [];
+      try {
+        if (window.parent && window.parent !== window) {
+          if (Array.isArray(window.parent.crmContactsData)) parentContacts = window.parent.crmContactsData;
+          if (Array.isArray(window.parent.crmBlacklistData)) parentBlacklist = window.parent.crmBlacklistData;
+        }
+      } catch (_) {}
+
+      let localContacts = [];
+      let localBlacklist = [];
+      try {
+        localContacts = JSON.parse(localStorage.getItem(LS_CONTACTS) || '[]');
+        localBlacklist = JSON.parse(localStorage.getItem(LS_BLACKLIST) || '[]');
+      } catch (_) {}
+
+      state.blacklist = mergeUniqueRows(parentBlacklist, localBlacklist, normalizeBlacklistRow);
+      const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
+
+      const mergedContacts = parentContacts.length > 0
+        ? mergeUniqueRows(parentContacts, [], normalizeContactRow)
+        : mergeUniqueRows(localContacts, [], normalizeContactRow);
+      state.contacts = mergedContacts.filter(c => !blPhoneSet.has(normalizePhone(c.phone)));
+
+      syncInsightMetaFromContacts();
+      saveInsightsMetaLocal();
+      renderAll();
+
+      // Load Supabase cross-device insight meta (colors & empty insights)
+      hydrateInsightsMetaFromSupabase();
+
+      // Request fresh Google Sheet sync from parent/workerFrame
+      syncFromGoogleSheet(false);
+    }
+
+    function saveInsightsMetaLocal() {
+      try { localStorage.setItem(LS_INSIGHTS, JSON.stringify(state.insightsMeta)); } catch (_) {}
+    }
+
+    async function hydrateInsightsMetaFromSupabase() {
+      try {
+        if (!window.parent || window.parent === window) return;
+        const sb = window.parent.sb;
+        const uid = window.parent.currentUser && window.parent.currentUser.id;
+        if (!sb || !uid) return;
+        const { data } = await sb.from('partners_settings').select('value').eq('key', 'contacts_insights_meta_' + uid).maybeSingle();
+        if (data && data.value) {
+          const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const byName = new Map(state.insightsMeta.map(m => [m.name, m]));
+            parsed.forEach((m, i) => {
+              if (!m || !m.name) return;
+              byName.set(String(m.name).trim(), { name: String(m.name).trim(), color: m.color || INSIGHT_COLORS[i % INSIGHT_COLORS.length] });
+            });
+            state.insightsMeta = Array.from(byName.values());
+            syncInsightMetaFromContacts();
+            saveInsightsMetaLocal();
+            renderAll();
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function persistInsightsMetaToSupabase() {
+      saveInsightsMetaLocal();
+      try {
+        if (!window.parent || window.parent === window) return;
+        const sb = window.parent.sb;
+        const uid = window.parent.currentUser && window.parent.currentUser.id;
+        if (!sb || !uid) return;
+        await sb.from('partners_settings').upsert({
+          key: 'contacts_insights_meta_' + uid,
+          value: JSON.stringify(state.insightsMeta)
+        }, { onConflict: 'key' });
+      } catch (_) {}
+    }
+
+    function toSheetContactPayload(c) {
+      const insStr = (c.insights || []).filter(Boolean).join(', ');
+      return {
+        date: c.date || new Date().toLocaleString('ko-KR'),
+        name: c.name || '미등록 고객',
+        phone: formatPhone(c.phone),
+        source: c.source || '연락처 관리부',
+        tags: insStr || c.tags || '연락처',
+        status: c.status || '관리중',
+        gender: c.gender || '',
+        ageGroup: c.ageGroup || '',
+        insights: insStr,
+        memo: c.memo || ''
+      };
+    }
+
+    function toParentSheetFormat(c) {
+      const insStr = (c.insights || []).filter(Boolean).join(', ');
+      return {
+        '등록일시': c.date || '',
+        '고객명': c.name || '',
+        '전화번호': formatPhone(c.phone),
+        '출처': c.source || '연락처 관리부',
+        '태그': insStr || c.tags || '연락처',
+        '상태': c.status || '관리중',
+        '성별': c.gender || '',
+        '연령대': c.ageGroup || '',
+        '인사이트': insStr,
+        '메모': c.memo || ''
+      };
+    }
+
+    function persistContacts(syncSheet = true) {
+      const payload = state.contacts.map(toSheetContactPayload);
+      try { localStorage.setItem(LS_CONTACTS, JSON.stringify(payload)); } catch (_) {}
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.crmContactsData = state.contacts.map(toParentSheetFormat);
+          if (window.parent.WeracleListSender && typeof window.parent.WeracleListSender.refreshFromParent === 'function') {
+            window.parent.WeracleListSender.refreshFromParent();
+          }
+          if (syncSheet) {
+            setSyncBadge('saving', '구글 시트 저장 중...');
+            window.parent.postMessage({ type: 'SAVE_CONTACTS_SHEET', payload }, '*');
+          }
+        } else {
+          setSyncBadge('local', '로컬 저장 완료');
+        }
+      } catch (e) {
+        console.warn('persistContacts error:', e);
+        setSyncBadge('local', '로컬 저장됨');
+      }
+      persistInsightsMetaToSupabase();
+    }
+
+    function persistBlacklist(syncSheet = true) {
+      const payload = state.blacklist.map(b => ({
+        date: b.date || new Date().toLocaleString('ko-KR'),
+        name: b.name || '차단 고객',
+        phone: formatPhone(b.phone),
+        reason: b.reason || '수신 거부 / 차단',
+        status: b.status || '차단중'
+      }));
+      try { localStorage.setItem(LS_BLACKLIST, JSON.stringify(payload)); } catch (_) {}
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.crmBlacklistData = payload.map(b => ({
+            '차단일시': b.date, '고객명': b.name, '전화번호': b.phone, '차단사유': b.reason, '상태': b.status
+          }));
+          if (window.parent.WeracleListSender && typeof window.parent.WeracleListSender.refreshFromParent === 'function') {
+            window.parent.WeracleListSender.refreshFromParent();
+          }
+          if (syncSheet) {
+            setSyncBadge('saving', '블랙리스트 저장 중...');
+            window.parent.postMessage({ type: 'SAVE_BLACKLIST_SHEET', payload }, '*');
+          }
+        } else {
+          setSyncBadge('local', '로컬 저장 완료');
+        }
+      } catch (_) {}
+    }
+
+    function syncFromGoogleSheet(showFeedback) {
+      const icon = document.getElementById('syncIcon');
+      if (icon) icon.classList.add('fa-spin');
+      setTimeout(() => { if (icon) icon.classList.remove('fa-spin'); }, 1100);
+
+      try {
+        if (window.parent && window.parent !== window) {
+          setSyncBadge('saving', '시트 불러오는 중...');
+          window.parent.postMessage({ type: 'INIT_TOWER_SHEETS' }, '*');
+          window.parent.postMessage({ type: 'requestSyncData' }, '*');
+          if (showFeedback) showToast('구글 시트에서 최신 연락처를 불러오고 있습니다.');
+          // Fallback timeout if parent has no Google token connected yet
+          setTimeout(() => {
+            const b = document.getElementById('syncStatusBadge');
+            if (b && b.textContent.includes('불러오는 중')) {
+              setSyncBadge('local', '로컬 데이터 표시 중');
+            }
+          }, 3500);
+        } else {
+          setSyncBadge('local', '로컬 모드');
+          if (showFeedback) showToast('단독 실행 모드에서는 브라우저 로컬에 저장됩니다.', 'fa-circle-info');
+        }
+      } catch (_) {}
+    }
+
+    window.addEventListener('message', function(e) {
+      if (!e.data || e.data.type !== 'syncData') return;
+      let changed = false;
+      if (Array.isArray(e.data.blacklist)) {
+        const incomingBl = mergeUniqueRows(e.data.blacklist, [], normalizeBlacklistRow);
+        if (incomingBl.length > 0 || state.blacklist.length === 0) {
+          state.blacklist = incomingBl;
+          try {
+            localStorage.setItem(LS_BLACKLIST, JSON.stringify(incomingBl.map(b => ({
+              date: b.date, name: b.name, phone: b.phone, reason: b.reason, status: b.status
+            }))));
+          } catch (_) {}
+          changed = true;
+        }
+      }
+      if (Array.isArray(e.data.crmContacts)) {
+        const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
+        const incoming = mergeUniqueRows(e.data.crmContacts, [], normalizeContactRow)
+          .filter(c => !blPhoneSet.has(normalizePhone(c.phone)));
+        if (incoming.length > 0 || state.contacts.length === 0) {
+          state.contacts = incoming;
+          try { localStorage.setItem(LS_CONTACTS, JSON.stringify(state.contacts.map(toSheetContactPayload))); } catch (_) {}
+          syncInsightMetaFromContacts();
+          saveInsightsMetaLocal();
+          changed = true;
+        }
+      }
+      setSyncBadge('ready', '구글 시트 동기화 완료');
+      if (changed) renderAll();
+    });
+
+    /* ================= Filtering & Mode ================= */
+    function switchMode(mode) {
+      state.mode = mode;
+      state.selectedKeys.clear();
+      state.page = 0;
+      document.getElementById('tabActiveBtn').className = mode === 'active' ? 'on' : '';
+      document.getElementById('tabBlackBtn').className = mode === 'blacklist' ? 'on bl-on' : '';
+      document.getElementById('leftSidebar').style.opacity = mode === 'blacklist' ? '0.55' : '1';
+      document.getElementById('leftSidebar').style.pointerEvents = mode === 'blacklist' ? 'none' : 'auto';
+      document.getElementById('sheetTitleLabel').textContent = mode === 'blacklist' ? 'CRM_Blacklist' : 'CRM_Contacts';
+      renderAll();
+    }
+
+    function onSearchInput(val) {
+      state.filters.search = val || '';
+      state.page = 0;
+      document.getElementById('mainSearchClear').classList.toggle('show', state.filters.search.length > 0);
+      renderTableArea();
+    }
+
+    function clearSearch() {
+      document.getElementById('mainSearchInput').value = '';
+      onSearchInput('');
+    }
+
+    function resetAllFilters() {
+      state.filters.gender = '';
+      state.filters.ages.clear();
+      state.filters.insights.clear();
+      state.filters.search = '';
+      document.getElementById('mainSearchInput').value = '';
+      document.getElementById('mainSearchClear').classList.remove('show');
+      document.getElementById('sheetInsightSelect').value = '';
+      state.page = 0;
+      renderAll();
+    }
+
+    function toggleGender(g) {
+      state.filters.gender = state.filters.gender === g ? '' : g;
+      state.page = 0;
+      renderAll();
+    }
+
+    function toggleAge(age) {
+      if (state.filters.ages.has(age)) state.filters.ages.delete(age);
+      else state.filters.ages.add(age);
+      state.page = 0;
+      renderAll();
+    }
+
+    function toggleInsightFilter(name) {
+      if (state.filters.insights.has(name)) state.filters.insights.delete(name);
+      else state.filters.insights.add(name);
+      state.page = 0;
+      renderAll();
+    }
+
+    function selectInsightFromDropdown(name) {
+      state.filters.insights.clear();
+      if (name) state.filters.insights.add(name);
+      state.page = 0;
+      if (state.mode !== 'active') switchMode('active');
+      else renderAll();
+    }
+
+    function getFilteredList() {
+      const q = state.filters.search.trim().toLowerCase();
+      const qDigits = q.replace(/[^0-9]/g, '');
+
+      if (state.mode === 'blacklist') {
+        if (!q) return state.blacklist;
+        return state.blacklist.filter(b =>
+          (b.name || '').toLowerCase().includes(q) ||
+          (qDigits && normalizePhone(b.phone).includes(qDigits)) ||
+          (b.reason || '').toLowerCase().includes(q)
+        );
+      }
+
+      return state.contacts.filter(c => {
+        if (state.filters.gender && c.gender !== state.filters.gender) return false;
+        if (state.filters.ages.size > 0 && !state.filters.ages.has(c.ageGroup)) return false;
+        if (state.filters.insights.size > 0) {
+          const cIns = new Set(c.insights || []);
+          for (const req of state.filters.insights) {
+            if (!cIns.has(req)) return false;
+          }
+        }
+        if (q) {
+          const hit =
+            (c.name || '').toLowerCase().includes(q) ||
+            (qDigits && normalizePhone(c.phone).includes(qDigits)) ||
+            (c.phone || '').includes(q) ||
+            (c.memo || '').toLowerCase().includes(q) ||
+            (c.insights || []).some(ins => ins.toLowerCase().includes(q));
+          if (!hit) return false;
+        }
+        return true;
+      });
+    }
+
+    /* ================= Rendering ================= */
+    function renderAll() {
+      renderTopCounts();
+      renderSidebar();
+      renderSheetDropdown();
+      renderTableArea();
+    }
+
+    function renderTopCounts() {
+      document.getElementById('topActiveCnt').textContent = state.contacts.length;
+      document.getElementById('topBlackCnt').textContent = state.blacklist.length;
+      document.getElementById('sbAllCnt').textContent = state.contacts.length + '명';
+      const maleCnt = state.contacts.filter(c => c.gender === '남성').length;
+      const femaleCnt = state.contacts.filter(c => c.gender === '여성').length;
+      document.getElementById('cntMale').textContent = maleCnt;
+      document.getElementById('cntFemale').textContent = femaleCnt;
+    }
+
+    function renderSidebar() {
+      const isAll = !state.filters.gender && state.filters.ages.size === 0 && state.filters.insights.size === 0;
+      document.getElementById('btnAllList').classList.toggle('on', isAll);
+      document.getElementById('btnGenderMale').classList.toggle('on', state.filters.gender === '남성');
+      document.getElementById('btnGenderFemale').classList.toggle('on', state.filters.gender === '여성');
+
+      // 6 Age Groups
+      document.getElementById('ageGrid').innerHTML = AGE_GROUPS.map(age => `
+        <button type="button" class="age-btn ${state.filters.ages.has(age) ? 'on' : ''}" onclick="toggleAge('${age}')">${age}</button>
+      `).join('');
+
+      // My Insights list
+      const insEl = document.getElementById('insightSidebarList');
+      if (state.insightsMeta.length === 0) {
+        insEl.innerHTML = `<div class="ins-empty">아직 만든 인사이트가 없습니다.<br>위 <b>+ 인사이트 만들기</b>를 눌러<br>나만의 고객 그룹을 만들어보세요!</div>`;
+        return;
+      }
+
+      const countMap = new Map();
+      state.contacts.forEach(c => {
+        (c.insights || []).forEach(name => countMap.set(name, (countMap.get(name) || 0) + 1));
+      });
+
+      insEl.innerHTML = state.insightsMeta.map(m => {
+        const cnt = countMap.get(m.name) || 0;
+        const active = state.filters.insights.has(m.name);
+        return `
+          <div class="ins-item ${active ? 'on' : ''}" onclick="toggleInsightFilter('${escapeHtml(m.name).replace(/'/g, "\\'")}')">
+            <span class="ins-l">
+              <i class="ins-dot" style="background:${escapeHtml(m.color)}"></i>
+              <span title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
+            </span>
+            <span class="ins-r">
+              <span class="ins-cnt">${cnt}명</span>
+              <button type="button" class="ins-edit-pill" onclick="event.stopPropagation();openEditInsightModal('${escapeHtml(m.name).replace(/'/g, "\\'")}')">수정하기</button>
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSheetDropdown() {
+      const sel = document.getElementById('sheetInsightSelect');
+      const curSelected = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
+      const countMap = new Map();
+      state.contacts.forEach(c => {
+        (c.insights || []).forEach(name => countMap.set(name, (countMap.get(name) || 0) + 1));
+      });
+      sel.innerHTML = `<option value="">전체 (${state.contacts.length})</option>` +
+        state.insightsMeta.map(m => `<option value="${escapeHtml(m.name)}" ${curSelected === m.name ? 'selected' : ''}>${escapeHtml(m.name)} (${countMap.get(m.name) || 0})</option>`).join('');
+    }
+
+    function renderTableArea() {
+      const filtered = getFilteredList();
+      const totalAll = state.mode === 'blacklist' ? state.blacklist.length : state.contacts.length;
+      document.getElementById('sheetCountSummary').textContent = `전체 ${totalAll}명 중 ${filtered.length}명 표시`;
+
+      // Condition bar
+      const chipsEl = document.getElementById('condChips');
+      const actsEl = document.getElementById('condActs');
+
+      if (state.mode === 'blacklist') {
+        chipsEl.innerHTML = `<span style="color:#dc2626"><i class="fa-solid fa-ban" style="margin-right:5px"></i>블랙리스트 관리 모드 (콘텐츠·문자 발송에서 자동 제외됩니다)</span>`;
+        const selCnt = state.selectedKeys.size;
+        actsEl.innerHTML = `
+          <button type="button" class="mini-btn pri" onclick="restoreSelectedBlacklist()" ${selCnt === 0 ? 'disabled' : ''}>
+            <i class="fa-solid fa-rotate-left"></i>선택 관리리스트 복원 (${selCnt})
+          </button>
+          <button type="button" class="mini-btn danger" onclick="deleteSelectedBlacklist()" ${selCnt === 0 ? 'disabled' : ''}>
+            <i class="fa-solid fa-trash"></i>선택 영구 삭제 (${selCnt})
+          </button>
+        `;
+      } else {
+        const parts = [];
+        if (state.filters.gender) parts.push(`<span class="a-tag" style="background:#e0f2fe;color:#0369a1">${escapeHtml(state.filters.gender)} 리스트</span>`);
+        state.filters.ages.forEach(a => parts.push(`<span class="a-tag" style="background:#e0f2fe;color:#0369a1">${escapeHtml(a)}</span>`));
+        state.filters.insights.forEach(ins => {
+          const st = getTagStyleByColor(getInsightColor(ins));
+          parts.push(`<span class="a-tag" style="${st}">${escapeHtml(ins)}</span>`);
+        });
+
+        if (parts.length === 0) {
+          chipsEl.innerHTML = `<span>현재 보기:</span><span class="a-tag" style="background:#e0f2fe;color:#0369a1">전체 리스트</span>`;
+        } else {
+          chipsEl.innerHTML = `<span>현재 보기:</span>${parts.join('<span style="color:#94a3b8">+</span>')}<button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
+        }
+
+        const selCnt = state.selectedKeys.size;
+        const singleIns = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
+        actsEl.innerHTML = `
+          ${singleIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 인사이트 수정하기</button>` : ''}
+          <button type="button" class="mini-btn pri" onclick="openBulkAssignModal()" ${selCnt === 0 ? 'disabled' : ''}>
+            <i class="fa-solid fa-user-plus"></i>선택 인사이트 넣기 ${selCnt > 0 ? `(${selCnt})` : ''}
+          </button>
+          ${selCnt > 0 ? `<button type="button" class="mini-btn danger" onclick="blacklistSelectedContacts()"><i class="fa-solid fa-ban"></i>블랙리스트 이동 (${selCnt})</button>` : ''}
+        `;
+      }
+
+      // Pagination
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (state.page >= totalPages) state.page = 0;
+      const startIdx = state.page * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      const allPageChecked = pageItems.length > 0 && pageItems.every(item => state.selectedKeys.has(item.key));
+
+      // Table Head
+      const thead = document.getElementById('tableHead');
+      if (state.mode === 'blacklist') {
+        thead.innerHTML = `<tr>
+          <th style="width:36px"><input type="checkbox" class="chk-box" ${allPageChecked ? 'checked' : ''} onchange="togglePageCheckAll(this.checked)" /></th>
+          <th>성함</th>
+          <th>휴대폰 번호</th>
+          <th>차단 사유</th>
+          <th>차단 일시</th>
+          <th style="width:150px;text-align:center">관리</th>
+        </tr>`;
+      } else {
+        thead.innerHTML = `<tr>
+          <th style="width:36px"><input type="checkbox" class="chk-box" ${allPageChecked ? 'checked' : ''} onchange="togglePageCheckAll(this.checked)" /></th>
+          <th>성함</th>
+          <th>휴대폰 번호</th>
+          <th>성별 · 연령대</th>
+          <th>나만의 인사이트 (시트 저장)</th>
+          <th>메모</th>
+          <th style="width:94px;text-align:center">수정</th>
+        </tr>`;
+      }
+
+      // Table Body
+      const tbody = document.getElementById('tableBody');
+      if (pageItems.length === 0) {
+        const msg = state.mode === 'blacklist'
+          ? '등록된 블랙리스트 연락처가 없습니다.'
+          : (state.contacts.length === 0
+              ? '아직 등록된 연락처가 없습니다. 우측 상단 [+ 연락처 추가] 또는 [파일 가져오기]로 시작해보세요.'
+              : '선택하신 조건에 해당하는 연락처가 없습니다.');
+        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
+          <i class="fa-solid ${state.mode === 'blacklist' ? 'fa-shield-check' : 'fa-address-book'}"></i>
+          <h3>${state.mode === 'blacklist' ? '블랙리스트가 비어 있습니다' : '표시할 연락처가 없습니다'}</h3>
+          <p>${msg}</p>
+          ${state.mode === 'active' && state.contacts.length === 0 ? `<button type="button" class="btn pri" onclick="openContactModal(null)"><i class="fa-solid fa-plus"></i>첫 연락처 추가하기</button>` : ''}
+        </div></td></tr>`;
+      } else if (state.mode === 'blacklist') {
+        tbody.innerHTML = pageItems.map(b => {
+          const chk = state.selectedKeys.has(b.key);
+          const safeKey = escapeHtml(b.key).replace(/'/g, "\\'");
+          return `<tr class="${chk ? 'checked-row' : ''}">
+            <td><input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onchange="toggleRowKey('${safeKey}', this.checked)" /></td>
+            <td><strong>${escapeHtml(b.name)}</strong></td>
+            <td style="font-weight:700;color:#334155">${escapeHtml(formatPhone(b.phone))}</td>
+            <td style="color:#64748b;font-size:12.5px">${escapeHtml(b.reason)}</td>
+            <td style="color:#94a3b8;font-size:12px">${escapeHtml(b.date)}</td>
+            <td style="text-align:center;white-space:nowrap">
+              <button type="button" class="row-edit-btn" style="color:#0284c7" onclick="restoreSingleBlacklist('${safeKey}')"><i class="fa-solid fa-rotate-left"></i>복원</button>
+              <button type="button" class="row-edit-btn" style="color:#dc2626;margin-left:4px" onclick="deleteSingleBlacklist('${safeKey}')"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>`;
+        }).join('');
+      } else {
+        tbody.innerHTML = pageItems.map(c => {
+          const chk = state.selectedKeys.has(c.key);
+          const safeKey = escapeHtml(c.key).replace(/'/g, "\\'");
+          const profileText = [c.gender, c.ageGroup].filter(Boolean).join(' · ') || '미지정';
+          const insHtml = (c.insights && c.insights.length > 0)
+            ? c.insights.map(ins => `<span class="a-tag" style="${getTagStyleByColor(getInsightColor(ins))}">${escapeHtml(ins)}</span>`).join('')
+            : `<span style="font-size:11.5px;color:#cbd5e1">미지정</span>`;
+          return `<tr class="${chk ? 'checked-row' : ''}">
+            <td><input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onchange="toggleRowKey('${safeKey}', this.checked)" /></td>
+            <td><strong>${escapeHtml(c.name)}</strong></td>
+            <td style="font-weight:700;color:#334155;white-space:nowrap">${escapeHtml(formatPhone(c.phone))}</td>
+            <td><span class="a-tag">${escapeHtml(profileText)}</span></td>
+            <td>${insHtml}</td>
+            <td style="color:#64748b;font-size:12.5px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(c.memo)}">${escapeHtml(c.memo) || '<span style="color:#cbd5e1">-</span>'}</td>
+            <td style="text-align:center">
+              <button type="button" class="row-edit-btn" onclick="openContactModal('${safeKey}')"><i class="fa-solid fa-pen"></i>수정</button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+      // Pager
+      const pagerBar = document.getElementById('pagerBar');
+      if (totalPages > 1) {
+        pagerBar.style.display = 'flex';
+        document.getElementById('pagerInfo').textContent = `${startIdx + 1} ~ ${Math.min(filtered.length, startIdx + PAGE_SIZE)} / 총 ${filtered.length}명 (${state.page + 1} / ${totalPages} 페이지)`;
+        document.getElementById('pagerBtns').innerHTML = `
+          <button type="button" class="mini-btn" ${state.page === 0 ? 'disabled' : ''} onclick="goPage(${state.page - 1})">이전</button>
+          <button type="button" class="mini-btn" ${state.page >= totalPages - 1 ? 'disabled' : ''} onclick="goPage(${state.page + 1})">다음</button>
+        `;
+      } else {
+        pagerBar.style.display = 'none';
+      }
+    }
+
+    function goPage(p) {
+      state.page = Math.max(0, p);
+      renderTableArea();
+    }
+
+    function toggleRowKey(key, checked) {
+      if (checked) state.selectedKeys.add(key);
+      else state.selectedKeys.delete(key);
+      renderTableArea();
+    }
+
+    function togglePageCheckAll(checked) {
+      const filtered = getFilteredList();
+      const pageItems = filtered.slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE);
+      pageItems.forEach(item => {
+        if (checked) state.selectedKeys.add(item.key);
+        else state.selectedKeys.delete(item.key);
+      });
+      renderTableArea();
+    }
+
+    /* ================= Modal Helpers ================= */
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    /* ================= Modal 1: 고객 추가 / 수정창 ================= */
+    function openContactModal(contactKey) {
+      state.editingContactKey = contactKey;
+      const existing = contactKey ? state.contacts.find(c => c.key === contactKey) : null;
+
+      document.getElementById('contactModalTitle').innerHTML = existing
+        ? `<i class="fa-solid fa-user-pen"></i>고객 정보 수정 · ${escapeHtml(existing.name)}`
+        : `<i class="fa-solid fa-user-plus"></i>새 연락처 추가`;
+
+      document.getElementById('cmName').value = existing ? existing.name : '';
+      document.getElementById('cmPhone').value = existing ? formatPhone(existing.phone) : '';
+      document.getElementById('cmMemo').value = existing ? (existing.memo || '') : '';
+      document.getElementById('cmQuickInsightInput').value = '';
+      document.getElementById('cmBlacklistBtn').style.display = existing ? 'inline-flex' : 'none';
+
+      state.cmGender = existing ? (existing.gender || '') : '';
+      state.cmAge = existing ? (existing.ageGroup || '') : '';
+      state.cmInsights = new Set(existing ? (existing.insights || []) : []);
+
+      renderContactModalSelectors();
+      openModal('contactModal');
+    }
+
+    function renderContactModalSelectors() {
+      document.getElementById('cmGenderRow').innerHTML = ['', '남성', '여성'].map(g => `
+        <button type="button" class="seg-b ${state.cmGender === g ? 'on' : ''}" onclick="state.cmGender='${g}';renderContactModalSelectors()">${g || '미지정'}</button>
+      `).join('');
+
+      document.getElementById('cmAgeRow').innerHTML = ['', ...AGE_GROUPS].map(a => `
+        <button type="button" class="seg-b ${state.cmAge === a ? 'on' : ''}" onclick="state.cmAge='${a}';renderContactModalSelectors()">${a || '미지정'}</button>
+      `).join('');
+
+      const grid = document.getElementById('cmInsightGrid');
+      if (state.insightsMeta.length === 0) {
+        grid.innerHTML = `<div style="grid-column:span 2;text-align:center;padding:12px;font-size:12px;color:#94a3b8;font-weight:700">아래 입력창에서 첫 나만의 인사이트를 추가해보세요.</div>`;
+      } else {
+        grid.innerHTML = state.insightsMeta.map(m => {
+          const on = state.cmInsights.has(m.name);
+          const safe = escapeHtml(m.name).replace(/'/g, "\\'");
+          return `<div class="ip-chk ${on ? 'on' : ''}" onclick="toggleCmInsight('${safe}')">
+            <span class="ip-box">${on ? '<i class="fa-solid fa-check"></i>' : ''}</span>
+            <i class="ins-dot" style="background:${escapeHtml(m.color)}"></i>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.name)}</span>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    function toggleCmInsight(name) {
+      if (state.cmInsights.has(name)) state.cmInsights.delete(name);
+      else state.cmInsights.add(name);
+      renderContactModalSelectors();
+    }
+
+    function quickAddInsightInContactModal() {
+      const inp = document.getElementById('cmQuickInsightInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      if (!state.insightsMeta.some(m => m.name === name)) {
+        state.insightsMeta.push({ name, color: INSIGHT_COLORS[state.insightsMeta.length % INSIGHT_COLORS.length] });
+        persistInsightsMetaToSupabase();
+      }
+      state.cmInsights.add(name);
+      inp.value = '';
+      renderContactModalSelectors();
+      renderSidebar();
+      renderSheetDropdown();
+      showToast(`'${name}' 인사이트가 추가되었습니다.`);
+    }
+
+    function saveContactModal() {
+      const name = document.getElementById('cmName').value.trim();
+      const rawPhone = document.getElementById('cmPhone').value.trim();
+      const phone = formatPhone(rawPhone);
+      const memo = document.getElementById('cmMemo').value.trim();
+
+      if (!name) { alert('성함을 입력해주세요.'); return; }
+      if (!phone) { alert('휴대폰 번호를 입력해주세요.'); return; }
+
+      const newKey = makeKey(name, phone);
+      const insights = Array.from(state.cmInsights);
+
+      if (state.editingContactKey) {
+        const idx = state.contacts.findIndex(c => c.key === state.editingContactKey);
+        if (idx >= 0) {
+          state.contacts[idx] = {
+            ...state.contacts[idx],
+            key: newKey,
+            name,
+            phone,
+            gender: state.cmGender,
+            ageGroup: state.cmAge,
+            insights,
+            tags: insights.join(', ') || state.contacts[idx].tags || '연락처',
+            memo
+          };
+        }
+        showToast(`${name} 고객 정보가 수정되었습니다.`);
+      } else {
+        const dup = state.contacts.find(c => c.key === newKey);
+        if (dup) {
+          dup.name = name;
+          dup.gender = state.cmGender || dup.gender;
+          dup.ageGroup = state.cmAge || dup.ageGroup;
+          dup.insights = [...new Set([...(dup.insights || []), ...insights])];
+          dup.memo = memo || dup.memo;
+          showToast(`이미 등록된 번호여서 기존 정보를 업데이트했습니다.`);
+        } else {
+          state.contacts.unshift({
+            key: newKey,
+            date: new Date().toLocaleString('ko-KR'),
+            name,
+            phone,
+            source: '직접 등록',
+            tags: insights.join(', ') || '연락처',
+            status: '관리중',
+            gender: state.cmGender,
+            ageGroup: state.cmAge,
+            insights,
+            memo
+          });
+          showToast(`${name} 연락처가 추가되었습니다.`);
+        }
+      }
+
+      persistContacts(true);
+      closeModal('contactModal');
+      renderAll();
+    }
+
+    function moveEditingContactToBlacklist() {
+      if (!state.editingContactKey) return;
+      const c = state.contacts.find(x => x.key === state.editingContactKey);
+      if (!c) return;
+      if (!confirm(`'${c.name}' 님을 블랙리스트로 이동할까요?\n(관리 리스트에서 제외되며 발송 대상에서도 자동 차단됩니다)`)) return;
+      state.contacts = state.contacts.filter(x => x.key !== c.key);
+      state.selectedKeys.delete(c.key);
+      if (!state.blacklist.some(b => normalizePhone(b.phone) === normalizePhone(c.phone))) {
+        state.blacklist.unshift({
+          key: c.key,
+          date: new Date().toLocaleString('ko-KR'),
+          name: c.name,
+          phone: c.phone,
+          reason: '연락처 관리부에서 차단',
+          status: '차단중'
+        });
+      }
+      persistContacts(true);
+      persistBlacklist(true);
+      closeModal('contactModal');
+      renderAll();
+      showToast(`${c.name} 님이 블랙리스트로 이동되었습니다.`, 'fa-ban');
+    }
+
+    /* ================= Modal 2: 나만의 인사이트 만들기 / 수정하기 ================= */
+    function openCreateInsightModal() {
+      state.editingInsightOriginalName = null;
+      state.imColor = INSIGHT_COLORS[state.insightsMeta.length % INSIGHT_COLORS.length];
+      state.imMemberKeys = new Set();
+      state.imOutCheckedKeys = new Set();
+
+      document.getElementById('imModalTitle').innerHTML = `<i class="fa-solid fa-sparkles"></i>새 나만의 인사이트 만들기`;
+      document.getElementById('imNameInput').value = '';
+      document.getElementById('imDeleteBtn').style.display = 'none';
+      document.getElementById('imInSearch').value = '';
+      document.getElementById('imOutSearch').value = '';
+      document.getElementById('imOutGender').value = '';
+      document.getElementById('imOutAge').value = '';
+      document.getElementById('imOutCheckAll').checked = false;
+
+      renderInsightColorDots();
+      renderInsightModalLists();
+      openModal('insightEditModal');
+      setTimeout(() => document.getElementById('imNameInput').focus(), 80);
+    }
+
+    function openEditInsightModal(name) {
+      const meta = state.insightsMeta.find(m => m.name === name);
+      state.editingInsightOriginalName = name;
+      state.imColor = (meta && meta.color) || getInsightColor(name);
+      state.imMemberKeys = new Set(
+        state.contacts.filter(c => (c.insights || []).includes(name)).map(c => c.key)
+      );
+      state.imOutCheckedKeys = new Set();
+
+      document.getElementById('imModalTitle').innerHTML = `<i class="fa-solid fa-sliders"></i>인사이트 수정하기 · ${escapeHtml(name)}`;
+      document.getElementById('imNameInput').value = name;
+      document.getElementById('imDeleteBtn').style.display = 'inline-flex';
+      document.getElementById('imInSearch').value = '';
+      document.getElementById('imOutSearch').value = '';
+      document.getElementById('imOutGender').value = '';
+      document.getElementById('imOutAge').value = '';
+      document.getElementById('imOutCheckAll').checked = false;
+
+      renderInsightColorDots();
+      renderInsightModalLists();
+      openModal('insightEditModal');
+    }
+
+    function renderInsightColorDots() {
+      document.getElementById('imColorDots').innerHTML = INSIGHT_COLORS.map(col => `
+        <button type="button" class="c-dot-btn ${state.imColor === col ? 'on' : ''}" style="background:${col}" onclick="state.imColor='${col}';renderInsightColorDots()"></button>
+      `).join('');
+    }
+
+    function getFilteredOutCandidates() {
+      const q = document.getElementById('imOutSearch').value.trim().toLowerCase();
+      const qDigits = q.replace(/[^0-9]/g, '');
+      const g = document.getElementById('imOutGender').value;
+      const a = document.getElementById('imOutAge').value;
+      return state.contacts.filter(c => {
+        if (state.imMemberKeys.has(c.key)) return false;
+        if (g && c.gender !== g) return false;
+        if (a && c.ageGroup !== a) return false;
+        if (q) {
+          const hit = (c.name || '').toLowerCase().includes(q) || (qDigits && normalizePhone(c.phone).includes(qDigits)) || (c.memo || '').toLowerCase().includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderInsightModalLists() {
+      // Left: Included members
+      const inQ = document.getElementById('imInSearch').value.trim().toLowerCase();
+      const inDigits = inQ.replace(/[^0-9]/g, '');
+      const allIn = state.contacts.filter(c => state.imMemberKeys.has(c.key));
+      const filteredIn = !inQ ? allIn : allIn.filter(c =>
+        (c.name || '').toLowerCase().includes(inQ) || (inDigits && normalizePhone(c.phone).includes(inDigits))
+      );
+
+      document.getElementById('imInCount').textContent = allIn.length + '명';
+      const inEl = document.getElementById('imInList');
+      if (filteredIn.length === 0) {
+        inEl.innerHTML = `<div style="padding:36px 14px;text-align:center;color:#94a3b8;font-size:12.5px;font-weight:700">포함된 고객이 없습니다.<br>우측 목록에서 체크 후 <b>인사이트에 넣기</b>를 눌러주세요.</div>`;
+      } else {
+        inEl.innerHTML = filteredIn.map(c => {
+          const safeKey = escapeHtml(c.key).replace(/'/g, "\\'");
+          const prof = [c.gender, c.ageGroup].filter(Boolean).join('·') || '미지정';
+          return `<div class="p-row">
+            <div class="p-rl">
+              <strong>${escapeHtml(c.name)}</strong>
+              <span class="p-meta">${escapeHtml(formatPhone(c.phone))}</span>
+              <span class="p-tag">${escapeHtml(prof)}</span>
+            </div>
+            <button type="button" class="p-rm" onclick="removeMemberFromInsightDraft('${safeKey}')">제외</button>
+          </div>`;
+        }).join('');
+      }
+
+      // Right: Excluded candidates
+      const allOutTotal = state.contacts.length - allIn.length;
+      const filteredOut = getFilteredOutCandidates();
+      document.getElementById('imOutCount').textContent = allOutTotal + '명';
+
+      const outEl = document.getElementById('imOutList');
+      if (filteredOut.length === 0) {
+        outEl.innerHTML = `<div style="padding:36px 14px;text-align:center;color:#94a3b8;font-size:12.5px;font-weight:700">추가할 수 있는 미포함 고객이 없습니다.</div>`;
+      } else {
+        outEl.innerHTML = filteredOut.map(c => {
+          const chk = state.imOutCheckedKeys.has(c.key);
+          const safeKey = escapeHtml(c.key).replace(/'/g, "\\'");
+          const prof = [c.gender, c.ageGroup].filter(Boolean).join(' · ') || '미지정';
+          return `<div class="p-row ${chk ? 'chk' : ''}" style="cursor:pointer" onclick="toggleOutCandidate('${safeKey}')">
+            <div class="p-rl">
+              <input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onclick="event.stopPropagation();toggleOutCandidate('${safeKey}')" />
+              <strong>${escapeHtml(c.name)}</strong>
+              <span class="p-meta">${escapeHtml(formatPhone(c.phone))}</span>
+            </div>
+            <span class="p-tag">${escapeHtml(prof)}</span>
+          </div>`;
+        }).join('');
+      }
+
+      const checkedCnt = state.imOutCheckedKeys.size;
+      document.getElementById('imCheckedCnt').textContent = checkedCnt + '명';
+      document.getElementById('imPutBtnCnt').textContent = checkedCnt;
+      document.getElementById('imPutBtn').disabled = checkedCnt === 0;
+      document.getElementById('imOutCheckAll').checked = filteredOut.length > 0 && filteredOut.every(c => state.imOutCheckedKeys.has(c.key));
+    }
+
+    function toggleOutCandidate(key) {
+      if (state.imOutCheckedKeys.has(key)) state.imOutCheckedKeys.delete(key);
+      else state.imOutCheckedKeys.add(key);
+      renderInsightModalLists();
+    }
+
+    function toggleAllOutCandidates(checked) {
+      const list = getFilteredOutCandidates();
+      list.forEach(c => {
+        if (checked) state.imOutCheckedKeys.add(c.key);
+        else state.imOutCheckedKeys.delete(c.key);
+      });
+      renderInsightModalLists();
+    }
+
+    function addCheckedToInsight() {
+      const cnt = state.imOutCheckedKeys.size;
+      if (cnt === 0) return;
+      state.imOutCheckedKeys.forEach(k => state.imMemberKeys.add(k));
+      state.imOutCheckedKeys.clear();
+      renderInsightModalLists();
+      showToast(`${cnt}명을 인사이트 포함 목록으로 옮겼습니다. [변경사항 저장]을 눌러 확정하세요.`);
+    }
+
+    function removeMemberFromInsightDraft(key) {
+      state.imMemberKeys.delete(key);
+      renderInsightModalLists();
+    }
+
+    function saveInsightModal() {
+      const newName = document.getElementById('imNameInput').value.trim();
+      if (!newName) { alert('인사이트 이름을 입력해주세요.'); document.getElementById('imNameInput').focus(); return; }
+
+      const oldName = state.editingInsightOriginalName;
+      if (oldName !== newName && state.insightsMeta.some(m => m.name === newName)) {
+        alert('이미 같은 이름의 인사이트가 존재합니다.');
+        return;
+      }
+
+      // Update meta catalog
+      if (oldName) {
+        const meta = state.insightsMeta.find(m => m.name === oldName);
+        if (meta) { meta.name = newName; meta.color = state.imColor; }
+        else state.insightsMeta.push({ name: newName, color: state.imColor });
+
+        if (state.filters.insights.has(oldName)) {
+          state.filters.insights.delete(oldName);
+          state.filters.insights.add(newName);
+        }
+      } else {
+        state.insightsMeta.push({ name: newName, color: state.imColor });
+      }
+
+      // Apply membership changes across all contacts
+      state.contacts.forEach(c => {
+        const set = new Set(c.insights || []);
+        if (oldName) set.delete(oldName);
+        if (state.imMemberKeys.has(c.key)) set.add(newName);
+        else set.delete(newName);
+        c.insights = Array.from(set);
+        c.tags = c.insights.join(', ') || c.tags || '연락처';
+      });
+
+      persistContacts(true);
+      closeModal('insightEditModal');
+      renderAll();
+      showToast(`'${newName}' 인사이트(${state.imMemberKeys.size}명)가 저장되었습니다.`);
+    }
+
+    function deleteEditingInsight() {
+      const oldName = state.editingInsightOriginalName;
+      if (!oldName) return;
+      if (!confirm(`'${oldName}' 인사이트를 삭제할까요?\n(고객 연락처 자체는 삭제되지 않고 인사이트 태그만 제거됩니다)`)) return;
+
+      state.insightsMeta = state.insightsMeta.filter(m => m.name !== oldName);
+      state.filters.insights.delete(oldName);
+      state.contacts.forEach(c => {
+        c.insights = (c.insights || []).filter(n => n !== oldName);
+      });
+
+      persistContacts(true);
+      closeModal('insightEditModal');
+      renderAll();
+      showToast(`'${oldName}' 인사이트가 삭제되었습니다.`, 'fa-trash');
+    }
+
+    /* ================= Modal 3: 선택 고객 일괄 인사이트 넣기 ================= */
+    function openBulkAssignModal() {
+      if (state.selectedKeys.size === 0) return;
+      if (state.insightsMeta.length === 0) {
+        alert('먼저 좌측에서 [+ 인사이트 만들기]로 인사이트를 만들어주세요.');
+        openCreateInsightModal();
+        return;
+      }
+      state.bulkSelectedInsights.clear();
+      document.getElementById('bulkTargetCount').textContent = state.selectedKeys.size + '명';
+      renderBulkInsightGrid();
+      openModal('bulkAssignModal');
+    }
+
+    function renderBulkInsightGrid() {
+      document.getElementById('bulkInsightGrid').innerHTML = state.insightsMeta.map(m => {
+        const on = state.bulkSelectedInsights.has(m.name);
+        const safe = escapeHtml(m.name).replace(/'/g, "\\'");
+        return `<div class="ip-chk ${on ? 'on' : ''}" onclick="toggleBulkInsight('${safe}')">
+          <span class="ip-box">${on ? '<i class="fa-solid fa-check"></i>' : ''}</span>
+          <i class="ins-dot" style="background:${escapeHtml(m.color)}"></i>
+          <span>${escapeHtml(m.name)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function toggleBulkInsight(name) {
+      if (state.bulkSelectedInsights.has(name)) state.bulkSelectedInsights.delete(name);
+      else state.bulkSelectedInsights.add(name);
+      renderBulkInsightGrid();
+    }
+
+    function commitBulkAssign() {
+      if (state.bulkSelectedInsights.size === 0) { alert('넣을 인사이트를 하나 이상 선택해주세요.'); return; }
+      const addList = Array.from(state.bulkSelectedInsights);
+      let updated = 0;
+      state.contacts.forEach(c => {
+        if (!state.selectedKeys.has(c.key)) return;
+        const set = new Set(c.insights || []);
+        addList.forEach(n => set.add(n));
+        c.insights = Array.from(set);
+        c.tags = c.insights.join(', ') || '연락처';
+        updated++;
+      });
+      state.selectedKeys.clear();
+      persistContacts(true);
+      closeModal('bulkAssignModal');
+      renderAll();
+      showToast(`${updated}명을 [${addList.join(', ')}] 인사이트에 넣었습니다.`);
+    }
+
+    /* ================= Blacklist Actions ================= */
+    function blacklistSelectedContacts() {
+      const cnt = state.selectedKeys.size;
+      if (cnt === 0) return;
+      if (!confirm(`선택한 ${cnt}명을 블랙리스트로 이동할까요?`)) return;
+      const toMove = state.contacts.filter(c => state.selectedKeys.has(c.key));
+      state.contacts = state.contacts.filter(c => !state.selectedKeys.has(c.key));
+      const blPhones = new Set(state.blacklist.map(b => normalizePhone(b.phone)));
+      toMove.forEach(c => {
+        const p = normalizePhone(c.phone);
+        if (p && blPhones.has(p)) return;
+        blPhones.add(p);
+        state.blacklist.unshift({
+          key: c.key,
+          date: new Date().toLocaleString('ko-KR'),
+          name: c.name,
+          phone: c.phone,
+          reason: '연락처 관리부 일괄 차단',
+          status: '차단중'
+        });
+      });
+      state.selectedKeys.clear();
+      persistContacts(true);
+      persistBlacklist(true);
+      renderAll();
+      showToast(`${toMove.length}명을 블랙리스트로 이동했습니다.`, 'fa-ban');
+    }
+
+    function restoreSingleBlacklist(key) {
+      state.selectedKeys.clear();
+      state.selectedKeys.add(key);
+      restoreSelectedBlacklist();
+    }
+
+    function restoreSelectedBlacklist() {
+      const cnt = state.selectedKeys.size;
+      if (cnt === 0) return;
+      const toRestore = state.blacklist.filter(b => state.selectedKeys.has(b.key));
+      state.blacklist = state.blacklist.filter(b => !state.selectedKeys.has(b.key));
+      const existingPhones = new Set(state.contacts.map(c => normalizePhone(c.phone)));
+      toRestore.forEach(b => {
+        const p = normalizePhone(b.phone);
+        if (p && existingPhones.has(p)) return;
+        existingPhones.add(p);
+        state.contacts.unshift({
+          key: b.key,
+          date: new Date().toLocaleString('ko-KR'),
+          name: b.name,
+          phone: b.phone,
+          source: '블랙리스트 복원',
+          tags: '연락처',
+          status: '관리중',
+          gender: '',
+          ageGroup: '',
+          insights: [],
+          memo: ''
+        });
+      });
+      state.selectedKeys.clear();
+      persistContacts(true);
+      persistBlacklist(true);
+      renderAll();
+      showToast(`${toRestore.length}명을 전체 관리 리스트로 복원했습니다.`);
+    }
+
+    function deleteSingleBlacklist(key) {
+      if (!confirm('이 블랙리스트 기록을 영구 삭제할까요?')) return;
+      state.blacklist = state.blacklist.filter(b => b.key !== key);
+      state.selectedKeys.delete(key);
+      persistBlacklist(true);
+      renderAll();
+      showToast('블랙리스트에서 삭제했습니다.', 'fa-trash');
+    }
+
+    function deleteSelectedBlacklist() {
+      const cnt = state.selectedKeys.size;
+      if (cnt === 0) return;
+      if (!confirm(`선택한 ${cnt}건을 블랙리스트에서 영구 삭제할까요?`)) return;
+      state.blacklist = state.blacklist.filter(b => !state.selectedKeys.has(b.key));
+      state.selectedKeys.clear();
+      persistBlacklist(true);
+      renderAll();
+      showToast(`${cnt}건을 블랙리스트에서 삭제했습니다.`, 'fa-trash');
+    }
+
+    /* ================= Modal 4: 파일 가져오기 (VCF / CSV / Excel) ================= */
+    function openImportModal() {
+      state.importRows = [];
+      document.getElementById('importFileInput').value = '';
+      document.getElementById('importPreviewArea').style.display = 'none';
+      document.getElementById('importCommitBtn').disabled = true;
+      const sel = document.getElementById('importDefaultInsight');
+      sel.innerHTML = `<option value="">지정 안 함</option>` +
+        state.insightsMeta.map(m => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join('');
+      openModal('importModal');
+    }
+
+    function decodeQuotedPrintableUtf8(str) {
+      try {
+        const clean = str.replace(/=\r?\n/g, '');
+        const bytes = [];
+        for (let i = 0; i < clean.length; i++) {
+          if (clean[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(clean.slice(i + 1, i + 3))) {
+            bytes.push(parseInt(clean.slice(i + 1, i + 3), 16));
+            i += 2;
+          } else {
+            bytes.push(clean.charCodeAt(i));
+          }
+        }
+        return new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+      } catch (_) { return str; }
+    }
+
+    function parseVcfText(text) {
+      const cards = text.split(/BEGIN:VCARD/i).slice(1);
+      const out = [];
+      cards.forEach(card => {
+        const unfolded = card.replace(/\r?\n[ \t]/g, '');
+        const lines = unfolded.split(/\r?\n/);
+        let name = '';
+        let phone = '';
+        lines.forEach(line => {
+          if (/^FN[;:]/i.test(line)) {
+            const idx = line.indexOf(':');
+            if (idx > -1) {
+              let val = line.slice(idx + 1).trim();
+              if (/QUOTED-PRINTABLE/i.test(line.slice(0, idx))) val = decodeQuotedPrintableUtf8(val);
+              if (val) name = val;
+            }
+          } else if (!name && /^N[;:]/i.test(line)) {
+            const idx = line.indexOf(':');
+            if (idx > -1) {
+              let val = line.slice(idx + 1).trim();
+              if (/QUOTED-PRINTABLE/i.test(line.slice(0, idx))) val = decodeQuotedPrintableUtf8(val);
+              name = val.split(';').filter(Boolean).join('').trim();
+            }
+          } else if (!phone && /^TEL[;:]/i.test(line)) {
+            const idx = line.indexOf(':');
+            if (idx > -1) {
+              const p = formatPhone(line.slice(idx + 1));
+              if (normalizePhone(p).length >= 9) phone = p;
+            }
+          }
+        });
+        if (name || phone) out.push({ name: name || '이름없음', phone, gender: '', ageGroup: '', insights: [], memo: '' });
+      });
+      return out;
+    }
+
+    function parseRowsFromArrays(rows) {
+      if (!rows || rows.length === 0) return [];
+      const first = rows[0].map(c => String(c || '').trim());
+      const hasHeader = first.some(h => /이름|성함|고객명|전화|휴대폰|연락처|phone|name/i.test(h));
+      const headers = hasHeader ? first : [];
+      const body = hasHeader ? rows.slice(1) : rows;
+
+      const findCol = (regex, fallback) => {
+        if (!hasHeader) return fallback;
+        const idx = headers.findIndex(h => regex.test(h));
+        return idx >= 0 ? idx : -1;
+      };
+      const nameIdx = findCol(/이름|성함|고객명|name/i, 0);
+      const phoneIdx = findCol(/전화|휴대폰|연락처|핸드폰|폰|phone|tel/i, 1);
+      const genderIdx = findCol(/성별|gender/i, -1);
+      const ageIdx = findCol(/연령|나이|age/i, -1);
+      const insIdx = findCol(/인사이트|그룹|태그|group|tag/i, -1);
+      const memoIdx = findCol(/메모|비고|memo|note/i, -1);
+
+      const out = [];
+      body.forEach(r => {
+        if (!Array.isArray(r)) return;
+        const name = nameIdx >= 0 ? String(r[nameIdx] || '').trim() : '';
+        let phone = phoneIdx >= 0 ? formatPhone(r[phoneIdx]) : '';
+        if (!phone) {
+          const autoPhoneCell = r.find(cell => /^01[016789]\d{7,8}$/.test(normalizePhone(cell)));
+          if (autoPhoneCell) phone = formatPhone(autoPhoneCell);
+        }
+        if (!name && !phone) return;
+        out.push({
+          name: name || '이름없음',
+          phone,
+          gender: genderIdx >= 0 ? normalizeGender(r[genderIdx]) : '',
+          ageGroup: ageIdx >= 0 ? normalizeAgeGroup(r[ageIdx]) : '',
+          insights: insIdx >= 0 ? parseInsightsField(r[insIdx]) : [],
+          memo: memoIdx >= 0 ? String(r[memoIdx] || '').trim() : ''
+        });
+      });
+      return out;
+    }
+
+    function handleImportFile(file) {
+      if (!file) return;
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const reader = new FileReader();
+
+      if (ext === 'xlsx' || ext === 'xls') {
+        reader.onload = (ev) => {
+          try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            prepareImportPreview(parseRowsFromArrays(rows));
+          } catch (e) { alert('엑셀 파일을 읽는 중 오류가 발생했습니다: ' + e.message); }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        reader.onload = (ev) => {
+          const buf = ev.target.result;
+          let text = new TextDecoder('utf-8').decode(buf);
+          if (text.includes('\uFFFD')) {
+            try { text = new TextDecoder('euc-kr').decode(buf); } catch (_) {}
+          }
+          if (ext === 'vcf' || /BEGIN:VCARD/i.test(text)) {
+            prepareImportPreview(parseVcfText(text));
+          } else {
+            const lines = text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
+            prepareImportPreview(parseRowsFromArrays(lines));
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function prepareImportPreview(parsed) {
+      const existingPhones = new Set(state.contacts.map(c => normalizePhone(c.phone)).filter(Boolean));
+      const blPhones = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
+      const seen = new Set();
+
+      state.importRows = [];
+      parsed.forEach((r, idx) => {
+        const p = normalizePhone(r.phone);
+        if (p && seen.has(p)) return;
+        if (p) seen.add(p);
+        let status = '신규';
+        let checked = true;
+        if (p && blPhones.has(p)) { status = '블랙리스트'; checked = false; }
+        else if (p && existingPhones.has(p)) { status = '중복'; checked = false; }
+        state.importRows.push({ ...r, _idx: idx, _status: status, _checked: checked });
+      });
+
+      renderImportPreview();
+    }
+
+    function renderImportPreview() {
+      document.getElementById('importPreviewArea').style.display = 'flex';
+      const newCnt = state.importRows.filter(r => r._status === '신규').length;
+      const dupCnt = state.importRows.filter(r => r._status === '중복').length;
+      const blCnt = state.importRows.filter(r => r._status === '블랙리스트').length;
+      const chkCnt = state.importRows.filter(r => r._checked).length;
+
+      document.getElementById('importSummaryText').textContent = `총 ${state.importRows.length}건 인식 (신규 ${newCnt} · 중복 ${dupCnt} · 차단 ${blCnt})`;
+      document.getElementById('importCommitBtn').disabled = chkCnt === 0;
+      document.getElementById('importCommitBtn').innerHTML = `<i class="fa-solid fa-check"></i>선택 ${chkCnt}명 등록 (시트 반영)`;
+
+      document.getElementById('importPreviewBody').innerHTML = state.importRows.slice(0, 300).map((r, i) => {
+        const badgeStyle = r._status === '신규'
+          ? 'background:#dcfce7;color:#047857'
+          : (r._status === '블랙리스트' ? 'background:#fee2e2;color:#dc2626' : 'background:#f1f5f9;color:#64748b');
+        return `<tr>
+          <td><input type="checkbox" class="chk-box" ${r._checked ? 'checked' : ''} onchange="state.importRows[${i}]._checked=this.checked;renderImportPreview()" /></td>
+          <td><strong>${escapeHtml(r.name)}</strong></td>
+          <td>${escapeHtml(r.phone)}</td>
+          <td><span class="a-tag">${escapeHtml([r.gender, r.ageGroup].filter(Boolean).join(' · ') || '미지정')}</span></td>
+          <td><span class="a-tag" style="${badgeStyle}">${r._status}</span></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function toggleAllImportRows(checked) {
+      state.importRows.forEach(r => { if (r._status !== '블랙리스트') r._checked = checked; });
+      renderImportPreview();
+    }
+
+    function commitImportRows() {
+      const selected = state.importRows.filter(r => r._checked);
+      if (selected.length === 0) return;
+      const defIns = document.getElementById('importDefaultInsight').value;
+      const nowStr = new Date().toLocaleString('ko-KR');
+
+      selected.forEach(r => {
+        const key = makeKey(r.name, r.phone);
+        const insSet = new Set(r.insights || []);
+        if (defIns) insSet.add(defIns);
+        const insArr = Array.from(insSet);
+
+        const existing = state.contacts.find(c => c.key === key);
+        if (existing) {
+          existing.insights = [...new Set([...(existing.insights || []), ...insArr])];
+          if (!existing.gender && r.gender) existing.gender = r.gender;
+          if (!existing.ageGroup && r.ageGroup) existing.ageGroup = r.ageGroup;
+          if (!existing.memo && r.memo) existing.memo = r.memo;
+        } else {
+          state.contacts.unshift({
+            key,
+            date: nowStr,
+            name: r.name,
+            phone: formatPhone(r.phone),
+            source: '파일 가져오기',
+            tags: insArr.join(', ') || '연락처',
+            status: '관리중',
+            gender: r.gender || '',
+            ageGroup: r.ageGroup || '',
+            insights: insArr,
+            memo: r.memo || ''
+          });
+        }
+      });
+
+      syncInsightMetaFromContacts();
+      persistContacts(true);
+      closeModal('importModal');
+      renderAll();
+      showToast(`${selected.length}명의 연락처를 등록하고 구글 시트에 저장했습니다.`);
+    }
+
+    // Drag & drop support for Import Dropzone
+    const dz = document.getElementById('importDropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('drag');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleImportFile(e.dataTransfer.files[0]);
+    });
+
+    // Boot
+    loadInitialData();
+  </script>
+</body>
+</html>

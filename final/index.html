@@ -4012,7 +4012,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                         <div class="w8c-dd-panel cols-2">
                             <div class="w8c-dd-head">
                                 <div><div class="w8c-dd-title">고객관리 — 고객 등록 · 공략 · 보장 제안</div><div class="w8c-dd-sub">기존 고객 관리와 상담 제안에 필요한 핵심 기능입니다</div></div>
-                                <span class="w8c-dd-badge">4개 기능</span>
+                                <span class="w8c-dd-badge">5개 기능</span>
                             </div>
                             <div class="w8c-dd-grid">
                                 
@@ -4021,6 +4021,14 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
     <span class="w8c-dd-txt">
       <span class="w8c-dd-name">고객관리 CRM<em class="w8c-dd-chip">핵심</em></span>
       <span class="w8c-dd-desc">고객 등록 · 계약 · 생일/상령일 통합 관리</span>
+    </span>
+  </a>
+                                
+  <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('고객관리', '연락처 관리부', 'contacts/contacts.html?v=20261211_v1')">
+    <span class="w8c-dd-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a3.5 3.5 0 0 1 7 0"/></svg></span>
+    <span class="w8c-dd-txt">
+      <span class="w8c-dd-name">연락처 관리부<em class="w8c-dd-chip">NEW</em></span>
+      <span class="w8c-dd-desc">성별 · 연령대 · 나만의 인사이트 · 블랙리스트 관리</span>
     </span>
   </a>
                                 
@@ -4922,11 +4930,12 @@ if (event.data && (event.data.type === 'SAVE_TARGET_CSV' || event.data.type === 
   if (wf && wf.contentWindow) wf.contentWindow.postMessage(event.data, '*');
 }
 if (event.data && event.data.type === 'requestSyncData') {
-  if (window.globalCustomerData && window.globalCustomerData.length > 0) {
+  if ((window.globalCustomerData && window.globalCustomerData.length > 0) || (window.crmContactsData && window.crmContactsData.length > 0) || (window.crmBlacklistData && window.crmBlacklistData.length > 0)) {
     const syncPayload = {
       type: 'syncData',
-      data: window.globalCustomerData,
+      data: window.globalCustomerData || [],
       crmContacts: window.crmContactsData || [],
+      blacklist: window.crmBlacklistData || [],
       targetData: window.globalTargetData || []
     };
     const mf = document.getElementById('mainFrame');
@@ -4964,6 +4973,7 @@ if (event.data && event.data.type === 'syncData') {
   window.globalCustomerData = event.data.data || [];
   window.globalTargetData = event.data.targetData || [];
   window.crmContactsData = event.data.crmContacts || [];
+  if (Array.isArray(event.data.blacklist)) window.crmBlacklistData = event.data.blacklist;
   try {
     if (window.globalCustomerData.length > 0) {
       localStorage.setItem('demo_crm_data', JSON.stringify(window.globalCustomerData));
@@ -9311,6 +9321,9 @@ window.openDynamicList = function(type, val) {
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '고객관리', 'crm/crm_test.html?v=20261209_v3');">
                         <span>고객관리 CRM</span><span style="color:#94a3b8;">→</span>
                     </a>
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '연락처 관리부', 'contacts/contacts.html?v=20261211_v1');">
+                        <span>연락처 관리부</span><span style="color:#94a3b8;">→</span>
+                    </a>
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '보장리포트', 'bojang/bojang.html?v=20261210_fast1');">
                         <span>보장 리포트</span><span style="color:#94a3b8;">→</span>
                     </a>
@@ -10680,6 +10693,7 @@ html body #topGlobalNav.top-global-nav.open {
   const M1_CAT_ITEMS = {
     '고객관리': [
       { label: '고객관리 CRM', desc: '고객 등록 · 계약 · 일정', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261209_v3' },
+      { label: '연락처 관리부', desc: '성별 · 연령대 · 나만의 인사이트', tab: '고객관리', sub: '연락처 관리부', url: 'contacts/contacts.html?v=20261211_v1' },
       { label: '보장 리포트', desc: '보장분석, 가입제안서', tab: '고객관리', sub: '보장리포트', url: 'bojang/bojang.html?v=20261210_fast1' },
       { label: '타겟 관리', desc: '맞춤 타겟 카드 · 전송', tab: '고객관리', sub: '타겟 관리', url: 'target/target.html?v=20261210_noup1' },
       { label: '전략 플랜', desc: '시기별 영업 전략 · 발송', tab: '고객관리', sub: '전략 플랜', url: 'strategy/strategy_plan.html?v=20261210_noup1' }
@@ -10733,7 +10747,7 @@ html body #topGlobalNav.top-global-nav.open {
       const u = String(url || '').toLowerCase();
       if (u === 'home' || menuName === '홈') setM1ActiveTab('홈');
       else if (u.includes('claim/') || u.includes('underwriting/') || u.includes('hiddenclaim/') || u.includes('studio/') || u.includes('card/') || u.includes('direct_send/') || menuName === '업무도구함') setM1ActiveTab('업무도구함');
-      else if (u.includes('crm/') || u.includes('bojang/') || u.includes('target/') || u.includes('strategy/') || menuName === '고객관리' || menuName === '영업전략') setM1ActiveTab('고객관리');
+      else if (u.includes('crm/') || u.includes('contacts/') || u.includes('bojang/') || u.includes('target/') || u.includes('strategy/') || menuName === '고객관리' || menuName === '영업전략') setM1ActiveTab('고객관리');
       else if (u.includes('insight/') || u.includes('dailynews') || menuName === '보험정보' || menuName === '보험인사이트') setM1ActiveTab('보험정보');
       else setM1ActiveTab('전체메뉴');
       return res;

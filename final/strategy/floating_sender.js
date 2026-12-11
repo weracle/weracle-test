@@ -20,6 +20,9 @@
     uploadCollapsed: false,
     activeTab: 'crm', // 'recommended' | 'crm' | 'contacts'
     searchQuery: '',
+    contactInsightFilter: '',
+    contactGenderFilter: '',
+    contactAgeFilter: '',
     pageIndex: 0,
     menuTitle: '',
     hasTargetingRules: false,
@@ -159,12 +162,21 @@
       const key = phone ? ('p:' + phone) : ('n:' + name);
       if (contactSeen.has(key)) return;
       contactSeen.add(key);
+      const rawIns = item.insights !== undefined ? item.insights : (item['인사이트'] || item['그룹'] || item.groups || '');
+      const insightsArr = Array.isArray(rawIns)
+        ? rawIns.map(s => String(s || '').trim()).filter(Boolean)
+        : String(rawIns || '').split(/[,/|]/).map(s => s.trim()).filter(Boolean);
+      const genderVal = String(item.gender || item['성별'] || '').trim();
+      const ageVal = String(item.ageGroup || item['연령대'] || item['나이대'] || '').trim();
       contactsNormalized.push({
         key,
         name: name || '연락처 고객',
         originalName: name || '연락처 고객',
         phone,
-        badge: item.tag || item.tags || '연락처',
+        gender: genderVal,
+        ageGroup: ageVal,
+        insights: insightsArr,
+        badge: insightsArr.length > 0 ? insightsArr.join(', ') : (item.tag || item.tags || item['태그'] || '연락처'),
         badgeBg: '#ffffff',
         badgeCol: '#0369a1'
       });
@@ -1078,7 +1090,18 @@
   }
 
   function getFilteredList() {
-    const raw = getActiveRawList();
+    let raw = getActiveRawList();
+    if (state.activeTab === 'contacts') {
+      if (state.contactInsightFilter) {
+        raw = raw.filter(c => Array.isArray(c.insights) && c.insights.includes(state.contactInsightFilter));
+      }
+      if (state.contactGenderFilter) {
+        raw = raw.filter(c => c.gender === state.contactGenderFilter);
+      }
+      if (state.contactAgeFilter) {
+        raw = raw.filter(c => c.ageGroup === state.contactAgeFilter);
+      }
+    }
     const q = state.searchQuery.trim().toLowerCase();
     if (!q) return raw;
     const qDigits = q.replace(/[^0-9]/g, '');
@@ -1316,7 +1339,31 @@
     const allPageChecked = pageItems.length > 0 && pageItems.every(c => state.selectedMap.has(c.key));
     const allFilteredChecked = filtered.length > 0 && filtered.every(c => state.selectedMap.has(c.key));
 
+    let contactFilterHtml = '';
+    if (state.activeTab === 'contacts') {
+      const insSet = new Set();
+      (state.lists.contacts || []).forEach(c => (c.insights || []).forEach(n => insSet.add(n)));
+      const insList = Array.from(insSet);
+      contactFilterHtml = `
+        <div style="width:100%; display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px;">
+          <select id="wls-contact-ins-flt" style="flex:1; min-width:110px; height:28px; border-radius:7px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-size:11.5px; font-weight:800; padding:0 7px;">
+            <option value="">나만의 인사이트 전체</option>
+            ${insList.map(n => `<option value="${escapeHtml(n)}" ${state.contactInsightFilter === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
+          </select>
+          <select id="wls-contact-gen-flt" style="height:28px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:11px; font-weight:700; padding:0 6px;">
+            <option value="">성별</option>
+            <option value="남성" ${state.contactGenderFilter === '남성' ? 'selected' : ''}>남성</option>
+            <option value="여성" ${state.contactGenderFilter === '여성' ? 'selected' : ''}>여성</option>
+          </select>
+          <select id="wls-contact-age-flt" style="height:28px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:11px; font-weight:700; padding:0 6px;">
+            <option value="">연령대</option>
+            ${['20대 미만','20대','30대','40대','50대','60대 이상'].map(a => `<option value="${a}" ${state.contactAgeFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+    ctrlBar.style.flexWrap = 'wrap';
     ctrlBar.innerHTML = `
+      ${contactFilterHtml}
       <div style="display:flex; align-items:center; gap:6px;">
         <button type="button" class="wls-check-all-btn" id="wls-toggle-page-all">
           ${allPageChecked ? '✓ 현재목록 해제' : '현재목록 전체선택'} (${pageItems.length}명)
@@ -1329,6 +1376,12 @@
       </div>
       ${state.selectedMap.size > 0 ? `<button type="button" class="wls-check-all-btn" id="wls-clear-sel" style="color:#64748b;">선택 초기화</button>` : ''}
     `;
+    const insFltEl = document.getElementById('wls-contact-ins-flt');
+    if (insFltEl) insFltEl.onchange = () => { state.contactInsightFilter = insFltEl.value; state.pageIndex = 0; renderList(); };
+    const genFltEl = document.getElementById('wls-contact-gen-flt');
+    if (genFltEl) genFltEl.onchange = () => { state.contactGenderFilter = genFltEl.value; state.pageIndex = 0; renderList(); };
+    const ageFltEl = document.getElementById('wls-contact-age-flt');
+    if (ageFltEl) ageFltEl.onchange = () => { state.contactAgeFilter = ageFltEl.value; state.pageIndex = 0; renderList(); };
 
     const pageBtn = document.getElementById('wls-toggle-page-all');
     if (pageBtn) {

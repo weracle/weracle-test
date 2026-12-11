@@ -1414,6 +1414,12 @@ position: relative;
     border: none !important;
     box-sizing: border-box !important;
 }
+.subpage-viewing.preview-banner-active #mainFrame {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 1 1 auto !important;
+}
 
 #w-sidebar-profile-box { margin: 0 !important; }
 .w-sidebar-logout-card { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; display: flex; align-items: center; color: var(--pb-text-dark) !important; font-size: 14px; font-weight: 600; }
@@ -4313,7 +4319,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
 <!-- 메인 영역 -->
 <main class="pb-main-wrapper">
 <div class="pb-content-area main-workspace iframe-active">
-<div id="weraclePreviewModeBanner" style="display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 18px; background:linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%); border-bottom:1.5px solid #fcd34d; color:#92400e; font-family:'Pretendard',sans-serif; font-size:13px; font-weight:700; z-index:2500; box-shadow:0 2px 8px rgba(180,83,9,0.08);">
+<div id="weraclePreviewModeBanner" style="display:none; position:relative; flex-shrink:0; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 18px; background:linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%); border-bottom:1.5px solid #fcd34d; color:#92400e; font-family:'Pretendard',sans-serif; font-size:13px; font-weight:700; z-index:1; box-shadow:0 2px 8px rgba(180,83,9,0.08);">
   <div style="display:flex; align-items:center; gap:9px; min-width:0;">
     <span style="display:inline-flex; align-items:center; justify-content:center; padding:3px 9px; border-radius:999px; background:#f59e0b; color:#ffffff; font-size:11px; font-weight:900; letter-spacing:-0.2px; flex-shrink:0;">미리보기 모드</span>
     <span id="weraclePreviewBannerText" style="color:#78350f; line-height:1.4;">목록 열람만 가능합니다. 상세 클릭 및 전체 기능은 등급 승급 후 이용하실 수 있습니다.</span>
@@ -8828,9 +8834,11 @@ window.openDynamicList = function(type, val) {
         const banner = document.getElementById('weraclePreviewModeBanner');
         const txt = document.getElementById('weraclePreviewBannerText');
         const btn = document.getElementById('weraclePreviewActionBtn');
+        const contentArea = document.querySelector('.pb-content-area');
         if (!banner) return;
         if (!context) {
             banner.style.display = 'none';
+            if (contentArea) contentArea.classList.remove('preview-banner-active');
             return;
         }
         const ctx = getCurrentUserGradeContext();
@@ -8841,6 +8849,7 @@ window.openDynamicList = function(type, val) {
             btn.textContent = ctx.isLogged ? '구독·승급 안내' : '로그인하기';
         }
         banner.style.display = 'flex';
+        if (contentArea) contentArea.classList.add('preview-banner-active');
     }
 
     window.handleWeraclePreviewBannerAction = function() {
@@ -8857,6 +8866,20 @@ window.openDynamicList = function(type, val) {
         setWeraclePreviewBanner(null);
     };
 
+    function isAllowedPreviewTarget(target, pageUrl) {
+        if (!target || typeof target.closest !== 'function') return false;
+        const u = String(pageUrl || '').toLowerCase();
+        // 타겟관리: 상단 1차 탭(.w-seg-tabs .t-tab) 및 2차 하위 탭(.w-subbar .filter-item) 클릭 허용
+        if (u.includes('target/target')) {
+            return !!(target.closest('.w-seg-tabs .t-tab') || target.closest('.w-subbar .filter-item'));
+        }
+        // 전략플랜: 상단 1차 탭(.w-seg-tabs .t-tab) 및 2차 하위 카테고리 탭(#ssSubTabContainer .pill-tab) 클릭 허용
+        if (u.includes('strategy/strategy_plan')) {
+            return !!(target.closest('.w-seg-tabs .t-tab') || target.closest('#ssSubTabContainer .pill-tab'));
+        }
+        return false;
+    }
+
     function attachPreviewGuardToMainFrame() {
         const pCtx = window._weracleActivePreviewContext;
         if (!pCtx) return;
@@ -8868,13 +8891,21 @@ window.openDynamicList = function(type, val) {
             if (doc.documentElement.getAttribute('data-weracle-preview-guarded') === pCtx.id) return;
             doc.documentElement.setAttribute('data-weracle-preview-guarded', pCtx.id);
 
-            // 시각적 안내용 경량 스타일 주입 (스크롤은 100% 정상 유지)
+            // 시각적 안내용 경량 스타일 주입 (스크롤은 100% 정상 유지, 허용된 상단 탭은 pointer 유지)
             if (!doc.getElementById('weracle-preview-guard-style')) {
                 const st = doc.createElement('style');
                 st.id = 'weracle-preview-guard-style';
+                const u = String(pCtx.url || '').toLowerCase();
+                let allowCursorCss = '';
+                if (u.includes('target/target')) {
+                    allowCursorCss = `.w-seg-tabs .t-tab, .w-seg-tabs .t-tab *, .w-subbar .filter-item, .w-subbar .filter-item * { cursor: pointer !important; }`;
+                } else if (u.includes('strategy/strategy_plan')) {
+                    allowCursorCss = `.w-seg-tabs .t-tab, .w-seg-tabs .t-tab *, #ssSubTabContainer .pill-tab, #ssSubTabContainer .pill-tab * { cursor: pointer !important; }`;
+                }
                 st.textContent = `
-                    a, button, input, select, textarea, [onclick], [role="button"] { cursor: not-allowed !important; }
+                    a, button, input, select, textarea, [onclick], [role="button"], .ss-card, .content-card img { cursor: not-allowed !important; }
                     input, textarea, select { caret-color: transparent !important; }
+                    ${allowCursorCss}
                 `;
                 (doc.head || doc.documentElement).appendChild(st);
             }
@@ -8891,7 +8922,12 @@ window.openDynamicList = function(type, val) {
             };
 
             const blockInteractive = (e) => {
-                if (!window._weracleActivePreviewContext) return;
+                const activeCtx = window._weracleActivePreviewContext;
+                if (!activeCtx) return;
+                // 타겟관리/전략플랜 등 페이지별 허용 상단 탭 클릭은 정상 통과
+                if (isAllowedPreviewTarget(e.target, activeCtx.url)) {
+                    return;
+                }
                 // 스크롤바 드래그(html/body 직클릭)는 mousedown에서 통과시켜 스크롤 방해 방지
                 if (e.type === 'mousedown') {
                     const t = e.target;
@@ -9095,7 +9131,7 @@ window.openDynamicList = function(type, val) {
         }
         if (window.WeracleListSender) {
             window.WeracleListSender.closeGuideModal();
-            window.WeracleListSender.setPageContext(url, menuName, subName);
+            window.WeracleListSender.setPageContext(accessMode === 'preview' ? 'home' : url, menuName, subName);
         }
 
         const authCont = document.getElementById('w-auth-workspace-container');

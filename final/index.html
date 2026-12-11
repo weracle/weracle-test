@@ -8879,6 +8879,17 @@ window.openDynamicList = function(type, val) {
                 (doc.head || doc.documentElement).appendChild(st);
             }
 
+            const pulsePreviewBanner = () => {
+                const banner = document.getElementById('weraclePreviewModeBanner');
+                if (!banner) return;
+                banner.style.transition = 'box-shadow 0.18s ease, background 0.18s ease';
+                banner.style.boxShadow = '0 0 0 3px rgba(245, 158, 11, 0.35)';
+                clearTimeout(window._weraclePreviewPulseTimer);
+                window._weraclePreviewPulseTimer = setTimeout(() => {
+                    if (banner) banner.style.boxShadow = '0 2px 8px rgba(180,83,9,0.08)';
+                }, 420);
+            };
+
             const blockInteractive = (e) => {
                 if (!window._weracleActivePreviewContext) return;
                 // 스크롤바 드래그(html/body 직클릭)는 mousedown에서 통과시켜 스크롤 방해 방지
@@ -8889,9 +8900,9 @@ window.openDynamicList = function(type, val) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+                // 별도 메시지 팝업 없이 버튼/클릭 동작만 조용히 차단하고 상단 미리보기 바만 가볍게 강조
                 if (e.type === 'click' || e.type === 'submit' || e.type === 'dblclick') {
-                    const ctx = getCurrentUserGradeContext();
-                    showPagePermissionDeniedModal(window._weracleActivePreviewContext.title, ctx, true);
+                    pulsePreviewBanner();
                 }
             };
 

@@ -341,21 +341,24 @@ module.exports = async function handler(req, res) {
             if (!matchedRule) continue;
             const rawKw = String(matchedRule.keyword || '').trim();  
 
-            let pageToken = '';
+         let pageToken = '';
             let pageId = '';
             let igId = '';
+            let customCommentReply = '';
             try {
               const pObj = JSON.parse(matchedRule.target_summary || '{}');
               pageToken = pObj.pageToken || '';
               pageId = pObj.pageId || '';
               igId = pObj.igId || '';
+              customCommentReply = String(pObj.commentReply || matchedRule.comment_reply || '').trim();
             } catch (e) {}
 
             if (!pageToken) continue;
 
+            const baseReply = customCommentReply || '안녕하세요! 요청하신 안내자료 신청링크 보내드렸습니다! 😊';
             const publicReply = commenterName
-              ? `@${commenterName} 안녕하세요! 요청하신 안내자료 신청링크 보내드렸습니다! 😊`
-              : `안녕하세요! 요청하신 안내자료 신청링크 보내드렸습니다! 😊`;
+              ? (baseReply.includes(`@${commenterName}`) ? baseReply : `@${commenterName} ${baseReply}`)
+              : baseReply;
 
             try {
               await fetch(`https://graph.facebook.com/v21.0/${commentId}/replies`, {

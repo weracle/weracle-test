@@ -3535,7 +3535,7 @@ const HOME_MENU_CATALOG = [
   { id: 'compare', icon: '📊', bg: '#e0e7ff', label: '한장 비교표', tab: '보험인사이트', sub: '한장 비교표', url: 'insight/insight_compare_v2.html?v=V20261102_2' },
   { id: 'video', icon: '🎬', bg: '#fee2e2', label: '보험 영상', tab: '보험인사이트', sub: '보험 영상', url: 'insight/video.html' },
   { id: 'underwriting', icon: '🩺', bg: '#ecfdf5', label: '언더라이팅', tab: '고객관리', sub: '언더라이팅', url: 'underwriting/underwriting.html?v=20261124_2' },
-  { id: 'hiddenclaim', icon: '🔎', bg: '#fef9c3', label: '숨은보험금찾기', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261204_1' },
+  { id: 'hiddenclaim', icon: '🔎', bg: '#fef9c3', label: '숨은보험금찾기', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261211_alim1' },
   { id: 'studio', icon: '🎨', bg: '#fce7f3', label: '디자인 스튜디오', tab: '업무도구함', sub: '디자인 스튜디오', url: 'studio/studio.html?v=20261209_v6' },
   { id: 'direct_send', icon: '📤', bg: '#e0f2fe', label: '이미지 전송', tab: '업무도구함', sub: '이미지 전송', url: 'direct_send/direct_send.html?v=20261210_v1' },
   { id: 'branding', icon: '💎', bg: '#f3e8ff', label: '위라클 브랜딩', tab: '브랜딩', sub: '위라클 브랜딩', url: 'branding/branding.html?v=20261208_v2' },

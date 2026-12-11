@@ -30,7 +30,7 @@ const popbillMsgSvc = popbill.MessageService();
 
 const POPBILL_CORP_NUM = process.env.POPBILL_CORP_NUM || '1168180481';
 const POPBILL_SENDER = process.env.POPBILL_SENDER || '0318755188';
-const POPBILL_HC_TEMPLATE_CODE = (process.env.POPBILL_HC_TEMPLATE_CODE || process.env.POPBILL_UW_TEMPLATE_CODE || '').trim();
+const POPBILL_HC_TEMPLATE_CODE = (process.env.POPBILL_HC_TEMPLATE_CODE || '026120001493').trim();
 
 const ALLOWED_ORIGINS = [
     'https://weraclelab.com',
@@ -151,14 +151,14 @@ function buildHcInviteMessage({ customerName, plannerDisplay, plannerContact, au
     return [
         `[위라클] 숨은보험금 찾기 간편인증 안내`,
         `안녕하세요 ${customerName}님,`,
-        `최근 3년 내 놓치신 미청구 실손의료비 및 정액 특약(수술·입원·진단비 등) 점검을 위해 본인인증 링크를 보내드립니다.`,
+        `요청하신 최근 3년 내 미청구 실손의료비 및 정액 특약(수술·입원·진단비 등) 점검을 위해 본인인증 링크를 안내해 드립니다.`,
         ``,
-        `■ 담당 설계사: ${plannerDisplay}`,
-        `■ 간편인증 링크:`,
+        `■ 요청 담당자: ${plannerDisplay}`,
+        `■ 본인인증 링크:`,
         `${authUrl}`,
         ``,
-        `본인인증 완료 후 미청구 의심 내역을 정리해 안내해 드립니다.`,
-        `(주민등록번호 및 비밀번호는 저장되지 않으며, 분석 결과는 7일 후 자동 파기됩니다.)`,
+        `위 보안 링크에 접속하여 간편인증을 완료해 주시면 미청구 의심 내역을 정리하여 담당자에게 안전하게 전달됩니다.`,
+        `(입력하시는 주민등록번호 및 비밀번호는 조회 직후 즉시 폐기되며, 분석 결과는 7일 후 자동 파기됩니다.)`,
         ``,
         `※ 문의: ${plannerDisplay} (${plannerContact})`
     ].join('\n');
@@ -215,26 +215,39 @@ function sendPopbillHcInvite({ receiverPhone, customerName, plannerName, planner
 
         if (POPBILL_HC_TEMPLATE_CODE) {
             const tryAlim = (altType) => {
-                popbillKakaoSvc.sendATS_one(
-                    POPBILL_CORP_NUM,
-                    POPBILL_HC_TEMPLATE_CODE,
-                    POPBILL_SENDER,
-                    content,
-                    content,
-                    altType,
-                    '',
-                    cleanRcv,
-                    customerName || '고객',
-                    (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
-                    async (err) => {
-                        if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(err.code)) {
-                            return tryAlim('');
+                try {
+                    popbillKakaoSvc.sendATS_one(
+                        POPBILL_CORP_NUM,
+                        POPBILL_HC_TEMPLATE_CODE,
+                        POPBILL_SENDER,
+                        content,
+                        content,
+                        altType,
+                        '',
+                        cleanRcv,
+                        customerName || '고객',
+                        (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
+                        async (err) => {
+                            const code = err && err.code;
+                            if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(code)) {
+                                return tryAlim('');
+                            }
+                            const alimErr = `[알림톡 오류 ${code}] ${err && err.message ? err.message : ''}`.trim();
+                            console.warn('[HC Alimtalk Fallback -> LMS]', code, err && err.message);
+                            const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
+                            resolve({
+                                ...lmsRes,
+                                error: lmsRes.success ? undefined : `${alimErr} / ${lmsRes.error || ''}`,
+                                alimtalkError: alimErr,
+                                content
+                            });
                         }
-                        console.warn('[HC Alimtalk Fallback -> LMS]', err.code, err.message);
-                        const lmsRes = await sendPopbillLms(cleanRcv, customerName, subject, content);
-                        resolve({ ...lmsRes, content });
-                    }
-                );
+                    );
+                } catch (syncErr) {
+                    sendPopbillLms(cleanRcv, customerName, subject, content).then((lmsRes) => {
+                        resolve({ ...lmsRes, alimtalkError: syncErr.message, content });
+                    });
+                }
             };
             return tryAlim('C');
         }

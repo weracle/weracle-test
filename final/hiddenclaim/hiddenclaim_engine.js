@@ -407,6 +407,12 @@ async function resendHcInvite(requestId, custName) {
         const ch = res.sendResult?.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
         showHcToast(`${custName}님께 ${ch} 재발송 완료`);
     } catch (e) {
+        const msg = String(e && e.message ? e.message : '');
+        const needsPhone = /휴대폰|전화번호|번호.*입력|번호가 없|유효하지 않은 수신자/.test(msg);
+        if (!needsPhone) {
+            showHcToast(`재발송 실패: ${msg || '발송 중 오류가 발생했습니다.'}`);
+            return;
+        }
         const manualPhone = prompt(`${custName}님의 휴대폰 번호를 입력해 주세요 (- 없이 숫자만):`);
         if (!manualPhone) return;
         const clean = manualPhone.replace(/[^0-9]/g, '');
@@ -415,7 +421,7 @@ async function resendHcInvite(requestId, custName) {
             return;
         }
         try {
-            await callHcApi({
+            const res2 = await callHcApi({
                 action: 'hc_resend_invite',
                 requestId,
                 customerPhone: clean,
@@ -424,9 +430,10 @@ async function resendHcInvite(requestId, custName) {
                 plannerCompany: _hcPlanner.company,
                 plannerPhone: _hcPlanner.phone
             });
-            showHcToast(`${custName}님께 발송 완료`);
+            const ch2 = res2.sendResult?.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
+            showHcToast(`${custName}님께 ${ch2} 발송 완료`);
         } catch (err2) {
-            showHcToast(err2.message);
+            showHcToast(`재발송 실패: ${err2.message || '발송 중 오류가 발생했습니다.'}`);
         }
     }
 }

@@ -1166,16 +1166,25 @@
 
 <div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-            <label class="target-label" style="margin:0;">🪪 연결할 내 PR 랜딩페이지 버전 선택</label>
+            <label class="target-label" style="margin:0;">🪪 DM 링크 클릭 시 열릴 페이지 선택 (내 PR 페이지 / 외부 URL)</label>
             <button type="button" class="btn-header-action" onclick="previewExtIgPrPagePopup()" style="padding:3px 9px; font-size:11px; color:var(--insta); border-color:#fecdd3; background:#fff;">📱 선택한 페이지 미리보기 ↗</button>
           </div>
-          <select id="extIgPrPageSelect" class="form-select" style="background:#fff; font-weight:800; color:var(--navy);">
-            <option value="">⭐ 나의 기본 대표 PR 페이지 (자동)</option>
+          <select id="extIgPrPageSelect" class="form-select" style="background:#fff; font-weight:800; color:var(--navy);" onchange="onChangeInstaDestSelect('ext', this.value)">
+            <option value="">⭐ 나의 기본 대표 PR 페이지 (자동 적용)</option>
+            <option value="__EXTERNAL_URL__">🔗 외부 URL 직접 연결 (내 PR 페이지 대신 외부 링크 발송)</option>
           </select>
+          <div id="extIgExternalUrlWrap" style="display:none; margin-top:8px;">
+            <input type="url" id="extIgExternalUrl" class="form-input" style="background:#fff; border-color:var(--insta);" placeholder="연결할 외부 웹사이트 URL 입력 (예: https://www.weraclelab.com)" />
+          </div>
         </div>
 
         <div>
-          <label class="target-label">💌 댓글 작성자에게 자동 발송할 DM 문구 ({신청링크} 자리에 깔끔한 한 줄 단축 링크가 들어갑니다)</label>
+          <label class="target-label">💬 댓글에 달릴 자동 대댓글(공개 답글) 문구 (@고객아이디 자동 태그)</label>
+          <input type="text" id="extIgCommentReply" class="form-input" style="background:#fff;" value="안녕하세요! 요청하신 안내자료 신청링크 보내드렸습니다! 😊" placeholder="예: 안녕하세요! 요청하신 무료 체험 링크를 DM으로 보내드렸습니다! 😊" />
+        </div>
+
+        <div>
+          <label class="target-label" id="extIgDmLinkHint">💌 댓글 작성자에게 자동 발송할 DM 문구 ({신청링크} 자리에 깔끔한 한 줄 단축 링크가 들어갑니다)</label>
           <textarea id="extIgDmMessage" class="form-textarea" rows="2">안녕하세요! 댓글 남겨주셔서 감사합니다 😊 요청하신 핵심 가이드북(PDF) 열람 및 무료 상담 신청 링크입니다 👉 {신청링크}</textarea>
         </div>
 
@@ -1645,21 +1654,33 @@
                 </div>
 
             
-                <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
+              <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
                   <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                      <span class="target-label" style="margin:0;">🪪 DM 신청링크 클릭 시 열릴 내 PR 랜딩페이지 선택</span>
+                      <span class="target-label" style="margin:0;">🪪 DM 링크 클릭 시 열릴 페이지 선택 (내 PR 페이지 / 외부 URL)</span>
                       <button type="button" class="btn-header-action" onclick="previewSelectedPrInPhone('insta')" style="padding:3px 9px; font-size:11px; color:var(--insta); border-color:#fecdd3; background:#fff;">📱 좌측 폰 미리보기</button>
                     </div>
                     <select id="setupInstaPrPageSelect" class="form-select" style="background:#fff; font-weight:800; color:var(--navy); padding:7px 10px; font-size:12.5px;" onchange="onChangeSelectedPrPage('insta', this.value)">
-                      <option value="">⭐ 나의 기본 대표 PR 페이지 (자동)</option>
+                      <option value="">⭐ 나의 기본 대표 PR 페이지 (자동 적용)</option>
+                      <option value="__EXTERNAL_URL__">🔗 외부 URL 직접 연결 (내 PR 페이지 대신 외부 링크 발송)</option>
                     </select>
+                    <div id="setupInstaExternalUrlWrap" style="display:none; margin-top:7px;">
+                      <input type="url" id="setupInstaExternalUrl" class="form-input" style="background:#fff; padding:7px 11px; font-size:12.5px; border-color:var(--insta);" placeholder="이동할 외부 웹사이트 URL 입력 (예: https://www.weraclelab.com)" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                      <span class="target-label" style="margin:0;">💬 댓글에 달릴 자동 대댓글(공개 답글) 문구</span>
+                      <span style="font-size:11px; color:var(--sub); font-weight:700;">앞에 @고객아이디가 자동 태그됩니다</span>
+                    </div>
+                    <input type="text" id="setupInstaCommentReply" class="form-input" style="background:#fff; padding:7px 11px; font-size:12.5px;" value="안녕하세요! 요청하신 안내자료 신청링크 보내드렸습니다! 😊" placeholder="예: 안녕하세요! 요청하신 무료 체험 링크를 DM으로 보내드렸습니다! 😊" />
                   </div>
 
                   <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
                       <span class="target-label" style="margin:0;">💌 댓글 작성자에게 자동 발송할 DM 메시지</span>
-                      <span style="font-size:11px; color:var(--insta); font-weight:800;">{신청링크} 자리에 내 PR 랜딩 단축주소가 자동 삽입됩니다</span>
+                      <span id="setupInstaDmLinkHint" style="font-size:11px; color:var(--insta); font-weight:800;">{신청링크} 자리에 내 PR 랜딩 단축주소가 자동 삽입됩니다</span>
                     </div>
                     <textarea id="setupInstaDmMessage" class="form-textarea" rows="2" style="background:#fff; padding:8px 12px; font-size:13px;">댓글 감사합니다! 요청하신 핵심 가이드북(PDF) 열람 및 무료 상담 신청 링크입니다 👉 {신청링크}</textarea>
                   </div>
@@ -1668,7 +1689,7 @@
                     <span class="target-label" style="margin-bottom:5px;">⚖️ 심의필 번호 (미입력 시 필수 소비자 안내문구 자동 삽입)</span>
                     <input type="text" id="setupInstaCompliance" class="form-input" placeholder="심의필 번호 입력 (비워두면 본문 하단에 최소 소비자 보호 안내문구가 자동 추가됩니다)" style="background:#fff; padding:8px 12px; font-size:12.5px;" oninput="renderModalPhoneMedia(); syncPhonePreview();" />
                   </div>
-                </div>
+                </div>  
               </div>
             </div>
 
@@ -2125,19 +2146,56 @@ let mySavedPrPagesList = [];
           return `<option value="${p.id}">[${tBadge}] ${p.title}${defStar}</option>`;
         }).join('');
 
+const extOptionHtml = `<option value="__EXTERNAL_URL__">🔗 외부 URL 직접 연결 (내 PR 페이지 대신 외부 링크 발송)</option>`;
       ['setupMetaPrPageSelect', 'setupInstaPrPageSelect', 'extIgPrPageSelect'].forEach(selId => {
         const el = document.getElementById(selId);
         if (el) {
           const prevVal = el.value;
-          el.innerHTML = optionsHtml;
-          if (prevVal && mySavedPrPagesList.some(p => p.id === prevVal)) el.value = prevVal;
+          el.innerHTML = selId === 'setupMetaPrPageSelect' ? optionsHtml : (optionsHtml + extOptionHtml);
+          if (prevVal === '__EXTERNAL_URL__' || (prevVal && mySavedPrPagesList.some(p => p.id === prevVal))) {
+            el.value = prevVal;
+          }
         }
       });
+    }
+
+    function onChangeInstaDestSelect(target, val) {
+      const isExt = val === '__EXTERNAL_URL__';
+      if (target === 'insta') {
+        const wrap = document.getElementById('setupInstaExternalUrlWrap');
+        const hint = document.getElementById('setupInstaDmLinkHint');
+        if (wrap) wrap.style.display = isExt ? 'block' : 'none';
+        if (hint) {
+          hint.innerText = isExt
+            ? '{신청링크} 자리에 입력하신 외부 URL이 그대로 삽입됩니다'
+            : '{신청링크} 자리에 내 PR 랜딩 단축주소가 자동 삽입됩니다';
+        }
+        if (isExt) closePrLiveIframePreview();
+      } else {
+        const wrap = document.getElementById('extIgExternalUrlWrap');
+        const hint = document.getElementById('extIgDmLinkHint');
+        if (wrap) wrap.style.display = isExt ? 'block' : 'none';
+        if (hint) {
+          hint.innerText = isExt
+            ? '💌 댓글 작성자에게 자동 발송할 DM 문구 ({신청링크} 자리에 입력한 외부 URL이 그대로 들어갑니다)'
+            : '💌 댓글 작성자에게 자동 발송할 DM 문구 ({신청링크} 자리에 깔끔한 한 줄 단축 링크가 들어갑니다)';
+        }
+      }
     }
 
     function previewSelectedPrInPhone(mode) {
       const selId = mode === 'insta' ? 'setupInstaPrPageSelect' : 'setupMetaPrPageSelect';
       const pickedPrId = document.getElementById(selId) ? document.getElementById(selId).value : '';
+      if (mode === 'insta' && pickedPrId === '__EXTERNAL_URL__') {
+        const rawExt = document.getElementById('setupInstaExternalUrl') ? document.getElementById('setupInstaExternalUrl').value.trim() : '';
+        if (!rawExt) {
+          alert('먼저 이동할 외부 웹사이트 URL을 입력해 주세요.');
+          document.getElementById('setupInstaExternalUrl')?.focus();
+          return;
+        }
+        window.open(/^https?:\/\//i.test(rawExt) ? rawExt : `https://${rawExt}`, '_blank', 'noopener,noreferrer');
+        return;
+      }
       const agentId = getActiveAgentId();
       const title = document.getElementById('setupHeadline') ? document.getElementById('setupHeadline').value.trim() : '';
       const pdfUrl = mode === 'insta'
@@ -2157,11 +2215,15 @@ let mySavedPrPagesList = [];
       }
     }
 
-    function onChangeSelectedPrPage(mode) {
+    function onChangeSelectedPrPage(mode, val) {
+      if (mode === 'insta') {
+        onChangeInstaDestSelect('insta', val);
+        if (val === '__EXTERNAL_URL__') return;
+      }
       previewSelectedPrInPhone(mode);
     }
 
-function closePrLiveIframePreview() {
+    function closePrLiveIframePreview() {
       const box = document.getElementById('phoneViewPrIframeBox');
       if (box) box.style.display = 'none';
       document.getElementById('phoneViewFeed').style.display = 'flex';
@@ -2169,6 +2231,16 @@ function closePrLiveIframePreview() {
 
     function previewExtIgPrPagePopup() {
       const pickedPrId = document.getElementById('extIgPrPageSelect') ? document.getElementById('extIgPrPageSelect').value : '';
+      if (pickedPrId === '__EXTERNAL_URL__') {
+        const rawExt = document.getElementById('extIgExternalUrl') ? document.getElementById('extIgExternalUrl').value.trim() : '';
+        if (!rawExt) {
+          alert('먼저 연결할 외부 웹사이트 URL을 입력해 주세요.');
+          document.getElementById('extIgExternalUrl')?.focus();
+          return;
+        }
+        window.open(/^https?:\/\//i.test(rawExt) ? rawExt : `https://${rawExt}`, '_blank', 'noopener,noreferrer');
+        return;
+      }
       const agentId = getActiveAgentId();
       const title = document.getElementById('extIgTitle') ? document.getElementById('extIgTitle').value.trim() : '';
       const pdfUrl = document.getElementById('extIgPdfUrl') ? document.getElementById('extIgPdfUrl').value.trim() : '';
@@ -2287,15 +2359,21 @@ function buildClientGeoLocations(regionStr) {
     }
 
 
-function cleanDmMessageText(rawMsg, recordId, hasPdf) {
-      const shortUrl = buildCleanShortApplyUrl(recordId);
+function cleanDmMessageText(rawMsg, recordId, hasPdf, directExternalUrl) {
+      const rawExt = String(directExternalUrl || '').trim();
+      const normalizedExt = rawExt ? (/^https?:\/\//i.test(rawExt) ? rawExt : `https://${rawExt}`) : '';
+      const isExtMode = Boolean(normalizedExt);
+      const shortUrl = isExtMode ? normalizedExt : buildCleanShortApplyUrl(recordId);
       let msg = String(rawMsg || '').trim();
       if (!msg) {
+        if (isExtMode) {
+          return `안녕하세요! 댓글 남겨주셔서 감사합니다 😊 요청하신 안내 링크입니다 👉 ${shortUrl}`;
+        }
         return hasPdf
           ? `안녕하세요! 댓글 남겨주셔서 감사합니다 😊 요청하신 핵심 가이드북(PDF) 열람 및 무료 상담 신청 링크입니다 👉 ${shortUrl}`
           : `안녕하세요! 댓글 남겨주셔서 감사합니다 😊 요청하신 1:1 무료 맞춤 점검 및 상담 신청 링크입니다 👉 ${shortUrl}`;
       }
-      if (!hasPdf) {
+      if (!hasPdf && !isExtMode) {
         msg = msg.replace(/핵심 가이드북\(PDF\)\s*열람 및\s*/g, '1:1 맞춤 점검 및 ');
       }
       if (msg.includes('{신청링크}')) {
@@ -2921,37 +2999,25 @@ let customContents = [];
 
                 const existingReplies = (comm.replies && Array.isArray(comm.replies.data)) ? comm.replies.data : [];
 
+                const customReplyTxt = String(rule.commentReply || '').trim();
                 const alreadyRepliedByMe = existingReplies.some(r =>
-
                   (myIgUsername && String(r.username || '').toLowerCase() === myIgUsername) ||
-
-                  String(r.text || '').includes('요청하신 안내자료 신청링크')
-
+                  String(r.text || '').includes('요청하신 안내자료 신청링크') ||
+                  (customReplyTxt && String(r.text || '').includes(customReplyTxt.slice(0, 10)))
                 );
-
                 if (alreadyRepliedByMe) {
-
                   sentSet.add(commId);
-
                   continue;
-
                 }
 
-
-
                 const commText = String(comm.text || '').trim();
-
                 const isMatched = keywords.some(kw => commText.toLowerCase().includes(kw.toLowerCase()));
-
                 if (!isMatched) continue;
 
-
-
+                const basePublicReply = customReplyTxt || DEFAULT_PUBLIC_COMMENT_REPLY;
                 const publicReplyMsg = commenter
-
-                  ? `@${commenter} ${DEFAULT_PUBLIC_COMMENT_REPLY}`
-
-                  : DEFAULT_PUBLIC_COMMENT_REPLY;
+                  ? (basePublicReply.includes(`@${commenter}`) ? basePublicReply : `@${commenter} ${basePublicReply}`)
+                  : basePublicReply;
 
 
 
@@ -3409,10 +3475,23 @@ const recordId = 'camp_ig_' + Date.now();
       const agentName = getMyAgentName();
       const agentPhone = getMyAgentPhone();
       const agentId = getActiveAgentId();
-      const pickedExtPrId = document.getElementById('extIgPrPageSelect') ? document.getElementById('extIgPrPageSelect').value : '';
+      const pickedExtPrVal = document.getElementById('extIgPrPageSelect') ? document.getElementById('extIgPrPageSelect').value : '';
+      const isExtUrlMode = pickedExtPrVal === '__EXTERNAL_URL__';
+      const rawExtUrlInput = document.getElementById('extIgExternalUrl') ? document.getElementById('extIgExternalUrl').value.trim() : '';
+      if (isExtUrlMode && !rawExtUrlInput) {
+        alert('연결할 외부 웹사이트 URL을 입력해 주세요!');
+        document.getElementById('extIgExternalUrl')?.focus();
+        return;
+      }
+      const cleanExtUrl = rawExtUrlInput ? (/^https?:\/\//i.test(rawExtUrlInput) ? rawExtUrlInput : `https://${rawExtUrlInput}`) : '';
+      const pickedExtPrId = isExtUrlMode ? '' : pickedExtPrVal;
+      const extCommentReply = document.getElementById('extIgCommentReply') ? document.getElementById('extIgCommentReply').value.trim() : DEFAULT_PUBLIC_COMMENT_REPLY;
+
       const curOrigin = (window.location.origin && !window.location.origin.includes('localhost')) ? window.location.origin : 'https://www.weraclelab.com';
-      const fullDestApplyUrl = `${curOrigin}/sns_apply.html?utm_source=insta_dm&camp_id=${encodeURIComponent(recordId)}&camp=${encodeURIComponent(title)}&agent=${encodeURIComponent(agentName)}&agent_phone=${encodeURIComponent(agentPhone)}&agent_id=${encodeURIComponent(agentId)}&doc=${encodeURIComponent(pdfUrl)}${pickedExtPrId ? '&pr_id=' + encodeURIComponent(pickedExtPrId) : ''}`;
-      const finalDmMessage = cleanDmMessageText(rawDmMsg, recordId, Boolean(pdfUrl && pdfUrl.startsWith('http')));
+      const fullDestApplyUrl = isExtUrlMode
+        ? cleanExtUrl
+        : `${curOrigin}/sns_apply.html?utm_source=insta_dm&camp_id=${encodeURIComponent(recordId)}&camp=${encodeURIComponent(title)}&agent=${encodeURIComponent(agentName)}&agent_phone=${encodeURIComponent(agentPhone)}&agent_id=${encodeURIComponent(agentId)}&doc=${encodeURIComponent(pdfUrl)}${pickedExtPrId ? '&pr_id=' + encodeURIComponent(pickedExtPrId) : ''}`;
+      const finalDmMessage = cleanDmMessageText(rawDmMsg, recordId, Boolean(pdfUrl && pdfUrl.startsWith('http')), isExtUrlMode ? cleanExtUrl : '');
 
       const authMetaPack = JSON.stringify({
         pageId: pageId || '',
@@ -3420,7 +3499,8 @@ const recordId = 'camp_ig_' + Date.now();
         pageToken: pageAccessToken || '',
         permalink: permalink || '',
         pdfUrl: pdfUrl || '',
-        prId: pickedExtPrId || ''
+        prId: pickedExtPrId || '',
+        commentReply: extCommentReply || DEFAULT_PUBLIC_COMMENT_REPLY
       });
 
 
@@ -4530,6 +4610,15 @@ const hasPresetPdf = Boolean(activeItem.pdfUrl && String(activeItem.pdfUrl).trim
       document.getElementById('setupMetaCompliance').value = '';
       document.getElementById('setupInstaCompliance').value = '';
 
+     const instaPrSel = document.getElementById('setupInstaPrPageSelect');
+      if (instaPrSel) instaPrSel.value = '';
+      const instaExtEl = document.getElementById('setupInstaExternalUrl');
+      if (instaExtEl) instaExtEl.value = '';
+      onChangeInstaDestSelect('insta', '');
+
+      const instaReplyEl = document.getElementById('setupInstaCommentReply');
+      if (instaReplyEl) instaReplyEl.value = DEFAULT_PUBLIC_COMMENT_REPLY;
+
       // PDF 자료 유무에 따라 인스타그램 자동 DM 기본 멘트 자동 전환
       const dmMsgEl = document.getElementById('setupInstaDmMessage');
       if (dmMsgEl) {
@@ -5342,9 +5431,26 @@ const validCustomQuestions = customQuestionsList
       const agentId = getActiveAgentId();
       const srcTag = wizardTrack === 'insta' ? 'insta_dm' : 'meta_ad';
       const curOrigin = (window.location.origin && !window.location.origin.includes('localhost')) ? window.location.origin : 'https://www.weraclelab.com';
-const pickedPrId = wizardTrack === 'insta'
+const rawPickedPrVal = wizardTrack === 'insta'
         ? (document.getElementById('setupInstaPrPageSelect') ? document.getElementById('setupInstaPrPageSelect').value : '')
         : (document.getElementById('setupMetaPrPageSelect') ? document.getElementById('setupMetaPrPageSelect').value : '');
+      const isInstaExternalUrl = wizardTrack === 'insta' && rawPickedPrVal === '__EXTERNAL_URL__';
+      const rawInstaExtInput = isInstaExternalUrl && document.getElementById('setupInstaExternalUrl')
+        ? document.getElementById('setupInstaExternalUrl').value.trim()
+        : '';
+      if (isInstaExternalUrl && !rawInstaExtInput) {
+        alert('이동할 외부 웹사이트 URL을 입력해 주세요!');
+        submitBtn.disabled = false;
+        submitBtn.innerText = originalText;
+        document.getElementById('setupInstaExternalUrl')?.focus();
+        return;
+      }
+      const cleanInstaExtUrl = rawInstaExtInput ? (/^https?:\/\//i.test(rawInstaExtInput) ? rawInstaExtInput : `https://${rawInstaExtInput}`) : '';
+      const pickedPrId = isInstaExternalUrl ? '' : rawPickedPrVal;
+      const instaCommentReply = wizardTrack === 'insta' && document.getElementById('setupInstaCommentReply')
+        ? document.getElementById('setupInstaCommentReply').value.trim()
+        : DEFAULT_PUBLIC_COMMENT_REPLY;
+
       const encodedCustomQs = encodeURIComponent(JSON.stringify(validCustomQuestions));
       const prLandingUrl = `${curOrigin}/sns_apply.html?utm_source=${srcTag}&camp_id=${encodeURIComponent(recordId)}&camp=${encodeURIComponent(title)}&fields=${encodeURIComponent(selectedFields.join(','))}&q=${encodeURIComponent(primaryQuestionLabel)}&qs=${encodedCustomQs}&agent=${encodeURIComponent(agentName)}&agent_phone=${encodeURIComponent(agentPhone)}&agent_id=${encodeURIComponent(agentId)}&pixel_id=${encodeURIComponent(detectedPixelId)}&doc=${encodeURIComponent(pdfDocUrl)}${pickedPrId ? '&pr_id=' + encodeURIComponent(pickedPrId) : ''}`;
       // DB에는 전체 설정이 담긴 prLandingUrl을 저장하고, 메타 광고 소재에는 길이 제한(2061013)에 절대 걸리지 않는 단축 URL 전달
@@ -5352,16 +5458,23 @@ const pickedPrId = wizardTrack === 'insta'
       const instantFollowUpUrl = (pdfDocUrl && pdfDocUrl.startsWith('http')) ? pdfDocUrl : shortPrRedirectUrl;
 
       // DB 저장용 실제 목적지 URL
-      const dbLandingUrl = isCustomUrl
-        ? (customLandingUrl && customLandingUrl.startsWith('http') ? customLandingUrl : prLandingUrl)
-        : (isInstantMode ? instantFollowUpUrl : prLandingUrl);
+      const dbLandingUrl = isInstaExternalUrl
+        ? cleanInstaExtUrl
+        : (isCustomUrl
+            ? (customLandingUrl && customLandingUrl.startsWith('http') ? customLandingUrl : prLandingUrl)
+            : (isInstantMode ? instantFollowUpUrl : prLandingUrl));
 
       // 메타 광고 소재(link)에 등록할 짧은 URL
       const finalLandingUrl = isCustomUrl
         ? (customLandingUrl && customLandingUrl.startsWith('http') ? customLandingUrl : shortPrRedirectUrl)
         : shortPrRedirectUrl;
-   
-      const dmMessage = cleanDmMessageText(rawInstaDmMsg, recordId, Boolean(pdfDocUrl && pdfDocUrl.startsWith('http')));
+
+      const dmMessage = cleanDmMessageText(
+        rawInstaDmMsg,
+        recordId,
+        Boolean(pdfDocUrl && pdfDocUrl.startsWith('http')),
+        isInstaExternalUrl ? cleanInstaExtUrl : ''
+      );
 
       let createdMetaCampaignId = '';
       let createdAdSetId = '';
@@ -6197,7 +6310,8 @@ const targetSummaryValue = wizardTrack === 'meta'
               igId: igUserId || '',
               pageToken: pageAccessToken || '',
               pdfUrl: pdfDocUrl || '',
-              prId: pickedPrId || ''
+              prId: pickedPrId || '',
+              commentReply: instaCommentReply || DEFAULT_PUBLIC_COMMENT_REPLY
             });
         const dbRecord = {
           id: recordId,
@@ -6298,9 +6412,10 @@ async function loadServerCampaigns(showLoading) {
 
         const syncedList = [];
         for (const row of rawList) {
-          let parsedPermalink = row.permalink || '';
+         let parsedPermalink = row.permalink || '';
           let parsedPdfUrl = '';
           let parsedPrId = '';
+          let parsedCommentReply = '';
           let cleanTargetSummary = row.target_summary || '';
           if (cleanTargetSummary.startsWith('{')) {
             try {
@@ -6308,10 +6423,10 @@ async function loadServerCampaigns(showLoading) {
               if (pObj.permalink) parsedPermalink = pObj.permalink;
               if (pObj.pdfUrl) parsedPdfUrl = pObj.pdfUrl;
               if (pObj.prId) parsedPrId = pObj.prId;
+              if (pObj.commentReply) parsedCommentReply = pObj.commentReply;
               cleanTargetSummary = pObj.summary || '인스타 24h 댓글 자동DM 연결됨';
             } catch (e) {}
           }
-
           const item = {
             id: row.id,
             metaCampaignId: row.meta_campaign_id || '',
@@ -6338,6 +6453,7 @@ async function loadServerCampaigns(showLoading) {
             permalink: parsedPermalink,
             pdfUrl: parsedPdfUrl,
             prId: parsedPrId,
+            commentReply: parsedCommentReply,
             metrics: { impressions: 0, reach: 0, clicks: 0, ctr: '0.00', cpc: 0, spend: 0, likes: 0, comments: 0 }
           };
 
@@ -6792,16 +6908,20 @@ async function toggleCampaignStatus(idx, isChecked) {
                 </div>
               </div>
 
-              <!-- 인스타 자동DM 전용 영역 -->
+            <!-- 인스타 자동DM 전용 영역 -->
               <div id="editInstaOnlyFields" style="display:none; flex-direction:column; gap:13px;">
                 <div>
                   <label class="target-label">💬 감지할 댓글 키워드 * (쉼표로 여러 개 지정 가능)</label>
                   <input type="text" id="editInstaKeyword" class="form-input" placeholder="예: 궁금, 비교표, 점검" style="background:#fff; font-weight:800;" />
                 </div>
                 <div>
+                  <label class="target-label">💬 댓글에 달릴 자동 대댓글(공개 답글) 문구 (@고객아이디 자동 태그)</label>
+                  <input type="text" id="editInstaCommentReply" class="form-input" placeholder="예: 안녕하세요! 요청하신 안내 링크를 DM으로 보내드렸습니다! 😊" style="background:#fff;" />
+                </div>
+                <div>
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <label class="target-label" style="margin:0;">💌 댓글 작성자에게 자동 발송할 DM 메시지</label>
-                    <span style="font-size:11px; color:var(--insta); font-weight:800;">{신청링크} 자리에 단축주소가 자동 삽입됩니다</span>
+                    <span style="font-size:11px; color:var(--insta); font-weight:800;">{신청링크} 자리에 단축주소 또는 외부URL이 자동 삽입됩니다</span>
                   </div>
                   <textarea id="editInstaDmMessage" class="form-textarea" rows="3" style="background:#fff; line-height:1.5;"></textarea>
                 </div>
@@ -6925,10 +7045,14 @@ async function toggleCampaignStatus(idx, isChecked) {
       document.getElementById('editCustomLandingUrl').value = isDirectExternal ? curLanding : '';
       toggleEditDestModeUI();
 
-      if (!isMeta) {
+     if (!isMeta) {
         document.getElementById('editInstaKeyword').value = item.keyword || '궁금';
-        const displayDm = String(item.dmMessage || '')
+        document.getElementById('editInstaCommentReply').value = item.commentReply || DEFAULT_PUBLIC_COMMENT_REPLY;
+        let displayDm = String(item.dmMessage || '')
           .replace(/https?:\/\/[^\s]+\/api\/meta-execute\?c=[^\s]+/g, '{신청링크}');
+        if (isDirectExternal && curLanding) {
+          displayDm = displayDm.split(curLanding).join('{신청링크}');
+        }
         document.getElementById('editInstaDmMessage').value = displayDm || '댓글 감사합니다! 요청하신 안내 및 무료 상담 신청 링크입니다 👉 {신청링크}';
       } else {
         document.getElementById('editMetaBudget').value = item.budget || 15000;
@@ -7023,8 +7147,12 @@ async function toggleCampaignStatus(idx, isChecked) {
       try {
         if (!isMeta) {
           const newKeyword = document.getElementById('editInstaKeyword').value.trim() || '궁금';
+          const newCommentReply = document.getElementById('editInstaCommentReply')
+            ? document.getElementById('editInstaCommentReply').value.trim()
+            : DEFAULT_PUBLIC_COMMENT_REPLY;
           const rawDmMsg = document.getElementById('editInstaDmMessage').value.trim();
-          const finalDmMessage = cleanDmMessageText(rawDmMsg, item.id, Boolean(newPdfUrl && newPdfUrl.startsWith('http')));
+          const directExtForDm = (destMode === 'custom_url' && customUrl) ? customUrl : '';
+          const finalDmMessage = cleanDmMessageText(rawDmMsg, item.id, Boolean(newPdfUrl && newPdfUrl.startsWith('http')), directExtForDm);
 
           await fetch('/api/meta-execute', {
             method: 'POST',
@@ -7038,14 +7166,15 @@ async function toggleCampaignStatus(idx, isChecked) {
               landingUrl: finalDbLandingUrl,
               metaPatch: {
                 pdfUrl: newPdfUrl,
-                prId: destMode === 'pr_page' ? pickedPrId : ''
+                prId: destMode === 'pr_page' ? pickedPrId : '',
+                commentReply: newCommentReply || DEFAULT_PUBLIC_COMMENT_REPLY
               }
             })
           });
 
           closeEditCampaignModal();
           await loadServerCampaigns(true);
-          alert('✅ 인스타그램 자동 DM 설정(키워드 · 메시지 · 연결 링크)이 즉시 반영되었습니다!');
+          alert('✅ 인스타그램 자동 DM 설정(키워드 · 대댓글 · DM 메시지 · 연결 링크)이 즉시 반영되었습니다!');
           return;
         }
 

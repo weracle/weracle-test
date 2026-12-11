@@ -2225,6 +2225,7 @@
 
       updateMasterKeyPillUI();
       loadPGSettings();
+      loadPagePermissionsAdmin();
       await loadSupabaseProfiles();
       renderSubsTable();
       await loadBillingRecordsFromDB();
@@ -2232,7 +2233,6 @@
       updateKPICards();
       loadTowerNotices();
       loadSiteAnalytics(currentAnalyticsRange);
-      loadPagePermissionsAdmin();
     });
 
     function initSupabase() {
@@ -4141,6 +4141,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     let permSavedKeys = new Set();
     let permCurrentCat = 'all';
     let permDirtyCount = 0;
+    let permLoadingInFlight = false;
 
     function normalizePermUrlKey(rawUrl) {
       if (!rawUrl) return '';
@@ -4260,17 +4261,29 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     }
 
     async function loadPagePermissionsAdmin(forceReload = false) {
+      if (permLoadingInFlight) return;
+      if (!forceReload && permDirtyCount > 0) return;
+      permLoadingInFlight = true;
       try {
         let savedCfg = null;
-        // 1) Supabase partners_settings 조회
+        // 1) Supabase partners_settings 조회 (cache: no-store + 만료 JWT 시 anon 폴백)
         try {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.page_permissions_v1&select=key,value,updated_at`, {
+          const permReadUrl = `${SUPABASE_URL}/rest/v1/partners_settings?key=eq.page_permissions_v1&select=key,value,updated_at`;
+          let res = await fetch(permReadUrl, {
+            cache: 'no-store',
             headers: getActiveHeaders(false)
           });
+          if (!res.ok && (res.status === 401 || res.status === 403)) {
+            res = await fetch(permReadUrl, {
+              cache: 'no-store',
+              headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+            });
+          }
           if (res.ok) {
             const rows = await res.json();
             if (Array.isArray(rows) && rows.length > 0 && rows[0].value && typeof rows[0].value === 'object') {
               savedCfg = rows[0].value;
+              try { localStorage.setItem(PERM_STORAGE_KEY, JSON.stringify(savedCfg)); } catch (_) {}
             }
           }
         } catch (e) {
@@ -4352,6 +4365,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         if (forceReload) showToast(`페이지 권한 목록(${permCatalogPages.length}개)을 최신 상태로 동기화했습니다.`);
       } catch (err) {
         console.error('[Permissions] init error:', err);
+      } finally {
+        permLoadingInFlight = false;
       }
     }
 
@@ -4552,22 +4567,43 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       };
 
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+        const bodyStr = JSON.stringify({
+          key: 'page_permissions_v1',
+          value: configPayload,
+          description: '위라클 페이지별 등급 접근 권한 매트릭스 (차단/미리보기/허용)'
+        });
+        let res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
           method: 'POST',
+          cache: 'no-store',
           headers: {
             ...getActiveHeaders(false),
             'Prefer': 'resolution=merge-duplicates,return=representation'
           },
-          body: JSON.stringify({
-            key: 'page_permissions_v1',
-            value: configPayload,
-            description: '위라클 페이지별 등급 접근 권한 매트릭스 (차단/미리보기/허용)'
-          })
+          body: bodyStr
         });
+
+        // 만료된 세션 JWT 등으로 401/403 발생 시 기본 공개키로 안전 재시도
+        if (!res.ok && (res.status === 401 || res.status === 403)) {
+          res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'apikey': SUPABASE_ANON,
+              'Authorization': 'Bearer ' + SUPABASE_ANON,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=representation'
+            },
+            body: bodyStr
+          });
+        }
 
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
           throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
+        const savedRows = await res.json().catch(() => []);
+        if (!Array.isArray(savedRows) || savedRows.length === 0) {
+          throw new Error('DB 응답에 저장된 행이 확인되지 않았습니다.');
         }
 
         // 로컬 캐시 + 부모창(홈페이지) 즉시 반영

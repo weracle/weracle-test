@@ -2694,10 +2694,78 @@ function toggleSidebarTab() {
 }
 window.toggleSidebarTab = toggleSidebarTab;
 
+function syncInsSidebarToViewport() {
+  const sidebar = document.getElementById('ins-sidebar');
+  if (!sidebar) return;
+  if (window.innerWidth <= 900 || document.documentElement.classList.contains('is-mobile-device')) return;
+
+  try {
+    let parentWin = null;
+    let frameEl = null;
+    if (window.parent && window.parent !== window && window.frameElement) {
+      parentWin = window.parent;
+      frameEl = window.frameElement;
+    }
+
+    if (parentWin && frameEl) {
+      const parentH = parentWin.innerHeight || window.innerHeight || 860;
+      const headerEl = parentWin.document.getElementById('topGlobalNav');
+      const headerH = headerEl ? Math.round(headerEl.getBoundingClientRect().height || 76) : 76;
+      const usableH = Math.max(420, parentH - headerH - 28);
+      const targetH = Math.max(420, Math.min(720, Math.round(usableH * 0.9)));
+
+      const frameRect = frameEl.getBoundingClientRect();
+      // 부모 화면 가시 영역 기준 상단 여백(항상 첫 화면 오른쪽 상단 정렬 + 스크롤 시 자연스럽게 추적)
+      const visibleTopInIframe = Math.max(16, Math.round(headerH - frameRect.top + 16));
+      const docH = Math.max(document.body.scrollHeight || 0, document.documentElement.scrollHeight || 0, targetH + 32);
+      const maxTop = Math.max(16, docH - targetH - 16);
+      const targetTop = Math.min(maxTop, visibleTopInIframe);
+
+      sidebar.style.top = targetTop + 'px';
+      sidebar.style.height = targetH + 'px';
+      sidebar.style.transform = 'none';
+      return;
+    }
+  } catch (_) {}
+
+  // 단독 열람 폴백
+  const fallbackH = Math.max(420, Math.min(720, Math.round((window.innerHeight - 32) * 0.9)));
+  sidebar.style.top = '16px';
+  sidebar.style.height = fallbackH + 'px';
+  sidebar.style.transform = 'none';
+}
+
+function bindInsSidebarViewportSync() {
+  if (window._insSidebarSyncBound) return;
+  window._insSidebarSyncBound = true;
+  let rafId = 0;
+  const scheduleSync = () => {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      syncInsSidebarToViewport();
+    });
+  };
+  window.addEventListener('resize', scheduleSync, { passive: true });
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.addEventListener('scroll', scheduleSync, { passive: true });
+      window.parent.addEventListener('resize', scheduleSync, { passive: true });
+      const contentArea = window.parent.document.querySelector('.pb-content-area');
+      if (contentArea) contentArea.addEventListener('scroll', scheduleSync, { passive: true });
+    }
+  } catch (_) {}
+  syncInsSidebarToViewport();
+  setTimeout(syncInsSidebarToViewport, 250);
+  setTimeout(syncInsSidebarToViewport, 900);
+}
+
 function initSmartSidebar() {
   renderInsWidget();
   renderPortalWidget();
   switchSidebarTab('portal');
+  bindInsSidebarViewportSync();
+  syncInsSidebarToViewport();
 }
 
 function toggleWidget(show) {

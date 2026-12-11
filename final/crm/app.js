@@ -11003,7 +11003,7 @@ window.addEventListener('message', async function(event) {
                         row.date || row['등록일시'] || nowStr,
                         row.name || row['고객명'] || '미등록 고객',
                         row.phone || row['전화번호'] || '',
-                        row.source || row['출처'] || '연락처 관리부',
+                        row.source || row['출처'] || '연락처 고객관리',
                         row.tags || row.tag || row['태그'] || insightsStr || '연락처',
                         row.status || row['상태'] || '관리중',
                         row.gender || row['성별'] || '',

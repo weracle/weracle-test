@@ -1386,6 +1386,39 @@
     </div>
   </div>
 
+  <!-- Modal 3B: 선택 고객 성별 일괄 지정 -->
+  <div class="modal-backdrop" id="bulkGenderModal">
+    <div class="modal-card" style="max-width:400px">
+      <div class="m-hd">
+        <h2><i class="fa-solid fa-venus-mars"></i>선택 고객 성별 지정</h2>
+        <button type="button" class="m-close" onclick="closeModal('bulkGenderModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="m-body">
+        <div style="font-size:13px;font-weight:800;color:#0369a1">선택한 <b id="bulkGenderCount">0명</b>의 성별을 선택하세요.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+          <button type="button" class="btn pri" style="height:46px;justify-content:center;font-size:14px" onclick="commitBulkGender('남성')"><i class="fa-solid fa-mars"></i>남성</button>
+          <button type="button" class="btn pri" style="height:46px;justify-content:center;font-size:14px" onclick="commitBulkGender('여성')"><i class="fa-solid fa-venus"></i>여성</button>
+        </div>
+        <button type="button" class="btn" style="justify-content:center;color:#64748b" onclick="commitBulkGender('')">미지정으로 초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3C: 선택 고객 연령대 일괄 지정 -->
+  <div class="modal-backdrop" id="bulkAgeModal">
+    <div class="modal-card" style="max-width:440px">
+      <div class="m-hd">
+        <h2><i class="fa-solid fa-calendar-days"></i>선택 고객 연령대 지정</h2>
+        <button type="button" class="m-close" onclick="closeModal('bulkAgeModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="m-body">
+        <div style="font-size:13px;font-weight:800;color:#0369a1">선택한 <b id="bulkAgeCount">0명</b>의 연령대를 선택하세요.</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px" id="bulkAgeGrid"></div>
+        <button type="button" class="btn" style="justify-content:center;color:#64748b" onclick="commitBulkAge('')">미지정으로 초기화</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal 4: 파일 가져오기 (VCF / CSV / Excel) -->
   <div class="modal-backdrop" id="importModal">
     <div class="modal-card" style="max-width:740px">
@@ -2083,6 +2116,12 @@
         const singleIns = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
         actsEl.innerHTML = `
           ${singleIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 수정하기</button>` : ''}
+          <button type="button" class="mini-btn" onclick="openBulkGenderModal()">
+            <i class="fa-solid fa-venus-mars" style="color:#0284c7"></i>성별 지정${selCnt > 0 ? ` (${selCnt})` : ''}
+          </button>
+          <button type="button" class="mini-btn" onclick="openBulkAgeModal()">
+            <i class="fa-solid fa-calendar-days" style="color:#0284c7"></i>연령대 지정${selCnt > 0 ? ` (${selCnt})` : ''}
+          </button>
           <button type="button" class="mini-btn pri" onclick="openBulkAssignModal()">
             <i class="fa-solid fa-plus"></i>인사이트 추가${selCnt > 0 ? ` (${selCnt})` : ''}
           </button>
@@ -2630,6 +2669,49 @@
       closeModal('bulkAssignModal');
       renderAll();
       showToast(`${updated}명을 [${addList.join(', ')}] 인사이트에 넣었습니다.`);
+    }
+
+    function openBulkGenderModal() {
+      if (state.selectedKeys.size === 0) { showToast('먼저 성별을 지정할 고객을 체크해주세요.', 'fa-circle-info'); return; }
+      document.getElementById('bulkGenderCount').textContent = state.selectedKeys.size + '명';
+      openModal('bulkGenderModal');
+    }
+
+    function commitBulkGender(gender) {
+      let updated = 0;
+      state.contacts.forEach(c => {
+        if (!state.selectedKeys.has(c.key)) return;
+        c.gender = gender;
+        updated++;
+      });
+      state.selectedKeys.clear();
+      persistContacts(true);
+      closeModal('bulkGenderModal');
+      renderAll();
+      showToast(`${updated}명의 성별을 [${gender || '미지정'}]으로 지정했습니다.`);
+    }
+
+    function openBulkAgeModal() {
+      if (state.selectedKeys.size === 0) { showToast('먼저 연령대를 지정할 고객을 체크해주세요.', 'fa-circle-info'); return; }
+      document.getElementById('bulkAgeCount').textContent = state.selectedKeys.size + '명';
+      document.getElementById('bulkAgeGrid').innerHTML = AGE_GROUPS.map(a => `
+        <button type="button" class="btn pri" style="height:42px;justify-content:center;font-size:13px" onclick="commitBulkAge('${a}')">${a}</button>
+      `).join('');
+      openModal('bulkAgeModal');
+    }
+
+    function commitBulkAge(age) {
+      let updated = 0;
+      state.contacts.forEach(c => {
+        if (!state.selectedKeys.has(c.key)) return;
+        c.ageGroup = age;
+        updated++;
+      });
+      state.selectedKeys.clear();
+      persistContacts(true);
+      closeModal('bulkAgeModal');
+      renderAll();
+      showToast(`${updated}명의 연령대를 [${age || '미지정'}]으로 지정했습니다.`);
     }
 
     /* ================= Blacklist Actions ================= */

@@ -3593,7 +3593,7 @@ const HOME_MAX_TODOS = 10;
 const HOME_TODO_DONE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 완료(체크)된 업무 7일 보관 후 자동 삭제
 
 const HOME_MENU_CATALOG = [
-  { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리 CRM', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261209_v3' },
+  { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리 CRM', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261211_s2' },
   { id: 'contacts', icon: '📇', bg: '#e0f2fe', label: '연락처 고객관리', tab: '고객관리', sub: '연락처 고객관리', url: 'contacts/contacts.html?v=20261211_v1' },
   { id: 'bojang', icon: '📋', bg: '#ede9fe', label: '보장 리포트', tab: '고객관리', sub: '보장리포트', url: 'bojang/bojang.html?v=20261210_fast1' },
   { id: 'claim', icon: '🧾', bg: '#dcfce7', label: '보험금 청구', tab: '고객관리', sub: '보험금 청구', url: 'claim/claim.html?v=20261124_storage_direct_v2' },

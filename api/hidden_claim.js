@@ -152,14 +152,11 @@ function buildHcInviteMessage({ customerName, plannerDisplay, plannerContact, au
         `[위라클] 숨은보험금 찾기 간편인증 안내`,
         `안녕하세요 ${customerName}님,`,
         `요청하신 최근 3년 내 미청구 실손의료비 및 정액 특약(수술·입원·진단비 등) 점검을 위해 본인인증 링크를 안내해 드립니다.`,
-        ``,
         `■ 요청 담당자: ${plannerDisplay}`,
         `■ 본인인증 링크:`,
         `${authUrl}`,
-        ``,
         `위 보안 링크에 접속하여 간편인증을 완료해 주시면 미청구 의심 내역을 정리하여 담당자에게 안전하게 전달됩니다.`,
         `(입력하시는 주민등록번호 및 비밀번호는 조회 직후 즉시 폐기되며, 분석 결과는 7일 후 자동 파기됩니다.)`,
-        ``,
         `※ 문의: ${plannerDisplay} (${plannerContact})`
     ].join('\n');
 }
@@ -187,11 +184,16 @@ function sendPopbillLms(receiverPhone, receiverName, subject, content) {
     });
 }
 
+function isValidKoreanMobile(phone) {
+    const d = String(phone || '').replace(/[^0-9]/g, '');
+    return /^01[016789]\d{7,8}$/.test(d);
+}
+
 function sendPopbillHcInvite({ receiverPhone, customerName, plannerName, plannerCompany, plannerPhone, authUrl }) {
     return new Promise(async (resolve) => {
         const cleanRcv = String(receiverPhone || '').replace(/[^0-9]/g, '');
-        if (!cleanRcv || cleanRcv.length < 10) {
-            return resolve({ success: false, error: '고객 휴대폰 번호를 정확히 입력해 주세요.' });
+        if (!isValidKoreanMobile(cleanRcv)) {
+            return resolve({ success: false, error: '유효한 휴대폰 번호(010 등 10~11자리)를 입력해 주세요. (주민번호·오타 불가)' });
         }
 
         const pNameOnly = String(plannerName || '담당 설계사').trim();
@@ -229,7 +231,7 @@ function sendPopbillHcInvite({ receiverPhone, customerName, plannerName, planner
                         (receiptNum) => resolve({ success: true, channel: 'ALIMTALK', receiptNum, content }),
                         async (err) => {
                             const code = err && err.code;
-                            if (altType === 'C' && [-30000007, -30000008, -30000006, -15001014].includes(code)) {
+                            if (altType === 'C') {
                                 return tryAlim('');
                             }
                             const alimErr = `[알림톡 오류 ${code}] ${err && err.message ? err.message : ''}`.trim();
@@ -1162,8 +1164,17 @@ module.exports = async function handler(req, res) {
             if (!item) return res.status(404).json({ success: false, error: '요청 내역을 찾을 수 없습니다.' });
 
             const targetPhone = overridePhone || item.summary_meta?.rawPhone || '';
-            if (!targetPhone || targetPhone.length < 10) {
-                return res.status(400).json({ success: false, needPhone: true, error: '저장된 휴대폰 번호가 없습니다.' });
+            if (!isValidKoreanMobile(targetPhone)) {
+                return res.status(400).json({ success: false, needPhone: true, error: '유효한 휴대폰 번호가 없습니다. (010 번호 입력 필요)' });
+            }
+            if (overridePhone && isValidKoreanMobile(overridePhone)) {
+                try {
+                    const nextMeta = Object.assign({}, item.summary_meta || {}, { rawPhone: overridePhone });
+                    await sbRequest('PATCH', `?id=eq.${encodeURIComponent(reqId)}`, {
+                        customer_phone: maskPhone(overridePhone),
+                        summary_meta: nextMeta
+                    });
+                } catch {}
             }
 
             const originUrl = String(reqBody.authBaseUrl || 'https://weraclelab.com/final/hiddenclaim/auth.html').split('?')[0];

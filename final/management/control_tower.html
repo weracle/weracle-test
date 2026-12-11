@@ -823,6 +823,111 @@
     .an-users-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     .an-users-table tbody tr:hover { background: #f8fbff; }
 
+    /* ===== 8. 페이지별 3단계 권한 관리 매트릭스 ===== */
+    .perm-legend-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #f8fbff;
+      border: 1px solid #dbeafe;
+      border-radius: 11px;
+      padding: 11px 15px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: #334155;
+    }
+    .perm-legend-items { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .perm-legend-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11.5px;
+    }
+    .perm-legend-pill.allow { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+    .perm-legend-pill.preview { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+    .perm-legend-pill.block { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .perm-dirty-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: linear-gradient(90deg, #eff6ff, #e0f2fe);
+      border: 1.5px solid #38bdf8;
+      border-radius: 11px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      color: #0c4a6e;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .perm-dirty-banner.show { display: flex; }
+    .perm-cat-badge {
+      display: inline-flex; align-items: center; padding: 3px 9px;
+      border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; white-space: nowrap;
+    }
+    .perm-new-badge {
+      display: inline-flex; align-items: center; padding: 1px 6px; margin-left: 5px;
+      border-radius: 999px; font-size: 10px; font-weight: 900;
+      background: #dbeafe; color: #1d4ed8;
+    }
+    .perm-custom-badge {
+      display: inline-flex; align-items: center; padding: 1px 6px; margin-left: 5px;
+      border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: #f3e8ff; color: #7c3aed;
+    }
+    .perm-seg-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .perm-seg-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .perm-seg-btn:hover { color: #0f172a; background: rgba(255,255,255,0.7); }
+    .perm-seg-btn.mode-block.active {
+      background: #fef2f2; color: #dc2626; border-color: #fca5a5; font-weight: 800;
+      box-shadow: 0 1px 2px rgba(220,38,38,0.12);
+    }
+    .perm-seg-btn.mode-preview.active {
+      background: #fffbeb; color: #b45309; border-color: #fcd34d; font-weight: 800;
+      box-shadow: 0 1px 2px rgba(217,119,6,0.12);
+    }
+    .perm-seg-btn.mode-allow.active {
+      background: #ecfdf5; color: #059669; border-color: #6ee7b7; font-weight: 800;
+      box-shadow: 0 1px 2px rgba(5,150,105,0.12);
+    }
+    .perm-preset-group { display: flex; flex-wrap: wrap; gap: 4px; }
+    .perm-preset-btn {
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.14s;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .perm-preset-btn:hover { background: #f0f9ff; border-color: #7dd3fc; color: #0369a1; }
+    .perm-url-sub { font-size: 11px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+
     @media (max-width: 960px) {
       .kpi-grid, .an-kpi-grid, .an-two-col { grid-template-columns: repeat(2, 1fr); }
       .b1-dock { border-radius: 16px; }
@@ -950,6 +1055,9 @@
       </button>
       <button class="tower-tab-btn" data-tab-idx="6" onclick="switchTowerTab(6, this)">
         <i class="fa-solid fa-chart-line"></i><span>방문·통계</span><span class="badge-pill" id="tabBadgeAnalytics">LIVE</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="7" onclick="switchTowerTab(7, this)">
+        <i class="fa-solid fa-shield-halved"></i><span>페이지 권한</span><span class="badge-pill" id="tabBadgePermissions">0</span>
       </button>
     </nav>
   </div>
@@ -1527,6 +1635,77 @@
         </div>
       </div>
     </div>
+
+    <!-- ========================================================
+         [탭 8] 페이지별 3단계 권한 관리 (메뉴 자동 반영)
+         ======================================================== -->
+    <div class="tab-panel" id="panePermissions">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title"><i class="fa-solid fa-shield-halved" style="color:var(--primary);"></i> 페이지별 접근 권한 설정 <span style="font-size:11.5px; font-weight:800; background:#e0f2fe; color:#0369a1; padding:3px 9px; border-radius:999px; margin-left:6px;">메뉴 자동 동기화</span></h2>
+          <p class="panel-desc">홈페이지 상단 메뉴에 페이지가 추가·수정되면 자동으로 목록에 반영됩니다. 등급별로 <strong>차단 / 목록만 보기(클릭 잠금) / 전체 허용</strong>을 세밀하게 설정하고 즉시 적용하세요.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-action-sm outline" onclick="rescanMenuPermissions()">
+            <i class="fa-solid fa-rotate"></i> 메뉴 자동 스캔
+          </button>
+          <button type="button" class="btn-action-sm outline" onclick="addCustomPermissionPage()">
+            <i class="fa-solid fa-plus"></i> 커스텀 페이지 추가
+          </button>
+          <button type="button" class="btn-action-sm primary" id="btnSavePermissions" onclick="savePagePermissionsToDB()">
+            <i class="fa-solid fa-floppy-disk"></i> 권한 저장 · 즉시 반영
+          </button>
+        </div>
+      </div>
+
+      <div class="perm-legend-bar">
+        <div class="perm-legend-items">
+          <span class="perm-legend-pill block">🔴 차단</span><span>진입 불가 + 안내 팝업</span>
+          <span class="perm-legend-pill preview">🟡 목록만</span><span>페이지 진입·스크롤 열람 가능, 클릭 시 승급 안내</span>
+          <span class="perm-legend-pill allow">🟢 허용</span><span>전체 기능 정상 이용</span>
+        </div>
+        <div style="font-weight:800; color:#0369a1;">
+          <i class="fa-solid fa-bolt"></i> 관리자 계정은 모든 페이지 항상 <strong>전체 허용</strong>
+        </div>
+      </div>
+
+      <div class="perm-dirty-banner" id="permDirtyBanner">
+        <div><i class="fa-solid fa-circle-exclamation" style="color:#0284c7; margin-right:6px;"></i><span id="permDirtyText">저장되지 않은 권한 변경사항이 있습니다.</span></div>
+        <div style="display:flex; gap:7px;">
+          <button type="button" class="btn-action-sm outline" onclick="loadPagePermissionsAdmin(true)">변경 취소</button>
+          <button type="button" class="btn-action-sm primary" onclick="savePagePermissionsToDB()"><i class="fa-solid fa-check"></i> 지금 저장하여 홈페이지 반영</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-input-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" class="search-input" id="permSearchInput" placeholder="페이지명, 카테고리, URL 경로 검색..." oninput="renderPermissionsMatrix()">
+        </div>
+        <div class="filter-group" id="permCatFilterGroup">
+          <button type="button" class="btn-filter active" onclick="setPermCatFilter('all', this)">전체</button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th style="width:105px;">카테고리</th>
+              <th style="min-width:220px;">페이지명 / 경로</th>
+              <th style="text-align:center; width:155px;">비로그인</th>
+              <th style="text-align:center; width:155px;">일반회원</th>
+              <th style="text-align:center; width:155px;">👑 VIP</th>
+              <th style="text-align:center; width:155px;">🤝 식구(위라클)</th>
+              <th style="min-width:190px;">빠른 프리셋</th>
+            </tr>
+          </thead>
+          <tbody id="permMatrixTableBody">
+            <tr><td colspan="7" style="text-align:center; padding:34px; color:#94a3b8;">메뉴를 자동 스캔하여 페이지 목록을 불러오는 중입니다...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </main>
 
   <!-- 다중 선택 일괄 변경 플로팅 액션 바 -->
@@ -2053,6 +2232,7 @@
       updateKPICards();
       loadTowerNotices();
       loadSiteAnalytics(currentAnalyticsRange);
+      loadPagePermissionsAdmin();
     });
 
     function initSupabase() {
@@ -3685,20 +3865,22 @@
     // 탭 전환 & 유틸리티
     // ========================================================
     function switchTowerTab(idx, btn) {
-      const tabNames = ['회원 관리', '구독 관리', '결제 관리', '마켓 관리', '결제연동관리', '공지사항 관리', '방문·이용 통계'];
+      const tabNames = ['회원 관리', '구독 관리', '결제 관리', '마켓 관리', '결제연동관리', '공지사항 관리', '방문·이용 통계', '페이지별 권한 설정'];
       document.querySelectorAll('.tower-tab-btn').forEach((b, i) => {
         const bIdx = b.dataset.tabIdx !== undefined ? Number(b.dataset.tabIdx) : i;
         b.classList.toggle('active', bIdx === idx);
       });
       const crumbEl = document.getElementById('towerBreadcrumbLabel');
       if (crumbEl && tabNames[idx]) crumbEl.innerText = tabNames[idx];
-      const panes = ['paneUsers', 'paneSubs', 'paneBilling', 'paneOrders', 'panePG', 'paneNotices', 'paneAnalytics'];
+      const panes = ['paneUsers', 'paneSubs', 'paneBilling', 'paneOrders', 'panePG', 'paneNotices', 'paneAnalytics', 'panePermissions'];
       panes.forEach((id, i) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', i === idx);
       });
       if (idx === 6) {
         loadSiteAnalytics(currentAnalyticsRange);
+      } else if (idx === 7 && (!permCatalogPages || permCatalogPages.length === 0)) {
+        loadPagePermissionsAdmin();
       }
     }
 
@@ -3711,6 +3893,7 @@
       loadTowerNotices();
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
+      loadPagePermissionsAdmin(true);
     }
 
     function showToast(msg) {
@@ -3945,6 +4128,464 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       } catch (err) {
         console.error('[Analytics] load error:', err);
         document.getElementById('anTopPagesList').innerHTML = '<div style="text-align:center;padding:24px;color:#ef4444;font-size:12px;">통계 불러오기 오류: ' + escAn(err.message) + '</div>';
+      }
+    }
+
+    // ========================================================
+    // [탭 8] 페이지별 3단계 권한 관리 엔진 (메뉴 자동 스캔 + Supabase 연동)
+    // ========================================================
+    const PERM_STORAGE_KEY = 'weracle_page_permissions_v1';
+    let permCatalogPages = [];
+    let permDraftRules = {};
+    let permCustomPages = [];
+    let permSavedKeys = new Set();
+    let permCurrentCat = 'all';
+    let permDirtyCount = 0;
+
+    function normalizePermUrlKey(rawUrl) {
+      if (!rawUrl) return '';
+      let s = String(rawUrl).trim().split('?')[0].split('#')[0];
+      s = s.replace(/^https?:\/\/[^/]+/i, '');
+      s = s.replace(/^\/?final\//i, '').replace(/^\.\//, '').replace(/^\/+/, '');
+      return s.toLowerCase();
+    }
+
+    function getDefaultPermRuleForPage(page) {
+      const k = normalizePermUrlKey(page.key);
+      const t = (k + ' ' + String(page.category || '') + ' ' + String(page.label || '')).toLowerCase();
+      if (t.includes('management/management') || (page.category === '위라클' && String(page.label || '').includes('파트너스'))) {
+        return { guest: 'block', basic: 'block', vip: 'block', family: 'allow' };
+      }
+      const isVipDef =
+        k.startsWith('crm/') || k.startsWith('claim/') || k.startsWith('underwriting/') ||
+        k.startsWith('hiddenclaim/') || k.includes('insight_compare') || k.startsWith('target/') ||
+        k.startsWith('strategy/') || k.startsWith('bojang/') || k.includes('dailynews') ||
+        k.startsWith('card/') || k.includes('meta_ads') || k.includes('sns_apply');
+      if (isVipDef) {
+        return { guest: 'block', basic: 'block', vip: 'allow', family: 'allow' };
+      }
+      return { guest: 'allow', basic: 'allow', vip: 'allow', family: 'allow' };
+    }
+
+    function parseNavMenuDoc(doc) {
+      const found = [];
+      const seen = new Set();
+      if (!doc) return found;
+      const items = doc.querySelectorAll('#navMenuTabs .nav-col-item');
+      items.forEach(li => {
+        const cat = (li.getAttribute('data-tab') || '').trim();
+        if (!cat || cat === '홈') return;
+        const cards = li.querySelectorAll('.w8c-dd-card');
+        cards.forEach(card => {
+          const onclick = card.getAttribute('onclick') || '';
+          const m = onclick.match(/loadSubPage\s*\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]/);
+          if (!m) return;
+          const rawUrl = m[3];
+          const key = normalizePermUrlKey(rawUrl);
+          if (!key || key === 'home' || key === 'dashboard/dashboard.html' || seen.has(key)) return;
+          seen.add(key);
+
+          const nameEl = card.querySelector('.w8c-dd-name');
+          let label = m[2] || key;
+          if (nameEl) {
+            const clone = nameEl.cloneNode(true);
+            clone.querySelectorAll('.w8c-dd-chip').forEach(c => c.remove());
+            const txt = (clone.textContent || '').trim();
+            if (txt) label = txt;
+          }
+          const desc = (card.querySelector('.w8c-dd-desc')?.textContent || '').trim();
+          found.push({
+            key,
+            category: cat,
+            label,
+            desc,
+            source: 'menu'
+          });
+        });
+      });
+      return found;
+    }
+
+    async function scanLiveMenuPages() {
+      let scanned = [];
+      // 1순위: 부모 창(final/index.html) DOM에서 실시간 추출
+      try {
+        if (window.parent && window.parent !== window && window.parent.document) {
+          const parentNav = window.parent.document.getElementById('navMenuTabs');
+          if (parentNav) {
+            scanned = parseNavMenuDoc(window.parent.document);
+          }
+        }
+      } catch (_) {}
+
+      // 2순위: 단독 창 오픈 시 ../index.html fetch 후 DOMParser 스캔
+      if (scanned.length === 0) {
+        try {
+          const resp = await fetch('../index.html?cb=' + Date.now());
+          if (resp.ok) {
+            const html = await resp.text();
+            const parsedDoc = new DOMParser().parseFromString(html, 'text/html');
+            scanned = parseNavMenuDoc(parsedDoc);
+          }
+        } catch (e) {
+          console.warn('[Permissions] ../index.html scan warning:', e);
+        }
+      }
+
+      // 기본 유틸리티 페이지 보강 (메뉴 외부 페이지)
+      const extras = [
+        { key: 'login/mypage.html', category: '기타', label: '마이페이지', desc: '내 프로필 · 구독 현황 · 로고 관리', source: 'builtin' },
+        { key: 'login/myposts.html', category: '기타', label: '내가 쓴 글', desc: '커뮤니티 작성글 관리', source: 'builtin' }
+      ];
+      const existingKeys = new Set(scanned.map(p => p.key));
+      extras.forEach(ex => {
+        if (!existingKeys.has(ex.key)) {
+          scanned.push(ex);
+          existingKeys.add(ex.key);
+        }
+      });
+
+      return scanned;
+    }
+
+    function setPermDirtyState(countDelta) {
+      if (countDelta === 0) permDirtyCount = 0;
+      else permDirtyCount = Math.max(1, permDirtyCount + countDelta);
+      const banner = document.getElementById('permDirtyBanner');
+      const txt = document.getElementById('permDirtyText');
+      if (banner) banner.classList.toggle('show', permDirtyCount > 0);
+      if (txt && permDirtyCount > 0) {
+        txt.innerText = `저장되지 않은 권한 변경사항이 있습니다 (${permDirtyCount}건 수정됨). 저장 버튼을 눌러 홈페이지에 즉시 반영하세요.`;
+      }
+    }
+
+    async function loadPagePermissionsAdmin(forceReload = false) {
+      try {
+        let savedCfg = null;
+        // 1) Supabase partners_settings 조회
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.page_permissions_v1&select=key,value,updated_at`, {
+            headers: getActiveHeaders(false)
+          });
+          if (res.ok) {
+            const rows = await res.json();
+            if (Array.isArray(rows) && rows.length > 0 && rows[0].value && typeof rows[0].value === 'object') {
+              savedCfg = rows[0].value;
+            }
+          }
+        } catch (e) {
+          console.warn('[Permissions] Supabase load warn:', e);
+        }
+
+        // 2) 로컬 캐시 폴백
+        if (!savedCfg) {
+          try {
+            const cached = localStorage.getItem(PERM_STORAGE_KEY);
+            if (cached) savedCfg = JSON.parse(cached);
+          } catch (_) {}
+        }
+
+        const savedRules = (savedCfg && savedCfg.rules && typeof savedCfg.rules === 'object') ? savedCfg.rules : {};
+        permCustomPages = Array.isArray(savedCfg && savedCfg.customPages) ? savedCfg.customPages.map(c => ({
+          key: normalizePermUrlKey(c.key),
+          category: c.category || '커스텀',
+          label: c.label || c.key,
+          desc: c.desc || '관리자 직접 추가 페이지',
+          source: 'custom'
+        })).filter(c => c.key) : [];
+
+        permSavedKeys = new Set(Object.keys(savedRules).map(normalizePermUrlKey));
+
+        // 3) 라이브 메뉴 자동 스캔 + 커스텀 페이지 병합
+        const scanned = await scanLiveMenuPages();
+        const merged = [];
+        const seen = new Set();
+
+        scanned.forEach(p => {
+          if (!seen.has(p.key)) {
+            seen.add(p.key);
+            merged.push(p);
+          }
+        });
+        permCustomPages.forEach(cp => {
+          if (!seen.has(cp.key)) {
+            seen.add(cp.key);
+            merged.push(cp);
+          }
+        });
+        // DB에만 남아있는 이전 커스텀/보존 규칙도 유실 없이 표시
+        Object.keys(savedRules).forEach(rawK => {
+          const k = normalizePermUrlKey(rawK);
+          if (!k || seen.has(k)) return;
+          seen.add(k);
+          const r = savedRules[rawK] || {};
+          merged.push({
+            key: k,
+            category: r.category || '커스텀',
+            label: r.label || k,
+            desc: '기존 저장 규칙 (현재 상단 메뉴 미표시)',
+            source: 'custom'
+          });
+        });
+
+        permCatalogPages = merged;
+        permDraftRules = {};
+        merged.forEach(p => {
+          const existing = savedRules[p.key] || null;
+          const def = getDefaultPermRuleForPage(p);
+          permDraftRules[p.key] = {
+            label: p.label,
+            category: p.category,
+            guest: (existing && existing.guest) || def.guest,
+            basic: (existing && existing.basic) || def.basic,
+            vip: (existing && existing.vip) || def.vip,
+            family: (existing && existing.family) || def.family
+          };
+        });
+
+        const badge = document.getElementById('tabBadgePermissions');
+        if (badge) badge.innerText = String(permCatalogPages.length);
+
+        setPermDirtyState(0);
+        renderPermCategoryFilters();
+        renderPermissionsMatrix();
+        if (forceReload) showToast(`페이지 권한 목록(${permCatalogPages.length}개)을 최신 상태로 동기화했습니다.`);
+      } catch (err) {
+        console.error('[Permissions] init error:', err);
+      }
+    }
+
+    async function rescanMenuPermissions() {
+      const scanned = await scanLiveMenuPages();
+      const existingMap = new Map(permCatalogPages.map(p => [p.key, p]));
+      let addedCount = 0;
+      scanned.forEach(p => {
+        if (!existingMap.has(p.key)) {
+          permCatalogPages.push(p);
+          const def = getDefaultPermRuleForPage(p);
+          permDraftRules[p.key] = { label: p.label, category: p.category, ...def };
+          addedCount++;
+        } else {
+          // 메뉴명/카테고리가 수정되었으면 최신 값으로 자동 동기화
+          const prev = existingMap.get(p.key);
+          prev.label = p.label;
+          prev.category = p.category;
+          prev.desc = p.desc;
+          if (permDraftRules[p.key]) {
+            permDraftRules[p.key].label = p.label;
+            permDraftRules[p.key].category = p.category;
+          }
+        }
+      });
+      const badge = document.getElementById('tabBadgePermissions');
+      if (badge) badge.innerText = String(permCatalogPages.length);
+      renderPermCategoryFilters();
+      renderPermissionsMatrix();
+      showToast(addedCount > 0 ? `🔄 신규 페이지 ${addedCount}개를 자동 감지했습니다! 저장하여 반영하세요.` : `🔄 메뉴 자동 스캔 완료 — 총 ${permCatalogPages.length}개 페이지가 최신 상태입니다.`);
+    }
+
+    function renderPermCategoryFilters() {
+      const wrap = document.getElementById('permCatFilterGroup');
+      if (!wrap) return;
+      const cats = ['all'];
+      permCatalogPages.forEach(p => {
+        if (p.category && !cats.includes(p.category)) cats.push(p.category);
+      });
+      wrap.innerHTML = cats.map(c => {
+        const cnt = c === 'all' ? permCatalogPages.length : permCatalogPages.filter(p => p.category === c).length;
+        const lbl = c === 'all' ? `전체 (${cnt})` : `${escAn(c)} (${cnt})`;
+        const active = permCurrentCat === c ? 'active' : '';
+        return `<button type="button" class="btn-filter ${active}" onclick="setPermCatFilter('${escAn(c)}', this)">${lbl}</button>`;
+      }).join('');
+    }
+
+    function setPermCatFilter(cat, btn) {
+      permCurrentCat = cat;
+      document.querySelectorAll('#permCatFilterGroup .btn-filter').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderPermissionsMatrix();
+    }
+
+    function buildPermSegControl(pageKey, gradeKey, currentMode) {
+      const safeKey = pageKey.replace(/'/g, "\\'");
+      const modes = [
+        { val: 'block', lbl: '차단' },
+        { val: 'preview', lbl: '목록만' },
+        { val: 'allow', lbl: '허용' }
+      ];
+      return `<div class="perm-seg-group">${modes.map(m =>
+        `<button type="button" class="perm-seg-btn mode-${m.val} ${currentMode === m.val ? 'active' : ''}" onclick="setPageGradeMode('${safeKey}', '${gradeKey}', '${m.val}')">${m.lbl}</button>`
+      ).join('')}</div>`;
+    }
+
+    function renderPermissionsMatrix() {
+      const tbody = document.getElementById('permMatrixTableBody');
+      if (!tbody) return;
+      const q = (document.getElementById('permSearchInput')?.value || '').trim().toLowerCase();
+
+      const filtered = permCatalogPages.filter(p => {
+        if (permCurrentCat !== 'all' && p.category !== permCurrentCat) return false;
+        if (q) {
+          const hay = (p.label + ' ' + p.category + ' ' + p.key + ' ' + (p.desc || '')).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:34px; color:#94a3b8;">조건에 해당하는 페이지가 없습니다.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => {
+        const rule = permDraftRules[p.key] || getDefaultPermRuleForPage(p);
+        const safeKey = p.key.replace(/'/g, "\\'");
+        const isNewAuto = p.source === 'menu' && permSavedKeys.size > 0 && !permSavedKeys.has(p.key);
+        const isCustom = p.source === 'custom';
+        return `
+          <tr>
+            <td><span class="perm-cat-badge">${escAn(p.category || '기타')}</span></td>
+            <td>
+              <div style="font-weight:800; color:#0f172a; font-size:13px; display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                <span>${escAn(p.label)}</span>
+                ${isNewAuto ? '<span class="perm-new-badge">NEW 자동감지</span>' : ''}
+                ${isCustom ? '<span class="perm-custom-badge">커스텀</span>' : ''}
+              </div>
+              <div class="perm-url-sub">${escAn(p.key)}</div>
+            </td>
+            <td style="text-align:center;">${buildPermSegControl(p.key, 'guest', rule.guest)}</td>
+            <td style="text-align:center;">${buildPermSegControl(p.key, 'basic', rule.basic)}</td>
+            <td style="text-align:center;">${buildPermSegControl(p.key, 'vip', rule.vip)}</td>
+            <td style="text-align:center;">${buildPermSegControl(p.key, 'family', rule.family)}</td>
+            <td>
+              <div class="perm-preset-group">
+                <button type="button" class="perm-preset-btn" onclick="applyRowPermPreset('${safeKey}', 'all_allow')" title="모든 등급 허용">전체허용</button>
+                <button type="button" class="perm-preset-btn" onclick="applyRowPermPreset('${safeKey}', 'basic_preview')" title="비로그인 차단, 일반 목록만, VIP·식구 허용">일반목록</button>
+                <button type="button" class="perm-preset-btn" onclick="applyRowPermPreset('${safeKey}', 'vip_only')" title="VIP·식구 허용, 나머지 차단">VIP이상</button>
+                <button type="button" class="perm-preset-btn" onclick="applyRowPermPreset('${safeKey}', 'family_only')" title="식구·관리자 전용">식구전용</button>
+                ${isCustom ? `<button type="button" class="perm-preset-btn" style="color:#dc2626; border-color:#fecaca;" onclick="removeCustomPermissionPage('${safeKey}')" title="커스텀 항목 삭제"><i class="fa-solid fa-trash"></i></button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setPageGradeMode(pageKey, gradeKey, mode) {
+      if (!permDraftRules[pageKey]) {
+        const p = permCatalogPages.find(x => x.key === pageKey) || { key: pageKey, label: pageKey, category: '기타' };
+        permDraftRules[pageKey] = { label: p.label, category: p.category, ...getDefaultPermRuleForPage(p) };
+      }
+      if (permDraftRules[pageKey][gradeKey] === mode) return;
+      permDraftRules[pageKey][gradeKey] = mode;
+      setPermDirtyState(1);
+      renderPermissionsMatrix();
+    }
+
+    function applyRowPermPreset(pageKey, preset) {
+      const map = {
+        all_allow:     { guest: 'allow',   basic: 'allow',   vip: 'allow', allowFamily: 'allow' },
+        basic_preview: { guest: 'block',   basic: 'preview', vip: 'allow', allowFamily: 'allow' },
+        vip_only:      { guest: 'block',   basic: 'block',   vip: 'allow', allowFamily: 'allow' },
+        family_only:   { guest: 'block',   basic: 'block',   vip: 'block', allowFamily: 'allow' }
+      };
+      const cfg = map[preset];
+      if (!cfg) return;
+      const p = permCatalogPages.find(x => x.key === pageKey) || { key: pageKey, label: pageKey, category: '기타' };
+      permDraftRules[pageKey] = {
+        label: p.label,
+        category: p.category,
+        guest: cfg.guest,
+        basic: cfg.basic,
+        vip: cfg.vip,
+        family: cfg.allowFamily
+      };
+      setPermDirtyState(1);
+      renderPermissionsMatrix();
+    }
+
+    function addCustomPermissionPage() {
+      const rawUrl = prompt('권한을 제어할 페이지 경로를 입력하세요.\n예: branding/pdf_p.html 또는 claim/custom.html');
+      if (!rawUrl || !rawUrl.trim()) return;
+      const key = normalizePermUrlKey(rawUrl);
+      if (!key) { alert('올바른 경로를 입력해 주세요.'); return; }
+      if (permCatalogPages.some(p => p.key === key)) {
+        showToast('이미 목록에 등록된 페이지입니다.');
+        return;
+      }
+      const label = (prompt('페이지 표시 이름(관리용)을 입력하세요:', key) || key).trim();
+      const category = (prompt('카테고리를 입력하세요 (예: 고객관리, 보험정보, 마케팅, 업무도구함, 커스텀):', '커스텀') || '커스텀').trim();
+      const newEntry = { key, category, label, desc: '관리자 직접 추가 페이지', source: 'custom' };
+      permCustomPages.push(newEntry);
+      permCatalogPages.push(newEntry);
+      permDraftRules[key] = { label, category, guest: 'block', basic: 'preview', vip: 'allow', family: 'allow' };
+      const badge = document.getElementById('tabBadgePermissions');
+      if (badge) badge.innerText = String(permCatalogPages.length);
+      setPermDirtyState(1);
+      renderPermCategoryFilters();
+      renderPermissionsMatrix();
+      showToast(`[${label}] 커스텀 페이지가 추가되었습니다. 저장 버튼을 눌러 반영하세요.`);
+    }
+
+    function removeCustomPermissionPage(pageKey) {
+      if (!confirm(`커스텀 페이지 [${pageKey}] 권한 규칙을 삭제하시겠습니까?`)) return;
+      permCustomPages = permCustomPages.filter(p => p.key !== pageKey);
+      permCatalogPages = permCatalogPages.filter(p => p.key !== pageKey);
+      delete permDraftRules[pageKey];
+      const badge = document.getElementById('tabBadgePermissions');
+      if (badge) badge.innerText = String(permCatalogPages.length);
+      setPermDirtyState(1);
+      renderPermCategoryFilters();
+      renderPermissionsMatrix();
+    }
+
+    async function savePagePermissionsToDB() {
+      const btn = document.getElementById('btnSavePermissions');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...'; }
+
+      const configPayload = {
+        version: 1,
+        updated_at: new Date().toISOString(),
+        rules: permDraftRules,
+        customPages: permCustomPages.map(c => ({ key: c.key, category: c.category, label: c.label, desc: c.desc }))
+      };
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify({
+            key: 'page_permissions_v1',
+            value: configPayload,
+            description: '위라클 페이지별 등급 접근 권한 매트릭스 (차단/미리보기/허용)'
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
+
+        // 로컬 캐시 + 부모창(홈페이지) 즉시 반영
+        try { localStorage.setItem(PERM_STORAGE_KEY, JSON.stringify(configPayload)); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'WERACLE_PERMISSIONS_UPDATED', config: configPayload }, '*');
+          }
+        } catch (_) {}
+
+        permSavedKeys = new Set(Object.keys(permDraftRules).map(normalizePermUrlKey));
+        setPermDirtyState(0);
+        renderPermissionsMatrix();
+        showToast('🔐 페이지별 권한 설정이 수파베이스 DB에 저장되었으며 홈페이지에 즉시 반영되었습니다!');
+      } catch (err) {
+        alert('권한 설정 저장 중 오류가 발생했습니다: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
       }
     }
   </script>

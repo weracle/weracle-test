@@ -258,8 +258,8 @@ async function submitCreateRequest(sendNow) {
         showHcToast('고객 성명을 입력해 주세요.');
         return;
     }
-    if (sendNow && customerPhone.length < 10) {
-        showHcToast('휴대폰 번호를 10~11자리로 정확히 입력해 주세요.');
+    if (sendNow && !/^01[016789]\d{7,8}$/.test(customerPhone)) {
+        showHcToast('010으로 시작하는 휴대폰 번호(10~11자리)를 정확히 입력해 주세요.');
         return;
     }
 
@@ -416,8 +416,8 @@ async function resendHcInvite(requestId, custName) {
         const manualPhone = prompt(`${custName}님의 휴대폰 번호를 입력해 주세요 (- 없이 숫자만):`);
         if (!manualPhone) return;
         const clean = manualPhone.replace(/[^0-9]/g, '');
-        if (clean.length < 10) {
-            showHcToast('올바른 휴대폰 번호를 입력해 주세요.');
+        if (!/^01[016789]\d{7,8}$/.test(clean)) {
+            showHcToast('010으로 시작하는 올바른 휴대폰 번호(10~11자리)를 입력해 주세요.');
             return;
         }
         try {

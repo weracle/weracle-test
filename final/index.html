@@ -4213,7 +4213,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
     </span>
   </a>
                                 
-  <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('업무도구함', '숨은보험금찾기', '/final/hiddenclaim/hiddenclaim.html?v=20261211_alim1')">
+  <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('업무도구함', '숨은보험금찾기', '/final/hiddenclaim/hiddenclaim.html?v=20261211_alim2')">
     <span class="w8c-dd-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
     <span class="w8c-dd-txt">
       <span class="w8c-dd-name">숨은보험금 찾기</span>
@@ -4313,6 +4313,16 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
 <!-- 메인 영역 -->
 <main class="pb-main-wrapper">
 <div class="pb-content-area main-workspace iframe-active">
+<div id="weraclePreviewModeBanner" style="display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 18px; background:linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%); border-bottom:1.5px solid #fcd34d; color:#92400e; font-family:'Pretendard',sans-serif; font-size:13px; font-weight:700; z-index:2500; box-shadow:0 2px 8px rgba(180,83,9,0.08);">
+  <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+    <span style="display:inline-flex; align-items:center; justify-content:center; padding:3px 9px; border-radius:999px; background:#f59e0b; color:#ffffff; font-size:11px; font-weight:900; letter-spacing:-0.2px; flex-shrink:0;">미리보기 모드</span>
+    <span id="weraclePreviewBannerText" style="color:#78350f; line-height:1.4;">목록 열람만 가능합니다. 상세 클릭 및 전체 기능은 등급 승급 후 이용하실 수 있습니다.</span>
+  </div>
+  <div style="display:flex; align-items:center; gap:7px; flex-shrink:0;">
+    <button type="button" id="weraclePreviewActionBtn" onclick="handleWeraclePreviewBannerAction()" style="border:none; background:#0284c7; color:#ffffff; padding:6px 13px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 2px 6px rgba(2,132,199,0.25);">구독·승급 안내</button>
+    <button type="button" onclick="showDashboardHome()" style="border:1px solid #f59e0b; background:#ffffff; color:#92400e; padding:6px 11px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">홈으로</button>
+  </div>
+</div>
 <iframe id="mainFrame" name="mainFrame" src="dashboard/dashboard.html?v=20261210_img1" scrolling="auto" style="display: block; border-top: 1px solid #e2e8f0; background: #ffffff;"></iframe>
 <iframe id="workerFrame" name="workerFrame" src="crm/crm_test.html?mode=headless&v=20261209_v3" style="display: none;"></iframe>
 
@@ -6033,6 +6043,7 @@ safeAlert("소셜 로그인 에러: " + err.message);
 }
 
 function openAuthModal(type) {
+    if (typeof window.clearWeraclePreviewMode === 'function') window.clearWeraclePreviewMode();
     const iframe = document.getElementById('mainFrame');
     if (iframe) {
         const targetSrc = 'login/intro.html?v=' + Date.now() + '#' + (typeof type !== 'undefined' && type ? type : 'login');
@@ -8612,48 +8623,111 @@ window.openDynamicList = function(type, val) {
     const navColItems = document.querySelectorAll('.nav-col-item');
 
     // ========================================================
-    // [위라클 페이지별 등급 권한 제어 엔진]
-    // 1. 일반회원 누구나: 대시보드, 영업소식지, 보험영상, 위라클브랜딩, 브랜딩마켓, 구독서비스, 마이페이지
-    // 2. VIP 이상 (VIP, 식구, 관리자): 고객관리(전체), 한장비교표/상세비교표, 영업전략(전체), 디지털명함편집, 광고관리(전체)
-    // 3. 식구 이상 (식구, 관리자): 위라클 파트너스
+    // [위라클 페이지별 3단계 동적 권한 제어 엔진 (차단 / 미리보기 / 전체 허용)]
+    // - Supabase partners_settings(key='page_permissions_v1') 실시간 동기화
+    // - 컨트롤타워에서 페이지별·등급별(비로그인/일반/VIP/식구) 설정 즉시 반영
+    // - 관리자(Admin/Manager)는 모든 페이지 항상 전체 허용
     // ========================================================
-    function checkPagePermission(menuName, subName, url) {
-        if (!url || url === 'home' || url === 'dashboard/dashboard.html') return true;
+    const PAGE_PERM_STORAGE_KEY = 'weracle_page_permissions_v1';
+    const PAGE_PERM_SUPABASE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co/rest/v1/partners_settings?key=eq.page_permissions_v1&select=key,value,updated_at';
+    const PAGE_PERM_SUPABASE_KEY = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+    window._weraclePagePermissions = null;
+    window._weracleActivePreviewContext = null;
+    window._weraclePreviewModalCooldown = 0;
 
+    function normalizePagePermKey(rawUrl) {
+        if (!rawUrl) return '';
+        let s = String(rawUrl).trim().split('?')[0].split('#')[0];
+        s = s.replace(/^https?:\/\/[^/]+/i, '');
+        s = s.replace(/^\/?final\//i, '').replace(/^\.\//, '').replace(/^\/+/, '');
+        return s.toLowerCase();
+    }
+    window.normalizePagePermKey = normalizePagePermKey;
+
+    function loadPagePermissionsFromCache() {
+        try {
+            const raw = localStorage.getItem(PAGE_PERM_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && parsed.rules) {
+                    window._weraclePagePermissions = parsed;
+                }
+            }
+        } catch(_) {}
+    }
+    loadPagePermissionsFromCache();
+
+    async function refreshPagePermissionsFromDB() {
+        try {
+            const res = await fetch(PAGE_PERM_SUPABASE_URL + '&cb=' + Date.now(), {
+                headers: {
+                    'apikey': PAGE_PERM_SUPABASE_KEY,
+                    'Authorization': 'Bearer ' + PAGE_PERM_SUPABASE_KEY
+                }
+            });
+            if (!res.ok) return;
+            const rows = await res.json();
+            if (Array.isArray(rows) && rows.length > 0 && rows[0].value && typeof rows[0].value === 'object') {
+                window._weraclePagePermissions = rows[0].value;
+                try { localStorage.setItem(PAGE_PERM_STORAGE_KEY, JSON.stringify(rows[0].value)); } catch(_) {}
+            }
+        } catch(err) {
+            console.warn('[PagePerm] refresh warning:', err);
+        }
+    }
+    window.refreshPagePermissionsFromDB = refreshPagePermissionsFromDB;
+    refreshPagePermissionsFromDB();
+
+    window.addEventListener('message', function(ev) {
+        if (ev.data && ev.data.type === 'WERACLE_PERMISSIONS_UPDATED' && ev.data.config) {
+            window._weraclePagePermissions = ev.data.config;
+            try { localStorage.setItem(PAGE_PERM_STORAGE_KEY, JSON.stringify(ev.data.config)); } catch(_) {}
+        }
+    });
+    window.addEventListener('storage', function(ev) {
+        if (ev.key === PAGE_PERM_STORAGE_KEY) loadPagePermissionsFromCache();
+    });
+
+    function getCurrentUserGradeContext() {
         const p = window.currentProfile;
         const isLogged = !!(window.currentUser && p);
-        
         const gradeStr = p ? ((p.user_grade || '') + ',' + (p.access_grades || '') + ',' + (p.role || '')).toLowerCase() : '';
-        const grades = gradeStr.split(',').map(s => s.trim());
-        
-        const isOfficialAdmin = window.currentUser?.email && (window.currentUser.email === 'boheomdapda@gmail.com' || window.currentUser.email === 'bohwan5189@gmail.com');
-        const isAdmin = isOfficialAdmin || (p && (grades.includes('manager') || grades.includes('admin') || grades.includes('m') || p.team === '관리자' || p.team === '본사'));
-        const isFamily = isAdmin || (p && (grades.includes('family') || grades.includes('식구')));
-        const isVip = isFamily || (p && (grades.includes('vip') || grades.includes('svip')));
+        const grades = gradeStr.split(',').map(s => s.trim()).filter(Boolean);
 
-        const target = (String(url) + ' ' + String(menuName || '') + ' ' + String(subName || '')).toLowerCase();
+        const isOfficialAdmin = !!(window.currentUser?.email && (window.currentUser.email === 'boheomdapda@gmail.com' || window.currentUser.email === 'bohwan5189@gmail.com'));
+        const isAdmin = isOfficialAdmin || !!(p && (grades.includes('manager') || grades.includes('admin') || grades.includes('m') || p.team === '관리자' || p.team === '본사'));
+        const hasFamily = isAdmin || !!(p && (grades.includes('family') || grades.includes('식구')));
+        const hasVip = isAdmin || !!(p && (grades.includes('vip') || grades.includes('svip') || grades.includes('premium')));
 
-        // 1. [식구, 관리자 전용] 위라클 파트너스
-        if (target.includes('management/management') || (menuName === '위라클' && subName === '파트너스')) {
-            if (isFamily) return true;
-            if (!isLogged) {
-                alert('[🔒 서비스 이용 권한 안내]\n\n[위라클 파트너스]는 승인된 식구 및 관리자 전용 서비스입니다.\n로그인 후 이용해 주세요.');
-                openAuthModal('login');
-                return false;
-            }
-            const _gToks1 = String(p.user_grade || '').toLowerCase().split(',').map(s => s.trim());
-            const currentGrade = (_gToks1.includes('vip') && (_gToks1.includes('family') || _gToks1.includes('식구'))) ? '위라클' : (_gToks1.includes('vip') ? 'VIP' : (p.user_grade || '일반회원'));
-            alert('[🔒 서비스 이용 권한 안내]\n\n죄송합니다. [위라클 파트너스]는 승인된 식구(family) 및 관리자 전용 서비스입니다.\n(회원님의 현재 등급: ' + currentGrade + ')\n\n서비스 이용 권한 부여는 담당 관리자에게 문의해 주세요.');
-            return false;
+        let gradeKeys = ['guest'];
+        let gradeLabel = '비로그인';
+        if (isAdmin) {
+            gradeKeys = ['admin'];
+            gradeLabel = '관리자';
+        } else if (isLogged) {
+            gradeKeys = [];
+            if (hasFamily) gradeKeys.push('family');
+            if (hasVip) gradeKeys.push('vip');
+            if (gradeKeys.length === 0) gradeKeys.push('basic');
+
+            if (hasVip && hasFamily) gradeLabel = '위라클';
+            else if (hasFamily) gradeLabel = '식구';
+            else if (hasVip) gradeLabel = 'VIP';
+            else gradeLabel = '일반회원';
         }
+        return { isLogged, isAdmin, hasFamily, hasVip, gradeKeys, gradeLabel };
+    }
 
-        // 2. [VIP, 식구, 관리자 전용]
-        // - 고객관리 전체 (CRM, 보험금청구, 언더라이팅, 숨은보험금찾기)
-        // - 한장비교표 및 상세비교표
-        // - 영업전략 전체 (타겟관리, 전략플랜, 보장분석, 데일리뉴스)
-        // - 디지털 명함 편집
-        // - 광고관리 전체 (메타광고, 신청 랜딩페이지)
-        const isVipRequired = 
+    function getLegacyDefaultAccessMode(menuName, subName, url, ctx) {
+        if (ctx.isAdmin) return 'allow';
+        const target = (String(url || '') + ' ' + String(menuName || '') + ' ' + String(subName || '')).toLowerCase();
+
+        // 1. 위라클 파트너스: 식구·관리자 전용
+        if (target.includes('management/management') || (menuName === '위라클' && subName === '파트너스')) {
+            return ctx.hasFamily ? 'allow' : 'block';
+        }
+        // 2. VIP 이상 전용 (VIP, 식구, 관리자)
+        const isVipRequired =
             target.includes('crm/') || menuName === '고객관리' ||
             target.includes('claim/') || subName === '보험금 청구' ||
             target.includes('underwriting/') || subName === '언더라이팅' ||
@@ -8667,27 +8741,208 @@ window.openDynamicList = function(type, val) {
             target.includes('meta_ads') || target.includes('sns_apply') || menuName === '광고관리';
 
         if (isVipRequired) {
-            if (isVip) return true;
-            const serviceTitle = subName || menuName || '해당';
-            if (!isLogged) {
-                alert('[🔒 서비스 이용 권한 안내]\n\n[' + serviceTitle + ']은 로그인이 필요한 서비스입니다.\n로그인 후 이용해 주세요.');
-                openAuthModal('login');
-                return false;
+            return (ctx.hasVip || ctx.hasFamily) ? 'allow' : 'block';
+        }
+        return 'allow';
+    }
+
+    function findSavedPermissionRule(url) {
+        const cfg = window._weraclePagePermissions;
+        if (!cfg || !cfg.rules || typeof cfg.rules !== 'object') return null;
+        const normKey = normalizePagePermKey(url);
+        if (!normKey) return null;
+        if (cfg.rules[normKey]) return cfg.rules[normKey];
+        // 하위 상세 시트(예: insight/sheets/...)는 한장 비교표 규칙 상속
+        if (normKey.startsWith('insight/sheets/') && cfg.rules['insight/insight_compare_v2.html']) {
+            return cfg.rules['insight/insight_compare_v2.html'];
+        }
+        // 파일명(또는 디렉토리) 부분 일치 폴백
+        for (const k of Object.keys(cfg.rules)) {
+            if (normalizePagePermKey(k) === normKey) return cfg.rules[k];
+        }
+        return null;
+    }
+
+    function getPageAccessMode(menuName, subName, url) {
+        if (!url || url === 'home' || url === 'dashboard/dashboard.html') return 'allow';
+        const normKey = normalizePagePermKey(url);
+        if (!normKey || normKey === 'dashboard/dashboard.html' || normKey === 'login/intro.html') return 'allow';
+
+        const ctx = getCurrentUserGradeContext();
+        // 관리자는 모든 페이지 항상 전체 허용
+        if (ctx.isAdmin) return 'allow';
+        // 컨트롤타워는 비관리자 진입 차단
+        if (normKey.includes('management/control_tower')) return 'block';
+
+        const rule = findSavedPermissionRule(url);
+        if (rule) {
+            const rank = { block: 0, preview: 1, allow: 2 };
+            let best = 'block';
+            for (const gk of ctx.gradeKeys) {
+                const mode = rule[gk];
+                if (mode && rank[mode] !== undefined && rank[mode] > rank[best]) {
+                    best = mode;
+                }
             }
-            const _gToks2 = String(p.user_grade || '').toLowerCase().split(',').map(s => s.trim());
-            const currentGrade = (_gToks2.includes('vip') && (_gToks2.includes('family') || _gToks2.includes('식구'))) ? '위라클' : (p.user_grade === 'basic' || !p.user_grade ? '일반회원' : p.user_grade);
-            alert('[🔒 서비스 이용 권한 안내]\n\n죄송합니다. [' + serviceTitle + ']은 VIP 회원 이상 이용 가능한 서비스입니다.\n(회원님의 현재 등급: ' + currentGrade + ')\n\n서비스 이용 권한 부여 및 등급 승급은 담당 관리자에게 문의해 주세요.');
+            return best;
+        }
+        return getLegacyDefaultAccessMode(menuName, subName, url, ctx);
+    }
+    window.getPageAccessMode = getPageAccessMode;
+
+    function showPagePermissionDeniedModal(serviceTitle, ctx, isPreviewClick) {
+        const now = Date.now();
+        if (isPreviewClick && (now - window._weraclePreviewModalCooldown) < 350) return;
+        window._weraclePreviewModalCooldown = now;
+
+        const title = isPreviewClick ? '미리보기 전용 모드 안내' : '서비스 이용 권한 안내';
+        const msg = isPreviewClick
+            ? `[${serviceTitle}] 페이지는 현재 목록 열람(미리보기)만 허용되어 있습니다.\n상세 클릭 및 전체 기능 이용은 ${ctx.isLogged ? '등급 승급(구독서비스)' : '로그인 및 등급 승인'} 후 가능합니다.\n(현재 등급: ${ctx.gradeLabel})`
+            : (ctx.isLogged
+                ? `죄송합니다. [${serviceTitle}] 페이지는 현재 등급(${ctx.gradeLabel})으로 이용하실 수 없습니다.\n구독서비스 안내를 확인하시거나 담당 관리자에게 등급 승급을 문의해 주세요.`
+                : `[${serviceTitle}] 페이지는 로그인이 필요한 서비스입니다.\n로그인 후 이용해 주세요.`);
+
+        if (typeof window.showWeracleAlert === 'function') {
+            window.showWeracleAlert(msg, {
+                type: 'warning',
+                title: title,
+                isConfirm: true,
+                confirmText: ctx.isLogged ? '구독서비스 안내' : '로그인하기',
+                cancelText: '닫기',
+                onConfirm: function() {
+                    if (ctx.isLogged) {
+                        loadSubPage('구독서비스', '구독서비스', 'subscription/subscription.html');
+                    } else {
+                        openAuthModal('login');
+                    }
+                }
+            });
+        } else {
+            alert(msg);
+            if (!ctx.isLogged) openAuthModal('login');
+        }
+    }
+
+    function setWeraclePreviewBanner(context) {
+        const banner = document.getElementById('weraclePreviewModeBanner');
+        const txt = document.getElementById('weraclePreviewBannerText');
+        const btn = document.getElementById('weraclePreviewActionBtn');
+        if (!banner) return;
+        if (!context) {
+            banner.style.display = 'none';
+            return;
+        }
+        const ctx = getCurrentUserGradeContext();
+        if (txt) {
+            txt.textContent = `[${context.title}] 목록 열람(미리보기) 전용 모드입니다 · 상세 클릭 및 실행은 ${ctx.isLogged ? '등급 승급' : '로그인'} 후 이용 가능합니다. (현재: ${ctx.gradeLabel})`;
+        }
+        if (btn) {
+            btn.textContent = ctx.isLogged ? '구독·승급 안내' : '로그인하기';
+        }
+        banner.style.display = 'flex';
+    }
+
+    window.handleWeraclePreviewBannerAction = function() {
+        const ctx = getCurrentUserGradeContext();
+        if (ctx.isLogged) {
+            loadSubPage('구독서비스', '구독서비스', 'subscription/subscription.html');
+        } else {
+            openAuthModal('login');
+        }
+    };
+
+    window.clearWeraclePreviewMode = function() {
+        window._weracleActivePreviewContext = null;
+        setWeraclePreviewBanner(null);
+    };
+
+    function attachPreviewGuardToMainFrame() {
+        const pCtx = window._weracleActivePreviewContext;
+        if (!pCtx) return;
+        const frame = document.getElementById('mainFrame');
+        if (!frame) return;
+        try {
+            const doc = frame.contentDocument;
+            if (!doc || !doc.documentElement) return;
+            if (doc.documentElement.getAttribute('data-weracle-preview-guarded') === pCtx.id) return;
+            doc.documentElement.setAttribute('data-weracle-preview-guarded', pCtx.id);
+
+            // 시각적 안내용 경량 스타일 주입 (스크롤은 100% 정상 유지)
+            if (!doc.getElementById('weracle-preview-guard-style')) {
+                const st = doc.createElement('style');
+                st.id = 'weracle-preview-guard-style';
+                st.textContent = `
+                    a, button, input, select, textarea, [onclick], [role="button"] { cursor: not-allowed !important; }
+                    input, textarea, select { caret-color: transparent !important; }
+                `;
+                (doc.head || doc.documentElement).appendChild(st);
+            }
+
+            const blockInteractive = (e) => {
+                if (!window._weracleActivePreviewContext) return;
+                // 스크롤바 드래그(html/body 직클릭)는 mousedown에서 통과시켜 스크롤 방해 방지
+                if (e.type === 'mousedown') {
+                    const t = e.target;
+                    if (t === doc.documentElement || t === doc.body) return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+                if (e.type === 'click' || e.type === 'submit' || e.type === 'dblclick') {
+                    const ctx = getCurrentUserGradeContext();
+                    showPagePermissionDeniedModal(window._weracleActivePreviewContext.title, ctx, true);
+                }
+            };
+
+            const blockKeydown = (e) => {
+                if (!window._weracleActivePreviewContext) return;
+                const allowScrollKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Escape'];
+                if (allowScrollKeys.includes(e.key)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            };
+
+            const blockFocus = (e) => {
+                if (!window._weracleActivePreviewContext) return;
+                if (e.target && typeof e.target.blur === 'function') {
+                    try { e.target.blur(); } catch(_) {}
+                }
+            };
+
+            doc.addEventListener('click', blockInteractive, true);
+            doc.addEventListener('dblclick', blockInteractive, true);
+            doc.addEventListener('mousedown', blockInteractive, true);
+            doc.addEventListener('submit', blockInteractive, true);
+            doc.addEventListener('change', blockInteractive, true);
+            doc.addEventListener('keydown', blockKeydown, true);
+            doc.addEventListener('focusin', blockFocus, true);
+        } catch(e) {
+            console.warn('[PagePerm] Preview guard attach warn:', e);
+        }
+    }
+
+    (function bindMainFramePreviewListener() {
+        const frame = document.getElementById('mainFrame');
+        if (frame && !frame._weraclePermLoadBound) {
+            frame._weraclePermLoadBound = true;
+            frame.addEventListener('load', function() {
+                if (window._weracleActivePreviewContext) {
+                    attachPreviewGuardToMainFrame();
+                    setTimeout(attachPreviewGuardToMainFrame, 250);
+                }
+            });
+        }
+    })();
+
+    function checkPagePermission(menuName, subName, url) {
+        const mode = getPageAccessMode(menuName, subName, url);
+        if (mode === 'block') {
+            const ctx = getCurrentUserGradeContext();
+            const serviceTitle = subName || menuName || '해당';
+            showPagePermissionDeniedModal(serviceTitle, ctx, false);
             return false;
         }
-
-        // 3. [일반회원 누구나 허용]
-        // - 대시보드
-        // - 영업 소식지 (insight/insight_news)
-        // - 보험 영상 (insight/video)
-        // - 위라클 브랜딩 (branding/branding.html)
-        // - 브랜딩 마켓 (branding/market.html)
-        // - 구독서비스 (subscription/)
-        // - 마이페이지 (login/mypage)
         return true;
     }
     window.checkPagePermission = checkPagePermission;
@@ -8731,8 +8986,23 @@ window.openDynamicList = function(type, val) {
     })();
 
     function loadSubPage(menuName, subName, url) {
-        if (!checkPagePermission(menuName, subName, url)) {
+        const accessMode = getPageAccessMode(menuName, subName, url);
+        if (accessMode === 'block') {
+            const ctx = getCurrentUserGradeContext();
+            const serviceTitle = subName || menuName || '해당';
+            showPagePermissionDeniedModal(serviceTitle, ctx, false);
             return;
+        }
+        if (accessMode === 'preview') {
+            const previewCtx = {
+                id: 'pv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title: subName || menuName || normalizePagePermKey(url) || '해당 페이지',
+                url: normalizePagePermKey(url)
+            };
+            window._weracleActivePreviewContext = previewCtx;
+            setWeraclePreviewBanner(previewCtx);
+        } else {
+            window.clearWeraclePreviewMode();
         }
         try {
             const cleanUrl = String(url || '').split('?')[0];
@@ -8868,6 +9138,7 @@ window.openDynamicList = function(type, val) {
     }
 
     function showDashboardHome() {
+        if (typeof window.clearWeraclePreviewMode === 'function') window.clearWeraclePreviewMode();
         if (window.WeracleListSender) window.WeracleListSender.setPageContext('home');
         if (topNav) {
             topNav.classList.remove('open');

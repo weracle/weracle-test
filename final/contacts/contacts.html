@@ -1163,7 +1163,7 @@
           <button type="button" class="h-search-clear" id="mainSearchClear" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="h-ins">
-          <span><i class="fa-solid fa-table" style="margin-right:6px"></i>시트 인사이트별 불러오기</span>
+          <span><i class="fa-solid fa-filter" style="margin-right:6px"></i>인사이트별 불러오기</span>
           <select id="sheetInsightSelect" onchange="selectInsightFromDropdown(this.value)">
             <option value="">전체 리스트</option>
           </select>
@@ -1211,16 +1211,7 @@
 
       <!-- Right Main Table Card -->
       <section class="c-main">
-        <div class="sheet-bar">
-          <span>
-            <i class="fa-solid fa-table" style="margin-right:6px"></i>
-            구글 시트 <b id="sheetTitleLabel">CRM_Contacts</b> 전체 리스트 · <b>나만의 인사이트</b> 컬럼별 저장 및 불러오기 연동
-          </span>
-          <div style="display:flex;align-items:center;gap:10px">
-            <span id="sheetCountSummary" style="font-size:11.5px;color:#64748b">전체 0명 중 0명 표시</span>
-            <span class="sync-badge" id="syncStatusBadge"><i class="fa-solid fa-circle-check"></i>동기화 대기</span>
-          </div>
-        </div>
+
 
         <div class="cond-bar" id="condBar">
           <div class="cond-chips" id="condChips"></div>
@@ -1892,7 +1883,7 @@
       document.getElementById('tabBlackBtn').className = mode === 'blacklist' ? 'on bl-on' : '';
       document.getElementById('leftSidebar').style.opacity = mode === 'blacklist' ? '0.55' : '1';
       document.getElementById('leftSidebar').style.pointerEvents = mode === 'blacklist' ? 'none' : 'auto';
-      document.getElementById('sheetTitleLabel').textContent = mode === 'blacklist' ? 'CRM_Blacklist' : 'CRM_Contacts';
+      const _stl = document.getElementById('sheetTitleLabel'); if (_stl) _stl.textContent = mode === 'blacklist' ? 'CRM_Blacklist' : 'CRM_Contacts';
       renderAll();
     }
 
@@ -2056,7 +2047,7 @@
     function renderTableArea() {
       const filtered = getFilteredList();
       const totalAll = state.mode === 'blacklist' ? state.blacklist.length : state.contacts.length;
-      document.getElementById('sheetCountSummary').textContent = `전체 ${totalAll}명 중 ${filtered.length}명 표시`;
+      const _scs = document.getElementById('sheetCountSummary'); if (_scs) _scs.textContent = `전체 ${totalAll}명 중 ${filtered.length}명 표시`;
 
       // Condition bar
       const chipsEl = document.getElementById('condChips');
@@ -2083,19 +2074,21 @@
         });
 
         if (parts.length === 0) {
-          chipsEl.innerHTML = `<span>현재 보기:</span><span class="a-tag" style="background:#e0f2fe;color:#0369a1">전체 리스트</span>`;
+          chipsEl.innerHTML = `<span>현재 보기:</span><span class="a-tag" style="background:#e0f2fe;color:#0369a1">전체 리스트</span><span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span>`;
         } else {
-          chipsEl.innerHTML = `<span>현재 보기:</span>${parts.join('<span style="color:#94a3b8">+</span>')}<button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
+          chipsEl.innerHTML = `<span>현재 보기:</span>${parts.join('<span style="color:#94a3b8">+</span>')}<span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span><button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
         }
 
         const selCnt = state.selectedKeys.size;
         const singleIns = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
         actsEl.innerHTML = `
-          ${singleIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 인사이트 수정하기</button>` : ''}
-          <button type="button" class="mini-btn pri" onclick="openBulkAssignModal()" ${selCnt === 0 ? 'disabled' : ''}>
-            <i class="fa-solid fa-user-plus"></i>선택 인사이트 넣기 ${selCnt > 0 ? `(${selCnt})` : ''}
+          ${singleIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 수정하기</button>` : ''}
+          <button type="button" class="mini-btn pri" onclick="openBulkAssignModal()">
+            <i class="fa-solid fa-plus"></i>인사이트 추가${selCnt > 0 ? ` (${selCnt})` : ''}
           </button>
-          ${selCnt > 0 ? `<button type="button" class="mini-btn danger" onclick="blacklistSelectedContacts()"><i class="fa-solid fa-ban"></i>블랙리스트 이동 (${selCnt})</button>` : ''}
+          <button type="button" class="mini-btn danger" onclick="blacklistSelectedContacts()">
+            <i class="fa-solid fa-ban"></i>블랙 처리${selCnt > 0 ? ` (${selCnt})` : ''}
+          </button>
         `;
       }
 
@@ -2124,7 +2117,7 @@
           <th>성함</th>
           <th>휴대폰 번호</th>
           <th>성별 · 연령대</th>
-          <th>나만의 인사이트 (시트 저장)</th>
+          <th>나만의 인사이트</th>
           <th>메모</th>
           <th style="width:94px;text-align:center">수정</th>
         </tr>`;
@@ -2590,7 +2583,7 @@
 
     /* ================= Modal 3: 선택 고객 일괄 인사이트 넣기 ================= */
     function openBulkAssignModal() {
-      if (state.selectedKeys.size === 0) return;
+      if (state.selectedKeys.size === 0) { showToast('먼저 인사이트에 추가할 고객을 체크해주세요.', 'fa-circle-info'); return; }
       if (state.insightsMeta.length === 0) {
         alert('먼저 좌측에서 [+ 인사이트 만들기]로 인사이트를 만들어주세요.');
         openCreateInsightModal();
@@ -2642,7 +2635,7 @@
     /* ================= Blacklist Actions ================= */
     function blacklistSelectedContacts() {
       const cnt = state.selectedKeys.size;
-      if (cnt === 0) return;
+      if (cnt === 0) { showToast('먼저 블랙 처리할 고객을 체크해주세요.', 'fa-circle-info'); return; }
       if (!confirm(`선택한 ${cnt}명을 블랙리스트로 이동할까요?`)) return;
       const toMove = state.contacts.filter(c => state.selectedKeys.has(c.key));
       state.contacts = state.contacts.filter(c => !state.selectedKeys.has(c.key));

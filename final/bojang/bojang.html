@@ -1964,6 +1964,7 @@
 2. 연속 시리즈(26종 부위별 항암, 1~5종 종수술비, N대 질병수술비, 표적항암 1~3종 등)만 1~2줄로 압축하고 note에 종별 금액을 병기하세요.
 3. themeKey 배정: "cancer"(암), "major2"(뇌·심장), "care"(간병·치매 - 존재 시 독립 섹션), "surg"(수술·입원 - 상단 guideBox는 boxType:"layers"로 1층 기본수술 + 2층 종수술 + 3층 N대수술 구조도 작성), "silson"(실손), "driver"(운전자·상해·기타), "fire"(주택화재·배상).
 4. productName은 앞의 "무배당"을 빼고 핵심 상품명만 적고, 괄호 옵션은 subOption으로 분리하세요.
+5. [동일 담보명 통일] 같은 담보의 표기 변형(예: 일반암/일반암진단/일반암진단비/암진단비(유사암제외) → "일반암 진단비", 유사암/유사암진단/유사암진단비 → "유사암 진단비", 뇌혈관/뇌혈관질환/뇌혈관질환진단비 → "뇌혈관질환 진단비", 허혈성/허혈성심장질환/허혈성심장질환진단비 → "허혈성심장질환 진단비")은 반드시 표준 명칭으로 통일해 중복 행이 생기지 않게 하세요.
 
 출력 JSON:
 {
@@ -2017,6 +2018,7 @@
 1. 전체 계약리스트에 있는 계약(예: 18건이면 18건 전부)을 단 1건도 임의로 생략하거나 합치지 말고 policies 배열에 순번대로 모두 포함하세요! (납입완료/단기만기/갱신형 계약도 모두 포함)
 2. 각 상품별 가입담보 상세에 있는 특약들도 임의로 줄이지 말고 coverages 배열에 모두 담고, 암치료비·순환계치료비·종수술비(1~5종·1~8종 등 종별 수술비)·N대수술비 등 관련 특약도 누락 없이 포함하세요.
 3. coverageList의 byPolicyAmounts 배열에는 policies 순서대로 각 상품의 해당 담보 가입금액(없으면 "0")을 넣어주세요.
+4. [중복 행 금지 · 표준 담보명 통일] coverageList에서 동일 담보의 표기 차이(일반암=일반암진단=일반암진단비=암진단비(유사암제외), 유사암=유사암진단=유사암진단비, 고액암=고액암진단비, 뇌혈관=뇌혈관질환=뇌혈관진단비, 뇌졸중=뇌졸중진단비, 뇌출혈=뇌출혈진단비, 허혈성=허혈성심장질환=허혈성진단비, 급성심근경색=심근경색진단비)를 절대 별도 행으로 나누지 말고 하나의 행으로 통합하세요.
 
 출력 JSON:
 {
@@ -2066,6 +2068,7 @@
 2. 이 단계에서는 개별 상품의 상세 특약(coverages)은 넣지 말고 계약 기본 정보(no, insurer, productName, contractDate, status, period, monthlyPremium, monthlyPremiumWon)만 정확히 추출하세요. (상세 특약은 다음 단계에서 전수 추출합니다.)
 3. monthlyPremiumText와 activeCount는 보장분석 보고서 상단 요약에 표시된 원래 월 납입보험료와 계약 건수를 그대로 유지하세요.
 4. coverageList 배열에는 담보현황표/보장진단표에 있는 모든 담보(category, coverageName, recommended, currentAmount, gapAmount, mark, byPolicyAmounts)를 빠짐없이 담으세요. byPolicyAmounts 길이는 policies 개수와 맞추고 미가입은 "0"으로 표기하세요.
+5. [중복 행 금지 · 표준 담보명 통일] 동일 담보가 보험사마다 이름이 달라도(예: 일반암/일반암진단/일반암진단비/암진단비(유사암제외), 유사암/유사암진단/유사암진단비, 뇌혈관/뇌혈관질환진단비, 허혈성/허혈성심장질환진단비) coverageList에서는 절대 따로 나누지 말고 반드시 1개 행으로 통합하세요.
 
 출력 JSON:
 {
@@ -2229,36 +2232,139 @@
       '기타 특약'
     ];
 
+    // [2026-12-12] 보험 담보 표준 ID 정규화 엔진 (일반암=일반암진단=일반암진단비 등 동일 담보 100% 통합)
+    function getCanonicalCoverageId(name) {
+      const raw = String(name || '').trim();
+      if (!raw) return '';
+      const s = raw.replace(/\([^)]*\)/g, '').replace(/[\[\]{}·.,\-_\/\s]/g, '').toLowerCase();
+      const full = raw.replace(/[\[\]{}·.,\-_\/\s]/g, '').toLowerCase();
+      if (!s) return '';
+
+      const isSurg = /수술/.test(s);
+      const isHosp = /입원|일당/.test(s);
+      const isTreat = /치료비|주요치료|항암|표적|중입자|양성자|방사선|약물|혈전용해|로봇|다빈치/.test(s);
+      const isDeath = /사망|유족/.test(s);
+      const isDisab = /후유장해|장해/.test(s);
+      const isCare = /간병|간호간병|장기요양|재가급여|시설급여/.test(s);
+      const isSilson = /실손|입원의료비|통원의료비|비급여도수|비급여주사|비급여mri|3대비급여/.test(s);
+
+      // 1) 사망 / 후유장해
+      if (isDeath) {
+        if (/상해|재해|교통/.test(s)) return 'CANON_INJURY_DEATH';
+        if (/질병/.test(s)) return 'CANON_DISEASE_DEATH';
+        if (/일반/.test(s)) return 'CANON_GENERAL_DEATH';
+      }
+      if (isDisab) {
+        if (/상해|재해/.test(s) && !/80%이상/.test(full)) return 'CANON_INJURY_DISAB_UNDER80';
+        if (/질병/.test(s) && !/80%이상/.test(full)) return 'CANON_DISEASE_DISAB_UNDER80';
+      }
+
+      // 2) 치매 / 간병
+      if (/치매/.test(s) && !isSurg && !isCare) {
+        if (/경증|경도|cdr1/.test(full)) return 'CANON_DEMENTIA_MILD';
+        if (/중등도|cdr2/.test(full)) return 'CANON_DEMENTIA_MOD';
+        if (/중증|cdr3/.test(full)) return 'CANON_DEMENTIA_SEV';
+      }
+      if (isCare) {
+        if (/간병인|간호간병/.test(s) && /상해/.test(s)) return 'CANON_CARE_INJURY_DAILY';
+        if (/간병인|간호간병/.test(s) && /질병/.test(s)) return 'CANON_CARE_DISEASE_DAILY';
+        if (/장기요양/.test(s) && !/재가|시설/.test(s)) return 'CANON_LTC_CARE';
+      }
+
+      // 3) 실손의료비
+      if (isSilson) {
+        if (/3대비급여|비급여도수|비급여주사|비급여mri/.test(s)) return 'CANON_SILSON_3NONPAY';
+        if (/상해/.test(s) && /입원/.test(s)) return 'CANON_SILSON_INJURY_IN';
+        if (/상해/.test(s) && /통원|외래|처방/.test(s)) return 'CANON_SILSON_INJURY_OUT';
+        if (/질병/.test(s) && /입원/.test(s)) return 'CANON_SILSON_DISEASE_IN';
+        if (/질병/.test(s) && /통원|외래|처방/.test(s)) return 'CANON_SILSON_DISEASE_OUT';
+      }
+
+      // 4) 암 진단 (수술·입원·치료·사망 제외! 일반암/일반암진단/일반암진단비/암진단비(유사암제외) 전부 1개로 통일)
+      if (!isSurg && !isHosp && !isTreat && !isDeath && !isDisab) {
+        if (/유사암|소액암|경계성종양|제자리암|기타피부암|갑상선암/.test(s)) return 'CANON_SIMILAR_CANCER';
+        if (/고액암|고액치료비암|특정고액암/.test(s)) return 'CANON_HIGH_CANCER';
+        if (/재진단암|이차암|계속받는암/.test(s)) return 'CANON_REC_CANCER';
+        if (/특정암|생식기암|남성특정암|여성특정암/.test(s)) return '';
+        if (/일반암/.test(s) || /^암(진단|진단비|진단금|보험금|보장)?$/.test(s) || (/암진단/.test(s) && !/유사|소액|고액|특정|재진단|이차|전이|갑상선|유방|전립선|대장/.test(s))) {
+          return 'CANON_GENERAL_CANCER';
+        }
+      }
+      if (/표적항암/.test(s) || /고액.*항암/.test(full)) return 'CANON_TARGET_ANTICANCER';
+
+      // 5) 뇌 / 심장 진단 (수술·입원·치료 제외)
+      if (!isSurg && !isHosp && !isTreat && !isDeath) {
+        if (/뇌혈관/.test(s) && !/특정뇌혈관|주요뇌혈관/.test(s)) return 'CANON_CEREBRO_DIAG';
+        if (/뇌졸중/.test(s)) return 'CANON_STROKE_DIAG';
+        if (/뇌출혈/.test(s)) return 'CANON_HEMORRHAGE_DIAG';
+        if (/허혈성|허혈심장/.test(s)) return 'CANON_ISCHEMIC_DIAG';
+        if (/심근경색/.test(s)) return 'CANON_AMI_DIAG';
+      }
+
+      // 6) 핵심 수술 / 입원
+      if (isSurg) {
+        if (/^암(직접치료)?수술/.test(s) || s === '암수술' || s === '암수술비') return 'CANON_CANCER_SURG';
+        if (/뇌혈관/.test(s)) return 'CANON_CEREBRO_SURG';
+        if (/허혈성|허혈심장/.test(s)) return 'CANON_ISCHEMIC_SURG';
+        if (/^질병수술(비|금)?$/.test(s)) return 'CANON_DISEASE_SURG';
+        if (/^상해수술(비|금)?$/.test(s)) return 'CANON_INJURY_SURG';
+      }
+      if (isHosp && !isCare && !isSilson) {
+        if (/^상해입원(일당|비|금)?$/.test(s)) return 'CANON_INJURY_HOSP';
+        if (/^질병입원(일당|비|금)?$/.test(s)) return 'CANON_DISEASE_HOSP';
+      }
+
+      // 7) 운전자 · 골절 · 배상 · 화재
+      if (/골절/.test(s) && !/수술|입원|깁스|5대|치아/.test(s)) return 'CANON_FRACTURE_DIAG';
+      if (/화상/.test(s) && !/수술|입원/.test(s)) return 'CANON_BURN_DIAG';
+      if (/보철/.test(s)) return 'CANON_DENTAL_PROSTHETIC';
+      if (/배상책임|일상생활배상|가족일상|자녀일상/.test(s)) return 'CANON_LIABILITY';
+      if (/교통사고처리지원금|형사합의/.test(s)) return 'CANON_DRIVER_SETTLE';
+      if (/변호사선임/.test(s)) return 'CANON_DRIVER_LAWYER';
+      if (/자동차사고부상|자부상/.test(s)) return 'CANON_DRIVER_INJURY';
+      if (/화재벌금/.test(s)) return 'CANON_FIRE_FINE';
+      if (/벌금/.test(s) && !/화재/.test(s)) return 'CANON_DRIVER_FINE';
+
+      return '';
+    }
+
     function normalizeCategoryLabel(rawCat, covName) {
+      // 담보명 자체가 명확히 판별되면 담보명 기준 우선 (원수사/AI가 '상해' 등으로 오분류하는 현상 방지)
+      const byName = detectCategoryFromNameGlobal(covName);
+      if (byName && byName !== '기타 특약') return byName;
       const c = String(rawCat || '').trim();
       if (c) {
         if (/사망|장해|후유/.test(c)) return '사망/장해';
         if (/치매|간병|장기요양/.test(c)) return '치매/간병';
-        if (/암/.test(c)) return '암 진단';
-        if (/뇌|심장|순환/.test(c)) return '뇌/심장진단';
         if (/실손|의료비/.test(c)) return '실손의료비';
+        if (/암/.test(c)) return '암 진단';
+        if (/뇌|심장|순환|2대/.test(c)) return '뇌/심장진단';
         if (/수술|입원|통원/.test(c)) return '수술·입원';
-        if (/운전|배상|상해|기타|화재/.test(c)) return '운전자·기타';
+        if (/운전|배상|화재/.test(c)) return '운전자·기타';
       }
-      return detectCategoryFromNameGlobal(covName);
+      return byName || '기타 특약';
     }
 
     function detectCategoryFromNameGlobal(name) {
       const n = String(name || '');
       if (/사망|후유장해|장해|유족/.test(n)) return '사망/장해';
-      if (/치매|간병|장기요양|재가급여|시설급여/.test(n)) return '치매/간병';
-      if (/실손|비급여도수|비급여주사|비급여MRI|급여실손|비급여실손/.test(n)) return '실손의료비';
-      if (/암|항암|유사암|고액암|표적|중입자|양성자|다빈치|로봇암|갑상선|제자리암|경계성/.test(n)) return '암 진단';
-      if (/뇌혈관|뇌졸중|뇌출혈|허혈성|심근경색|심장|순환계|부정맥|심부전|혈전용해|뇌동맥|양성뇌종양/.test(n)) return '뇌/심장진단';
-      if (/수술|입원|중환자실|골절|화상|깁스|응급실|충수염|인공관절|이식|대상포진|독감|통풍|당뇨|결석|용종|추간판/.test(n)) return '수술·입원';
-      if (/운전자|교통사고|벌금|변호사|자동차사고|배상책임|일상생활|화재|보이스피싱|강력범죄|민사소송/.test(n)) return '운전자·기타';
+      if (/치매|간병|간호간병|장기요양|재가급여|시설급여/.test(n)) return '치매/간병';
+      if (/실손|입원의료비|통원의료비|비급여도수|비급여주사|비급여MRI|급여실손|비급여실손|3대비급여/i.test(n)) return '실손의료비';
+      if (/수술|입원일당|중환자실|1인실/.test(n)) return '수술·입원';
+      if (/암|항암|유사암|소액암|고액암|표적|중입자|양성자|다빈치|로봇암|갑상선|제자리암|경계성/.test(n)) return '암 진단';
+      if (/뇌혈관|뇌졸중|뇌출혈|허혈성|허혈심장|심근경색|심장|순환계|심뇌혈관|2대질병|부정맥|심부전|혈전용해|뇌동맥|양성뇌종양/.test(n)) return '뇌/심장진단';
+      if (/운전자|교통사고|벌금|변호사|자동차사고|자부상|배상책임|일상생활|화재|보철|골절|화상|보이스피싱|강력범죄|민사소송/.test(n)) return '운전자·기타';
+      if (/깁스|응급실|충수염|인공관절|이식|대상포진|독감|통풍|당뇨|결석|용종|추간판/.test(n)) return '수술·입원';
       return '기타 특약';
     }
 
     function normRiderKey(str) {
+      const canon = getCanonicalCoverageId(str);
+      if (canon) return canon;
       return String(str || '')
         .replace(/\([^)]*\)/g, '')
         .replace(/[\[\]{}·.,\-_\/\s]/g, '')
+        .replace(/(진단비|진단금|진단|보험금|특약|보장)$/g, '')
         .toLowerCase();
     }
 
@@ -2583,27 +2689,21 @@
 
       (extractedRows || []).forEach(row => {
         const rawCat = (row.category || '').trim();
-        const cat = rawCat || detectCategoryFromName(row.coverageName);
         const name = (row.coverageName || '').trim();
         if (!name) return;
+        const cat = normalizeCategoryLabel(rawCat, name);
+        const canonId = getCanonicalCoverageId(name);
+        const rNorm = normRiderKey(name);
 
         let matchedKey = normKey(cat, name);
         if (!map.has(matchedKey)) {
-          for (const [k] of map.entries()) {
-            const [, existingName] = k.split('__');
-            if (
-              (name.includes('일반암') && existingName === '일반암') ||
-              (name.includes('유사암') && existingName === '유사암') ||
-              (name.includes('고액암') && existingName === '고액암') ||
-              (name.includes('뇌혈관') && !name.includes('수술') && !name.includes('치료') && existingName === '뇌혈관질환') ||
-              (name.includes('뇌졸중') && !name.includes('수술') && existingName === '뇌졸중') ||
-              (name.includes('뇌출혈') && !name.includes('수술') && existingName === '뇌출혈') ||
-              (name.includes('허혈성') && !name.includes('수술') && !name.includes('치료') && existingName === '허혈성심장질환') ||
-              (name.includes('급성심근경색') && !name.includes('수술') && existingName === '급성심근경색증') ||
-              ((name === '질병수술비' || name === '질병수술') && existingName === '질병수술비') ||
-              ((name === '상해수술비' || name === '상해수술') && existingName === '상해수술비') ||
-              ((name === '암수술비' || name === '암수술') && existingName === '암수술비')
-            ) {
+          for (const [k, existingRow] of map.entries()) {
+            const exCanon = getCanonicalCoverageId(existingRow.coverageName);
+            if (canonId && exCanon && canonId === exCanon) {
+              matchedKey = k;
+              break;
+            }
+            if (!canonId && !exCanon && normRiderKey(existingRow.coverageName) === rNorm) {
               matchedKey = k;
               break;
             }
@@ -2615,11 +2715,31 @@
         while (pAmts.length < policyCount) pAmts.push('0');
 
         if (existing) {
-          if (row.recommended && row.recommended !== '-') existing.recommended = row.recommended;
-          if (row.currentAmount && row.currentAmount !== '0원') existing.currentAmount = row.currentAmount;
-          if (row.gapAmount && row.gapAmount !== '-') existing.gapAmount = row.gapAmount;
-          if (row.mark) existing.mark = row.mark;
-          existing.byPolicyAmounts = pAmts;
+          if (row.recommended && row.recommended !== '-' && (!existing.recommended || existing.recommended === '-')) existing.recommended = row.recommended;
+          // 기존 행과 중복 표기가 병합될 때 상품별 금액을 유실 없이 합침
+          const mergedAmts = existing.byPolicyAmounts.map((curVal, idx) => {
+            const inVal = pAmts[idx];
+            const curWon = parseWonAmount(curVal);
+            const inWon = parseWonAmount(inVal);
+            if (curWon === 0 && inWon > 0) return inVal;
+            if (curWon === 0 && (!curVal || curVal === '0' || curVal === '-') && inVal && inVal !== '0' && inVal !== '-') return inVal;
+            return curVal;
+          });
+          existing.byPolicyAmounts = mergedAmts;
+          const existingWon = parseWonAmount(existing.currentAmount);
+          const incomingWon = parseWonAmount(row.currentAmount);
+          const byPolicySumWon = mergedAmts.reduce((acc, v) => acc + parseWonAmount(v), 0);
+          const bestWon = Math.max(existingWon, incomingWon, byPolicySumWon);
+          if (bestWon > 0) {
+            existing.currentAmount = (bestWon === incomingWon && incomingWon > existingWon && row.currentAmount) ? row.currentAmount : formatAmountFromNumber(bestWon);
+            if (row.gapAmount && row.gapAmount !== '-' && (!existing.gapAmount || existing.gapAmount === '-')) existing.gapAmount = row.gapAmount;
+            if (row.mark && row.mark !== 'X') existing.mark = row.mark;
+            else if (existing.mark === 'X') existing.mark = 'O';
+          } else if (existingWon === 0 && row.currentAmount && row.currentAmount !== '0원') {
+            existing.currentAmount = row.currentAmount;
+            if (row.gapAmount && row.gapAmount !== '-') existing.gapAmount = row.gapAmount;
+            if (row.mark) existing.mark = row.mark;
+          }
         } else {
           map.set(matchedKey, {
             category: cat,
@@ -2825,7 +2945,7 @@
             renderCombinedView(singleToCombinedFormat(extractedList[0]), false);
           } else if (isCompare) {
             updateProgressModal('A·B·C 비교표를 정리 중입니다...', 82);
-            const compPrompt = `아래 ${extractedList.length}개 보험사 분석 JSON(A안, B안${extractedList.length===3?', C안':''})을 나란히 대조하는 비교표 JSON으로 병합하세요. 독립 특약은 모두 살리고 유사 담보는 같은 행에 매칭하세요. 유리한 열 인덱스(0,1,2 / 동일시 -1)를 bestColIndex에 표시하세요.
+            const compPrompt = `아래 ${extractedList.length}개 보험사 분석 JSON(A안, B안${extractedList.length===3?', C안':''})을 나란히 대조하는 비교표 JSON으로 병합하세요. 독립 특약은 모두 살리되, 같은 담보의 표기 차이(일반암=일반암진단=일반암진단비=암진단비(유사암제외), 유사암=유사암진단=유사암진단비, 뇌혈관=뇌혈관질환진단비, 허혈성=허혈성심장질환진단비, 질병수술=질병수술비 등)는 절대 행을 나누지 말고 반드시 같은 1개 행에 매칭하세요. 유리한 열 인덱스(0,1,2 / 동일시 -1)를 bestColIndex에 표시하세요.
 출력 스키마: {"customerName":"","insuredSummary":"","plans":[{"planLabel":"A안 · 보험사","productName":"","period":"","monthlyPremium":"월 0원","totalPremium":"총 0원","renewalRatio":"","surrender20yr":"약 0만원 (0%)","waiverShort":""}],"bestPremiumColIndex":0,"bestSurrenderColIndex":0,"categories":[{"categoryName":"","rows":[{"itemName":"","values":[{"amount":"","subNote":""}],"bestColIndex":-1}]}],"recommendationSummary":""}
 데이터:\n${JSON.stringify(extractedList)}`;
             const compData = await callGeminiStandard(apiKey, [{ text: compPrompt }], statusEl, '[비교표 정리]', 82, 95);
@@ -2833,7 +2953,7 @@
           } else {
             updateProgressModal('동일 담보 합산 및 상품별 브리핑을 정리 중입니다...', 82);
             const mergePrompt = `아래 ${extractedList.length}개 제안서 분석 JSON을 함께 가입하는 [복합설계 통합 브리핑] JSON으로 병합하세요.
-1. 겹치는 동일·유사 담보는 하나의 행으로 합산하세요(coverageAmount "총 ~", isMerged: true, note에 합산 내역 표기).
+1. 겹치는 동일·유사 담보(일반암=일반암진단=일반암진단비=암진단비(유사암제외), 유사암=유사암진단=유사암진단비, 뇌혈관=뇌혈관질환진단비, 허혈성=허혈성심장질환진단비, 질병수술=질병수술비 등)는 표기가 달라도 반드시 하나의 행으로 합산하세요(coverageAmount "총 ~", isMerged: true, note에 합산 내역 표기).
 2. 실손("silson"), 운전자("driver"), 주택화재("fire"), 간병("care") 등 성격이 다른 상품은 전용 themeKey 섹션으로 독립 유지하세요.
 3. planList와 specs 6칸을 빠짐없이 채우세요.
 출력 스키마:
@@ -3397,22 +3517,15 @@
     }
 
     function matchCoverageRowToRider(covName, riderName) {
-      const a = String(covName || '').replace(/\s+/g, '').toLowerCase();
-      const b = String(riderName || '').replace(/\s+/g, '').toLowerCase();
-      if (!a || !b) return false;
-      if (a === b || a.includes(b) || b.includes(a)) return true;
-
-      const pairs = [
-        ['일반암', '암진단'],
-        ['뇌혈관질환', '뇌혈관'],
-        ['뇌졸중', '뇌졸중'],
-        ['허혈성심장질환', '허혈성'],
-        ['급성심근경색증', '심근경색'],
-        ['질병수술비', '질병수술'],
-        ['상해수술비', '상해수술'],
-        ['암수술비', '암수술']
-      ];
-      return pairs.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)));
+      const cA = getCanonicalCoverageId(covName);
+      const cB = getCanonicalCoverageId(riderName);
+      if (cA && cB) return cA === cB;
+      // 둘 중 하나가 명확한 표준 핵심 담보인데 다른 하나가 다른 성격(예: 암수술 vs 일반암)이면 오매칭 차단
+      if (cA || cB) return false;
+      const kA = normRiderKey(covName);
+      const kB = normRiderKey(riderName);
+      if (!kA || !kB) return false;
+      return kA === kB;
     }
 
     function buildNewProposalDetailsFromList(newProposalList) {
@@ -3456,12 +3569,34 @@
 
     // 기존 보장분석 담보상세 전체 특약 + 신규 제안서 미매칭 특약을 모두 통합하고 대분류 순서로 정렬 (A안 전부 포함)
     function enrichComparisonRowsWithAllRiders(baseCoreRows, analysisData, extraNewItems) {
-      const rows = (baseCoreRows || []).map(r => ({
-        ...r,
-        category: normalizeCategoryLabel(r.category, r.coverageName),
-        rowOrigin: 'core',
-        sources: []
-      }));
+      const coreDedupMap = new Map();
+      const rows = [];
+      (baseCoreRows || []).forEach(r => {
+        const normCat = normalizeCategoryLabel(r.category, r.coverageName);
+        const cKey = normRiderKey(r.coverageName);
+        if (cKey && coreDedupMap.has(cKey)) {
+          const prev = coreDedupMap.get(cKey);
+          const pBef = parseWonAmount(prev.beforeAmount);
+          const cBef = parseWonAmount(r.beforeAmount);
+          const pAdd = prev.isAdded ? parseWonAmount(prev.addedAmount) : 0;
+          const cAdd = r.isAdded ? parseWonAmount(r.addedAmount) : 0;
+          const bestBef = Math.max(pBef, cBef);
+          const sumAdd = pAdd + cAdd;
+          prev.beforeAmount = bestBef > 0 ? formatAmountFromNumber(bestBef) : (prev.beforeAmount || r.beforeAmount || '0원');
+          if (sumAdd > 0 || prev.isAdded || r.isAdded) {
+            prev.isAdded = true;
+            prev.addedAmount = sumAdd > 0 ? formatAmountFromNumber(sumAdd) : (prev.addedAmount !== '-' ? prev.addedAmount : r.addedAmount);
+            prev.afterAmount = (bestBef + sumAdd) > 0 ? formatAmountFromNumber(bestBef + sumAdd) : prev.afterAmount;
+            prev.diffText = sumAdd > 0 ? formatDiffAmount(sumAdd) : '신규 보완';
+          } else {
+            prev.afterAmount = prev.beforeAmount;
+          }
+          return;
+        }
+        const item = { ...r, category: normCat, rowOrigin: 'core', sources: [] };
+        if (cKey) coreDedupMap.set(cKey, item);
+        rows.push(item);
+      });
 
       // 기존 요약표(core) 행에 각 계약의 매칭 특약 소스 연결
       const policies = analysisData?.policies || [];
@@ -3542,9 +3677,32 @@
         });
       });
 
+      const newOnlyMap = new Map();
       remainingNew.forEach(ni => {
         const w = parseWonAmount(ni.amt);
-        rows.push({
+        const nKey = normRiderKey(ni.name);
+        // 이미 core 행에 동일 표준 담보(예: 일반암 <-> 일반암진단비)가 있으면 중복 행을 만들지 않고 합산!
+        const coreHit = rows.find(r => r.rowOrigin === 'core' && (normRiderKey(r.coverageName) === nKey || matchCoverageRowToRider(r.coverageName, ni.name)));
+        if (coreHit) {
+          const bWon = parseWonAmount(coreHit.beforeAmount);
+          const prevAddWon = coreHit.isAdded ? parseWonAmount(coreHit.addedAmount) : 0;
+          const totalAddWon = prevAddWon + w;
+          coreHit.isAdded = true;
+          coreHit.addedAmount = totalAddWon > 0 ? formatAmountFromNumber(totalAddWon) : (ni.amt || '신규 보완');
+          coreHit.afterAmount = (bWon + totalAddWon) > 0 ? formatAmountFromNumber(bWon + totalAddWon) : coreHit.addedAmount;
+          coreHit.diffText = totalAddWon > 0 ? formatDiffAmount(totalAddWon) : '신규 보완';
+          return;
+        }
+        if (nKey && newOnlyMap.has(nKey)) {
+          const agg = newOnlyMap.get(nKey);
+          const prevW = parseWonAmount(agg.addedAmount);
+          const sumW = prevW + w;
+          agg.addedAmount = sumW > 0 ? formatAmountFromNumber(sumW) : agg.addedAmount;
+          agg.afterAmount = agg.addedAmount;
+          agg.diffText = sumW > 0 ? formatDiffAmount(sumW) : '신규 추가';
+          return;
+        }
+        const newRow = {
           category: normalizeCategoryLabel(ni.cat, ni.name),
           coverageName: ni.name,
           beforeAmount: '0원',
@@ -3554,7 +3712,9 @@
           isAdded: true,
           rowOrigin: 'new_only',
           sources: []
-        });
+        };
+        if (nKey) newOnlyMap.set(nKey, newRow);
+        rows.push(newRow);
       });
 
       // 대분류별로 깔끔하게 묶이도록 안정 정렬 (각 대분류 내: 핵심 요약 -> 기존 상세 특약 -> 신규 전용 특약)

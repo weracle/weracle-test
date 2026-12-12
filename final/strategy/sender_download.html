@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>위라클 전송프로그램 다운로드</title>
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f5f9fe;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .hero-card {
+      background: linear-gradient(125deg, #0284c7 0%, #0369a1 58%, #0c4a6e 100%);
+      color: #ffffff;
+      border-radius: 22px;
+      padding: 34px 36px;
+      box-shadow: 0 14px 36px rgba(12, 74, 110, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .hero-left {
+      flex: 1 1 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e0f2fe;
+    }
+    .hero-left h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -0.6px;
+      line-height: 1.25;
+    }
+    .hero-left p {
+      font-size: 14px;
+      color: #bae6fd;
+      line-height: 1.6;
+      font-weight: 500;
+    }
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      min-width: 240px;
+    }
+    .down-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 26px;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #0284c7;
+      font-size: 15.5px;
+      font-weight: 900;
+      text-decoration: none;
+      box-shadow: 0 8px 22px rgba(8, 47, 73, 0.24);
+      transition: all 0.16s ease;
+    }
+    .down-cta:hover {
+      background: #f0f9ff;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(8, 47, 73, 0.3);
+    }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(8, 47, 73, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 12px;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .status-pill.online .status-dot {
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+
+    .steps-card {
+      background: #ffffff;
+      border: 1px solid #e2edf8;
+      border-radius: 20px;
+      padding: 26px 28px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .sec-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .step-box {
+      background: #f8fbff;
+      border: 1px solid #e2edf8;
+      border-radius: 14px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .step-tag {
+      font-size: 11px;
+      font-weight: 900;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .step-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid #dce8f5;
+      color: #0284c7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+    .step-box h3 {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .step-box p {
+      font-size: 12.5px;
+      color: #64748b;
+      line-height: 1.55;
+      font-weight: 500;
+    }
+    .tip-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: #15803d;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 768px) {
+      .page-wrap { padding: 14px 12px 36px; }
+      .hero-card { padding: 22px 18px; border-radius: 18px; }
+      .hero-left h1 { font-size: 21px; }
+      .hero-right { width: 100%; }
+      .steps-card { padding: 18px 16px; }
+      .steps-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <section class="hero-card">
+      <div class="hero-left">
+        <span class="hero-badge"><i class="fa-solid fa-paper-plane"></i> WERACLE PC 전송 엔진</span>
+        <h1>위라클 전송프로그램 다운로드</h1>
+        <p>타겟 관리 · 전략 플랜 · 이미지 전송에서 선택한 고객 리스트로<br>PC 카카오톡 1:1 자동발송을 진행하는 전용 프로그램입니다.</p>
+      </div>
+      <div class="hero-right">
+        <a class="down-cta" href="https://drive.google.com/file/d/1ToCTvaejo2WDaxvik94T3PL1LOlPWutW/view?usp=sharing" target="_blank" rel="noopener">
+          <i class="fa-solid fa-download"></i>전송프로그램 다운로드
+        </a>
+        <div class="status-pill" id="engineStatusPill">
+          <span class="status-dot"></span>
+          <span id="engineStatusText">PC 프로그램 실행 여부 확인 중...</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="steps-card">
+      <div class="sec-title"><i class="fa-solid fa-circle-check" style="color:#0284c7"></i>설치 및 사용 순서</div>
+      <div class="steps-grid">
+        <div class="step-box">
+          <div class="step-top">
+            <span class="step-tag">STEP 01</span>
+            <span class="step-ico"><i class="fa-solid fa-download"></i></span>
+          </div>
+          <h3>프로그램 다운로드 &amp; 실행</h3>
+          <p>상단 <b>[전송프로그램 다운로드]</b> 버튼을 눌러 설치 파일을 내려받은 뒤 PC에서 실행합니다.</p>
+        </div>
+        <div class="step-box">
+          <div class="step-top">
+            <span class="step-tag">STEP 02</span>
+            <span class="step-ico"><i class="fa-solid fa-comment-dots"></i></span>
+          </div>
+          <h3>PC 카카오톡 로그인 유지</h3>
+          <p>발송을 진행할 PC 카카오톡에 로그인된 상태를 유지해 두시면 자동으로 연결됩니다.</p>
+        </div>
+        <div class="step-box">
+          <div class="step-top">
+            <span class="step-tag">STEP 03</span>
+            <span class="step-ico"><i class="fa-solid fa-users"></i></span>
+          </div>
+          <h3>콘텐츠 · 고객 선택 후 발송</h3>
+          <p><b>타겟 관리 · 전략 플랜 · 이미지 전송</b>에서 우측 하단 <b>[프로그램]</b> 버튼으로 고객을 선택해 발송하세요.</p>
+        </div>
+      </div>
+
+      <div class="tip-box">
+        <i class="fa-solid fa-shield-halved" style="font-size:18px; color:#16a34a; flex-shrink:0;"></i>
+        <div>
+          <b style="color:#14532d;">안심 안내:</b> 백그라운드 1:1 순차 발송 기능이 적용되어 있어, <b>발송 중에도 마우스와 키보드로 다른 PC 업무를 자유롭게</b> 보실 수 있습니다. *(Windows PC 전용)*
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function checkLocalEngine() {
+      const pill = document.getElementById('engineStatusPill');
+      const txt = document.getElementById('engineStatusText');
+      if (!pill || !txt) return;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1800);
+      fetch('http://127.0.0.1:48291/api/ping', { method: 'GET', signal: ctrl.signal })
+        .then(() => {
+          clearTimeout(timer);
+          pill.classList.add('online');
+          txt.textContent = '전송프로그램 실행 중 (연결됨)';
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          txt.textContent = 'PC에서 전송프로그램을 실행해 주세요';
+        });
+    })();
+  </script>
+</body>
+</html>

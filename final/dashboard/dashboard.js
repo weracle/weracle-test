@@ -3607,6 +3607,7 @@ const HOME_MENU_CATALOG = [
   { id: 'hiddenclaim', icon: '🔎', bg: '#fef9c3', label: '숨은보험금찾기', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261212_mob1' },
   { id: 'studio', icon: '🎨', bg: '#fce7f3', label: '디자인 스튜디오', tab: '업무도구함', sub: '디자인 스튜디오', url: 'studio/studio.html?v=20261209_v6' },
   { id: 'direct_send', icon: '📤', bg: '#e0f2fe', label: '이미지 전송', tab: '업무도구함', sub: '이미지 전송', url: 'direct_send/direct_send.html?v=20261210_v1' },
+  { id: 'sender_download', icon: '⬇️', bg: '#e0f2fe', label: '전송프로그램', tab: '업무도구함', sub: '전송프로그램', url: 'strategy/sender_download.html?v=20261212_v1' },
   { id: 'branding', icon: '💎', bg: '#f3e8ff', label: '위라클 브랜딩', tab: '브랜딩', sub: '위라클 브랜딩', url: 'branding/branding.html?v=20261208_v2' },
   { id: 'market', icon: '🛍', bg: '#ffedd5', label: '브랜딩 마켓', tab: '브랜딩', sub: '브랜딩 마켓', url: 'branding/market.html?v=20261209_pg1' },
   { id: 'ads', icon: '📣', bg: '#ede9fe', label: '광고관리', tab: '광고관리', sub: '광고관리', url: 'meta_ads.html' },

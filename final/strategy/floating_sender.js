@@ -991,10 +991,6 @@
     const dock = document.createElement('div');
     dock.id = 'wls-fab-dock';
     dock.innerHTML = `
-      <button type="button" class="wls-fab wls-fab-guide" id="wls-btn-guide" title="영업전략 가이드 · 고객 컨트롤 타워 · 프로그램 다운로드">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-        <span>가이드</span>
-      </button>
       <button type="button" class="wls-fab wls-fab-program" id="wls-btn-program" title="위라클 리스트 전송 프로그램 열기">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         <span>프로그램</span>

@@ -226,11 +226,11 @@
     const style = document.createElement('style');
     style.id = 'wls-styles';
     style.textContent = `
-      /* ===== Bottom-Right Floating 2-Button Dock (Ice Blue Glass) ===== */
+      /* ===== Bottom-Right Floating Circular Program Orb (Design 01: Ice-Blue Glossy) ===== */
       #wls-fab-dock {
         position: fixed;
         right: 26px;
-        bottom: 20px;
+        bottom: 22px;
         z-index: 9500;
         display: none;
         align-items: center;
@@ -240,70 +240,111 @@
       #wls-fab-dock.wls-visible {
         display: flex;
       }
-      .wls-fab {
-        height: 50px;
-        padding: 0 20px;
-        border-radius: 999px;
-        font-family: "SUIT", "Pretendard", sans-serif;
-        font-size: 14px;
-        font-weight: 800;
-        letter-spacing: -0.25px;
-        cursor: pointer;
+      .wls-fab-wrap {
+        position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
+      }
+      .wls-fab {
+        width: 64px;
+        height: 64px;
+        padding: 0;
+        border-radius: 50%;
+        font-family: "SUIT", "Pretendard", sans-serif;
+        cursor: pointer;
+        position: relative;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
         user-select: none;
         white-space: nowrap;
+        outline: none;
       }
       .wls-fab:hover {
-        transform: translateY(-2px);
+        transform: translateY(-3px) scale(1.04);
       }
       .wls-fab:active {
-        transform: translateY(0) scale(0.98);
-      }
-      .wls-fab-guide {
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        color: #0369a1;
-        border: 1.5px solid rgba(125, 211, 252, 0.95);
-        box-shadow: 0 10px 26px rgba(2, 132, 199, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
-      }
-      .wls-fab-guide:hover {
-        background: #f0f9ff;
-        border-color: #38bdf8;
-        box-shadow: 0 14px 30px rgba(2, 132, 199, 0.22);
+        transform: translateY(0) scale(0.96);
       }
       .wls-fab-program {
-        background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+        background: linear-gradient(145deg, #38bdf8 0%, #0284c7 52%, #1d4ed8 100%);
         color: #ffffff;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        box-shadow: 0 10px 26px rgba(14, 165, 233, 0.36), 0 2px 8px rgba(37, 99, 235, 0.18);
+        border: none;
+        overflow: hidden;
+        box-shadow:
+          0 14px 28px rgba(2, 132, 199, 0.38),
+          0 4px 10px rgba(29, 78, 216, 0.22),
+          inset 0 2px 3px rgba(255, 255, 255, 0.45);
       }
       .wls-fab-program:hover {
-        box-shadow: 0 14px 32px rgba(14, 165, 233, 0.46), 0 4px 12px rgba(37, 99, 235, 0.24);
+        box-shadow:
+          0 18px 34px rgba(2, 132, 199, 0.48),
+          0 6px 14px rgba(29, 78, 216, 0.28),
+          inset 0 2px 3px rgba(255, 255, 255, 0.55);
+      }
+      .wls-fab-shine {
+        position: absolute;
+        top: 3px;
+        left: 10px;
+        right: 10px;
+        height: 24px;
+        border-radius: 50%;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 100%);
+        pointer-events: none;
+      }
+      .wls-fab-ico {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-1px, 1px);
+        position: relative;
+        z-index: 1;
+      }
+      .wls-fab-lbl {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: -0.3px;
+        line-height: 1.1;
+        color: #ffffff;
+        opacity: 0.96;
+        margin-top: 1px;
+        position: relative;
+        z-index: 1;
       }
       .wls-fab-badge {
-        background: #ffffff;
-        color: #0284c7;
-        padding: 2px 9px;
+        box-sizing: border-box;
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 5px;
         border-radius: 999px;
-        font-size: 12px;
+        background: #0f172a;
+        color: #ffffff;
+        border: 2.5px solid #ffffff;
+        font-size: 11px;
         font-weight: 900;
-        line-height: 1.3;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+        line-height: 1;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.24);
+        pointer-events: none;
+        z-index: 5;
       }
 
       /* ===== Floating Ice Blue Glass Window (Design 03) ===== */
       #wls-window {
         position: fixed;
         right: 26px;
-        bottom: 82px;
+        bottom: 98px;
         width: 416px;
         max-width: calc(100vw - 28px);
-        height: min(710px, calc(100vh - 110px));
+        height: min(710px, calc(100vh - 122px));
         background: rgba(255, 255, 255, 0.94);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
@@ -955,20 +996,27 @@
 
       @media (max-width: 768px) {
         #wls-fab-dock {
-          right: 14px;
-          bottom: 16px;
+          right: 16px;
+          bottom: 18px;
           gap: 8px;
         }
         .wls-fab {
-          height: 44px;
-          padding: 0 15px;
-          font-size: 13px;
+          width: 58px;
+          height: 58px;
+          padding: 0;
+        }
+        .wls-fab-ico svg {
+          width: 21px;
+          height: 21px;
+        }
+        .wls-fab-lbl {
+          font-size: 9.5px;
         }
         #wls-window {
           right: 12px;
-          bottom: 70px;
+          bottom: 86px;
           width: calc(100vw - 24px);
-          height: min(640px, calc(100vh - 94px));
+          height: min(640px, calc(100vh - 106px));
           border-radius: 22px;
         }
         #wls-guide-modal {
@@ -987,15 +1035,20 @@
   function createDom() {
     if (document.getElementById('wls-fab-dock')) return;
 
-    // 1. 2-Button Dock (가이드 + 프로그램)
+    // 1. Circular Ice-Blue Glossy Program Orb (Design 01)
     const dock = document.createElement('div');
     dock.id = 'wls-fab-dock';
     dock.innerHTML = `
-      <button type="button" class="wls-fab wls-fab-program" id="wls-btn-program" title="위라클 리스트 전송 프로그램 열기">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-        <span>프로그램</span>
-        <span class="wls-fab-badge" id="wls-fab-count" style="display:none;">0명</span>
-      </button>
+      <div class="wls-fab-wrap">
+        <button type="button" class="wls-fab wls-fab-program" id="wls-btn-program" title="위라클 리스트 전송 프로그램 열기">
+          <span class="wls-fab-shine"></span>
+          <span class="wls-fab-ico">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/></svg>
+          </span>
+          <span class="wls-fab-lbl">프로그램</span>
+        </button>
+        <span class="wls-fab-badge" id="wls-fab-count" style="display:none;">0</span>
+      </div>
     `;
     document.body.appendChild(dock);
 
@@ -1486,8 +1539,8 @@
     }
     if (fabBadge) {
       if (selCount > 0) {
-        fabBadge.style.display = 'inline-block';
-        fabBadge.textContent = `${selCount.toLocaleString()}명`;
+        fabBadge.style.display = 'inline-flex';
+        fabBadge.textContent = `${selCount.toLocaleString()}`;
       } else {
         fabBadge.style.display = 'none';
       }

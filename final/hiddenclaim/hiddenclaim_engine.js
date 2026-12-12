@@ -51,6 +51,11 @@ function syncQueuePanelHeight() {
         ? document.getElementById('emptyReportState')
         : document.getElementById('activeReportContent');
 
+    if (window.innerWidth <= 980) {
+        if (queuePanel) { queuePanel.style.height = 'auto'; queuePanel.style.maxHeight = 'none'; }
+        queueList.style.maxHeight = '260px';
+        return;
+    }
     if (queuePanel && rightCol) {
         const targetH = Math.max(460, rightCol.offsetHeight || 0);
         queuePanel.style.height = `${targetH}px`;
@@ -98,7 +103,7 @@ function renderPlannerOnboardingGuide() {
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:minmax(360px, 1.2fr) minmax(270px, 1fr); gap:18px; align-items:stretch;">
+            <div class="hc-guide-grid" style="display:grid; grid-template-columns:minmax(360px, 1.2fr) minmax(270px, 1fr); gap:18px; align-items:stretch;">
                 <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:0; overflow:hidden; min-height:460px; display:flex;">
                     <img src="${escapeHtml(HC_AUTH_GUIDE_IMAGE_URL)}" alt="고객 인증 링크 입력 화면"
                          style="width:100%; height:100%; object-fit:cover; display:block;"

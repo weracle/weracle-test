@@ -1023,7 +1023,51 @@
     .main-player-section { width: 100%; }
     .playlist-sidebar { width: 100%; height: auto; max-height: 400px; padding-right: 0; }
   }
-</style>
+
+      /* [2026-12-12] 모바일(<=768px) 헤더 탭 줄바꿈 & 가로 넘침 차단 (PC 무영향) */
+      @media (max-width: 768px) {
+        html, body { max-width: 100vw !important; overflow-x: hidden !important; }
+        #sb-video-gallery-widget-root { overflow-x: hidden !important; }
+        #sb-video-gallery-widget-root > div:first-child {
+          height: auto !important;
+          flex-wrap: wrap !important;
+          padding: 12px 14px 10px !important;
+          gap: 9px !important;
+        }
+        #sb-video-gallery-widget-root > div:first-child > div:nth-child(2) {
+          flex: 1 1 100% !important;
+          width: 100% !important;
+          padding: 0 !important;
+          justify-content: flex-start !important;
+          overflow-x: auto !important;
+          -webkit-overflow-scrolling: touch;
+        }
+        #video-category-tabs {
+          display: grid !important;
+          grid-template-columns: repeat(2, 1fr) !important;
+          width: 100% !important;
+          padding: 4px !important;
+          gap: 4px !important;
+        }
+        #video-category-tabs .tab-btn {
+          white-space: nowrap !important;
+          text-align: center !important;
+          padding: 8px 6px !important;
+          font-size: 12px !important;
+          height: auto !important;
+          line-height: 1.2 !important;
+        }
+        .main-video-info, .main-player-section, .insight-content {
+          max-width: 100% !important;
+          overflow-x: hidden !important;
+          word-break: break-word !important;
+        }
+        .main-video-info hr, .main-video-info div[style*="border-top"] {
+          max-width: 100% !important;
+          overflow: hidden !important;
+        }
+      }
+    </style>
 
 <script>
 (function() {

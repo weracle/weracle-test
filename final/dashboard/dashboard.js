@@ -3600,18 +3600,18 @@ const HOME_MENU_CATALOG = [
   { id: 'target', icon: '🎯', bg: '#ffe4e6', label: '타겟 관리', tab: '고객관리', sub: '타겟 관리', url: 'target/target.html?v=20261210_noup1' },
   { id: 'strategy', icon: '🚀', bg: '#fef3c7', label: '전략 플랜', tab: '고객관리', sub: '전략 플랜', url: 'strategy/strategy_plan.html?v=20261210_noup1' },
   { id: 'card', icon: '🪪', bg: '#ccfbf1', label: '디지털 명함', tab: '브랜딩', sub: '디지털 명함', url: 'card/card_edit.html' },
-  { id: 'news', icon: '📰', bg: '#e0f2fe', label: '영업 소식지', tab: '보험인사이트', sub: '영업 소식지', url: 'insight/insight_news_v4.html?v=V20261201_1' },
+  { id: 'news', icon: '📰', bg: '#e0f2fe', label: '영업 소식지', tab: '보험인사이트', sub: '영업 소식지', url: 'insight/insight_news_v4.html?v=20261212_mob1' },
   { id: 'compare', icon: '📊', bg: '#e0e7ff', label: '한장 비교표', tab: '보험인사이트', sub: '한장 비교표', url: 'insight/insight_compare_v2.html?v=V20261102_2' },
-  { id: 'video', icon: '🎬', bg: '#fee2e2', label: '보험 영상', tab: '보험인사이트', sub: '보험 영상', url: 'insight/video.html' },
+  { id: 'video', icon: '🎬', bg: '#fee2e2', label: '보험 영상', tab: '보험인사이트', sub: '보험 영상', url: 'insight/video.html?v=20261212_mob1' },
   { id: 'underwriting', icon: '🩺', bg: '#ecfdf5', label: '언더라이팅', tab: '고객관리', sub: '언더라이팅', url: 'underwriting/underwriting.html?v=20261124_2' },
-  { id: 'hiddenclaim', icon: '🔎', bg: '#fef9c3', label: '숨은보험금찾기', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261211_alim1' },
+  { id: 'hiddenclaim', icon: '🔎', bg: '#fef9c3', label: '숨은보험금찾기', tab: '고객관리', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261212_mob1' },
   { id: 'studio', icon: '🎨', bg: '#fce7f3', label: '디자인 스튜디오', tab: '업무도구함', sub: '디자인 스튜디오', url: 'studio/studio.html?v=20261209_v6' },
   { id: 'direct_send', icon: '📤', bg: '#e0f2fe', label: '이미지 전송', tab: '업무도구함', sub: '이미지 전송', url: 'direct_send/direct_send.html?v=20261210_v1' },
   { id: 'branding', icon: '💎', bg: '#f3e8ff', label: '위라클 브랜딩', tab: '브랜딩', sub: '위라클 브랜딩', url: 'branding/branding.html?v=20261208_v2' },
   { id: 'market', icon: '🛍', bg: '#ffedd5', label: '브랜딩 마켓', tab: '브랜딩', sub: '브랜딩 마켓', url: 'branding/market.html?v=20261209_pg1' },
   { id: 'ads', icon: '📣', bg: '#ede9fe', label: '광고관리', tab: '광고관리', sub: '광고관리', url: 'meta_ads.html' },
   { id: 'landing', icon: '📝', bg: '#e0f2fe', label: '신청 랜딩페이지', tab: '광고관리', sub: '신청 랜딩페이지', url: 'sns_apply.html' },
-  { id: 'dailynews', icon: '☀', bg: '#fef3c7', label: '데일리 뉴스', tab: '영업전략', sub: '데일리 뉴스', url: 'branding/dailynews.html' },
+  { id: 'dailynews', icon: '☀', bg: '#fef3c7', label: '데일리 뉴스', tab: '영업전략', sub: '데일리 뉴스', url: 'branding/dailynews.html?v=20261212_mob1' },
   { id: 'partners', icon: '👑', bg: '#eef2ff', label: '파트너스', tab: '위라클', sub: '파트너스', url: 'management/management.html' }
 ];
 

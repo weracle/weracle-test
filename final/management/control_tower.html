@@ -764,12 +764,22 @@
     .form-group { display: flex; flex-direction: column; gap: 5px; }
     .form-label { font-size: 12px; font-weight: 700; color: var(--text-sub); }
     .form-input {
+      width: 100%;
+      box-sizing: border-box;
       height: 36px;
       border: 1px solid var(--border-dark);
       border-radius: 8px;
       padding: 0 11px;
       font-size: 13px;
+      font-family: inherit;
       outline: none;
+    }
+    textarea.form-input {
+      width: 100%;
+      height: auto;
+      padding: 11px 13px;
+      line-height: 1.6;
+      resize: vertical;
     }
     .form-input:focus {
       border-color: var(--primary);
@@ -7440,16 +7450,16 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       towerStMainCat = mc;
       towerStSubCat = '전체';
       renderStrategyCatBars();
-      renderStrategyCmsList(true);
+      renderStrategyCmsList(true, true);
     }
 
     function selectStSubCat(sc) {
       towerStSubCat = sc;
       renderStrategyCatBars();
-      renderStrategyCmsList(true);
+      renderStrategyCmsList(true, true);
     }
 
-    function renderStrategyCmsList(autoSelectFirst = false) {
+    function renderStrategyCmsList(autoSelectFirst = false, rerenderEditor = false) {
       const listEl = document.getElementById('stCmsList');
       const filtCntEl = document.getElementById('stFilteredCount');
       const filtered = getFilteredStItems();
@@ -7463,16 +7473,18 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             상단의 <strong>[+ 새 전략 콘텐츠 추가]</strong> 또는 <strong>[기존 16개 시트 불러오기]</strong>를 눌러주세요.
           </div>
         `;
-        if (autoSelectFirst) {
+        if (autoSelectFirst || rerenderEditor) {
           towerStSelectedUid = '';
           renderStrategyCmsEditor();
         }
         return;
       }
 
+      const prevUid = towerStSelectedUid;
       if (autoSelectFirst || !filtered.some(it => it._uid === towerStSelectedUid)) {
         towerStSelectedUid = filtered[0]._uid;
       }
+      const selectionChanged = prevUid !== towerStSelectedUid;
 
       listEl.innerHTML = filtered.map(it => {
         const isActive = it._uid === towerStSelectedUid;
@@ -7502,12 +7514,14 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         `;
       }).join('');
 
-      renderStrategyCmsEditor();
+      if (rerenderEditor || selectionChanged) {
+        renderStrategyCmsEditor();
+      }
     }
 
     function selectStrategyCmsItem(uid) {
       towerStSelectedUid = uid;
-      renderStrategyCmsList(false);
+      renderStrategyCmsList(false, true);
     }
 
     function getSelectedStItem() {
@@ -7553,7 +7567,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       panel.innerHTML = `
         <div class="dn-sheet-toolbar" style="padding:12px 18px;">
           <div style="display:flex; align-items:center; gap:8px;">
-            <span style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px;">${escapePromoAttr(it.mainCategory)} &gt; ${escapePromoAttr(it.subCategory)}</span>
+            <span id="stEditorCatBadge" style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px;">${escapePromoAttr(it.mainCategory)} &gt; ${escapePromoAttr(it.subCategory)}</span>
             <strong style="font-size:14px; color:#0f172a;">전략 콘텐츠 상세 편집</strong>
           </div>
           <button type="button" class="promo-mini-btn" onclick="duplicateStrategyCmsItem()">
@@ -7582,11 +7596,11 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             <div class="meta-form-grid-3">
               <div class="form-group">
                 <label class="form-label">고유ID (높을수록 상단 노출)</label>
-                <input type="text" class="form-input" value="${escapePromoAttr(it.id)}" placeholder="예: 10" oninput="updateStItemField('id', this.value, false)" onblur="renderStrategyCmsList(false)">
+                <input type="text" class="form-input" value="${escapePromoAttr(it.id)}" placeholder="예: 10" oninput="updateStItemField('id', this.value, false)" onblur="renderStrategyCmsList(false, false)">
               </div>
               <div class="form-group">
                 <label class="form-label">보험사 (쉼표 구분)</label>
-                <input type="text" class="form-input" value="${escapePromoAttr((it.companies || []).join(', '))}" placeholder="예: 삼성생명, 한화생명" oninput="updateStCompanies(this.value)">
+                <input type="text" id="stCompanyInput" class="form-input" value="${escapePromoAttr((it.companies || []).join(', '))}" placeholder="예: 삼성생명, 한화생명" oninput="updateStCompanies(this.value)">
               </div>
               <div class="form-group">
                 <label class="form-label">판매상태 배지 문구 (선택)</label>
@@ -7632,7 +7646,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           <!-- 3. 상품화법 -->
           <div class="meta-sec-box">
             <div class="meta-sec-title"><span>3. 상품화법 (고객 상담 · 카톡 발송용)</span></div>
-            <textarea class="form-input" rows="6" style="height:auto; padding:10px; line-height:1.55; resize:vertical;"
+            <textarea id="stScriptTextarea" class="form-input" rows="10" style="width:100%; min-height:220px; height:auto; padding:12px 14px; line-height:1.65; resize:vertical;"
                       placeholder="고객에게 안내할 핵심 상품화법 내용을 입력하세요..."
                       oninput="updateStItemField('script', this.value, false)">${escapePromoAttr(it.script)}</textarea>
           </div>
@@ -7661,7 +7675,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           <!-- 5. 설계상세설명 -->
           <div class="meta-sec-box">
             <div class="meta-sec-title"><span>5. 설계상세설명 (설계사 참고용 포인트)</span></div>
-            <textarea class="form-input" rows="5" style="height:auto; padding:10px; line-height:1.55; resize:vertical;"
+            <textarea id="stPropScriptTextarea" class="form-input" rows="8" style="width:100%; min-height:180px; height:auto; padding:12px 14px; line-height:1.65; resize:vertical;"
                       placeholder="플랜 설계 포인트, 가입조건, 주의사항 등을 입력하세요..."
                       oninput="updateStItemField('proposalScript', this.value, false)">${escapePromoAttr(it.proposalScript)}</textarea>
           </div>
@@ -7674,9 +7688,13 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       if (!it) return;
       it[field] = String(val || '');
       setStCmsDirty(true);
+      if (field === 'subCategory') {
+        const badge = document.getElementById('stEditorCatBadge');
+        if (badge) badge.textContent = it.mainCategory + ' > ' + it.subCategory;
+      }
       if (rerenderList) {
         renderStrategyCatBars();
-        renderStrategyCmsList(false);
+        renderStrategyCmsList(false, false);
       }
     }
 
@@ -7685,7 +7703,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       if (!it) return;
       it.companies = String(val || '').split(',').map(s => s.trim()).filter(Boolean);
       setStCmsDirty(true);
-      renderStrategyCmsList(false);
+      renderStrategyCmsList(false, false);
     }
 
     function setStStatusPreset(text) {
@@ -7695,7 +7713,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       const inp = document.getElementById('stStatusTextInput');
       if (inp) inp.value = text;
       setStCmsDirty(true);
-      renderStrategyCmsList(false);
+      renderStrategyCmsList(false, false);
     }
 
     function changeStItemMainCat(newMainCat) {
@@ -7707,7 +7725,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       towerStSubCat = '전체';
       setStCmsDirty(true);
       renderStrategyCatBars();
-      renderStrategyCmsList(false);
+      renderStrategyCmsList(false, true);
     }
 
     function addNewStrategyItem() {
@@ -7735,7 +7753,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       towerStSelectedUid = newItem._uid;
       setStCmsDirty(true);
       renderStrategyCatBars();
-      renderStrategyCmsList(false);
+      renderStrategyCmsList(false, true);
       showToast(`➕ [${towerStMainCat} > ${targetSub}]에 새 전략 콘텐츠가 추가되었습니다.`);
     }
 
@@ -7757,7 +7775,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       towerStSelectedUid = copy._uid;
       setStCmsDirty(true);
       renderStrategyCatBars();
-      renderStrategyCmsList(false);
+      renderStrategyCmsList(false, true);
       showToast('📋 전략 콘텐츠를 복제했습니다.');
     }
 
@@ -7944,7 +7962,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         towerStItems = merged;
         if (markDirty) setStCmsDirty(true);
         renderStrategyCatBars();
-        renderStrategyCmsList(true);
+        renderStrategyCmsList(true, true);
         if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-table"></i> 기존 16개 구글시트 불러옴 (저장 시 수파베이스 반영)';
         if (markDirty) showToast(`📥 기존 16개 구글 시트에서 총 ${towerStItems.length}건의 전략 콘텐츠를 불러왔습니다!`);
         return true;
@@ -7980,7 +7998,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         setStCmsDirty(false);
         setStUpdatedLabel(dbPayload.updated_at);
         renderStrategyCatBars();
-        renderStrategyCmsList(true);
+        renderStrategyCmsList(true, true);
         if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
         try { localStorage.setItem(TOWER_ST_STORAGE_KEY, JSON.stringify(dbPayload)); } catch (_) {}
         if (showFeedback) showToast('🔄 세일즈 전략플랜 콘텐츠를 새로 불러왔습니다.');

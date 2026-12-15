@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   
   <!-- 모듈화된 대시보드 스타일 -->
-  <link rel="stylesheet" href="dashboard.css?v=20261211_sb1">
+  <link rel="stylesheet" href="dashboard.css?v=20261215_promo2">
 
 <style>
 /* [PC 데스크톱 무결성 보장] 우측 기존 원클릭 전산바 상시 노출 */
@@ -212,12 +212,12 @@ html.is-mobile-device .ins-sidebar-container {
           </div>
           <div class="slider-controls">
             <button type="button" class="slider-arrow-btn" onclick="prevPromoSlide()" title="이전 이미지"><i class="fa-solid fa-chevron-left"></i></button>
-            <span class="slider-counter" id="promoSlideCounter">1 / 5</span>
+            <span class="slider-counter" id="promoSlideCounter">1 / 2</span>
             <button type="button" class="slider-arrow-btn" onclick="nextPromoSlide()" title="다음 이미지"><i class="fa-solid fa-chevron-right"></i></button>
           </div>
         </div>
-        <div class="slider-content-area" id="promoSliderArea">
-          <!-- dashboard.js에서 동적으로 5장 이미지 렌더링 -->
+        <div class="slider-content-area" id="promoSliderArea" onmouseenter="pausePromoAutoSlide()" onmouseleave="resumePromoAutoSlide()">
+          <!-- dashboard.js에서 동적으로 위라클 주요소식 이미지 렌더링 -->
         </div>
         <!-- 광고 & 제휴 문의 안내 바 -->
         <div class="wh-promo-contact-bar">
@@ -684,7 +684,35 @@ html.is-mobile-device .ins-sidebar-container {
   </div>
 </div>
 
+<!-- ==========================================
+     모달 9: 🔍 위라클 주요소식 이미지 크게 보기 라이트박스
+     ========================================== -->
+<div id="promoLightboxModal" class="promo-lightbox-overlay" onclick="if(event.target===this) closePromoLightbox();">
+  <div class="promo-lightbox-card">
+    <div class="promo-lightbox-head">
+      <div class="promo-lightbox-title">
+        <span style="background:#e0f2fe; color:#0369a1; font-size:11px; padding:2px 8px; border-radius:999px;">위라클 주요소식</span>
+        <span id="promoLightboxTitleText">주요소식</span>
+        <span id="promoLightboxCounter" style="font-size:12px; color:#64748b; font-weight:700;">1 / 2</span>
+      </div>
+      <button type="button" class="modal-close-btn" onclick="closePromoLightbox()" title="닫기"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="promo-lightbox-body">
+      <button type="button" id="promoLbPrevBtn" class="promo-lb-nav prev" onclick="stepPromoLightbox(-1)" title="이전 이미지"><i class="fa-solid fa-chevron-left"></i></button>
+      <img id="promoLightboxImg" src="" alt="위라클 주요소식 크게 보기">
+      <button type="button" id="promoLbNextBtn" class="promo-lb-nav next" onclick="stepPromoLightbox(1)" title="다음 이미지"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+    <div class="promo-lightbox-foot">
+      <span>키보드 ← / → 로 이동 · ESC 또는 바깥 클릭으로 닫기</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a id="promoLightboxLinkBtn" href="#" target="_blank" rel="noopener" class="modal-btn primary" style="display:none; text-decoration:none; padding:6px 12px; font-size:12px;">자세히 보기</a>
+        <button type="button" class="modal-btn secondary" onclick="closePromoLightbox()" style="padding:6px 12px; font-size:12px;">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 모듈화된 대시보드 스크립트 -->
-<script src="dashboard.js?v=20261211_sb1"></script>
+<script src="dashboard.js?v=20261215_promo1"></script>
 </body>
 </html>

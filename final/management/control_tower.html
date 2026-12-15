@@ -928,6 +928,161 @@
     .perm-preset-btn:hover { background: #f0f9ff; border-color: #7dd3fc; color: #0369a1; }
     .perm-url-sub { font-size: 11px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
 
+    /* 위라클 주요소식 배너 관리 */
+    .promo-admin-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .promo-admin-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .promo-admin-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .promo-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .promo-toggle-label input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: #0284c7;
+      cursor: pointer;
+    }
+    .promo-dropzone {
+      border: 2px dashed #bae6fd;
+      background: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 100%);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s;
+      margin-bottom: 18px;
+    }
+    .promo-dropzone:hover, .promo-dropzone.dragover {
+      border-color: #0284c7;
+      background: #e0f2fe;
+    }
+    .promo-banner-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .promo-banner-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .promo-banner-item:hover {
+      border-color: #7dd3fc;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.08);
+    }
+    .promo-thumb-box {
+      position: relative;
+      height: 168px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      cursor: zoom-in;
+    }
+    .promo-thumb-box img {
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+    .promo-order-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(15, 23, 42, 0.84);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .promo-item-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .promo-item-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .promo-mini-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: 0.14s;
+      font-family: inherit;
+    }
+    .promo-mini-btn:hover:not(:disabled) { background: #f0f9ff; border-color: #38bdf8; color: #0369a1; }
+    .promo-mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .promo-mini-btn.danger:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+    .promo-dirty-note {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e40af;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .promo-dirty-note.show { display: flex; }
+
     @media (max-width: 960px) {
       .kpi-grid, .an-kpi-grid, .an-two-col { grid-template-columns: repeat(2, 1fr); }
       .b1-dock { border-radius: 16px; }
@@ -1051,7 +1206,7 @@
         <i class="fa-solid fa-sliders"></i><span>결제연동</span>
       </button>
       <button class="tower-tab-btn" data-tab-idx="5" onclick="switchTowerTab(5, this)">
-        <i class="fa-solid fa-bullhorn"></i><span>공지사항</span><span class="badge-pill" id="tabBadgeNotices">0</span>
+        <i class="fa-solid fa-bullhorn"></i><span>공지·주요소식</span><span class="badge-pill" id="tabBadgeNotices">0</span>
       </button>
       <button class="tower-tab-btn" data-tab-idx="6" onclick="switchTowerTab(6, this)">
         <i class="fa-solid fa-chart-line"></i><span>방문·통계</span><span class="badge-pill" id="tabBadgeAnalytics">LIVE</span>
@@ -1403,9 +1558,82 @@
     </div>
 
     <!-- ========================================================
-         [탭 6] 실시간 공지사항 작성 & 알림 발송 센터
+         [탭 6] 위라클 주요소식 배너 + 실시간 공지사항 발송 센터
          ======================================================== -->
     <div class="tab-panel" id="paneNotices">
+      <!-- [6-A] 첫화면 위라클 주요소식 배너 슬라이더 관리 -->
+      <div class="promo-admin-card" id="towerPromoBannerSection">
+        <div class="promo-admin-head">
+          <div>
+            <h2 class="panel-title" style="margin-bottom:4px;">
+              <i class="fa-solid fa-images" style="color:#0284c7;"></i>
+              첫화면 위라클 주요소식 배너 관리
+              <span style="font-size:11px; font-weight:800; background:#e0f2fe; color:#0369a1; padding:3px 9px; border-radius:999px; margin-left:6px;">
+                자동 슬라이드 · 클릭 확대
+              </span>
+            </h2>
+            <p class="panel-desc" style="margin:0;">
+              홈 대시보드 우측 <strong>위라클 주요소식</strong> 배너를 업로드·순서변경·삭제하고 자동 슬라이드 속도를 설정합니다. 저장 즉시 모든 회원 첫화면에 반영됩니다.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-action-sm outline" onclick="restoreDefaultPromoBanners()" title="기본 배너 2장(손사1·손사2) 불러오기">
+              <i class="fa-solid fa-clock-rotate-left"></i> 기본 배너(2장) 복원
+            </button>
+            <button type="button" class="btn-action-sm outline" onclick="loadTowerPromoBanners(true)">
+              <i class="fa-solid fa-rotate"></i> 불러오기
+            </button>
+            <button type="button" class="btn-action-sm primary" id="btnSavePromoBanners" onclick="saveTowerPromoBanners()">
+              <i class="fa-solid fa-floppy-disk"></i> 주요소식 저장 · 즉시 반영
+            </button>
+          </div>
+        </div>
+
+        <div class="promo-dirty-note" id="promoDirtyBanner">
+          <span><i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>변경사항이 있습니다. 우측 <strong>[주요소식 저장 · 즉시 반영]</strong> 버튼을 눌러야 회원 첫화면에 적용됩니다.</span>
+          <button type="button" class="btn-action-sm primary" onclick="saveTowerPromoBanners()">지금 저장하기</button>
+        </div>
+
+        <div class="promo-admin-controls">
+          <label class="promo-toggle-label">
+            <input type="checkbox" id="promoAutoPlayToggle" checked onchange="onPromoSettingChanged()">
+            <span>자동 슬라이드 사용</span>
+          </label>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:12.5px; font-weight:700; color:#475569;">전환 간격</span>
+            <select id="promoIntervalSelect" class="form-input" style="width:auto; height:34px; padding:0 10px; font-size:12.5px;" onchange="onPromoSettingChanged()">
+              <option value="3">3초 (빠르게)</option>
+              <option value="4.5" selected>4.5초 (기본 추천)</option>
+              <option value="6">6초 (여유롭게)</option>
+              <option value="8">8초 (천천히)</option>
+            </select>
+          </div>
+          <div style="margin-left:auto; font-size:12px; color:#0369a1; font-weight:700;">
+            현재 등록 배너: <strong id="towerPromoCount">0</strong>장 <span style="color:#64748b; font-weight:500;">(최대 10장)</span>
+          </div>
+        </div>
+
+        <div class="promo-dropzone" id="promoDropzone"
+             onclick="document.getElementById('promoBannerFileInput').click()"
+             ondragover="event.preventDefault(); this.classList.add('dragover');"
+             ondragleave="this.classList.remove('dragover');"
+             ondrop="handlePromoFileDrop(event)">
+          <input type="file" id="promoBannerFileInput" accept="image/*" multiple style="display:none;" onchange="handlePromoFilesSelected(this.files)">
+          <div style="font-size:26px; color:#0284c7; margin-bottom:6px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+          <div style="font-size:14px; font-weight:800; color:#0f172a; margin-bottom:4px;">여기를 클릭하거나 이미지 파일을 끌어다 놓으세요 (여러 장 동시 업로드 가능)</div>
+          <div style="font-size:12px; color:#475569; line-height:1.5;">
+            💡 <strong>파일명(한글·영문·숫자 모두 가능)이나 제목은 상관없이</strong> 올리시면 자동 최적화되어 반영됩니다.<br>
+            제목은 관리자 메모용(선택)이며, 배너 이미지 위를 가리지 않고 클릭 확대 시 상단에만 표시됩니다.
+          </div>
+        </div>
+
+        <div class="promo-banner-grid" id="towerPromoList">
+          <div style="grid-column:1/-1; text-align:center; padding:26px; color:#94a3b8; font-size:13px;">
+            위라클 주요소식 배너 목록을 불러오는 중...
+          </div>
+        </div>
+      </div>
+
       <div class="panel-header">
         <div>
           <h2 class="panel-title"><i class="fa-solid fa-bullhorn" style="color:#0284c7;"></i> 실시간 공지사항 작성 & 알림 발송 센터</h2>
@@ -2232,6 +2460,7 @@
       await loadMarketOrdersFromDB();
       updateKPICards();
       loadTowerNotices();
+      loadTowerPromoBanners();
       loadSiteAnalytics(currentAnalyticsRange);
     });
 
@@ -3865,7 +4094,7 @@
     // 탭 전환 & 유틸리티
     // ========================================================
     function switchTowerTab(idx, btn) {
-      const tabNames = ['회원 관리', '구독 관리', '결제 관리', '마켓 관리', '결제연동관리', '공지사항 관리', '방문·이용 통계', '페이지별 권한 설정'];
+      const tabNames = ['회원 관리', '구독 관리', '결제 관리', '마켓 관리', '결제연동관리', '공지·주요소식 관리', '방문·이용 통계', '페이지별 권한 설정'];
       document.querySelectorAll('.tower-tab-btn').forEach((b, i) => {
         const bIdx = b.dataset.tabIdx !== undefined ? Number(b.dataset.tabIdx) : i;
         b.classList.toggle('active', bIdx === idx);
@@ -3877,7 +4106,9 @@
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', i === idx);
       });
-      if (idx === 6) {
+      if (idx === 5 && !towerPromoLoadedOnce) {
+        loadTowerPromoBanners();
+      } else if (idx === 6) {
         loadSiteAnalytics(currentAnalyticsRange);
       } else if (idx === 7 && (!permCatalogPages || permCatalogPages.length === 0)) {
         loadPagePermissionsAdmin();
@@ -3891,6 +4122,7 @@
       loadBillingRecordsFromDB();
       loadMarketOrdersFromDB();
       loadTowerNotices();
+      loadTowerPromoBanners(true);
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
       loadPagePermissionsAdmin(true);
@@ -4622,6 +4854,379 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         alert('권한 설정 저장 중 오류가 발생했습니다: ' + err.message);
       } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
+      }
+    }
+
+    // ========================================================
+    // [탭 6-A] 첫화면 위라클 주요소식 배너 슬라이더 관리
+    // ========================================================
+    const TOWER_PROMO_STORAGE_KEY = 'weracle_dashboard_promo_v1';
+    const TOWER_PROMO_DB_KEY = 'dashboard_promo_banners_v1';
+    const TOWER_DEFAULT_PROMO_ITEMS = [
+      { id: 'default_1', title: '손해사정 바로 · 교통사고 전문', src: 'images/promo_1.png', link: '' },
+      { id: 'default_2', title: '나우 손해사정법인 · 영업배상/개인보험 전문', src: 'images/promo_2.png', link: '' }
+    ];
+
+    let towerPromoState = {
+      autoPlay: true,
+      intervalSec: 4.5,
+      items: TOWER_DEFAULT_PROMO_ITEMS.map(x => ({ ...x }))
+    };
+    let towerPromoDirty = false;
+    let towerPromoLoadedOnce = false;
+
+    function resolveControlTowerPromoSrc(src) {
+      const s = String(src || '').trim();
+      if (!s) return '';
+      if (s.startsWith('data:') || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('/') || s.startsWith('../')) {
+        return s;
+      }
+      if (s.startsWith('images/')) return '../dashboard/' + s;
+      return s;
+    }
+
+    function normalizeStoredPromoSrc(src) {
+      const s = String(src || '').trim();
+      if (s.startsWith('../dashboard/')) return s.replace(/^\.\.\/dashboard\//, '');
+      return s;
+    }
+
+    function setPromoDirty(isDirty) {
+      towerPromoDirty = !!isDirty;
+      const el = document.getElementById('promoDirtyBanner');
+      if (el) el.classList.toggle('show', towerPromoDirty);
+    }
+
+    function escapePromoAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderTowerPromoBanners() {
+      const listEl = document.getElementById('towerPromoList');
+      const countEl = document.getElementById('towerPromoCount');
+      const autoEl = document.getElementById('promoAutoPlayToggle');
+      const intEl = document.getElementById('promoIntervalSelect');
+
+      if (autoEl) autoEl.checked = Boolean(towerPromoState.autoPlay);
+      if (intEl) {
+        const valStr = String(towerPromoState.intervalSec || 4.5);
+        const hasOpt = Array.from(intEl.options).some(o => o.value === valStr);
+        intEl.value = hasOpt ? valStr : '4.5';
+      }
+      if (countEl) countEl.textContent = String(towerPromoState.items.length);
+      if (!listEl) return;
+
+      if (!towerPromoState.items || towerPromoState.items.length === 0) {
+        listEl.innerHTML = `
+          <div style="grid-column:1/-1; text-align:center; padding:30px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; color:#64748b; font-size:13px;">
+            등록된 주요소식 배너가 없습니다.<br>
+            위 영역에서 이미지를 업로드하거나 <strong>[기본 배너(2장) 복원]</strong> 버튼을 눌러주세요.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = towerPromoState.items.map((item, idx) => {
+        const previewSrc = resolveControlTowerPromoSrc(item.src);
+        const isFirst = idx === 0;
+        const isLast = idx === towerPromoState.items.length - 1;
+        return `
+          <div class="promo-banner-item">
+            <div class="promo-thumb-box" onclick="previewTowerPromoImage(${idx})" title="클릭하여 원본 미리보기">
+              <span class="promo-order-badge">#${idx + 1}</span>
+              <img src="${escapePromoAttr(previewSrc)}" alt="${escapePromoAttr(item.title || ('배너 ' + (idx + 1)))}">
+            </div>
+            <div class="promo-item-body">
+              <input type="text" class="form-input" style="height:34px; font-size:12.5px;"
+                     value="${escapePromoAttr(item.title)}"
+                     placeholder="메모 제목 (비워두셔도 상관없습니다)"
+                     oninput="updateTowerPromoField(${idx}, 'title', this.value)">
+              <input type="url" class="form-input" style="height:34px; font-size:12px;"
+                     value="${escapePromoAttr(item.link)}"
+                     placeholder="클릭 시 이동할 링크 (선택 · https://...)"
+                     oninput="updateTowerPromoField(${idx}, 'link', this.value)">
+              <div class="promo-item-actions">
+                <div style="display:flex; gap:5px;">
+                  <button type="button" class="promo-mini-btn" ${isFirst ? 'disabled' : ''} onclick="moveTowerPromoItem(${idx}, -1)" title="앞으로 이동">
+                    <i class="fa-solid fa-arrow-left"></i> 앞
+                  </button>
+                  <button type="button" class="promo-mini-btn" ${isLast ? 'disabled' : ''} onclick="moveTowerPromoItem(${idx}, 1)" title="뒤로 이동">
+                    뒤 <i class="fa-solid fa-arrow-right"></i>
+                  </button>
+                </div>
+                <button type="button" class="promo-mini-btn danger" onclick="deleteTowerPromoItem(${idx})">
+                  <i class="fa-solid fa-trash-can"></i> 삭제
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function previewTowerPromoImage(idx) {
+      const item = towerPromoState.items[idx];
+      if (!item) return;
+      const previewSrc = resolveControlTowerPromoSrc(item.src);
+      const w = window.open('', '_blank', 'width=960,height=720');
+      if (w) {
+        w.document.write(`<!doctype html><title>${escapePromoAttr(item.title || '배너 미리보기')}</title><body style="margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="${escapePromoAttr(previewSrc)}" style="max-width:96vw;max-height:94vh;object-fit:contain;border-radius:10px;background:#fff;"></body>`);
+        w.document.close();
+      }
+    }
+
+    function onPromoSettingChanged() {
+      const autoEl = document.getElementById('promoAutoPlayToggle');
+      const intEl = document.getElementById('promoIntervalSelect');
+      towerPromoState.autoPlay = autoEl ? autoEl.checked : true;
+      towerPromoState.intervalSec = intEl ? Number(intEl.value) || 4.5 : 4.5;
+      setPromoDirty(true);
+    }
+
+    function updateTowerPromoField(idx, field, val) {
+      if (!towerPromoState.items[idx]) return;
+      towerPromoState.items[idx][field] = String(val || '');
+      setPromoDirty(true);
+    }
+
+    function moveTowerPromoItem(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= towerPromoState.items.length) return;
+      const arr = towerPromoState.items;
+      const tmp = arr[idx];
+      arr[idx] = arr[target];
+      arr[target] = tmp;
+      setPromoDirty(true);
+      renderTowerPromoBanners();
+    }
+
+    function deleteTowerPromoItem(idx) {
+      if (!towerPromoState.items[idx]) return;
+      towerPromoState.items.splice(idx, 1);
+      setPromoDirty(true);
+      renderTowerPromoBanners();
+    }
+
+    function restoreDefaultPromoBanners() {
+      towerPromoState.items = TOWER_DEFAULT_PROMO_ITEMS.map(x => ({ ...x }));
+      towerPromoState.autoPlay = true;
+      towerPromoState.intervalSec = 4.5;
+      setPromoDirty(true);
+      renderTowerPromoBanners();
+      showToast('기본 배너 2장(손사1·손사2)을 불러왔습니다. 저장 버튼을 눌러 반영하세요.');
+    }
+
+    function compressPromoImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('파일을 읽을 수 없습니다.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('이미지 형식을 해석할 수 없습니다.'));
+          img.onload = () => {
+            const maxW = 1100;
+            const maxH = 1100;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            const ratio = Math.min(1, maxW / w, maxH / h);
+            w = Math.max(1, Math.round(w * ratio));
+            h = Math.max(1, Math.round(h * ratio));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            let dataUrl = canvas.toDataURL('image/webp', 0.86);
+            if (!dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+            }
+            if (dataUrl.length > 420000) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+            }
+            resolve(dataUrl);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function handlePromoFileDrop(ev) {
+      ev.preventDefault();
+      const dz = document.getElementById('promoDropzone');
+      if (dz) dz.classList.remove('dragover');
+      if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length > 0) {
+        handlePromoFilesSelected(ev.dataTransfer.files);
+      }
+    }
+
+    async function handlePromoFilesSelected(fileList) {
+      const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+      const inputEl = document.getElementById('promoBannerFileInput');
+      if (inputEl) inputEl.value = '';
+      if (files.length === 0) return;
+
+      const remain = 10 - towerPromoState.items.length;
+      if (remain <= 0) {
+        alert('주요소식 배너는 최대 10장까지 등록할 수 있습니다. 기존 배너를 삭제한 뒤 추가해 주세요.');
+        return;
+      }
+
+      const targetFiles = files.slice(0, remain);
+      let addedCount = 0;
+      for (const f of targetFiles) {
+        try {
+          const optimizedUrl = await compressPromoImageFile(f);
+          const baseName = String(f.name || '').replace(/\.[^/.]+$/, '').trim();
+          towerPromoState.items.push({
+            id: 'promo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            title: baseName,
+            src: optimizedUrl,
+            link: ''
+          });
+          addedCount++;
+        } catch (err) {
+          console.warn('[Promo] image optimize error:', err);
+        }
+      }
+
+      if (addedCount > 0) {
+        setPromoDirty(true);
+        renderTowerPromoBanners();
+        showToast(`🖼️ 이미지 ${addedCount}장이 추가되었습니다. [주요소식 저장 · 즉시 반영]을 눌러 적용하세요!`);
+      }
+    }
+
+    async function loadTowerPromoBanners(showFeedback = false) {
+      towerPromoLoadedOnce = true;
+      let loaded = null;
+      try {
+        const cached = JSON.parse(localStorage.getItem(TOWER_PROMO_STORAGE_KEY) || 'null');
+        if (cached && typeof cached === 'object' && Array.isArray(cached.items)) {
+          loaded = cached;
+        }
+      } catch (_) {}
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_PROMO_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && typeof rows[0].value === 'object') {
+            loaded = rows[0].value;
+          }
+        }
+      } catch (err) {
+        console.warn('[Promo] DB load warning:', err);
+      }
+
+      if (loaded && Array.isArray(loaded.items)) {
+        towerPromoState = {
+          autoPlay: loaded.autoPlay !== undefined ? Boolean(loaded.autoPlay) : true,
+          intervalSec: Number(loaded.intervalSec) || 4.5,
+          items: loaded.items.map((it, idx) => ({
+            id: it.id || ('promo_' + idx),
+            title: typeof it.title === 'string' ? it.title : '',
+            src: normalizeStoredPromoSrc(it.src),
+            link: typeof it.link === 'string' ? it.link : ''
+          }))
+        };
+      } else {
+        towerPromoState = {
+          autoPlay: true,
+          intervalSec: 4.5,
+          items: TOWER_DEFAULT_PROMO_ITEMS.map(x => ({ ...x }))
+        };
+      }
+
+      setPromoDirty(false);
+      renderTowerPromoBanners();
+      if (showFeedback) showToast('🔄 위라클 주요소식 배너 설정을 새로 불러왔습니다.');
+    }
+
+    async function saveTowerPromoBanners() {
+      const btn = document.getElementById('btnSavePromoBanners');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
+      }
+
+      const payload = {
+        version: 1,
+        autoPlay: Boolean(towerPromoState.autoPlay),
+        intervalSec: Number(towerPromoState.intervalSec) || 4.5,
+        updated_at: new Date().toISOString(),
+        items: towerPromoState.items.map((it, idx) => ({
+          id: it.id || ('promo_' + idx),
+          title: String(it.title || '').trim(),
+          src: normalizeStoredPromoSrc(it.src),
+          link: String(it.link || '').trim()
+        }))
+      };
+
+      try {
+        const bodyStr = JSON.stringify({
+          key: TOWER_PROMO_DB_KEY,
+          value: payload,
+          description: '홈 대시보드 위라클 주요소식 배너 이미지 및 자동 슬라이드 설정'
+        });
+
+        let res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: bodyStr
+        });
+
+        if (!res.ok && (res.status === 401 || res.status === 403)) {
+          res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'apikey': SUPABASE_ANON,
+              'Authorization': 'Bearer ' + SUPABASE_ANON,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=representation'
+            },
+            body: bodyStr
+          });
+        }
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
+
+        try { localStorage.setItem(TOWER_PROMO_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'WERACLE_PROMO_UPDATED', config: payload }, '*');
+          }
+        } catch (_) {}
+
+        setPromoDirty(false);
+        showToast('📢 위라클 주요소식 배너가 저장되어 첫화면에 즉시 반영되었습니다!');
+      } catch (err) {
+        alert('주요소식 배너 저장 중 오류가 발생했습니다: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
       }
     }
   </script>

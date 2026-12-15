@@ -46,18 +46,24 @@ const SALES_INSIGHT_VIDEOS = [
 ];
 
 // ==========================================================================
-// [설정 2] 이달의 프로모션 배너 이미지 목록 (Item 6-3)
-// 깃허브 또는 dashboard/images/ 경로에 promo_1.png ~ promo_5.png 이름으로 
-// 이미지를 저장하시면 슬라이더에 자동으로 반영됩니다.
+// [설정 2] 위라클 주요소식 배너 이미지 목록 (통합컨트롤타워 실시간 연동)
+// Supabase partners_settings(key='dashboard_promo_banners_v1')가 있으면 우선 적용되며,
+// 미설정 시 아래 기본 2장(손사1·손사2)이 자동 표시됩니다.
 // ==========================================================================
-const PROMO_IMAGES = [
-  { title: "이달의 핵심 영업 시책 & 프로모션 1", src: "images/promo_1.png", link: "#" },
-  { title: "본부 주요 공지사항 & 특별 캠페인 2", src: "images/promo_2.png", link: "#" },
-  { title: "신상품 런칭 기념 특별 인센티브 3", src: "images/promo_3.png", link: "#" },
-  { title: "우수 설계사(MDRT) 시상 규정 안내 4", src: "images/promo_4.png", link: "#" },
-  { title: "월말 마감 전략 세미나 일정 5", src: "images/promo_5.png", link: "#" }
+const PROMO_STORAGE_KEY = 'weracle_dashboard_promo_v1';
+const PROMO_SUPABASE_URL = "https://tjohrovsvgnkrlqhjkwt.supabase.co";
+const PROMO_SUPABASE_ANON = "sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR";
+const DEFAULT_PROMO_IMAGES = [
+  { id: 'default_1', title: "손해사정 바로 · 교통사고 전문", src: "images/promo_1.png", link: "" },
+  { id: 'default_2', title: "나우 손해사정법인 · 영업배상/개인보험 전문", src: "images/promo_2.png", link: "" }
 ];
 
+let PROMO_IMAGES = DEFAULT_PROMO_IMAGES.map(item => ({ ...item }));
+let promoAutoPlay = true;
+let promoIntervalMs = 4500;
+let promoAutoTimer = null;
+let promoPausedByHover = false;
+let promoLightboxOpen = false;
 let currentPromoIdx = 0;
 let currentVideoIdx = 0;
 
@@ -390,32 +396,271 @@ function openInsurerContacts() {
 }
 
 // -------------------------------------------------------------
-// 프로모션 슬라이더 제어 (Item 6-3)
+// 위라클 주요소식 슬라이더 + 자동 슬라이드 + 크게 보기 라이트박스
 // -------------------------------------------------------------
+function resolveDashboardPromoSrc(src) {
+  const s = String(src || '').trim();
+  if (!s) return '';
+  if (s.startsWith('../dashboard/')) return s.replace(/^\.\.\/dashboard\//, '');
+  return s;
+}
+
+function sanitizePromoLink(link) {
+  const s = String(link || '').trim();
+  if (!s || s === '#') return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  return '';
+}
+
+function normalizePromoPayload(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const hasItemsArray = Array.isArray(raw.items);
+  const items = hasItemsArray
+    ? raw.items
+        .filter(it => it && typeof it.src === 'string' && it.src.trim())
+        .map((it, idx) => ({
+          id: it.id || ('promo_' + idx),
+          title: typeof it.title === 'string' ? it.title.trim() : '',
+          src: resolveDashboardPromoSrc(it.src),
+          link: sanitizePromoLink(it.link)
+        }))
+    : DEFAULT_PROMO_IMAGES.map(item => ({ ...item }));
+
+  const autoPlay = raw.autoPlay !== undefined ? Boolean(raw.autoPlay) : true;
+  const secNum = Number(raw.intervalSec);
+  const intervalSec = Number.isFinite(secNum) ? Math.min(20, Math.max(2, secNum)) : 4.5;
+  return { items, autoPlay, intervalSec };
+}
+
+function applyPromoConfig(rawConfig, persistCache = false) {
+  const norm = normalizePromoPayload(rawConfig);
+  if (!norm) return;
+  PROMO_IMAGES = norm.items;
+  promoAutoPlay = norm.autoPlay;
+  promoIntervalMs = Math.round(norm.intervalSec * 1000);
+  if (currentPromoIdx >= PROMO_IMAGES.length) currentPromoIdx = 0;
+
+  if (persistCache) {
+    try { localStorage.setItem(PROMO_STORAGE_KEY, JSON.stringify(rawConfig)); } catch (_) {}
+  }
+
+  renderPromoSlide();
+  restartPromoAutoSlide();
+  if (promoLightboxOpen) {
+    if (PROMO_IMAGES.length === 0) closePromoLightbox();
+    else syncPromoLightboxView();
+  }
+}
+
+async function loadPromoBannersFromCloud() {
+  // 1) 로컬 캐시 우선 반영 (즉시 표시)
+  try {
+    const cachedRaw = localStorage.getItem(PROMO_STORAGE_KEY);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && typeof parsed === 'object') {
+        applyPromoConfig(parsed, false);
+      }
+    }
+  } catch (_) {}
+
+  // 2) Supabase partners_settings 실시간 동기화
+  try {
+    const url = `${PROMO_SUPABASE_URL}/rest/v1/partners_settings?key=eq.dashboard_promo_banners_v1&select=value`;
+    const res = await fetch(url, {
+      cache: 'no-store',
+      headers: {
+        'apikey': PROMO_SUPABASE_ANON,
+        'Authorization': 'Bearer ' + PROMO_SUPABASE_ANON
+      }
+    });
+    if (!res.ok) return;
+    const rows = await res.json().catch(() => []);
+    if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && typeof rows[0].value === 'object') {
+      applyPromoConfig(rows[0].value, true);
+    }
+  } catch (err) {
+    console.warn('[Promo] cloud sync warning:', err);
+  }
+}
+
+function stopPromoAutoSlide() {
+  if (promoAutoTimer) {
+    clearInterval(promoAutoTimer);
+    promoAutoTimer = null;
+  }
+}
+
+function restartPromoAutoSlide() {
+  stopPromoAutoSlide();
+  if (!promoAutoPlay || PROMO_IMAGES.length <= 1) return;
+  promoAutoTimer = setInterval(() => {
+    if (document.hidden || promoPausedByHover || promoLightboxOpen) return;
+    if (PROMO_IMAGES.length <= 1) return;
+    currentPromoIdx = (currentPromoIdx + 1) % PROMO_IMAGES.length;
+    renderPromoSlide();
+  }, promoIntervalMs);
+}
+
+function pausePromoAutoSlide() {
+  promoPausedByHover = true;
+}
+
+function resumePromoAutoSlide() {
+  promoPausedByHover = false;
+}
+
 function renderPromoSlide() {
   const area = document.getElementById('promoSliderArea');
   const counter = document.getElementById('promoSlideCounter');
   if (!area) return;
 
-  const item = PROMO_IMAGES[currentPromoIdx] || PROMO_IMAGES[0];
+  if (!PROMO_IMAGES || PROMO_IMAGES.length === 0) {
+    if (counter) counter.innerText = '0 / 0';
+    area.innerHTML = `
+      <div class="promo-placeholder">
+        <div style="font-size:24px;">📢</div>
+        <div class="promo-placeholder-title">등록된 주요소식이 없습니다</div>
+        <div class="promo-placeholder-desc">통합컨트롤타워 &gt; 공지·주요소식에서 배너 이미지를 등록할 수 있습니다.</div>
+      </div>
+    `;
+    return;
+  }
+
+  if (currentPromoIdx < 0 || currentPromoIdx >= PROMO_IMAGES.length) {
+    currentPromoIdx = 0;
+  }
+
+  const item = PROMO_IMAGES[currentPromoIdx];
+  const displayTitle = item.title || `위라클 주요소식 ${currentPromoIdx + 1}`;
   if (counter) counter.innerText = `${currentPromoIdx + 1} / ${PROMO_IMAGES.length}`;
 
+  const dotsHtml = PROMO_IMAGES.length > 1
+    ? `<div class="promo-dots" onclick="event.stopPropagation()">${PROMO_IMAGES.map((_, idx) =>
+        `<button type="button" class="promo-dot ${idx === currentPromoIdx ? 'active' : ''}" onclick="goPromoSlide(${idx})" aria-label="배너 ${idx + 1}"></button>`
+      ).join('')}</div>`
+    : '';
+
   area.innerHTML = `
-    <div style="width:100%; height:100%; position:relative; cursor:pointer;" onclick="${item.link && item.link !== '#' ? `window.open('${item.link}', '_blank')` : ''}">
-      <img src="${item.src}" alt="${item.title}" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\\'promo-placeholder\\\'><div style=\\\'font-size:26px;\\\'>📢</div><div class=\\\'promo-placeholder-title\\\'>${escapeHtml(item.title)}</div><div class=\\\'promo-placeholder-desc\\\'>지점 및 본부 주요 시책 & 공지사항 (${currentPromoIdx + 1}/${PROMO_IMAGES.length})</div><div style=\\\'font-size:11px; color:#0284c7; font-weight:600;\\\'>광고&amp;제휴 문의 연락처: 대표전화번호 010-4606-5189</div></div>';" style="width:100%; height:100%; object-fit:cover; border-radius:10px;">
+    <div class="promo-slide-wrap" onclick="openPromoLightbox(${currentPromoIdx})" title="클릭하여 크게 보기">
+      <img src="${escapeHtml(item.src)}" alt="${escapeHtml(displayTitle)}" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\\'promo-placeholder\\\'><div style=\\\'font-size:24px;\\\'>📢</div><div class=\\\'promo-placeholder-title\\\'>${escapeHtml(displayTitle)}</div><div class=\\\'promo-placeholder-desc\\\'>위라클 주요소식 (${currentPromoIdx + 1}/${PROMO_IMAGES.length})</div><div style=\\\'font-size:11px; color:#0284c7; font-weight:600;\\\'>광고&amp;제휴 문의: 010-4606-5189</div></div>';">
+      <div class="promo-zoom-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> 크게 보기</div>
+      ${dotsHtml}
     </div>
   `;
 }
 
+function goPromoSlide(idx) {
+  if (!PROMO_IMAGES || PROMO_IMAGES.length === 0) return;
+  currentPromoIdx = ((idx % PROMO_IMAGES.length) + PROMO_IMAGES.length) % PROMO_IMAGES.length;
+  renderPromoSlide();
+  restartPromoAutoSlide();
+}
+
 function prevPromoSlide() {
+  if (!PROMO_IMAGES || PROMO_IMAGES.length === 0) return;
   currentPromoIdx = (currentPromoIdx - 1 + PROMO_IMAGES.length) % PROMO_IMAGES.length;
   renderPromoSlide();
+  restartPromoAutoSlide();
 }
 
 function nextPromoSlide() {
+  if (!PROMO_IMAGES || PROMO_IMAGES.length === 0) return;
   currentPromoIdx = (currentPromoIdx + 1) % PROMO_IMAGES.length;
   renderPromoSlide();
+  restartPromoAutoSlide();
 }
+
+function syncPromoLightboxView() {
+  if (!PROMO_IMAGES || PROMO_IMAGES.length === 0) return;
+  const item = PROMO_IMAGES[currentPromoIdx] || PROMO_IMAGES[0];
+  const imgEl = document.getElementById('promoLightboxImg');
+  const titleEl = document.getElementById('promoLightboxTitleText');
+  const counterEl = document.getElementById('promoLightboxCounter');
+  const prevBtn = document.getElementById('promoLbPrevBtn');
+  const nextBtn = document.getElementById('promoLbNextBtn');
+  const linkBtn = document.getElementById('promoLightboxLinkBtn');
+
+  if (imgEl) {
+    imgEl.src = item.src;
+    imgEl.alt = item.title || `위라클 주요소식 ${currentPromoIdx + 1}`;
+  }
+  if (titleEl) {
+    titleEl.textContent = item.title || `주요소식 #${currentPromoIdx + 1}`;
+  }
+  if (counterEl) {
+    counterEl.textContent = `${currentPromoIdx + 1} / ${PROMO_IMAGES.length}`;
+  }
+  const showNav = PROMO_IMAGES.length > 1;
+  if (prevBtn) prevBtn.style.display = showNav ? 'flex' : 'none';
+  if (nextBtn) nextBtn.style.display = showNav ? 'flex' : 'none';
+  if (linkBtn) {
+    const safeUrl = sanitizePromoLink(item.link);
+    if (safeUrl) {
+      linkBtn.href = safeUrl;
+      linkBtn.style.display = 'inline-flex';
+    } else {
+      linkBtn.href = '#';
+      linkBtn.style.display = 'none';
+    }
+  }
+}
+
+function openPromoLightbox(idx) {
+  if (!PROMO_IMAGES || PROMO_IMAGES.length === 0) return;
+  if (typeof idx === 'number' && idx >= 0 && idx < PROMO_IMAGES.length) {
+    currentPromoIdx = idx;
+  }
+  promoLightboxOpen = true;
+  syncPromoLightboxView();
+  const modal = document.getElementById('promoLightboxModal');
+  if (modal) modal.classList.add('open');
+}
+
+function closePromoLightbox() {
+  promoLightboxOpen = false;
+  const modal = document.getElementById('promoLightboxModal');
+  if (modal) modal.classList.remove('open');
+  restartPromoAutoSlide();
+}
+
+function stepPromoLightbox(delta) {
+  if (!PROMO_IMAGES || PROMO_IMAGES.length <= 1) return;
+  currentPromoIdx = (currentPromoIdx + delta + PROMO_IMAGES.length) % PROMO_IMAGES.length;
+  renderPromoSlide();
+  syncPromoLightboxView();
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (!promoLightboxOpen) return;
+  if (ev.key === 'Escape') {
+    closePromoLightbox();
+  } else if (ev.key === 'ArrowLeft') {
+    stepPromoLightbox(-1);
+  } else if (ev.key === 'ArrowRight') {
+    stepPromoLightbox(1);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopPromoAutoSlide();
+  else restartPromoAutoSlide();
+});
+
+window.addEventListener('message', (ev) => {
+  if (ev.data && ev.data.type === 'WERACLE_PROMO_UPDATED' && ev.data.config) {
+    applyPromoConfig(ev.data.config, true);
+  }
+});
+
+window.addEventListener('storage', (ev) => {
+  if (ev.key === PROMO_STORAGE_KEY && ev.newValue) {
+    try {
+      const parsed = JSON.parse(ev.newValue);
+      applyPromoConfig(parsed, false);
+    } catch (_) {}
+  }
+});
 
 // -------------------------------------------------------------
 // 영업 인사이트 영상 슬라이더 제어 (Item 6-4, 9)
@@ -480,6 +725,13 @@ window.openAnalysisPage = openAnalysisPage;
 window.openInsurerContacts = openInsurerContacts;
 window.prevPromoSlide = prevPromoSlide;
 window.nextPromoSlide = nextPromoSlide;
+window.goPromoSlide = goPromoSlide;
+window.pausePromoAutoSlide = pausePromoAutoSlide;
+window.resumePromoAutoSlide = resumePromoAutoSlide;
+window.openPromoLightbox = openPromoLightbox;
+window.closePromoLightbox = closePromoLightbox;
+window.stepPromoLightbox = stepPromoLightbox;
+window.loadPromoBannersFromCloud = loadPromoBannersFromCloud;
 window.prevVideoSlide = prevVideoSlide;
 window.nextVideoSlide = nextVideoSlide;
 window.renderPromoSlide = renderPromoSlide;
@@ -2369,8 +2621,10 @@ async function initDashboard() {
     initHomeWorkspace();
   }
 
-  // 슬라이더 초기 렌더링 (Items 6-3, 6-4)
+  // 슬라이더 초기 렌더링 (Items 6-3, 6-4) + 클라우드 실시간 연동
   renderPromoSlide();
+  restartPromoAutoSlide();
+  loadPromoBannersFromCloud();
   renderVideoSlide();
 
   // 뷰 모드 버튼 상태 동기화

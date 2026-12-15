@@ -191,20 +191,178 @@ body {
 .slider-content-area {
   position: relative;
   width: 100%;
-  height: 155px;
+  height: auto;
+  min-height: 176px;
   border-radius: 10px;
   overflow: hidden;
-  background: #f8fafc;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
 }
 .slider-content-area img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
+  height: 172px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 9px 9px 0 0;
+  display: block;
+  transition: transform 0.2s ease;
+}
+.promo-slide-wrap {
+  width: 100%;
+  position: relative;
+  cursor: zoom-in;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+}
+.promo-slide-wrap:hover img {
+  transform: scale(1.015);
+}
+.promo-zoom-hint {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+.promo-slide-wrap:hover .promo-zoom-hint {
+  opacity: 1;
+}
+.promo-dots {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  padding: 6px 8px;
+  cursor: default;
+}
+.promo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.promo-dot.active {
+  width: 18px;
+  background: #0284c7;
+}
+/* 크게 보기 라이트박스 모달 */
+.promo-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(4px);
+  z-index: 100500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.promo-lightbox-overlay.open {
+  display: flex;
+}
+.promo-lightbox-card {
+  position: relative;
+  max-width: 92vw;
+  max-height: 90vh;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+.promo-lightbox-head {
+  padding: 12px 18px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.promo-lightbox-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.promo-lightbox-body {
+  position: relative;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 320px;
+  min-height: 240px;
+  max-height: 76vh;
+  overflow: hidden;
+}
+.promo-lightbox-body img {
+  max-width: 88vw;
+  max-height: 74vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+.promo-lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+.promo-lb-nav:hover { background: rgba(2, 132, 199, 0.9); }
+.promo-lb-nav.prev { left: 12px; }
+.promo-lb-nav.next { right: 12px; }
+.promo-lightbox-foot {
+  padding: 10px 18px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 700;
 }
 .promo-placeholder {
   width: 100%;

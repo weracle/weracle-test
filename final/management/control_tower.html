@@ -2642,11 +2642,11 @@
           <option value="🤝 이직·구직·투잡·영업관심"></option>
         </datalist>
         <datalist id="metaAgePresets">
+          <option value="20~40세 (사회초년·신혼)"></option>
+          <option value="25~45세 (육아맘·어린이)"></option>
           <option value="30~55세 (보장점검 핵심층)"></option>
-          <option value="25~45세 (신혼·영유아 부모)"></option>
-          <option value="40~65세 (은퇴·간병·상속)"></option>
-          <option value="20~39세 (사회초년생·1인가구)"></option>
-          <option value="25~60세 (전 연령 추천)"></option>
+          <option value="40~65세 (유병자·간병·노후)"></option>
+          <option value="20~65세 (전연령)"></option>
         </datalist>
 
         <div class="promo-dirty-note" id="metaCmsDirtyBanner">
@@ -6355,6 +6355,52 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     const TOWER_META_DB_KEY = 'meta_sns_contents_v1';
     const TOWER_META_STORAGE_KEY = 'weracle_meta_sns_contents_v1';
     const TOWER_META_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyNT3YdCDNa7QoucBY0nNAOUah4Yffd4-QRjDc6Dkw7tZ_xyhVTpqwv4IcWF-n3V07A/exec';
+    const TOWER_META_TARGET_OPTIONS = [
+      '👶 영유아 부모 (0~2세)',
+      '🧒 미취학·초등 부모 (3~12세)',
+      '💍 신혼·결혼준비',
+      '🏠 1인 가구·자취',
+      '🏥 건강검진·병원·약국',
+      '💊 암·중증질환·수술 대비',
+      '🦷 치과·임플란트·교정',
+      '🧓 부모님 효도·치매·간병',
+      '💰 보험·실손·보장분석',
+      '📈 재테크·절세·연금·주식',
+      '🏡 내집마련·부동산·아파트',
+      '🚗 자동차·운전자·신차구매',
+      '🐶 반려동물 (강아지·고양이)',
+      '⛳ 골프·운동·레저·여행',
+      '🏪 자영업자·소상공인·식당',
+      '🏢 법인대표·중소기업 임원',
+      '🤝 이직·구직·투잡·영업관심'
+    ];
+    const TOWER_META_AGE_OPTIONS = [
+      '20~40세 (사회초년·신혼)',
+      '25~45세 (육아맘·어린이)',
+      '30~55세 (보장점검 핵심층)',
+      '40~65세 (유병자·간병·노후)',
+      '20~65세 (전연령)'
+    ];
+    const TOWER_META_GENDER_OPTIONS = [
+      '여성 집중',
+      '남성 집중',
+      '남녀 전체'
+    ];
+
+    function buildMetaSelectOptions(optionsList, currentValue, emptyLabel) {
+      const cur = String(currentValue || '').trim();
+      const opts = [];
+      if (emptyLabel !== null && emptyLabel !== undefined) {
+        opts.push(`<option value="" ${cur === '' ? 'selected' : ''}>${escapePromoAttr(emptyLabel)}</option>`);
+      }
+      if (cur && !optionsList.includes(cur)) {
+        opts.push(`<option value="${escapePromoAttr(cur)}" selected>${escapePromoAttr(cur)} (기존 입력값)</option>`);
+      }
+      optionsList.forEach(opt => {
+        opts.push(`<option value="${escapePromoAttr(opt)}" ${cur === opt ? 'selected' : ''}>${escapePromoAttr(opt)}</option>`);
+      });
+      return opts.join('');
+    }
 
     let towerMetaItems = [];
     let towerMetaSelectedIdx = 0;
@@ -6586,29 +6632,30 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
 
           <!-- 3. 추천 타겟 · 연령 · 성별 -->
           <div class="meta-sec-box">
-            <div class="meta-sec-title"><span>3. 추천 타겟팅 설정 (F~I열)</span></div>
+            <div class="meta-sec-title"><span>3. 추천 타겟팅 설정 (F~I열 · 시트 드롭다운 100% 동일)</span></div>
             <div class="meta-form-grid-2">
               <div class="form-group">
-                <label class="form-label">추천타겟 1 (필수)</label>
-                <input type="text" list="metaTargetPresets" class="form-input" value="${escapePromoAttr(it.target1)}"
-                       placeholder="클릭해서 선택하거나 직접 입력" oninput="updateMetaCmsField('target1', this.value, false)">
+                <label class="form-label">추천타겟 1 (필수 · F열)</label>
+                <select class="form-input" id="metaTarget1Select" onchange="updateMetaCmsField('target1', this.value, false)">
+                  ${buildMetaSelectOptions(TOWER_META_TARGET_OPTIONS, it.target1, '-- 추천타겟 1 선택 --')}
+                </select>
               </div>
               <div class="form-group">
-                <label class="form-label">추천타겟 2 (선택)</label>
-                <input type="text" list="metaTargetPresets" class="form-input" value="${escapePromoAttr(it.target2)}"
-                       placeholder="클릭해서 선택하거나 직접 입력" oninput="updateMetaCmsField('target2', this.value, false)">
+                <label class="form-label">추천타겟 2 (선택 · G열)</label>
+                <select class="form-input" id="metaTarget2Select" onchange="updateMetaCmsField('target2', this.value, false)">
+                  ${buildMetaSelectOptions(TOWER_META_TARGET_OPTIONS, it.target2, '-- 선택 안 함 --')}
+                </select>
               </div>
               <div class="form-group">
-                <label class="form-label">추천연령대</label>
-                <input type="text" list="metaAgePresets" class="form-input" value="${escapePromoAttr(it.ageGroup)}"
-                       placeholder="예: 30~55세 (보장점검 핵심층)" oninput="updateMetaCmsField('ageGroup', this.value, false)">
+                <label class="form-label">추천연령대 (H열)</label>
+                <select class="form-input" id="metaAgeGroupSelect" onchange="updateMetaCmsField('ageGroup', this.value, false)">
+                  ${buildMetaSelectOptions(TOWER_META_AGE_OPTIONS, it.ageGroup, '-- 추천연령대 선택 --')}
+                </select>
               </div>
               <div class="form-group">
-                <label class="form-label">추천성별</label>
-                <select class="form-input" onchange="updateMetaCmsField('gender', this.value, false)">
-                  <option value="남녀 전체" ${it.gender === '남녀 전체' ? 'selected' : ''}>남녀 전체</option>
-                  <option value="여성 집중" ${it.gender === '여성 집중' ? 'selected' : ''}>여성 집중</option>
-                  <option value="남성 집중" ${it.gender === '남성 집중' ? 'selected' : ''}>남성 집중</option>
+                <label class="form-label">추천성별 (I열)</label>
+                <select class="form-input" id="metaGenderSelect" onchange="updateMetaCmsField('gender', this.value, false)">
+                  ${buildMetaSelectOptions(TOWER_META_GENDER_OPTIONS, it.gender, null)}
                 </select>
               </div>
             </div>

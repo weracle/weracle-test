@@ -2538,6 +2538,11 @@
           <span>세일즈 전략플랜</span>
           <span class="cms-subtab-tag">실시간 연동</span>
         </button>
+        <button type="button" class="cms-subtab-btn" data-cms-sub="target" onclick="switchCmsSubTab('target', this)">
+          <i class="fa-solid fa-bullseye"></i>
+          <span>타겟관리 콘텐츠</span>
+          <span class="cms-subtab-tag">실시간 연동</span>
+        </button>
         <button type="button" class="cms-subtab-btn" data-cms-sub="cutout" onclick="switchCmsSubTab('cutout', this)">
           <i class="fa-solid fa-scissors"></i>
           <span>AI 누끼 관리</span>
@@ -2865,7 +2870,99 @@
         </div>
       </div>
 
-      <!-- [서브탭 4] AI 누끼 1일 한도 설정 & 당일 사용 현황 관리 -->
+      <!-- [서브탭 4] 타겟관리 월별 추천상품 메뉴 + 발송 콘텐츠 마스터 -->
+      <div class="cms-subpane" id="cmsSubTarget">
+        <div class="promo-dirty-note" id="tgCmsDirtyBanner">
+          <span><i class="fa-solid fa-circle-exclamation" style="margin-right:6px;"></i>수정된 타겟관리 메뉴/콘텐츠가 있습니다. <strong>[타겟관리 저장 · 즉시 반영]</strong> 버튼을 눌러야 홈페이지 타겟관리에 적용됩니다.</span>
+          <button type="button" class="btn-action-sm primary" onclick="saveTowerTargetCms()">지금 저장하기</button>
+        </div>
+
+        <!-- 상단 통합 툴바 -->
+        <div class="dn-sheet-toolbar" style="background:#ffffff; border:1px solid var(--border); border-radius:14px; margin-bottom:14px; box-shadow:0 2px 10px rgba(15,23,42,0.03);">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="dn-status-pill" id="tgCmsSourceStatus"><i class="fa-solid fa-database"></i> 불러오는 중...</span>
+            <span style="font-size:12px; font-weight:700; color:#334155;" id="tgCmsCountText">메뉴 0건 · 콘텐츠 0건</span>
+            <span style="font-size:11.5px; color:#64748b;" id="tgCmsUpdatedText"></span>
+          </div>
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button type="button" class="btn-action-sm outline" onclick="importTargetCmsFromGoogleSheet(true)">
+              <i class="fa-solid fa-table"></i> 기존 시트 불러오기
+            </button>
+            <button type="button" class="btn-action-sm outline" onclick="addNewTargetContentItem()" style="border-color:#0284c7; color:#0284c7;">
+              <i class="fa-solid fa-plus"></i> 새 발송 콘텐츠 추가
+            </button>
+            <button type="button" class="btn-action-sm primary" id="btnSaveTargetCms" onclick="saveTowerTargetCms()">
+              <i class="fa-solid fa-floppy-disk"></i> 타겟관리 저장 · 즉시 반영
+            </button>
+          </div>
+        </div>
+
+        <!-- [A] 추천타켓 월별상품분류(메뉴) 관리 카드 -->
+        <div class="promo-admin-card" style="margin-bottom:16px; padding:18px 20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+            <div>
+              <h3 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:2px; display:flex; align-items:center; gap:7px;">
+                <i class="fa-solid fa-tags" style="color:#0284c7;"></i>
+                이달의 추천 상품 메뉴 관리 <span style="font-size:11px; font-weight:700; color:#64748b;">(기존 시트: 추천타켓 월별상품분류(메뉴))</span>
+              </h3>
+              <p style="font-size:12px; color:#64748b; margin:0;">타겟관리의 <strong>이달의 추천 상품</strong> 탭에 표시되는 메뉴 순서·이름·아이콘·노출(ON/OFF)을 관리합니다.</p>
+            </div>
+            <button type="button" class="btn-action-sm outline" onclick="addNewTargetMenuRow()" style="border-color:#0284c7; color:#0284c7;">
+              <i class="fa-solid fa-plus"></i> 추천상품 메뉴 추가
+            </button>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th style="width:74px; text-align:center;">순서</th>
+                  <th style="width:82px; text-align:center;">아이콘</th>
+                  <th style="width:190px;">메뉴명 (주제)</th>
+                  <th>메뉴 설명</th>
+                  <th style="width:92px; text-align:center;">활성화</th>
+                  <th style="width:118px; text-align:center;">관리</th>
+                </tr>
+              </thead>
+              <tbody id="tgMenuTableBody">
+                <tr><td colspan="6" style="text-align:center; padding:20px; color:#94a3b8;">메뉴를 불러오는 중...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- [B] 추천타켓 콘텐츠 링크 마스터 (카테고리 필터 + 2단 편집기) -->
+        <div class="st-cat-bar">
+          <div class="st-cat-row" style="justify-content:space-between;">
+            <div class="st-cat-row" id="tgMainCatBar"></div>
+            <div class="search-input-box" style="min-width:240px; max-width:300px;">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" class="search-input" id="tgCmsSearchInput" placeholder="메뉴명, 카드제목, 화법 검색..." oninput="renderTargetCmsList(false, false)">
+            </div>
+          </div>
+          <div class="st-cat-row" id="tgSubMenuBar"></div>
+        </div>
+
+        <div class="meta-cms-grid">
+          <div class="meta-list-panel">
+            <div class="dn-sheet-toolbar" style="padding:11px 14px;">
+              <span style="font-size:13px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-list-check" style="color:#0284c7; margin-right:6px;"></i>발송 콘텐츠 목록 (<span id="tgFilteredCount">0</span>건)</span>
+              <span style="font-size:11px; color:#64748b; font-weight:600;">클릭하여 편집</span>
+            </div>
+            <div class="meta-list-scroll" id="tgCmsList">
+              <div style="text-align:center; padding:32px 14px; color:#94a3b8; font-size:12.5px;">목록을 불러오는 중...</div>
+            </div>
+          </div>
+
+          <div class="meta-editor-panel" id="tgCmsEditorPanel">
+            <div style="padding:48px 24px; text-align:center; color:#94a3b8; font-size:13px;">
+              좌측에서 발송 콘텐츠를 선택하거나 <strong>[+ 새 발송 콘텐츠 추가]</strong> 버튼을 눌러주세요.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [서브탭 5] AI 누끼 1일 한도 설정 & 당일 사용 현황 관리 -->
       <div class="cms-subpane" id="cmsSubCutout">
         <div class="promo-admin-card" style="margin-bottom:18px;">
           <div class="promo-admin-head">
@@ -5146,6 +5243,7 @@
       loadTowerDailyNews(true);
       if (towerMetaLoadedOnce) loadTowerMetaCms(true);
       if (towerStLoadedOnce) loadTowerStrategyCms(true);
+      if (towerTgLoadedOnce) loadTowerTargetCms(true);
       if (towerCutoutLoadedOnce) loadTowerCutoutAdmin(false);
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
@@ -6274,7 +6372,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       document.querySelectorAll('.cms-subtab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.cmsSub === subKey);
       });
-      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy', cutout: 'cmsSubCutout' };
+      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy', target: 'cmsSubTarget', cutout: 'cmsSubCutout' };
       Object.entries(map).forEach(([k, id]) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', k === subKey);
@@ -6283,6 +6381,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         loadTowerMetaCms();
       } else if (subKey === 'strategy' && !towerStLoadedOnce) {
         loadTowerStrategyCms();
+      } else if (subKey === 'target' && !towerTgLoadedOnce) {
+        loadTowerTargetCms();
       } else if (subKey === 'cutout') {
         loadTowerCutoutAdmin(false);
       }
@@ -8332,6 +8432,655 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         await persistTowerCutoutState('✅ 전체 회원의 오늘 AI 누끼 횟수가 초기화되었습니다!');
       } catch (err) {
         alert('전체 초기화 오류: ' + err.message);
+      }
+    }
+
+    // ========================================================
+    // [탭 9] 통합 콘텐츠 관리 — 타겟관리 메뉴 + 콘텐츠 마스터 CMS
+    // ========================================================
+    const TOWER_TG_DB_KEY = 'target_cms_v1';
+    const TOWER_TG_STORAGE_KEY = 'weracle_target_cms_v1';
+    const TOWER_TG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwSq1bNSkQLPW8XGVstSvpZQRo5JWVSLaR73dlM8M-8BSwgQpwnEfsud838e23_NhLnxQ/exec';
+    const TOWER_TG_MAIN_CATS = ['오늘의 추천 타겟', '이달의 추천 상품', '라이프 인사이트'];
+    const TOWER_TG_STATIC_MENUS = {
+      '오늘의 추천 타겟': ['데일리뉴스', '오늘생일자', '상령일 안내', '자동차보험 만기', '장기보험만기', '일반보험 만기', '재물보험 만기', '보장분석', '보상청구 현황 체크'],
+      '라이프 인사이트': ['라이프케어', '안부인사말']
+    };
+
+    let towerTgMenus = [];
+    let towerTgContents = [];
+    let towerTgMainCat = '오늘의 추천 타겟';
+    let towerTgSubMenu = '전체';
+    let towerTgSelectedUid = '';
+    let towerTgLoadedOnce = false;
+    let towerTgDirty = false;
+    let towerTgUploading = false;
+
+    function setTgCmsDirty(isDirty) {
+      towerTgDirty = !!isDirty;
+      const el = document.getElementById('tgCmsDirtyBanner');
+      if (el) el.classList.toggle('show', towerTgDirty);
+    }
+
+    function setTgUpdatedLabel(isoStr) {
+      const el = document.getElementById('tgCmsUpdatedText');
+      if (!el) return;
+      if (!isoStr) { el.textContent = ''; return; }
+      try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) { el.textContent = ''; return; }
+        el.textContent = `최근 저장: ${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch (_) { el.textContent = ''; }
+    }
+
+    function normalizeTgMenu(raw, idx) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const active = r.targetType !== false && String(r.targetType).toUpperCase() !== 'FALSE';
+      return {
+        _uid: String(r._uid || ('tgm_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5))),
+        mainCategory: String(r.mainCategory || '이달의 추천 상품').trim(),
+        order: Number(r.order) || (idx + 1),
+        title: String(r.title || '').trim(),
+        icon: String(r.icon || '✨').trim(),
+        desc: String(r.desc || '').trim(),
+        targetType: active
+      };
+    }
+
+    function normalizeTgContent(raw, idx) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const mc = TOWER_TG_MAIN_CATS.includes(r.mainCategory) ? r.mainCategory : '오늘의 추천 타겟';
+      return {
+        _uid: String(r._uid || ('tgc_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
+        mainCategory: mc,
+        menu: String(r.menu || '').trim(),
+        num: Number(r.num) || 1,
+        title: String(r.title || '').trim(),
+        image: String(r.image || '').trim(),
+        text: String(r.text || '')
+      };
+    }
+
+    function getTgMenusForMainCat(mainCat) {
+      const base = mainCat === '이달의 추천 상품'
+        ? towerTgMenus.map(m => m.title).filter(Boolean)
+        : (TOWER_TG_STATIC_MENUS[mainCat] || []);
+      const fromContents = towerTgContents
+        .filter(c => c.mainCategory === mainCat && c.menu)
+        .map(c => c.menu);
+      return Array.from(new Set([...base, ...fromContents]));
+    }
+
+    function renderTargetMenuTable() {
+      const tbody = document.getElementById('tgMenuTableBody');
+      const countEl = document.getElementById('tgCmsCountText');
+      if (countEl) countEl.textContent = `월별 메뉴 ${towerTgMenus.length}건 · 발송 콘텐츠 ${towerTgContents.length}건`;
+      if (!tbody) return;
+
+      if (towerTgMenus.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#94a3b8;">등록된 월별 추천 상품 메뉴가 없습니다. 우측 [+ 추천상품 메뉴 추가] 버튼을 눌러주세요.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = towerTgMenus.map((m, idx) => `
+        <tr>
+          <td style="text-align:center; font-weight:800; color:#475569;">${idx + 1}</td>
+          <td>
+            <input type="text" class="form-input" style="text-align:center; font-size:15px;" value="${escapePromoAttr(m.icon)}" placeholder="💰" oninput="updateTgMenuField(${idx}, 'icon', this.value)">
+          </td>
+          <td>
+            <input type="text" class="form-input" value="${escapePromoAttr(m.title)}" placeholder="예: 연금보험" oninput="updateTgMenuField(${idx}, 'title', this.value)">
+          </td>
+          <td>
+            <input type="text" class="form-input" value="${escapePromoAttr(m.desc)}" placeholder="예: 이달의 추천 노후 준비" oninput="updateTgMenuField(${idx}, 'desc', this.value)">
+          </td>
+          <td style="text-align:center;">
+            <span class="meta-pill ${m.targetType ? 'on' : 'off'}" style="cursor:pointer; user-select:none;" onclick="toggleTgMenuActive(${idx})">${m.targetType ? 'ON' : 'OFF'}</span>
+          </td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" class="promo-mini-btn" style="padding:3px 6px;" ${idx === 0 ? 'disabled' : ''} onclick="moveTgMenuRow(${idx}, -1)" title="위로">▲</button>
+            <button type="button" class="promo-mini-btn" style="padding:3px 6px;" ${idx === towerTgMenus.length - 1 ? 'disabled' : ''} onclick="moveTgMenuRow(${idx}, 1)" title="아래로">▼</button>
+            <button type="button" class="promo-mini-btn danger" style="padding:3px 6px;" onclick="deleteTgMenuRow(${idx})" title="삭제">삭제</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateTgMenuField(idx, field, val) {
+      if (!towerTgMenus[idx]) return;
+      towerTgMenus[idx][field] = String(val || '');
+      setTgCmsDirty(true);
+      if (field === 'title') renderTargetCatBars();
+    }
+
+    function toggleTgMenuActive(idx) {
+      if (!towerTgMenus[idx]) return;
+      towerTgMenus[idx].targetType = !towerTgMenus[idx].targetType;
+      setTgCmsDirty(true);
+      renderTargetMenuTable();
+    }
+
+    function moveTgMenuRow(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= towerTgMenus.length) return;
+      const tmp = towerTgMenus[idx];
+      towerTgMenus[idx] = towerTgMenus[target];
+      towerTgMenus[target] = tmp;
+      towerTgMenus.forEach((m, i) => { m.order = i + 1; });
+      setTgCmsDirty(true);
+      renderTargetMenuTable();
+      renderTargetCatBars();
+    }
+
+    function addNewTargetMenuRow() {
+      towerTgMenus.push(normalizeTgMenu({
+        mainCategory: '이달의 추천 상품',
+        order: towerTgMenus.length + 1,
+        title: '새 추천상품',
+        icon: '✨',
+        desc: '이달의 추천 상품 설명',
+        targetType: true
+      }, towerTgMenus.length));
+      setTgCmsDirty(true);
+      renderTargetMenuTable();
+      renderTargetCatBars();
+    }
+
+    function deleteTgMenuRow(idx) {
+      if (!towerTgMenus[idx]) return;
+      if (!confirm('이 추천상품 메뉴를 삭제하시겠습니까?')) return;
+      towerTgMenus.splice(idx, 1);
+      towerTgMenus.forEach((m, i) => { m.order = i + 1; });
+      setTgCmsDirty(true);
+      renderTargetMenuTable();
+      renderTargetCatBars();
+    }
+
+    function renderTargetCatBars() {
+      const mainEl = document.getElementById('tgMainCatBar');
+      const subEl = document.getElementById('tgSubMenuBar');
+      const countEl = document.getElementById('tgCmsCountText');
+      if (countEl) countEl.textContent = `월별 메뉴 ${towerTgMenus.length}건 · 발송 콘텐츠 ${towerTgContents.length}건`;
+
+      if (mainEl) {
+        mainEl.innerHTML = TOWER_TG_MAIN_CATS.map(mc => {
+          const cnt = towerTgContents.filter(c => c.mainCategory === mc).length;
+          return `
+            <button type="button" class="st-main-pill ${mc === towerTgMainCat ? 'active' : ''}" onclick="selectTgMainCat('${mc}')">
+              <span>${mc}</span>
+              <span class="cnt">${cnt}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      if (subEl) {
+        const subMenus = getTgMenusForMainCat(towerTgMainCat);
+        const mainTotal = towerTgContents.filter(c => c.mainCategory === towerTgMainCat).length;
+        const pills = [
+          `<button type="button" class="st-sub-pill ${towerTgSubMenu === '전체' ? 'active' : ''}" onclick="selectTgSubMenu('전체')">전체보기 (${mainTotal})</button>`
+        ];
+        subMenus.forEach(sm => {
+          const cnt = towerTgContents.filter(c => c.mainCategory === towerTgMainCat && c.menu === sm).length;
+          pills.push(`<button type="button" class="st-sub-pill ${towerTgSubMenu === sm ? 'active' : ''}" onclick="selectTgSubMenu('${escapePromoAttr(sm)}')">${escapePromoAttr(sm)} (${cnt})</button>`);
+        });
+        subEl.innerHTML = pills.join('');
+      }
+    }
+
+    function selectTgMainCat(mc) {
+      towerTgMainCat = mc;
+      towerTgSubMenu = '전체';
+      renderTargetCatBars();
+      renderTargetCmsList(true, true);
+    }
+
+    function selectTgSubMenu(sm) {
+      towerTgSubMenu = sm;
+      renderTargetCatBars();
+      renderTargetCmsList(true, true);
+    }
+
+    function getFilteredTgContents() {
+      const q = (document.getElementById('tgCmsSearchInput')?.value || '').trim().toLowerCase();
+      let list = towerTgContents.filter(c => c.mainCategory === towerTgMainCat);
+      if (towerTgSubMenu !== '전체') {
+        list = list.filter(c => c.menu === towerTgSubMenu);
+      }
+      if (q) {
+        list = list.filter(c => [c.menu, c.title, c.text].join(' ').toLowerCase().includes(q));
+      }
+      return list.slice().sort((a, b) => {
+        const mCmp = String(a.menu || '').localeCompare(String(b.menu || ''), 'ko');
+        if (mCmp !== 0) return mCmp;
+        return (Number(a.num) || 0) - (Number(b.num) || 0);
+      });
+    }
+
+    function renderTargetCmsList(autoSelectFirst = false, rerenderEditor = false) {
+      const listEl = document.getElementById('tgCmsList');
+      const cntEl = document.getElementById('tgFilteredCount');
+      const filtered = getFilteredTgContents();
+      if (cntEl) cntEl.textContent = String(filtered.length);
+      if (!listEl) return;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:32px 14px; color:#94a3b8; font-size:12.5px; line-height:1.6;">
+            이 분류에 등록된 발송 콘텐츠가 없습니다.<br>
+            상단의 <strong>[+ 새 발송 콘텐츠 추가]</strong> 또는 <strong>[기존 시트 불러오기]</strong>를 눌러주세요.
+          </div>
+        `;
+        if (autoSelectFirst || rerenderEditor) {
+          towerTgSelectedUid = '';
+          renderTargetCmsEditor();
+        }
+        return;
+      }
+
+      const prevUid = towerTgSelectedUid;
+      if (autoSelectFirst || !filtered.some(c => c._uid === towerTgSelectedUid)) {
+        towerTgSelectedUid = filtered[0]._uid;
+      }
+      const selectionChanged = prevUid !== towerTgSelectedUid;
+
+      listEl.innerHTML = filtered.map(c => {
+        const isActive = c._uid === towerTgSelectedUid;
+        const hasHttpImg = c.image && /^https?:\/\//i.test(c.image);
+        const thumbHtml = hasHttpImg
+          ? `<img src="${escapePromoAttr(c.image)}" alt="" onerror="this.style.display='none'">`
+          : '<i class="fa-regular fa-file-lines"></i>';
+        return `
+          <div class="meta-item-card ${isActive ? 'active' : ''}" onclick="selectTargetCmsItem('${escapePromoAttr(c._uid)}')">
+            <div class="meta-card-thumb">${thumbHtml}</div>
+            <div class="meta-card-info">
+              <div class="meta-card-badges">
+                <span class="meta-pill image">${escapePromoAttr(c.menu || '미분류')}</span>
+                <span class="meta-pill">카드 #${c.num || 1}</span>
+              </div>
+              <div class="meta-card-title">${escapePromoAttr(c.title || '(카드 제목 미입력)')}</div>
+              <div class="meta-card-actions" onclick="event.stopPropagation()">
+                <span style="font-size:11px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:170px;">
+                  ${escapePromoAttr((c.text || '').replace(/\s+/g, ' ').slice(0, 32))}
+                </span>
+                <button type="button" class="promo-mini-btn danger" style="padding:3px 7px; font-size:10.5px;" onclick="deleteTargetCmsItem('${escapePromoAttr(c._uid)}')">삭제</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (rerenderEditor || selectionChanged) {
+        renderTargetCmsEditor();
+      }
+    }
+
+    function selectTargetCmsItem(uid) {
+      towerTgSelectedUid = uid;
+      renderTargetCmsList(false, true);
+    }
+
+    function getSelectedTgItem() {
+      return towerTgContents.find(c => c._uid === towerTgSelectedUid) || null;
+    }
+
+    function renderTargetCmsEditor() {
+      const panel = document.getElementById('tgCmsEditorPanel');
+      if (!panel) return;
+      const it = getSelectedTgItem();
+      if (!it) {
+        panel.innerHTML = `
+          <div style="padding:52px 24px; text-align:center; color:#94a3b8; font-size:13px;">
+            좌측에서 발송 콘텐츠를 선택하거나 <strong>[+ 새 발송 콘텐츠 추가]</strong>를 눌러주세요.
+          </div>
+        `;
+        return;
+      }
+
+      const mainOpts = TOWER_TG_MAIN_CATS.map(mc =>
+        `<option value="${mc}" ${mc === it.mainCategory ? 'selected' : ''}>${mc}</option>`
+      ).join('');
+      const menuOptionsList = getTgMenusForMainCat(it.mainCategory);
+      if (it.menu && !menuOptionsList.includes(it.menu)) menuOptionsList.unshift(it.menu);
+      const menuOpts = menuOptionsList.map(sm =>
+        `<option value="${escapePromoAttr(sm)}" ${sm === it.menu ? 'selected' : ''}>${escapePromoAttr(sm)}</option>`
+      ).join('');
+
+      const hasHttpImg = it.image && /^https?:\/\//i.test(it.image);
+      panel.innerHTML = `
+        <div class="dn-sheet-toolbar" style="padding:12px 18px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="tgEditorCatBadge" style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px;">${escapePromoAttr(it.mainCategory)} &gt; ${escapePromoAttr(it.menu || '미분류')}</span>
+            <strong style="font-size:14px; color:#0f172a;">타겟 발송 콘텐츠 편집</strong>
+          </div>
+          <button type="button" class="promo-mini-btn" onclick="duplicateTargetCmsItem()">
+            <i class="fa-regular fa-copy"></i> 이 카드 복제
+          </button>
+        </div>
+
+        <div class="meta-editor-body">
+          <!-- 1. 분류 & 카드 번호 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title"><span>1. 대분류 · 소분류(메뉴명) · 카드 번호</span></div>
+            <div class="meta-form-grid-3">
+              <div class="form-group">
+                <label class="form-label">대분류 (A열)</label>
+                <select class="form-input" onchange="changeTgItemMainCat(this.value)">${mainOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">소분류 메뉴명 (B열)</label>
+                <select class="form-input" onchange="updateTgItemField('menu', this.value, true)">${menuOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">카드 번호 (C열 · Type 순서)</label>
+                <input type="number" min="1" max="20" class="form-input" value="${escapePromoAttr(it.num)}" oninput="updateTgItemField('num', Number(this.value) || 1, true)">
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 카드 제목 & 이미지 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title">
+              <span>2. 카드 제목(Type) · 발송 이미지 (D~E열)</span>
+              <span id="tgImgUploadStatus" style="font-size:11.5px; font-weight:700; color:#0284c7;"></span>
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label">카드 제목 (Type)</label>
+              <input type="text" id="tgTitleInput" class="form-input" value="${escapePromoAttr(it.title)}" placeholder="예: 신뢰와 든든함을 강조하는 정중한 스타일" oninput="updateTgItemField('title', this.value, true)">
+            </div>
+            <div class="st-card-preview-box">
+              <div class="st-card-preview-img">
+                ${hasHttpImg ? `<img src="${escapePromoAttr(it.image)}" alt="발송 이미지" onclick="window.open('${escapePromoAttr(it.image)}','_blank')">` : '<i class="fa-regular fa-image"></i>'}
+              </div>
+              <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:7px;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <input type="file" id="tgCardImgInput" accept="image/*" style="display:none;" onchange="handleTgCardImgUpload(this.files)">
+                  <button type="button" class="btn-action-sm primary" onclick="document.getElementById('tgCardImgInput').click()">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> 발송 이미지 업로드
+                  </button>
+                  ${it.image ? '<button type="button" class="btn-action-sm outline" onclick="clearTgCardImage()">이미지 제거</button>' : ''}
+                </div>
+                <input type="text" class="form-input" style="height:34px; font-size:12px; font-family:ui-monospace,monospace;"
+                       value="${escapePromoAttr(it.image)}" placeholder="이미지 URL (업로드 시 자동 입력)"
+                       oninput="updateTgItemField('image', this.value, false)" onblur="renderTargetCmsEditor(); renderTargetCmsList(false, false);">
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 텍스트 화법 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title"><span>3. 텍스트 화법 스크립트 (F열 · 카톡 발송 문구)</span></div>
+            <textarea id="tgScriptTextarea" class="form-input" rows="10" style="width:100%; min-height:220px; height:auto; padding:12px 14px; line-height:1.65; resize:vertical;"
+                      placeholder="고객에게 발송할 카톡 안내 문구를 입력하세요..."
+                      oninput="updateTgItemField('text', this.value, true)">${escapePromoAttr(it.text)}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateTgItemField(field, val, rerenderList) {
+      const it = getSelectedTgItem();
+      if (!it) return;
+      it[field] = val;
+      setTgCmsDirty(true);
+      if (field === 'menu') {
+        const b = document.getElementById('tgEditorCatBadge');
+        if (b) b.textContent = it.mainCategory + ' > ' + (it.menu || '미분류');
+      }
+      if (rerenderList) {
+        renderTargetCatBars();
+        renderTargetCmsList(false, false);
+      }
+    }
+
+    function clearTgCardImage() {
+      const it = getSelectedTgItem();
+      if (!it) return;
+      it.image = '';
+      setTgCmsDirty(true);
+      renderTargetCmsEditor();
+      renderTargetCmsList(false, false);
+    }
+
+    function changeTgItemMainCat(newMc) {
+      const it = getSelectedTgItem();
+      if (!it) return;
+      it.mainCategory = newMc;
+      const menus = getTgMenusForMainCat(newMc);
+      it.menu = menus[0] || '';
+      towerTgMainCat = newMc;
+      towerTgSubMenu = '전체';
+      setTgCmsDirty(true);
+      renderTargetCatBars();
+      renderTargetCmsList(false, true);
+    }
+
+    function addNewTargetContentItem() {
+      const avail = getTgMenusForMainCat(towerTgMainCat);
+      const targetMenu = (towerTgSubMenu !== '전체' && avail.includes(towerTgSubMenu)) ? towerTgSubMenu : (avail[0] || '');
+      const maxNum = towerTgContents
+        .filter(c => c.mainCategory === towerTgMainCat && c.menu === targetMenu)
+        .reduce((mx, c) => Math.max(mx, Number(c.num) || 0), 0);
+      const item = normalizeTgContent({
+        mainCategory: towerTgMainCat,
+        menu: targetMenu,
+        num: maxNum + 1,
+        title: '새 발송 콘텐츠 제목',
+        image: '',
+        text: ''
+      }, towerTgContents.length);
+      towerTgContents.push(item);
+      towerTgSelectedUid = item._uid;
+      setTgCmsDirty(true);
+      renderTargetCatBars();
+      renderTargetCmsList(false, true);
+      showToast(`➕ [${towerTgMainCat} > ${targetMenu}]에 새 카드(#${item.num})가 추가되었습니다.`);
+    }
+
+    function duplicateTargetCmsItem() {
+      const orig = getSelectedTgItem();
+      if (!orig) return;
+      const maxNum = towerTgContents
+        .filter(c => c.mainCategory === orig.mainCategory && c.menu === orig.menu)
+        .reduce((mx, c) => Math.max(mx, Number(c.num) || 0), 0);
+      const copy = normalizeTgContent({
+        ...orig,
+        _uid: '',
+        num: maxNum + 1,
+        title: (orig.title || '발송 콘텐츠') + ' (복사본)'
+      }, towerTgContents.length);
+      towerTgContents.push(copy);
+      towerTgSelectedUid = copy._uid;
+      setTgCmsDirty(true);
+      renderTargetCatBars();
+      renderTargetCmsList(false, true);
+      showToast('📋 발송 콘텐츠 카드를 복제했습니다.');
+    }
+
+    function deleteTargetCmsItem(uid) {
+      const idx = towerTgContents.findIndex(c => c._uid === uid);
+      if (idx === -1) return;
+      if (!confirm('이 발송 콘텐츠 카드를 삭제하시겠습니까?\n(저장 버튼을 눌러야 실제 타겟관리에 반영됩니다.)')) return;
+      towerTgContents.splice(idx, 1);
+      if (towerTgSelectedUid === uid) towerTgSelectedUid = '';
+      setTgCmsDirty(true);
+      renderTargetCatBars();
+      renderTargetCmsList(true, true);
+    }
+
+    async function handleTgCardImgUpload(fileList) {
+      const it = getSelectedTgItem();
+      const file = fileList && fileList[0];
+      const inp = document.getElementById('tgCardImgInput');
+      if (inp) inp.value = '';
+      if (!it || !file) return;
+
+      const statusEl = document.getElementById('tgImgUploadStatus');
+      towerTgUploading = true;
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 업로드 중...';
+      try {
+        const publicUrl = await uploadAssetToAdMediaBucket(file, 'target_cms');
+        it.image = publicUrl;
+        setTgCmsDirty(true);
+        renderTargetCmsEditor();
+        renderTargetCmsList(false, false);
+        showToast('🖼️ 타겟 발송 이미지가 업로드되었습니다!');
+      } catch (err) {
+        alert('이미지 업로드 오류: ' + err.message);
+      } finally {
+        towerTgUploading = false;
+      }
+    }
+
+    async function importTargetCmsFromGoogleSheet(markDirty = true) {
+      const statusEl = document.getElementById('tgCmsSourceStatus');
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 기존 구글 시트 불러오는 중...';
+      try {
+        const res = await fetch(`${TOWER_TG_WEBAPP_URL}?_t=${Date.now()}`, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        towerTgMenus = (Array.isArray(data.menus) ? data.menus : [])
+          .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+          .map((m, i) => normalizeTgMenu(m, i));
+        towerTgContents = (Array.isArray(data.contents) ? data.contents : [])
+          .map((c, i) => normalizeTgContent(c, i));
+        if (markDirty) setTgCmsDirty(true);
+        renderTargetMenuTable();
+        renderTargetCatBars();
+        renderTargetCmsList(true, true);
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-table"></i> 기존 구글시트 데이터 불러옴 (저장 시 수파베이스 반영)';
+        if (markDirty) showToast(`📥 기존 시트에서 메뉴 ${towerTgMenus.length}건 · 발송 콘텐츠 ${towerTgContents.length}건을 불러왔습니다!`);
+        return true;
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> 시트 불러오기 실패';
+        if (markDirty) alert('기존 시트 불러오기 오류: ' + err.message);
+        return false;
+      }
+    }
+
+    async function loadTowerTargetCms(showFeedback = false) {
+      towerTgLoadedOnce = true;
+      const statusEl = document.getElementById('tgCmsSourceStatus');
+      let dbPayload = null;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_TG_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.contents)) {
+            dbPayload = rows[0].value;
+          }
+        }
+      } catch (err) {
+        console.warn('[TargetCMS] DB load warning:', err);
+      }
+
+      if (dbPayload && Array.isArray(dbPayload.contents)) {
+        towerTgMenus = (Array.isArray(dbPayload.menus) ? dbPayload.menus : [])
+          .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+          .map((m, i) => normalizeTgMenu(m, i));
+        towerTgContents = dbPayload.contents.map((c, i) => normalizeTgContent(c, i));
+        setTgCmsDirty(false);
+        setTgUpdatedLabel(dbPayload.updated_at);
+        renderTargetMenuTable();
+        renderTargetCatBars();
+        renderTargetCmsList(true, true);
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        try { localStorage.setItem(TOWER_TG_STORAGE_KEY, JSON.stringify(dbPayload)); } catch (_) {}
+        if (showFeedback) showToast('🔄 타겟관리 메뉴 및 콘텐츠를 새로 불러왔습니다.');
+        return;
+      }
+
+      await importTargetCmsFromGoogleSheet(false);
+      setTgCmsDirty(false);
+      setTgUpdatedLabel('');
+    }
+
+    async function saveTowerTargetCms() {
+      if (towerTgUploading) {
+        alert('이미지 업로드가 진행 중입니다. 잠시 후 다시 저장해 주세요.');
+        return;
+      }
+      const btn = document.getElementById('btnSaveTargetCms');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...'; }
+
+      const payload = {
+        version: 1,
+        updated_at: new Date().toISOString(),
+        menus: towerTgMenus.map((m, i) => ({
+          mainCategory: m.mainCategory || '이달의 추천 상품',
+          order: i + 1,
+          title: String(m.title || '').trim(),
+          icon: String(m.icon || '').trim(),
+          desc: String(m.desc || '').trim(),
+          targetType: Boolean(m.targetType)
+        })).filter(m => m.title !== ''),
+        contents: towerTgContents.map(c => ({
+          mainCategory: c.mainCategory,
+          menu: String(c.menu || '').trim(),
+          num: Number(c.num) || 1,
+          title: String(c.title || '').trim(),
+          image: String(c.image || '').trim(),
+          text: String(c.text || '')
+        }))
+      };
+
+      try {
+        const bodyStr = JSON.stringify({
+          key: TOWER_TG_DB_KEY,
+          value: payload,
+          description: '위라클 타겟관리 월별 추천상품 메뉴 + 발송 콘텐츠 링크 마스터 (타겟관리 실시간 연동)'
+        });
+
+        let res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: bodyStr
+        });
+
+        if (!res.ok && (res.status === 401 || res.status === 403)) {
+          res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'apikey': SUPABASE_ANON,
+              'Authorization': 'Bearer ' + SUPABASE_ANON,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=representation'
+            },
+            body: bodyStr
+          });
+        }
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
+
+        try { localStorage.setItem(TOWER_TG_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+        try { localStorage.setItem('weracle_target_contents_cache', JSON.stringify(payload.contents)); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'WERACLE_TARGET_CMS_UPDATED', config: payload }, '*');
+          }
+        } catch (_) {}
+
+        setTgCmsDirty(false);
+        setTgUpdatedLabel(payload.updated_at);
+        const statusEl = document.getElementById('tgCmsSourceStatus');
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        showToast(`🎯 타겟관리 메뉴 ${payload.menus.length}건 · 콘텐츠 ${payload.contents.length}건이 즉시 반영되었습니다!`);
+      } catch (err) {
+        alert('타겟관리 저장 중 오류가 발생했습니다: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
       }
     }
   </script>

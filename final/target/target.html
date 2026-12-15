@@ -1972,22 +1972,73 @@
                 }
             } catch(e) {}
 
-            fetch(API_URL)
-                .then(res => res.json())
-                .then(data => {
-                    if (data.status === 'success') {
-                        globalContents = data.contents || [];
-                        try { localStorage.setItem('weracle_target_contents_cache', JSON.stringify(globalContents)); } catch(e) {}
-                        if (data.menus && data.menus.length > 0) {
-                            menus.product = data.menus.sort((a,b) => a.order - b.order).map(m => ({ icon: m.icon, title: m.title, desc: m.desc }));
-                            if(menus.product.length > 0) menus.product[0].active = true;
-                        }
-                        renderFilters(currentMenuType);
-                        const activeItem = document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
-                        if (activeItem) activeItem.click();
+            function applyTargetMasterData(data) {
+                if (!data) return;
+                globalContents = Array.isArray(data.contents) ? data.contents : [];
+                try { localStorage.setItem('weracle_target_contents_cache', JSON.stringify(globalContents)); } catch(e) {}
+                if (Array.isArray(data.menus) && data.menus.length > 0) {
+                    const activeMenus = data.menus
+                        .filter(m => m && m.targetType !== false && String(m.targetType).toUpperCase() !== 'FALSE' && String(m.title || '').trim() !== '')
+                        .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+                        .map(m => ({ icon: m.icon || '', title: m.title, desc: m.desc || '' }));
+                    if (activeMenus.length > 0) {
+                        menus.product = activeMenus;
+                        menus.product[0].active = true;
                     }
-                })
-                .catch(err => console.error("시트 연동 실패", err));
+                }
+                renderFilters(currentMenuType);
+                const activeItem = document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
+                if (activeItem) activeItem.click();
+            }
+
+            (async function loadTargetMasterContents() {
+                // 1) 수파베이스 통합관제센터 데이터 우선 로드
+                let loadedFromSupabase = false;
+                try {
+                    const sbRes = await fetch('https://tjohrovsvgnkrlqhjkwt.supabase.co/rest/v1/partners_settings?key=eq.target_cms_v1&select=value', {
+                        cache: 'no-store',
+                        headers: {
+                            'apikey': 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR',
+                            'Authorization': 'Bearer sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR'
+                        }
+                    });
+                    if (sbRes.ok) {
+                        const sbRows = await sbRes.json().catch(() => []);
+                        if (Array.isArray(sbRows) && sbRows.length > 0 && sbRows[0] && sbRows[0].value && Array.isArray(sbRows[0].value.contents) && sbRows[0].value.contents.length > 0) {
+                            applyTargetMasterData(sbRows[0].value);
+                            loadedFromSupabase = true;
+                        }
+                    }
+                } catch (sbErr) {
+                    console.warn('[TargetCMS] Supabase load warning:', sbErr);
+                }
+
+                // 2) 수파베이스 미저장 시 기존 구글 시트 웹앱 자동 폴백
+                if (!loadedFromSupabase) {
+                    fetch(API_URL)
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.status === 'success') {
+                                applyTargetMasterData(data);
+                            }
+                        })
+                        .catch(err => console.error("시트 연동 실패", err));
+                }
+            })();
+
+            window.addEventListener('message', function(ev) {
+                if (ev.data && ev.data.type === 'WERACLE_TARGET_CMS_UPDATED' && ev.data.config) {
+                    applyTargetMasterData(ev.data.config);
+                }
+            });
+            window.addEventListener('storage', function(ev) {
+                if (ev.key === 'weracle_target_cms_v1' && ev.newValue) {
+                    try {
+                        const parsed = JSON.parse(ev.newValue);
+                        if (parsed && Array.isArray(parsed.contents)) applyTargetMasterData(parsed);
+                    } catch(_) {}
+                }
+            });
 
             // [백그라운드 비동기 처리] 세션 및 로고/청구내역 비차단 처리
             const searchInput = document.querySelector('.search-input');

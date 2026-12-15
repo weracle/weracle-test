@@ -490,10 +490,9 @@
       <span>위라클 AI 누끼 스튜디오</span>
     </div>
     <div style="display:flex; align-items:center; gap:12px;">
-      <div class="badge-count" id="countBadge">
+      <div class="badge-count" id="countBadge" title="매일 자정(00:00)에 10회 자동 충전됩니다">
         <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i>
-        <span>무료 테스트: <strong id="remainText">10</strong>회 남음</span>
-        <button onclick="resetCount()" style="background:none; border:none; color:#64748b; cursor:pointer; font-size:11px; text-decoration:underline;">리셋</button>
+        <span>1일 무료 누끼: <strong id="remainText">10</strong> / <span id="limitText">10</span>회 남음</span>
       </div>
       <button id="btnEmbedClose" onclick="if(window.parent && window.parent.closeCutoutStudioModal) window.parent.closeCutoutStudioModal();" style="display:none; padding:6px 12px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; color:#475569; cursor:pointer; align-items:center; gap:6px;">
         <i class="fa-solid fa-xmark"></i> 닫기
@@ -562,6 +561,10 @@
           <div class="card-title">
             <i class="fa-solid fa-scissors" style="color:var(--emerald);"></i>
             <span>2. 누끼 결과 (투명 배경)</span>
+          </div>
+          <div class="badge-count" id="cardCountBadge" title="매일 자정(00:00)에 10회 자동 충전됩니다" style="font-size:11.5px; padding:4px 10px;">
+            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i>
+            <span>오늘 남은 횟수: <strong id="cardRemainText">10</strong> / <span id="cardLimitText">10</span>회</span>
           </div>
         </div>
 
@@ -642,20 +645,219 @@
     let isFlipped = false;
     let hasImage = false;
 
-    // Trial count
-    const COUNT_KEY = 'weracle_cutout_trial_count';
+    // ========================================================
+    // 1일 10회 제한 (한국시간 00:00 자동 초기화 · 계정별 수파베이스 동기화)
+    // ========================================================
+    let DAILY_CUTOUT_LIMIT = 10;
+    let CUTOUT_FEATURE_ENABLED = true;
+    const DAILY_COUNT_STORAGE_KEY = 'weracle_cutout_daily_v1';
+    const CUTOUT_SB_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+    const CUTOUT_SB_ANON = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+    const CUTOUT_USAGE_DB_KEY = 'cutout_daily_usage_v1';
+
+    function getKstDateKey() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Seoul',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(new Date());
+      } catch (_) {
+        const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+        return kst.toISOString().slice(0, 10);
+      }
+    }
+
+    function getCutoutUserKey() {
+      try {
+        if (window.parent && window.parent !== window && window.parent.currentProfile) {
+          const pp = window.parent.currentProfile;
+          if (pp.id) return 'u_' + String(pp.id).trim();
+          if (pp.email) return 'e_' + String(pp.email).trim().toLowerCase();
+        }
+      } catch (_) {}
+      try {
+        const cached = JSON.parse(localStorage.getItem('cached_profile') || 'null');
+        if (cached) {
+          if (cached.id) return 'u_' + String(cached.id).trim();
+          if (cached.email) return 'e_' + String(cached.email).trim().toLowerCase();
+        }
+      } catch (_) {}
+      try {
+        const authRaw = localStorage.getItem('sb-tjohrovsvgnkrlqhjkwt-auth-token');
+        if (authRaw) {
+          const parsed = JSON.parse(authRaw);
+          const u = parsed && (parsed.user || (parsed.currentSession && parsed.currentSession.user));
+          if (u && u.id) return 'u_' + String(u.id).trim();
+          if (u && u.email) return 'e_' + String(u.email).trim().toLowerCase();
+        }
+      } catch (_) {}
+      return 'guest_browser';
+    }
+
+    function getDailyUsedLocal() {
+      const today = getKstDateKey();
+      const userKey = getCutoutUserKey();
+      try {
+        const saved = JSON.parse(localStorage.getItem(DAILY_COUNT_STORAGE_KEY) || 'null');
+        if (saved && saved.date === today && saved.counts && typeof saved.counts === 'object') {
+          const n = parseInt(saved.counts[userKey], 10);
+          return Number.isFinite(n) && n > 0 ? Math.min(DAILY_CUTOUT_LIMIT, n) : 0;
+        }
+      } catch (_) {}
+      return 0;
+    }
+
+    function setDailyUsedLocal(usedCount) {
+      const today = getKstDateKey();
+      const userKey = getCutoutUserKey();
+      const clamped = Math.max(0, Math.min(DAILY_CUTOUT_LIMIT, parseInt(usedCount, 10) || 0));
+      let store = { date: today, counts: {} };
+      try {
+        const prev = JSON.parse(localStorage.getItem(DAILY_COUNT_STORAGE_KEY) || 'null');
+        if (prev && prev.date === today && prev.counts && typeof prev.counts === 'object') {
+          store.counts = { ...prev.counts };
+        }
+      } catch (_) {}
+      store.counts[userKey] = clamped;
+      try { localStorage.setItem(DAILY_COUNT_STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+      renderRemainingUI(DAILY_CUTOUT_LIMIT - clamped);
+      return DAILY_CUTOUT_LIMIT - clamped;
+    }
+
     function getCount() {
-      const v = localStorage.getItem(COUNT_KEY);
-      if (v === null) { localStorage.setItem(COUNT_KEY, '10'); return 10; }
-      return parseInt(v, 10);
+      return Math.max(0, DAILY_CUTOUT_LIMIT - getDailyUsedLocal());
     }
-    function setCount(n) {
-      localStorage.setItem(COUNT_KEY, Math.max(0, n).toString());
-      document.getElementById('remainText').innerText = getCount();
+
+    function renderRemainingUI(remain) {
+      const safeRemain = Math.max(0, Math.min(DAILY_CUTOUT_LIMIT, remain));
+      const el1 = document.getElementById('remainText');
+      const el2 = document.getElementById('cardRemainText');
+      const lim1 = document.getElementById('limitText');
+      const lim2 = document.getElementById('cardLimitText');
+      if (el1) el1.innerText = String(safeRemain);
+      if (el2) el2.innerText = String(safeRemain);
+      if (lim1) lim1.innerText = String(DAILY_CUTOUT_LIMIT);
+      if (lim2) lim2.innerText = String(DAILY_CUTOUT_LIMIT);
+
+      const b1 = document.getElementById('countBadge');
+      const b2 = document.getElementById('cardCountBadge');
+      [b1, b2].forEach(b => {
+        if (!b) return;
+        if (safeRemain <= 0) {
+          b.style.background = '#fef2f2';
+          b.style.borderColor = '#fecaca';
+          b.style.color = '#b91c1c';
+        } else {
+          b.style.background = '';
+          b.style.borderColor = '';
+          b.style.color = '';
+        }
+      });
     }
-    function resetCount() {
-      setCount(10);
-      alert('테스트 횟수가 10회로 리셋되었습니다!');
+
+    async function syncDailyUsageFromCloud() {
+      const today = getKstDateKey();
+      const userKey = getCutoutUserKey();
+      const localUsed = getDailyUsedLocal();
+      try {
+        const res = await fetch(`${CUTOUT_SB_URL}/rest/v1/partners_settings?key=eq.${CUTOUT_USAGE_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: {
+            'apikey': CUTOUT_SB_ANON,
+            'Authorization': 'Bearer ' + CUTOUT_SB_ANON
+          }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          const val = Array.isArray(rows) && rows[0] && rows[0].value;
+          if (val && typeof val === 'object') {
+            const lim = parseInt(val.dailyLimit, 10);
+            if (Number.isFinite(lim) && lim >= 1 && lim <= 500) {
+              DAILY_CUTOUT_LIMIT = lim;
+            }
+            if (val.enabled !== undefined) {
+              CUTOUT_FEATURE_ENABLED = Boolean(val.enabled);
+            }
+            if (userKey !== 'guest_browser') {
+              if (val.date === today && val.counts && typeof val.counts === 'object') {
+                const cloudUsed = parseInt(val.counts[userKey], 10) || 0;
+                // 관리자가 통합관제센터에서 초기화(0)한 경우도 반영되도록 서버값 우선 적용
+                return setDailyUsedLocal(cloudUsed);
+              } else if (val.date !== today) {
+                return setDailyUsedLocal(0);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[Cutout] cloud quota sync warning:', err);
+      }
+      renderRemainingUI(DAILY_CUTOUT_LIMIT - localUsed);
+      return DAILY_CUTOUT_LIMIT - localUsed;
+    }
+
+    async function recordDailyCutoutUsage() {
+      const today = getKstDateKey();
+      const userKey = getCutoutUserKey();
+      const nextUsed = Math.min(DAILY_CUTOUT_LIMIT, getDailyUsedLocal() + 1);
+      setDailyUsedLocal(nextUsed);
+
+      if (userKey === 'guest_browser') return;
+      try {
+        let counts = {};
+        let curLimit = DAILY_CUTOUT_LIMIT;
+        let curEnabled = CUTOUT_FEATURE_ENABLED;
+        const getRes = await fetch(`${CUTOUT_SB_URL}/rest/v1/partners_settings?key=eq.${CUTOUT_USAGE_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: {
+            'apikey': CUTOUT_SB_ANON,
+            'Authorization': 'Bearer ' + CUTOUT_SB_ANON
+          }
+        });
+        if (getRes.ok) {
+          const rows = await getRes.json().catch(() => []);
+          const val = Array.isArray(rows) && rows[0] && rows[0].value;
+          if (val && typeof val === 'object') {
+            const lim = parseInt(val.dailyLimit, 10);
+            if (Number.isFinite(lim) && lim >= 1 && lim <= 500) curLimit = lim;
+            if (val.enabled !== undefined) curEnabled = Boolean(val.enabled);
+            if (val.date === today && val.counts && typeof val.counts === 'object') {
+              counts = { ...val.counts };
+            }
+          }
+        }
+        DAILY_CUTOUT_LIMIT = curLimit;
+        CUTOUT_FEATURE_ENABLED = curEnabled;
+        const updatedUserUsed = Math.min(curLimit, (parseInt(counts[userKey], 10) || 0) + 1);
+        counts[userKey] = updatedUserUsed;
+        setDailyUsedLocal(updatedUserUsed);
+
+        await fetch(`${CUTOUT_SB_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'apikey': CUTOUT_SB_ANON,
+            'Authorization': 'Bearer ' + CUTOUT_SB_ANON,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            key: CUTOUT_USAGE_DB_KEY,
+            value: {
+              dailyLimit: curLimit,
+              enabled: curEnabled,
+              date: today,
+              counts,
+              updated_at: new Date().toISOString()
+            },
+            description: 'AI 누끼 1일 허용 한도 설정 및 당일 사용량 추적 (통합관제센터 연동)'
+          })
+        });
+      } catch (err) {
+        console.warn('[Cutout] cloud quota save warning:', err);
+      }
     }
 
     // Init
@@ -665,7 +867,8 @@
         const h = document.getElementById('topHeader');
         if (h) h.style.display = 'none';
       }
-      setCount(getCount());
+      renderRemainingUI(getCount());
+      syncDailyUsageFromCloud();
 
       // If sample1 available, preload sample 1
       if (window.SAMPLES && window.SAMPLES.sample1) {
@@ -747,9 +950,13 @@
         return;
       }
 
-      const count = getCount();
+      const count = await syncDailyUsageFromCloud();
+      if (!CUTOUT_FEATURE_ENABLED) {
+        alert('현재 관리자에 의해 AI 누끼 기능이 일시 중지되어 있습니다.\n잠시 후 다시 이용해 주세요.');
+        return;
+      }
       if (count <= 0) {
-        alert('무료 테스트 10회를 모두 사용하셨습니다!\n우측 상단의 [리셋] 버튼을 누르시면 다시 충전됩니다.');
+        alert(`오늘의 AI 누끼 사용 한도(1일 ${DAILY_CUTOUT_LIMIT}회)를 모두 사용하셨습니다.\n내일 자정(00:00)에 ${DAILY_CUTOUT_LIMIT}회가 자동으로 다시 충전됩니다!`);
         return;
       }
 
@@ -831,7 +1038,7 @@
           canvas.classList.add('tada-anim');
 
           loading.style.display = 'none';
-          setCount(count - 1);
+          recordDailyCutoutUsage();
           initRefineTools();
           document.getElementById('resultActions').style.display = 'flex';
         };

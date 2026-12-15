@@ -2528,6 +2528,11 @@
           <span>세일즈 전략플랜</span>
           <span class="cms-subtab-tag">실시간 연동</span>
         </button>
+        <button type="button" class="cms-subtab-btn" data-cms-sub="cutout" onclick="switchCmsSubTab('cutout', this)">
+          <i class="fa-solid fa-scissors"></i>
+          <span>AI 누끼 관리</span>
+          <span class="cms-subtab-tag">1일 한도</span>
+        </button>
       </div>
 
       <!-- [서브탭 1] 데일리뉴스 시트형 관리 -->
@@ -2846,6 +2851,92 @@
             <div style="padding:48px 24px; text-align:center; color:#94a3b8; font-size:13px;">
               좌측에서 전략 콘텐츠를 선택하거나 <strong>[+ 새 전략 콘텐츠 추가]</strong> 버튼을 눌러주세요.
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [서브탭 4] AI 누끼 1일 한도 설정 & 당일 사용 현황 관리 -->
+      <div class="cms-subpane" id="cmsSubCutout">
+        <div class="promo-admin-card" style="margin-bottom:18px;">
+          <div class="promo-admin-head">
+            <div>
+              <h3 class="panel-title" style="font-size:16.5px; margin-bottom:4px;">
+                <i class="fa-solid fa-scissors" style="color:#0284c7;"></i>
+                AI 누끼 1일 사용 한도 설정
+                <span style="font-size:11px; font-weight:800; background:#e0f2fe; color:#0369a1; padding:3px 9px; border-radius:999px; margin-left:6px;">매일 00:00 (KST) 자동 초기화</span>
+              </h3>
+              <p class="panel-desc" style="margin:0;">
+                편집 스튜디오 및 직접 발송 내 <strong>AI 누끼 스튜디오</strong>의 1일 무료 허용 횟수와 기능 ON/OFF를 실시간으로 제어합니다.
+              </p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-action-sm outline" onclick="loadTowerCutoutAdmin(true)">
+                <i class="fa-solid fa-rotate"></i> 새로고침
+              </button>
+              <button type="button" class="btn-action-sm primary" id="btnSaveCutoutSettings" onclick="saveTowerCutoutSettings()">
+                <i class="fa-solid fa-floppy-disk"></i> 누끼 설정 저장 · 즉시 반영
+              </button>
+            </div>
+          </div>
+
+          <div class="promo-admin-controls" style="justify-content:space-between; gap:18px;">
+            <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+              <label class="promo-toggle-label">
+                <input type="checkbox" id="cutoutEnabledToggle" checked>
+                <span>AI 누끼 기능 활성화 (ON)</span>
+              </label>
+
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-size:13px; font-weight:800; color:#0f172a;">1일 허용 횟수:</span>
+                <input type="number" id="cutoutDailyLimitInput" class="form-input" min="1" max="500" value="10" style="width:82px; height:36px; text-align:center; font-weight:800; font-size:14px;">
+                <span style="font-size:13px; font-weight:700; color:#475569;">회 / 일</span>
+                <div style="display:flex; gap:4px; margin-left:4px;">
+                  <button type="button" class="promo-mini-btn" onclick="setCutoutLimitPreset(5)">5회</button>
+                  <button type="button" class="promo-mini-btn" onclick="setCutoutLimitPreset(10)">10회 (기본)</button>
+                  <button type="button" class="promo-mini-btn" onclick="setCutoutLimitPreset(20)">20회</button>
+                  <button type="button" class="promo-mini-btn" onclick="setCutoutLimitPreset(30)">30회</button>
+                  <button type="button" class="promo-mini-btn" onclick="setCutoutLimitPreset(50)">50회</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <span class="dn-status-pill" id="cutoutTodayDateBadge"><i class="fa-regular fa-calendar"></i> 오늘</span>
+              <span style="font-size:12.5px; font-weight:800; color:#0f172a;">오늘 총 실행: <strong style="color:#0284c7;" id="cutoutTotalUsesToday">0</strong>회 (<span id="cutoutActiveUsersToday">0</span>명)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 오늘 회원별 누끼 사용 현황 테이블 -->
+        <div class="promo-admin-card" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <div>
+              <h3 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:3px; display:flex; align-items:center; gap:8px;">
+                <i class="fa-solid fa-users-viewfinder" style="color:#0284c7;"></i>
+                오늘 회원별 AI 누끼 사용 현황
+              </h3>
+              <p style="font-size:12px; color:#64748b; margin:0;">특정 회원이 오늘 한도를 다 쓴 경우 [횟수 초기화] 버튼으로 즉시 충전해 줄 수 있습니다.</p>
+            </div>
+            <button type="button" class="btn-action-sm outline" style="color:#dc2626; border-color:#fecaca;" onclick="resetAllCutoutUsageToday()">
+              <i class="fa-solid fa-rotate-left"></i> 전체 회원 오늘 횟수 초기화
+            </button>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>회원 정보</th>
+                  <th style="width:110px; text-align:center;">등급</th>
+                  <th style="width:190px;">오늘 사용량 / 한도</th>
+                  <th style="width:110px; text-align:center;">잔여 횟수</th>
+                  <th style="width:130px; text-align:center;">관리</th>
+                </tr>
+              </thead>
+              <tbody id="cutoutUsageTableBody">
+                <tr><td colspan="5" style="text-align:center; padding:28px; color:#94a3b8;">오늘 누끼 사용 현황을 불러오는 중...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -5045,6 +5136,7 @@
       loadTowerDailyNews(true);
       if (towerMetaLoadedOnce) loadTowerMetaCms(true);
       if (towerStLoadedOnce) loadTowerStrategyCms(true);
+      if (towerCutoutLoadedOnce) loadTowerCutoutAdmin(false);
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
       loadPagePermissionsAdmin(true);
@@ -6172,7 +6264,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       document.querySelectorAll('.cms-subtab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.cmsSub === subKey);
       });
-      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy' };
+      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy', cutout: 'cmsSubCutout' };
       Object.entries(map).forEach(([k, id]) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', k === subKey);
@@ -6181,6 +6273,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         loadTowerMetaCms();
       } else if (subKey === 'strategy' && !towerStLoadedOnce) {
         loadTowerStrategyCms();
+      } else if (subKey === 'cutout') {
+        loadTowerCutoutAdmin(false);
       }
     }
 
@@ -7986,6 +8080,240 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           btn.disabled = false;
           btn.innerHTML = prevHtml;
         }
+      }
+    }
+
+    // ========================================================
+    // [탭 9] 통합 콘텐츠 관리 — AI 누끼 1일 한도 & 사용 현황 관리
+    // ========================================================
+    const TOWER_CUTOUT_DB_KEY = 'cutout_daily_usage_v1';
+    let towerCutoutState = {
+      dailyLimit: 10,
+      enabled: true,
+      date: '',
+      counts: {}
+    };
+    let towerCutoutLoadedOnce = false;
+
+    function getTowerKstDateKey() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Seoul',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(new Date());
+      } catch (_) {
+        return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      }
+    }
+
+    function setCutoutLimitPreset(val) {
+      const inp = document.getElementById('cutoutDailyLimitInput');
+      if (inp) inp.value = String(val);
+    }
+
+    function resolveCutoutUserProfile(userKey) {
+      const profiles = Array.isArray(allProfiles) ? allProfiles : [];
+      if (userKey.startsWith('u_')) {
+        const uid = userKey.slice(2);
+        const p = profiles.find(x => String(x.id) === uid);
+        if (p) return { name: p.nickname || p.name || p.email || uid, email: p.email || '', grade: p.user_grade || 'basic' };
+      } else if (userKey.startsWith('e_')) {
+        const em = userKey.slice(2).toLowerCase();
+        const p = profiles.find(x => String(x.email || '').toLowerCase() === em);
+        if (p) return { name: p.nickname || p.name || p.email, email: p.email || em, grade: p.user_grade || 'basic' };
+        return { name: em, email: em, grade: '-' };
+      }
+      return { name: userKey, email: '', grade: '-' };
+    }
+
+    function renderTowerCutoutAdmin() {
+      const today = getTowerKstDateKey();
+      const dateBadge = document.getElementById('cutoutTodayDateBadge');
+      const enEl = document.getElementById('cutoutEnabledToggle');
+      const limEl = document.getElementById('cutoutDailyLimitInput');
+      const totalEl = document.getElementById('cutoutTotalUsesToday');
+      const activeEl = document.getElementById('cutoutActiveUsersToday');
+      const tbody = document.getElementById('cutoutUsageTableBody');
+
+      if (dateBadge) dateBadge.innerHTML = `<i class="fa-regular fa-calendar"></i> 오늘 기준: ${today} (KST)`;
+      if (enEl) enEl.checked = Boolean(towerCutoutState.enabled);
+      if (limEl) limEl.value = String(towerCutoutState.dailyLimit || 10);
+
+      const activeCounts = (towerCutoutState.date === today && towerCutoutState.counts && typeof towerCutoutState.counts === 'object')
+        ? towerCutoutState.counts
+        : {};
+      const entries = Object.entries(activeCounts)
+        .map(([k, v]) => ({ userKey: k, used: parseInt(v, 10) || 0 }))
+        .filter(x => x.used > 0)
+        .sort((a, b) => b.used - a.used);
+
+      const sumUses = entries.reduce((acc, x) => acc + x.used, 0);
+      if (totalEl) totalEl.textContent = String(sumUses);
+      if (activeEl) activeEl.textContent = String(entries.length);
+      if (!tbody) return;
+
+      if (entries.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding:30px; color:#94a3b8; font-size:13px;">
+              오늘(${today}) AI 누끼를 사용한 회원이 아직 없습니다.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const limit = Math.max(1, parseInt(towerCutoutState.dailyLimit, 10) || 10);
+      tbody.innerHTML = entries.map(ent => {
+        const info = resolveCutoutUserProfile(ent.userKey);
+        const remain = Math.max(0, limit - ent.used);
+        const pct = Math.min(100, Math.round((ent.used / limit) * 100));
+        const barColor = remain === 0 ? '#ef4444' : (pct >= 70 ? '#f59e0b' : '#0284c7');
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:800; color:#0f172a; font-size:13px;">${escapePromoAttr(info.name)}</div>
+              ${info.email ? `<div style="font-size:11.5px; color:#64748b;">${escapePromoAttr(info.email)}</div>` : ''}
+            </td>
+            <td style="text-align:center;"><span class="meta-pill">${escapePromoAttr(info.grade)}</span></td>
+            <td>
+              <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; margin-bottom:4px;">
+                <span style="color:#0f172a;">${ent.used}회 사용</span>
+                <span style="color:#64748b;">/ ${limit}회</span>
+              </div>
+              <div style="height:6px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                <div style="width:${pct}%; height:100%; background:${barColor}; border-radius:999px;"></div>
+              </div>
+            </td>
+            <td style="text-align:center;">
+              <span class="meta-pill ${remain === 0 ? 'off' : 'on'}">${remain}회 남음</span>
+            </td>
+            <td style="text-align:center;">
+              <button type="button" class="promo-mini-btn" onclick="resetCutoutUserUsage('${escapePromoAttr(ent.userKey)}')">
+                <i class="fa-solid fa-rotate-left"></i> 횟수 초기화
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function loadTowerCutoutAdmin(showFeedback = false) {
+      towerCutoutLoadedOnce = true;
+      const today = getTowerKstDateKey();
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_CUTOUT_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          const val = Array.isArray(rows) && rows[0] && rows[0].value;
+          if (val && typeof val === 'object') {
+            towerCutoutState = {
+              dailyLimit: Math.max(1, parseInt(val.dailyLimit, 10) || 10),
+              enabled: val.enabled !== undefined ? Boolean(val.enabled) : true,
+              date: val.date || today,
+              counts: (val.date === today && val.counts && typeof val.counts === 'object') ? { ...val.counts } : {}
+            };
+          } else {
+            towerCutoutState = { dailyLimit: 10, enabled: true, date: today, counts: {} };
+          }
+        }
+      } catch (err) {
+        console.warn('[CutoutAdmin] load warning:', err);
+      }
+      renderTowerCutoutAdmin();
+      if (showFeedback) showToast('🔄 AI 누끼 설정 및 오늘 사용 현황을 새로 불러왔습니다.');
+    }
+
+    async function persistTowerCutoutState(toastMsg) {
+      const today = getTowerKstDateKey();
+      const payload = {
+        dailyLimit: Math.max(1, Math.min(500, parseInt(towerCutoutState.dailyLimit, 10) || 10)),
+        enabled: Boolean(towerCutoutState.enabled),
+        date: today,
+        counts: (towerCutoutState.date === today && towerCutoutState.counts) ? towerCutoutState.counts : {},
+        updated_at: new Date().toISOString()
+      };
+      const bodyStr = JSON.stringify({
+        key: TOWER_CUTOUT_DB_KEY,
+        value: payload,
+        description: 'AI 누끼 1일 허용 한도 설정 및 당일 사용량 추적 (통합관제센터 연동)'
+      });
+
+      let res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          ...getActiveHeaders(false),
+          'Prefer': 'resolution=merge-duplicates,return=representation'
+        },
+        body: bodyStr
+      });
+      if (!res.ok && (res.status === 401 || res.status === 403)) {
+        res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'apikey': SUPABASE_ANON,
+            'Authorization': 'Bearer ' + SUPABASE_ANON,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: bodyStr
+        });
+      }
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+      }
+      towerCutoutState = payload;
+      renderTowerCutoutAdmin();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    async function saveTowerCutoutSettings() {
+      const btn = document.getElementById('btnSaveCutoutSettings');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...'; }
+      try {
+        const enEl = document.getElementById('cutoutEnabledToggle');
+        const limEl = document.getElementById('cutoutDailyLimitInput');
+        const limVal = Math.max(1, Math.min(500, parseInt(limEl ? limEl.value : '10', 10) || 10));
+        towerCutoutState.enabled = enEl ? enEl.checked : true;
+        towerCutoutState.dailyLimit = limVal;
+        await persistTowerCutoutState(`✂️ AI 누끼 설정(1일 ${limVal}회 · ${towerCutoutState.enabled ? 'ON' : 'OFF'})이 즉시 반영되었습니다!`);
+      } catch (err) {
+        alert('누끼 설정 저장 오류: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
+      }
+    }
+
+    async function resetCutoutUserUsage(userKey) {
+      if (!confirm('이 회원의 오늘 AI 누끼 사용 횟수를 0회로 초기화(다시 충전)하시겠습니까?')) return;
+      try {
+        const today = getTowerKstDateKey();
+        if (towerCutoutState.date !== today) towerCutoutState.counts = {};
+        towerCutoutState.date = today;
+        delete towerCutoutState.counts[userKey];
+        await persistTowerCutoutState('✅ 해당 회원의 오늘 AI 누끼 횟수가 초기화되었습니다!');
+      } catch (err) {
+        alert('횟수 초기화 오류: ' + err.message);
+      }
+    }
+
+    async function resetAllCutoutUsageToday() {
+      if (!confirm('오늘 모든 회원의 AI 누끼 사용 횟수를 0회로 초기화하시겠습니까?')) return;
+      try {
+        towerCutoutState.date = getTowerKstDateKey();
+        towerCutoutState.counts = {};
+        await persistTowerCutoutState('✅ 전체 회원의 오늘 AI 누끼 횟수가 초기화되었습니다!');
+      } catch (err) {
+        alert('전체 초기화 오류: ' + err.message);
       }
     }
   </script>

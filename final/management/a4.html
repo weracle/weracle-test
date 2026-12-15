@@ -463,6 +463,1413 @@
 
   <script>
     // =========================================================================
+    // 1. CONSTANTS & CATALOGS (24 Clean Styles, 24 Spice Hooks, 8 Typo Themes)
+    // =========================================================================
+    const apiKey = "";
+    const CW = 1240;
+    const CH = 1754;
+
+    const FONT_OPTIONS = [
+      { label: "블랙한산스 (초극태 임팩트)", value: "'Black Han Sans', sans-serif", weight: "400" },
+      { label: "지마켓산스 Bold (전단지·특판 정석)", value: "'GmarketSansBold', sans-serif", weight: "700" },
+      { label: "여기어때 잘난체 (예능·시선강탈)", value: "'Jalnan', sans-serif", weight: "700" },
+      { label: "도현체 (뉴스·팩트폭격 헤드라인)", value: "'Do Hyeon', sans-serif", weight: "400" },
+      { label: "주아체 (친근·다이어리·육아)", value: "'Jua', sans-serif", weight: "400" },
+      { label: "본고딕 Black (깔끔 시사·매거진)", value: "'Noto Sans KR', sans-serif", weight: "900" }
+    ];
+
+    const TYPO_THEMES = [
+      { id: "variety_yellow", name: "예능 옐로우&레드", fill: "#FFFFFF", highlight: "#FFE600", stroke: "#090D16", shadow: "#DC2626" },
+      { id: "fact_red", name: "팩트 화이트&레드", fill: "#FFFFFF", highlight: "#FF2E4C", stroke: "#090D16", shadow: "#000000" },
+      { id: "gold_3d", name: "특판 3D 골드", fill: "#FFF8D6", highlight: "#FFD000", stroke: "#1E1B4B", shadow: "#B45309" },
+      { id: "neon_cyber", name: "네온 시안&다크", fill: "#FFFFFF", highlight: "#00E6F6", stroke: "#0B2944", shadow: "#0284C7" },
+      { id: "clean_navy", name: "매거진 네이비", fill: "#0F172A", highlight: "#E11D48", stroke: "#FFFFFF", shadow: "#94A3B8" },
+      { id: "emerald_mint", name: "메디컬 민트", fill: "#FFFFFF", highlight: "#34D399", stroke: "#064E3B", shadow: "#022C22" },
+      { id: "orange_punch", name: "홈쇼핑 오렌지", fill: "#FFFFFF", highlight: "#FF6B00", stroke: "#111827", shadow: "#7C2D12" },
+      { id: "pink_soft", name: "육아·여성 코랄", fill: "#1E293B", highlight: "#E11D48", stroke: "#FFFFFF", shadow: "#FDA4AF" }
+    ];
+
+    const SPICE_CATALOG = [
+      // SHOCK (6)
+      { cat: "SHOCK", text: "뭐야 이게 된다구?!" },
+      { cat: "SHOCK", text: "실화냐?!" },
+      { cat: "SHOCK", text: "보험사 미쳤나요?!" },
+      { cat: "SHOCK", text: "세상에 없던 보험!" },
+      { cat: "SHOCK", text: "설계사도 몰랐던 꿀통!" },
+      { cat: "SHOCK", text: "이거 실수 아닌가요?!" },
+      // SENIOR (6)
+      { cat: "SENIOR", text: "80세도 통과?!" },
+      { cat: "SENIOR", text: "약 먹는데 가입?!" },
+      { cat: "SENIOR", text: "무심사 통과 실화?!" },
+      { cat: "SENIOR", text: "혈압·당뇨 있어도 OK!" },
+      { cat: "SENIOR", text: "암 병력 있어도 통과?!" },
+      { cat: "SENIOR", text: "부모님 효도 끝판왕!" },
+      // PRICE (6)
+      { cat: "PRICE", text: "커피 2잔 값으로?!" },
+      { cat: "PRICE", text: "20년간 보험료 동결!" },
+      { cat: "PRICE", text: "월 1만원대 초가성비!" },
+      { cat: "PRICE", text: "보험료 거품 싹 뺐다!" },
+      { cat: "PRICE", text: "납입면제까지 탑재?!" },
+      { cat: "PRICE", text: "특판 한도 긴급오픈!" },
+      // BLIND (6)
+      { cat: "BLIND", text: "180일 지나면 끝난다구요?" },
+      { cat: "BLIND", text: "진단비 한 번 받고 끝?!" },
+      { cat: "BLIND", text: "요양병원은 안 나온다고?!" },
+      { cat: "BLIND", text: "비급여 폭탄 완벽방어!" },
+      { cat: "BLIND", text: "이번 달 절판주의!" },
+      { cat: "BLIND", text: "내 보험엔 이게 빠졌다?!" }
+    ];
+
+    const CLEAN_VISUAL_STYLES = [
+      // REAL (1-6)
+      { id: 1, cat: "REAL", name: "1. K-드라마 스틸컷", tag: "몰입감1위", defaultTone: "cinematic_navy", presetTheme: "dramatic_spotlight", prompt: "Ultra-realistic 35mm cinema still frame from a premium Korean drama. Authentic photorealistic Korean actors in the lower-left to lower-center foreground showing deep emotional relief or astonishment, natural window rim-lighting, rich bokeh, wide seamless background headroom across upper area." },
+      { id: 2, cat: "REAL", name: "2. 다큐 리얼 일상포착", tag: "현실공감", defaultTone: "medical_sky", presetTheme: "clean_medical", prompt: "Candid Korean TV documentary photojournalism DSLR shot. Real Korean person at home dining table or hospital hallway in lower-left third looking seriously at plain blank unprinted paper, natural ambient lighting, wide clean background across upper half." },
+      { id: 3, cat: "REAL", name: "3. 실사+원색 집중선", tag: "예능자막형", defaultTone: "vivid_yellow", presetTheme: "yellow_burst", prompt: "High-key commercial studio portrait of an expressive Korean person in lower-center making a wide-eyed surprised joyful expression against a vibrant studio backdrop with subtle radial speed-lines, clean open upper space." },
+      { id: 4, cat: "REAL", name: "4. 다크 스튜디오 경고", tag: "경각심극대화", defaultTone: "dark_crimson", presetTheme: "dark_warning", prompt: "Dramatic dark charcoal studio portrait of a Korean person in lower-center lit by crisp rim spotlight with serious urgent expression, smooth uninterrupted dark backdrop across entire upper half." },
+      { id: 5, cat: "REAL", name: "5. 대학병원 VIP병동", tag: "치료·간병신뢰", defaultTone: "medical_sky", presetTheme: "clean_medical", prompt: "Bright modern Korean university hospital room photograph, caring Korean doctor or caregiver reassuring a smiling senior patient in the lower half, sunlit window glass seamlessly filling upper space." },
+      { id: 6, cat: "REAL", name: "6. 밝은 시니어·부부 환호", tag: "효도·유병자", defaultTone: "emerald_mint", presetTheme: "emerald_trust", prompt: "Bright commercial studio photography of a healthy cheerful 60s Korean couple smiling warmly in lower-center, fresh emerald-mint daylight backdrop cleanly open across upper area." },
+      // WEBTOON (7-12)
+      { id: 7, cat: "WEBTOON", name: "7. 팩트 메디컬 웹툰", tag: "병원현장", defaultTone: "medical_sky", presetTheme: "clean_medical", prompt: "High-detail modern Korean medical webtoon manhwa illustration with crisp linework. Korean nurse/caregiver and senior patient in bright hospital room in lower half, airy sky-blue window background across upper space." },
+      { id: 8, cat: "WEBTOON", name: "8. 특판 액션 웹툰", tag: "수술·상해특판", defaultTone: "royal_purple", presetTheme: "royal_special", prompt: "Dynamic Korean webtoon action illustration with comic speed-lines. Expressive Korean character in lower-left reacting dramatically, bold electric blue-purple radial background across upper canvas." },
+      { id: 9, cat: "WEBTOON", name: "9. 자매·부부 수다 웹툰", tag: "단톡·폭로", defaultTone: "vivid_yellow", presetTheme: "yellow_burst", prompt: "Trendy Korean slice-of-life webtoon illustration of two Korean sisters whispering excitedly at a cozy cafe table in lower half, clean pastel warm cream backdrop across upper half." },
+      { id: 10, cat: "WEBTOON", name: "10. 레트로 팝아트 만화", tag: "파격조건", defaultTone: "vivid_yellow", presetTheme: "pop_halftone", prompt: "Vibrant retro pop-art comic illustration of an excited Korean family in lower half with jaw-dropped happy faces, bold ink outlines and halftone dots, bright cyan-yellow backdrop across top." },
+      { id: 11, cat: "WEBTOON", name: "11. 극화체 시사 만화", tag: "묵직한경고", defaultTone: "cinematic_navy", presetTheme: "dramatic_spotlight", prompt: "Dramatic Korean graphic novel illustration with strong chiaroscuro shading, worried middle-aged Korean man looking at blank hospital papers in lower half, moody slate-blue upper sky." },
+      { id: 12, cat: "WEBTOON", name: "12. 명랑 가족 코믹웹툰", tag: "가성비·생활", defaultTone: "emerald_mint", presetTheme: "emerald_trust", prompt: "Cheerful friendly Korean family webtoon illustration cheering together in lower-center, bright mint and sky-blue clean background across upper area." },
+      // ILLUST (13-16)
+      { id: 13, cat: "ILLUST", name: "13. 색연필 손그림 에세이", tag: "출산·육아", defaultTone: "coral_pink", presetTheme: "warm_pastel", prompt: "Warm hand-drawn colored pencil and soft watercolor Korean illustration of a loving Korean family hugging on a sofa in lower-center, clean cream-coral wash across upper half." },
+      { id: 14, cat: "ILLUST", name: "14. 매거진 에디토리얼", tag: "세련된신뢰", defaultTone: "emerald_mint", presetTheme: "emerald_trust", prompt: "Modern minimalist Korean financial magazine editorial flat-gouache illustration of a confident Korean person walking toward bright horizon in lower half, expansive clean sky above." },
+      { id: 15, cat: "ILLUST", name: "15. 수채화 효도 산책", tag: "부모님노후", defaultTone: "medical_sky", presetTheme: "clean_medical", prompt: "Gentle sunlit Korean watercolor painting of an elderly Korean couple walking happily along a park path in lower third, soft expansive pastel blue sky seamlessly filling upper two-thirds." },
+      { id: 16, cat: "ILLUST", name: "16. 파스텔 태아·어린이", tag: "태아·자녀", defaultTone: "coral_pink", presetTheme: "warm_pastel", prompt: " dreamy Korean picture-book gouache illustration of a smiling Korean mother holding a happy baby in lower-center, soft pastel peach and cream clouds seamlessly open above." },
+      // STILL (17-20)
+      { id: 17, cat: "STILL", name: "17. [소품] 청진기·약봉지", tag: "인물없이깔끔", defaultTone: "medical_sky", presetTheme: "clean_medical", prompt: "Clean editorial still-life photography of a medical stethoscope and plain unprinted pill pouches on a sunlit wooden desk in lower third, soft airy bokeh wall seamlessly filling upper two-thirds, zero people." },
+      { id: 18, cat: "STILL", name: "18. [소품] 야간 응급실 보케", tag: "긴급·수술비", defaultTone: "cinematic_navy", presetTheme: "dramatic_spotlight", prompt: "Cinematic defocused night street bokeh outside a modern hospital entrance with ambulance red-blue light reflections in lower third, smooth deep navy night sky across upper area, zero readable signs." },
+      { id: 19, cat: "STILL", name: "19. [소품] 맞잡은 가족의 손", tag: "간병·치매감동", defaultTone: "coral_pink", presetTheme: "warm_pastel", prompt: "Emotional close-up photograph of a young adult hand gently holding an elderly Korean parent wrinkled hand on clean white hospital blanket in lower third, warm sunlit bokeh filling upper space." },
+      { id: 20, cat: "STILL", name: "20. [소품] 아기 덧신·햇살", tag: "출산지원금", defaultTone: "coral_pink", presetTheme: "warm_pastel", prompt: "Minimalist bright studio still-life of tiny knitted baby booties on soft cream blanket in lower-left corner, clean warm morning sunlight backdrop across upper space." },
+      // POSTER (21-24)
+      { id: 21, cat: "POSTER", name: "21. 네온 블루·퍼플 집중선", tag: "특판숫자강조", defaultTone: "royal_purple", presetTheme: "royal_special", prompt: "High-energy abstract graphic poster background with royal-blue to deep-violet gradient and dynamic comic focus speed-lines radiating from center, zero objects or text." },
+      { id: 22, cat: "POSTER", name: "22. 다크 핀조명 무대배경", tag: "타이포전용", defaultTone: "dark_crimson", presetTheme: "dark_warning", prompt: "Abstract dramatic stage spotlight and subtle volumetric light rays over matte navy-black luxury texture, completely empty of people or text." },
+      { id: 23, cat: "POSTER", name: "23. 카톡용 감성 카페블러", tag: "카톡창최적", defaultTone: "medical_sky", presetTheme: "clean_medical", prompt: "Softly defocused bright Korean cafe window and indoor plant bokeh lifestyle background, airy clean atmosphere ideal behind chat UI bubbles." },
+      { id: 24, cat: "POSTER", name: "24. 골드·옐로우 폭발광선", tag: "홈쇼핑대박톤", defaultTone: "vivid_yellow", presetTheme: "yellow_burst", prompt: "Vibrant golden-yellow starburst graphic background with crisp radial rays and subtle celebratory bokeh sparkles, zero objects or text." }
+    ];
+
+    const CAMERA_ANGLES = [
+      { id: "auto_random", label: "🎲 자동 변주", prompt: "Dynamic editorial framing with generous upper negative space" },
+      { id: "closeup", label: "표정 클로즈업", prompt: "Tight emotional chest-up portrait in lower-center with shallow depth of field" },
+      { id: "wide_scene", label: "현장 와이드샷", prompt: "Environmental medium-wide shot showing realistic Korean room context in lower half" },
+      { id: "over_shoulder", label: "어깨너머 시선", prompt: "Cinematic over-the-shoulder perspective drawing viewer focus into the scene" },
+      { id: "side_window", label: "창가 자연역광", prompt: "Side-angle composition bathed in soft natural Korean apartment or hospital window light" }
+    ];
+
+    const BG_COLOR_TONES = [
+      { id: "vivid_yellow", label: "옐로우 집중선", prompt: "Vivid energetic canary yellow and warm amber highlights" },
+      { id: "royal_purple", label: "딥블루·퍼플", prompt: "Electric royal blue and rich violet promotional lighting" },
+      { id: "medical_sky", label: "메디컬 블루", prompt: "Clean refreshing medical sky-blue and crisp daylight white" },
+      { id: "cinematic_navy", label: "시네마틱 네이비", prompt: "Moody cinematic deep slate-navy shadows with natural rim light" },
+      { id: "dark_crimson", label: "다크&레드광", prompt: "High-alert matte charcoal black with subtle crimson rim glow" },
+      { id: "emerald_mint", label: "에메랄드 민트", prompt: "Fresh trustworthy emerald-mint and daylight ivory" },
+      { id: "coral_pink", label: "코랄 파스텔", prompt: "Soft warm coral pink and clean bright cream pastel" }
+    ];
+
+    const KB_SAMPLE = {
+      issuePoint: "시중 간병보험이 빼놓는 '요양병원 181일+ 장기입원'까지 60세 유병자가 월 3만원대(20년 동결)로 완벽 방어!",
+      outTitle: "뭐야 이게 된다구?! 요양병원 가도 간병인 파견! 20년 안 오르는 효도 간병 플랜",
+      outBodyCombined: `- 보험사 : KB손해보험
+- 상품명 : KB 탑클래스 3.N.5 초경증 간편건강보험(세만기)(무배당)(26.09)_해약환급금 미지급형(25419)
+- 가입기준 : 60세 남성, 상해 1급 (사무직), 3.10.5 초경증 간편심사형
+- 납입/만기 : 기본계약 20년납 100세만기 / 간병인지원 특약 20년납 20년만기 갱신형(100세 갱신종료)
+- 월보험료 : 37,934원
+
+[플랜 핵심 요약]
+• 일반 병원은 물론 장기 입원이 잦은 '요양병원'까지 간병인 지원을 확대한 KB손보 초경증 간편플랜으로, 약을 복용 중인 60세 고객도 20년간 보험료 인상 없이 월 3만 원대로 간병비 폭탄을 방어할 수 있습니다.
+
+[담보별 주요 보장 내용]
+1. 간병인지원 입원일당Ⅲ (1일 이상 / 상해·질병 각각 보장)
+• 상해 또는 질병으로 입원 치료 시 입원 첫날(1일 이상)부터 실질적인 간병인 지원 보장 (20년 갱신형, 최대 100세)
+2. 요양병원 및 181일 이상 장기 입원 간병인 지원 확대
+• 요양성 특정질병으로 요양병원에 181일 이상 장기 입원 시 간병인을 지원하며, 일반병원 상해·질병 181일 이상 장기 입원 시에도 끊김 없이 연장 지원
+3. 6대 사유 납입면제 및 최소 기본계약 구성
+• 6대 납입면제 기본형 탑재 및 의무 기본계약(월 109원) 최소 구성으로 불필요한 보험료 지출 최소화`,
+      outKakao: `안녕하세요! 😊
+부모님이나 내가 나이 들어 크게 편찮으실 때
+대학병원에는 길어야 보름~한 달 입원하지만,
+진짜 무서운 간병비 폭탄은 그다음 옮겨가는
+'요양병원 장기 입원'에서 터진다는 사실 아시나요?
+
+시중의 많은 간병인 지원 보험들이
+정작 가장 필요한 '요양병원'은 빼놓거나 180일이 지나면 끊기는 경우가 많은데요.
+약을 드시고 계신 60세 기준 월 3만 원대로 일반병원은 물론 '요양병원' 장기 입원까지 간병인을 지원해 주는 KB손보 알짜 플랜을 안내드립니다!
+
+📌 핵심 보장 요약 (60세 남성 기준 월 37,934원)
+✔ 일반병원 입원 첫날부터 간병인 지원! (상해·질병 1일 이상부터 케어)
+✔ '요양병원' & 181일 이상 장기 입원까지 끊김 없이 간병인 연장 지원!
+✔ 80세까지 20년간 보험료 인상 없는 '20년 갱신형'! (3.10.5 초경증 할인 + 6대 납입면제)
+
+부모님 효도 선물로나 내 노후 대비로 가장 현실적이고 빈틈없는 간병 플랜입니다.
+내 나이나 부모님 연세 기준 보험료가 궁금하시다면 지금 편하게 '상담'이라고 남겨주세요 🙌`,
+      hooks: [
+        {
+          label: "시안 A · 사각지대 충격반전",
+          badgeText: "뭐야 이게 된다구?!",
+          badgeStyle: "burst_red",
+          mainTitle: "*요양병원* 가도\n*181일* 넘어도\n간병인이 온다고?!",
+          bigAmount: "월 37,934원!",
+          specTitle: "60세 유병자 남성",
+          specPrice: "월 37,934원",
+          specSub: "(20년 갱신 · 80세까지 동결)",
+          kakaoLines: "언니: 아빠 간병보험 요양병원은 다 안된대ㅠㅠ\n동생: 언니! KB는 요양병원 181일 넘어도 보내준대!\n언니: 헐 진짜?? 혈압약 드시는데 가입 돼?\n동생: 응! 60세 유병자도 20년 고정 월 37,934원이래!",
+          summaryLines: "일반·요양병원 첫날부터 *간병인 파견*\n*181일 이상* 장기입원도 끊김없이 지원\n약 드시는 60세도 *20년간 보험료 동결*",
+          scene: "밝고 깨끗한 한국 요양병원 병실 창가, 친절한 간병인이 60대 아버지를 케어하고 가족이 안도하며 미소 짓는 장면",
+          styleId: 7,
+          layout: "standard",
+          extraMode: "spec"
+        },
+        {
+          label: "시안 B · 초가성비 금액폭발",
+          badgeText: "초경증 특판",
+          badgeStyle: "crown_gold",
+          mainTitle: "요양병원 간병인\n*20년 가격동결*",
+          bigAmount: "월 3만원대!",
+          specTitle: "60세 남성(3.10.5)",
+          specPrice: "37,934원",
+          specSub: "(6대 납입면제 탑재)",
+          kakaoLines: "언니: 아빠 간병보험 요양병원은 다 안된대ㅠㅠ\n동생: 언니! KB는 요양병원 181일 넘어도 보내준대!\n언니: 헐 진짜?? 혈압약 드시는데 가입 돼?\n동생: 응! 60세 유병자도 20년 고정 월 37,934원이래!",
+          summaryLines: "하루 15만원 간병비 → *월 3만원대* 방어\n남들 다 빼는 *요양병원 장기입원* 포함\n최소 기본계약(109원)으로 거품 ZERO",
+          scene: "한 달 450만원 간병비 청구서를 보고 놀라다가 안도하는 한국 중년 부부의 드라마틱한 웹툰 연출",
+          styleId: 8,
+          layout: "homeshopping",
+          extraMode: "spec"
+        },
+        {
+          label: "시안 C · 파격인수·한도돌파",
+          badgeText: "실화냐?!",
+          badgeStyle: "burst_red",
+          mainTitle: "약 먹는 60세도 통과!\n*요양병원 걱정 끝!!*",
+          bigAmount: "181일+ 연장지원!",
+          specTitle: "60세 유병자도 OK",
+          specPrice: "월 37,934원",
+          specSub: "(KB손보 3.10.5 간편)",
+          kakaoLines: "언니: 아빠 간병보험 요양병원은 다 안된대ㅠㅠ\n동생: 언니! KB는 요양병원 181일 넘어도 보내준대!\n언니: 헐 진짜?? 혈압약 드시는데 가입 돼?\n동생: 응! 60세 유병자도 20년 고정 월 37,934원이래!",
+          summaryLines: "대학병원 퇴원 후 *요양병원까지 파견*\n180일 지나도 *연장 지원* 탑재 완료!\n80세까지 *단 1원도 안 오르는* 효도플랜",
+          scene: "깜짝 놀라며 환하게 웃는 한국 60대 부모님과 딸의 생생한 스튜디오 인물 포착",
+          styleId: 3,
+          layout: "variety",
+          extraMode: "none"
+        },
+        {
+          label: "시안 D · 리얼 카톡 폭로형",
+          badgeText: "단톡방 난리남!",
+          badgeStyle: "neon_tag",
+          mainTitle: "언니! 요즘 간병보험\n*요양병원* 뺀 거 알지?!\n이건 *181일* 넘어도 온대!",
+          bigAmount: "월 37,934원",
+          specTitle: "60세 남성 기준",
+          specPrice: "37,934원",
+          specSub: "(20년간 인상 없음)",
+          kakaoLines: "언니: 아빠 간병보험 알아봤어? 요양병원은 다 안된대ㅠㅠ\n동생: 언니 큰일날뻔! KB에서 요양병원 181일 넘어도 보내준대!\n언니: 헐 진짜?? 아빠 혈압약 드시는데 가입 돼?\n동생: 응! 60세 유병자인데도 20년 고정 월 37,934원이래!",
+          summaryLines: "일반병원 + *요양병원 장기입원* 간병인 파견\n3.10.5 초경증 할인 + *20년 보험료 동결*",
+          scene: "따뜻한 한국 카페 창가 아웃포커싱 일상 배경",
+          styleId: 23,
+          layout: "kakao",
+          extraMode: "kakao"
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. APPLICATION & CANVAS LAYER STATE
+    // =========================================================================
+    const state = {
+      uploadedProposals: [],
+      issuePoint: KB_SAMPLE.issuePoint,
+      activeHookIdx: 0,
+      hooks: [...KB_SAMPLE.hooks],
+
+      vCat: "ALL",
+      selectedStyleId: 7,
+      selectedCameraAngle: "auto_random",
+      selectedBgTone: "medical_sky",
+      bgScrim: 35,
+
+      spiceCat: "ALL",
+      spiceTarget: "badge",
+
+      currentBgType: "preset",
+      currentPresetTheme: "clean_medical",
+      currentBgImageObj: null,
+      bgHistory: [
+        { id: "preset_medical", type: "preset", theme: "clean_medical", label: "메디컬블루" },
+        { id: "preset_royal", type: "preset", theme: "royal_special", label: "특판딥블루" },
+        { id: "preset_yellow", type: "preset", theme: "yellow_burst", label: "예능옐로우" },
+        { id: "preset_dark", type: "preset", theme: "dark_warning", label: "다크스튜디오" },
+        { id: "preset_cinema", type: "preset", theme: "dramatic_spotlight", label: "시네마네이비" },
+        { id: "preset_emerald", type: "preset", theme: "emerald_trust", label: "에메랄드" },
+        { id: "preset_pastel", type: "preset", theme: "warm_pastel", label: "코랄파스텔" }
+      ],
+
+      showLogoGuide: false,
+      selectedLayerId: "mainTitle",
+      draggingLayerId: null,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      snapCenterX: false,
+
+      layers: [
+        {
+          id: "hookBadge",
+          type: "badge",
+          name: "좌상단 후킹 뱃지",
+          visible: true,
+          x: 245,
+          y: 135,
+          scale: 1.0,
+          rotation: -5,
+          badgeStyle: "burst_red",
+          text: "뭐야 이게 된다구?!",
+          fontFamily: "'Jalnan', sans-serif",
+          bbox: { x: 40, y: 50, w: 390, h: 170 }
+        },
+        {
+          id: "mainTitle",
+          type: "title",
+          name: "메인 빅타이틀",
+          visible: true,
+          x: 620,
+          y: 385,
+          align: "center",
+          fontSize: 108,
+          lineHeight: 1.18,
+          strokeWidth: 22,
+          rotation: 0,
+          fontFamily: "'Black Han Sans', sans-serif",
+          fillColor: "#FFFFFF",
+          highlightColor: "#FFE600",
+          strokeColor: "#090D16",
+          shadowColor: "#DC2626",
+          text: "*요양병원* 가도\n*181일* 넘어도\n간병인이 온다고?!",
+          bbox: { x: 80, y: 210, w: 1080, h: 380 }
+        },
+        {
+          id: "bigAmount",
+          type: "amount",
+          name: "초대형 강조 금액",
+          visible: true,
+          x: 620,
+          y: 675,
+          fontSize: 112,
+          strokeWidth: 24,
+          rotation: -2,
+          pillBg: true,
+          pillColor: "#0B2944",
+          fontFamily: "'GmarketSansBold', sans-serif",
+          fillColor: "#FFE600",
+          strokeColor: "#090D16",
+          text: "월 37,934원!",
+          bbox: { x: 200, y: 590, w: 840, h: 170 }
+        },
+        {
+          id: "extraWidget",
+          type: "widget",
+          name: "특수 위젯 (스펙/카톡/비교)",
+          visible: true,
+          mode: "spec", // spec | kakao | vs | steps | receipt | calendar
+          x: 890,
+          y: 1125,
+          scale: 1.0,
+          specStyle: "blue_card",
+          specTitle: "60세 유병자 남성",
+          specPrice: "월 37,934원",
+          specSub: "(20년 갱신 · 80세까지 동결)",
+          kakaoTheme: "classic",
+          kakaoLines: "언니: 아빠 간병보험 요양병원은 다 안된대ㅠㅠ\n동생: 언니! KB는 요양병원 181일 넘어도 보내준대!\n언니: 헐 진짜?? 혈압약 드시는데 가입 돼?\n동생: 응! 60세 유병자도 20년 고정 월 37,934원이래!",
+          vsLeftTitle: "시중 일반 간병보험",
+          vsLeftLines: "요양병원 장기입원 제외\n180일 지나면 지원 중단\n갱신 시 보험료 급등 위험",
+          vsRightTitle: "KB 초경증 간병플랜",
+          vsRightLines: "요양병원까지 간병인 파견!\n181일 넘어도 끊김없이 연장!\n20년간 월 3만원대 가격동결!",
+          stepTitle: "입원 기간별 빈틈없는 간병인 지원",
+          stepLines: "1단계: 입원 1일차 즉시 파견\n2단계: 대학병원 집중 케어\n3단계: 요양병원 181일+ 연장!",
+          receiptHeader: "요양병원 1년 간병비 현실 청구서",
+          receiptDangerLabel: "사설 간병인 1년 자비 부담액",
+          receiptDangerValue: "약 5,475만원!",
+          receiptSolveText: "이 플랜 준비 시 → 월 37,934원으로 방어!",
+          calTopText: "180일 지나도 끊김 ZERO!",
+          calBottomText: "요양병원 365일 든든 케어",
+          bbox: { x: 620, y: 950, w: 540, h: 340 }
+        },
+        {
+          id: "bottomSummary",
+          type: "summary",
+          name: "하단 3줄 요약바",
+          visible: true,
+          x: 620,
+          y: 1515,
+          scale: 1.0,
+          fontSize: 44,
+          boxStyle: "black_bars",
+          fontFamily: "'GmarketSansBold', sans-serif",
+          text: "일반·요양병원 첫날부터 *간병인 파견*\n*181일 이상* 장기입원도 끊김없이 지원\n약 드시는 60세도 *20년간 보험료 동결*",
+          bbox: { x: 60, y: 1340, w: 1120, h: 350 }
+        },
+        {
+          id: "brandLogo",
+          type: "logo",
+          name: "우상단 브랜드 로고",
+          visible: false,
+          x: 1055,
+          y: 105,
+          scale: 20,
+          imgObj: null,
+          dataUrl: null,
+          bbox: { x: 920, y: 45, w: 260, h: 120 }
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 3. HELPERS (Toast, Copy, Fetch, Text Wrap, Rounded Rect)
+    // =========================================================================
+    function showToast(msg, type = "success") {
+      const wrap = document.getElementById("toastContainer");
+      if (!wrap) return;
+      const el = document.createElement("div");
+      const cls = type === "error"
+        ? "bg-rose-600 text-white"
+        : type === "info"
+        ? "bg-navy text-white"
+        : "bg-slate-900 text-mint";
+      el.className = `pointer-events-auto px-3.5 py-2 rounded-xl shadow-xl text-xs font-bold transition-all duration-300 transform translate-y-2 opacity-0 ${cls}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove("translate-y-2", "opacity-0"));
+      setTimeout(() => {
+        el.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function copyToClipboard(text, label = "내용") {
+      if (!text || !text.trim()) {
+        showToast("복사할 텍스트가 없습니다.", "error");
+        return;
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(`✓ ${label} 복사 완료!`);
+      } catch (e) {
+        showToast("복사 실패", "error");
+      }
+      document.body.removeChild(ta);
+    }
+
+    async function fetchWithBackoff(url, options, retries = 3) {
+      let delay = 1000;
+      for (let i = 0; i <= retries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (res.ok) return await res.json();
+          if ((res.status === 429 || res.status >= 500) && i < retries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+          const t = await res.text();
+          throw new Error(`API ${res.status}: ${t}`);
+        } catch (err) {
+          if (i === retries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    function getLayer(id) {
+      return state.layers.find(l => l.id === id);
+    }
+
+    function parseHighlightSegments(line) {
+      const parts = (line || "").split(/(\*[^*]+\*)/g).filter(Boolean);
+      return parts.map(p => {
+        if (p.startsWith("*") && p.endsWith("*") && p.length > 2) {
+          return { text: p.slice(1, -1), highlight: true };
+        }
+        return { text: p, highlight: false };
+      });
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function wrapCanvasTextLines(ctx, text, maxWidth) {
+      const words = (text || "").split(" ");
+      const lines = [];
+      let cur = "";
+      for (const word of words) {
+        const test = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(test).width > maxWidth && cur) {
+          lines.push(cur);
+          cur = word;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines.length ? lines : [""];
+    }
+
+    // =========================================================================
+    // 4. HIGH-RES A4 CANVAS RENDERING ENGINE (1240 x 1754)
+    // =========================================================================
+    function drawProceduralPresetBackground(ctx, theme) {
+      ctx.save();
+      if (theme === "yellow_burst") {
+        const g = ctx.createRadialGradient(CW * 0.5, CH * 0.48, 60, CW * 0.5, CH * 0.5, CH * 0.85);
+        g.addColorStop(0, "#FFF59D");
+        g.addColorStop(0.55, "#FFD600");
+        g.addColorStop(1, "#F59E0B");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        const cx = CW * 0.5, cy = CH * 0.52;
+        for (let i = 0; i < 36; i += 2) {
+          const a1 = (i / 36) * Math.PI * 2;
+          const a2 = ((i + 0.65) / 36) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a1) * 1600, cy + Math.sin(a1) * 1600);
+          ctx.lineTo(cx + Math.cos(a2) * 1600, cy + Math.sin(a2) * 1600);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (theme === "royal_special" || theme === "pop_halftone") {
+        const g = ctx.createRadialGradient(CW * 0.5, CH * 0.42, 80, CW * 0.5, CH * 0.5, CH * 0.85);
+        g.addColorStop(0, theme === "pop_halftone" ? "#06B6D4" : "#3B82F6");
+        g.addColorStop(0.45, "#1D4ED8");
+        g.addColorStop(1, "#1E1B4B");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+        ctx.fillStyle = "rgba(96, 165, 250, 0.14)";
+        const cx = CW * 0.5, cy = CH * 0.45;
+        for (let i = 0; i < 40; i += 2) {
+          const a1 = (i / 40) * Math.PI * 2;
+          const a2 = ((i + 0.7) / 40) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a1) * 1700, cy + Math.sin(a1) * 1700);
+          ctx.lineTo(cx + Math.cos(a2) * 1700, cy + Math.sin(a2) * 1700);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (theme === "dark_warning") {
+        const g = ctx.createRadialGradient(CW * 0.48, CH * 0.45, 50, CW * 0.5, CH * 0.5, CH * 0.85);
+        g.addColorStop(0, "#27272A");
+        g.addColorStop(0.6, "#111827");
+        g.addColorStop(1, "#030712");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+        const rg = ctx.createRadialGradient(CW * 0.5, CH * 0.88, 20, CW * 0.5, CH * 0.88, 700);
+        rg.addColorStop(0, "rgba(225, 29, 72, 0.28)");
+        rg.addColorStop(1, "rgba(225, 29, 72, 0)");
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, CW, CH);
+      } else if (theme === "dramatic_spotlight") {
+        const g = ctx.createLinearGradient(0, 0, CW, CH);
+        g.addColorStop(0, "#0B2944");
+        g.addColorStop(0.5, "#113F67");
+        g.addColorStop(1, "#07192B");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+        const spot = ctx.createRadialGradient(CW * 0.35, CH * 0.55, 40, CW * 0.35, CH * 0.55, 850);
+        spot.addColorStop(0, "rgba(0, 230, 246, 0.22)");
+        spot.addColorStop(1, "rgba(0, 230, 246, 0)");
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, CW, CH);
+      } else if (theme === "warm_pastel") {
+        const g = ctx.createLinearGradient(0, 0, 0, CH);
+        g.addColorStop(0, "#FFF1F2");
+        g.addColorStop(0.5, "#FFE4E6");
+        g.addColorStop(1, "#FECDD3");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+      } else if (theme === "emerald_trust") {
+        const g = ctx.createLinearGradient(0, 0, 0, CH);
+        g.addColorStop(0, "#CCFBF1");
+        g.addColorStop(0.5, "#5EEAD4");
+        g.addColorStop(1, "#0F766E");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, CH);
+        g.addColorStop(0, "#7DD3FC");
+        g.addColorStop(0.4, "#BAE6FD");
+        g.addColorStop(0.76, "#E0F2FE");
+        g.addColorStop(1, "#0F172A");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, CW, CH);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.36)";
+        roundRectPath(ctx, 90, 560, 480, 620, 24);
+        ctx.fill();
+        roundRectPath(ctx, 620, 560, 530, 620, 24);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function renderCanvas(options = { forExport: false, includeLogo: true }) {
+      const canvas = document.getElementById("a4StageCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, CW, CH);
+
+      // 1. Background
+      if (state.currentBgType === "image" && state.currentBgImageObj) {
+        const img = state.currentBgImageObj;
+        const srcR = img.width / img.height;
+        const dstR = CW / CH;
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (srcR > dstR) {
+          sw = img.height * dstR;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / dstR;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CW, CH);
+      } else {
+        drawProceduralPresetBackground(ctx, state.currentPresetTheme);
+      }
+
+      // 2. Top & Bottom Scrim
+      if (state.bgScrim > 0) {
+        const alpha = (state.bgScrim / 100) * 0.72;
+        const topG = ctx.createLinearGradient(0, 0, 0, CH * 0.42);
+        topG.addColorStop(0, `rgba(9, 14, 28, ${alpha * 0.75})`);
+        topG.addColorStop(1, "rgba(9, 14, 28, 0)");
+        ctx.fillStyle = topG;
+        ctx.fillRect(0, 0, CW, CH * 0.42);
+
+        const botG = ctx.createLinearGradient(0, CH * 0.62, 0, CH);
+        botG.addColorStop(0, "rgba(9, 14, 28, 0)");
+        botG.addColorStop(1, `rgba(9, 14, 28, ${alpha})`);
+        ctx.fillStyle = botG;
+        ctx.fillRect(0, CH * 0.62, CW, CH * 0.38);
+      }
+
+      // 3. Visible Layers
+      state.layers.forEach(layer => {
+        if (!layer.visible) return;
+        if (layer.type === "logo" && !options.includeLogo) return;
+
+        if (layer.type === "badge") drawHookBadgeLayer(ctx, layer);
+        else if (layer.type === "title" || layer.type === "customText") drawRichTitleLayer(ctx, layer);
+        else if (layer.type === "amount") drawBigAmountLayer(ctx, layer);
+        else if (layer.type === "widget") drawExtraWidgetLayer(ctx, layer);
+        else if (layer.type === "summary") drawBottomSummaryLayer(ctx, layer);
+        else if (layer.type === "logo") drawBrandLogoLayer(ctx, layer);
+      });
+
+      // 4. Editor Guides (never included in PNG export)
+      if (!options.forExport) {
+        if (state.showLogoGuide) {
+          ctx.save();
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 4;
+          ctx.setLineDash([14, 10]);
+          ctx.fillStyle = "rgba(0, 230, 246, 0.12)";
+          roundRectPath(ctx, CW - 340, 36, 300, 130, 18);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#00E6F6";
+          ctx.font = "bold 24px 'Pretendard', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("로고 위치 가이드", CW - 190, 96);
+          ctx.font = "600 18px 'Pretendard', sans-serif";
+          ctx.fillText("(저장 시 미포함)", CW - 190, 126);
+          ctx.restore();
+        }
+
+        if (state.snapCenterX) {
+          ctx.save();
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.moveTo(CW / 2, 0);
+          ctx.lineTo(CW / 2, CH);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const sel = getLayer(state.selectedLayerId);
+        if (sel && sel.visible && sel.bbox) {
+          ctx.save();
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 4;
+          ctx.setLineDash([12, 8]);
+          roundRectPath(ctx, sel.bbox.x - 12, sel.bbox.y - 12, sel.bbox.w + 24, sel.bbox.h + 24, 16);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#113F67";
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 3;
+          [
+            [sel.bbox.x - 12, sel.bbox.y - 12],
+            [sel.bbox.x + sel.bbox.w + 12, sel.bbox.y - 12],
+            [sel.bbox.x - 12, sel.bbox.y + sel.bbox.h + 12],
+            [sel.bbox.x + sel.bbox.w + 12, sel.bbox.y + sel.bbox.h + 12]
+          ].forEach(([cx, cy]) => {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+      }
+    }
+
+    // --- 6 Badge Styles Renderer ---
+    function drawHookBadgeLayer(ctx, layer) {
+      ctx.save();
+      const s = layer.scale || 1;
+      ctx.translate(layer.x, layer.y);
+      ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+      ctx.scale(s, s);
+
+      ctx.font = `42px ${layer.fontFamily || "'Jalnan', sans-serif"}`;
+      const textW = Math.max(180, ctx.measureText(layer.text).width);
+      const rx = textW * 0.64 + 46;
+      const ry = 74;
+
+      if (layer.badgeStyle === "crown_gold") {
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = "#FFD000";
+        ctx.strokeStyle = "#111827";
+        ctx.lineWidth = 9;
+        roundRectPath(ctx, -textW / 2 - 42, -46, textW + 84, 96, 22);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-55, -46); ctx.lineTo(-42, -84); ctx.lineTo(-18, -58);
+        ctx.lineTo(0, -92); ctx.lineTo(18, -58); ctx.lineTo(42, -84); ctx.lineTo(55, -46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.fillStyle = "#111827";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.text, 0, 4);
+      } else if (layer.badgeStyle === "neon_tag") {
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#090D16";
+        ctx.strokeStyle = "#00E6F6";
+        ctx.lineWidth = 7;
+        roundRectPath(ctx, -textW / 2 - 44, -46, textW + 88, 92, 46);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#00E6F6";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.text, 0, 2);
+      } else if (layer.badgeStyle === "stamp_red") {
+        ctx.fillStyle = "rgba(255,255,255,0.94)";
+        ctx.strokeStyle = "#DC2626";
+        ctx.lineWidth = 10;
+        roundRectPath(ctx, -textW / 2 - 38, -48, textW + 76, 96, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        roundRectPath(ctx, -textW / 2 - 26, -36, textW + 52, 72, 8);
+        ctx.stroke();
+        ctx.fillStyle = "#DC2626";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.text, 0, 2);
+      } else if (layer.badgeStyle === "ribbon_navy") {
+        ctx.shadowColor = "rgba(0,0,0,0.4)";
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#113F67";
+        ctx.strokeStyle = "#FFD000";
+        ctx.lineWidth = 6;
+        roundRectPath(ctx, -textW / 2 - 44, -44, textW + 88, 88, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#FFE600";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.text, 0, 2);
+      } else if (layer.badgeStyle === "speech_yellow") {
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#FFE600";
+        ctx.strokeStyle = "#090D16";
+        ctx.lineWidth = 9;
+        roundRectPath(ctx, -textW / 2 - 42, -48, textW + 84, 92, 42);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-24, 42); ctx.lineTo(-42, 78); ctx.lineTo(10, 42);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#090D16";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.text, 0, -1);
+      } else {
+        const spikes = 14;
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 8;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const angle = (i / (spikes * 2)) * Math.PI * 2;
+          const radX = i % 2 === 0 ? rx * 1.15 : rx * 0.84;
+          const radY = i % 2 === 0 ? ry * 1.2 : ry * 0.82;
+          const px = Math.cos(angle) * radX;
+          const py = Math.sin(angle) * radY;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#EF233C";
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 10; ctx.strokeStyle = "#000000"; ctx.stroke();
+        ctx.lineWidth = 4; ctx.strokeStyle = "#FFFFFF"; ctx.stroke();
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineJoin = "round"; ctx.lineWidth = 10;
+        ctx.strokeStyle = "#000000"; ctx.strokeText(layer.text, 0, 3);
+        ctx.fillStyle = "#FFFFFF"; ctx.fillText(layer.text, 0, 3);
+      }
+      ctx.restore();
+
+      const w = (textW + 130) * s;
+      const h = 175 * s;
+      layer.bbox = { x: layer.x - w / 2, y: layer.y - h / 2, w, h };
+    }
+
+    // --- Rich Multi-Line Headline Renderer ---
+    function drawRichTitleLayer(ctx, layer) {
+      const lines = (layer.text || "").split("\n").filter(l => l.length > 0);
+      if (lines.length === 0) return;
+
+      ctx.save();
+      ctx.translate(layer.x, layer.y);
+      ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+
+      const fontSize = layer.fontSize || 104;
+      const lineGap = fontSize * (layer.lineHeight || 1.18);
+      ctx.font = `${fontSize}px ${layer.fontFamily}`;
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+
+      let maxW = 0;
+      const parsedLines = lines.map(line => {
+        const segs = parseHighlightSegments(line);
+        let totalW = 0;
+        segs.forEach(s => {
+          s.w = ctx.measureText(s.text).width;
+          totalW += s.w;
+        });
+        if (totalW > maxW) maxW = totalW;
+        return { segs, totalW };
+      });
+
+      const totalH = parsedLines.length * lineGap;
+      const startY = -totalH / 2 + lineGap / 2;
+
+      parsedLines.forEach((pLine, idx) => {
+        const ly = startY + idx * lineGap;
+        const startX = layer.align === "left" ? -maxW / 2 : -pLine.totalW / 2;
+
+        let cursorX = startX;
+        pLine.segs.forEach(seg => {
+          ctx.fillStyle = layer.shadowColor || "#000000";
+          ctx.strokeStyle = layer.strokeColor || "#090D16";
+          ctx.lineWidth = (layer.strokeWidth || 20) + 6;
+          ctx.strokeText(seg.text, cursorX + 7, ly + 11);
+          ctx.fillText(seg.text, cursorX + 7, ly + 11);
+          cursorX += seg.w;
+        });
+
+        cursorX = startX;
+        pLine.segs.forEach(seg => {
+          if ((layer.strokeWidth || 0) > 0) {
+            ctx.strokeStyle = layer.strokeColor || "#090D16";
+            ctx.lineWidth = layer.strokeWidth;
+            ctx.strokeText(seg.text, cursorX, ly);
+          }
+          cursorX += seg.w;
+        });
+
+        cursorX = startX;
+        pLine.segs.forEach(seg => {
+          ctx.fillStyle = seg.highlight ? (layer.highlightColor || "#FFE600") : (layer.fillColor || "#FFFFFF");
+          ctx.fillText(seg.text, cursorX, ly);
+          cursorX += seg.w;
+        });
+      });
+
+      ctx.restore();
+      layer.bbox = {
+        x: layer.x - maxW / 2 - 20,
+        y: layer.y - totalH / 2 - 15,
+        w: maxW + 40,
+        h: totalH + 30
+      };
+    }
+
+    // --- Big Featured Amount Renderer ---
+    function drawBigAmountLayer(ctx, layer) {
+      if (!layer.text) return;
+      ctx.save();
+      ctx.translate(layer.x, layer.y);
+      ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+
+      const fontSize = layer.fontSize || 108;
+      ctx.font = `${fontSize}px ${layer.fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+
+      const tw = ctx.measureText(layer.text).width;
+      const boxW = tw + 110;
+      const boxH = fontSize + 56;
+
+      if (layer.pillBg) {
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = layer.pillColor || "#0B2944";
+        ctx.strokeStyle = "#FFE600";
+        ctx.lineWidth = 6;
+        roundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 32);
+        ctx.fill();
+        ctx.setLineDash([12, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      }
+
+      ctx.lineWidth = (layer.strokeWidth || 22) + 4;
+      ctx.strokeStyle = "#000000";
+      ctx.strokeText(layer.text, 6, 10);
+
+      if ((layer.strokeWidth || 0) > 0) {
+        ctx.lineWidth = layer.strokeWidth;
+        ctx.strokeStyle = layer.strokeColor || "#090D16";
+        ctx.strokeText(layer.text, 0, 2);
+      }
+
+      ctx.fillStyle = layer.fillColor || "#FFE600";
+      ctx.fillText(layer.text, 0, 2);
+      ctx.restore();
+
+      layer.bbox = { x: layer.x - boxW / 2, y: layer.y - boxH / 2, w: boxW, h: boxH };
+    }
+
+    // --- 6 Special Conversion Widgets Renderer ---
+    function drawExtraWidgetLayer(ctx, layer) {
+      ctx.save();
+      const s = layer.scale || 1;
+      ctx.translate(layer.x, layer.y);
+      ctx.scale(s, s);
+
+      if (layer.mode === "kakao") {
+        const rawLines = (layer.kakaoLines || "").split("\n").filter(l => l.trim());
+        const cardW = 1040;
+        ctx.font = "800 30px 'Pretendard', 'Noto Sans KR', sans-serif";
+
+        const items = rawLines.map((line, idx) => {
+          const hasColon = line.includes(":");
+          const speaker = hasColon ? line.split(":")[0].trim() : (idx % 2 === 0 ? "언니" : "동생");
+          const msg = hasColon ? line.split(":").slice(1).join(":").trim() : line.trim();
+          const wrapped = wrapCanvasTextLines(ctx, msg, 720);
+          let maxLineW = 160;
+          wrapped.forEach(wl => {
+            const w = ctx.measureText(wl).width;
+            if (w > maxLineW) maxLineW = w;
+          });
+          const bh = Math.max(80, wrapped.length * 42 + 34);
+          const bw = Math.min(810, maxLineW + 64);
+          return { speaker, wrapped, isMe: idx % 2 === 1, bw, bh };
+        });
+
+        const gap = 18;
+        const innerH = items.reduce((acc, it) => acc + it.bh, 0) + Math.max(0, items.length - 1) * gap;
+        const padY = layer.kakaoTheme === "classic" ? 10 : 34;
+        const totalH = innerH + padY * 2;
+
+        if (layer.kakaoTheme === "mint_frame" || layer.kakaoTheme === "dark") {
+          ctx.shadowColor = "rgba(0,0,0,0.35)";
+          ctx.shadowBlur = 22;
+          ctx.fillStyle = layer.kakaoTheme === "dark" ? "rgba(15, 23, 42, 0.94)" : "rgba(186, 206, 224, 0.94)";
+          ctx.strokeStyle = layer.kakaoTheme === "dark" ? "#334155" : "#FFFFFF";
+          ctx.lineWidth = 5;
+          roundRectPath(ctx, -cardW / 2, -totalH / 2, cardW, totalH, 32);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        let curY = -innerH / 2;
+        items.forEach(it => {
+          const bx = it.isMe ? cardW / 2 - it.bw - 32 : -cardW / 2 + 108;
+          if (!it.isMe) {
+            ctx.fillStyle = "#113F67";
+            ctx.beginPath();
+            ctx.arc(-cardW / 2 + 56, curY + 40, 32, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#00E6F6";
+            ctx.font = "800 21px 'Pretendard', sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(it.speaker.slice(0, 2), -cardW / 2 + 56, curY + 40);
+          }
+
+          ctx.shadowColor = "rgba(0,0,0,0.2)";
+          ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+          ctx.fillStyle = it.isMe ? "#FEE500" : (layer.kakaoTheme === "dark" ? "#1E293B" : "#FFFFFF");
+          roundRectPath(ctx, bx, curY, it.bw, it.bh, 22);
+          ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+          ctx.fillStyle = (!it.isMe && layer.kakaoTheme === "dark") ? "#F8FAFC" : "#111827";
+          ctx.font = "800 30px 'Pretendard', 'Noto Sans KR', sans-serif";
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          it.wrapped.forEach((wl, li) => {
+            const ly = curY + 24 + li * 42 + 12;
+            ctx.fillText(wl, bx + 28, ly);
+          });
+          curY += it.bh + gap;
+        });
+
+        ctx.restore();
+        layer.bbox = { x: layer.x - (cardW * s) / 2, y: layer.y - (totalH * s) / 2, w: cardW * s, h: totalH * s };
+      } else if (layer.mode === "vs") {
+        const w = 1060, h = 390;
+        const colW = 495;
+        // Left Grey Box
+        ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 18;
+        ctx.fillStyle = "rgba(30, 41, 59, 0.94)";
+        ctx.strokeStyle = "#94A3B8"; ctx.lineWidth = 5;
+        roundRectPath(ctx, -w / 2, -h / 2, colW, h, 28);
+        ctx.fill(); ctx.stroke();
+
+        // Right Highlight Box
+        ctx.fillStyle = "rgba(136, 19, 55, 0.95)";
+        ctx.strokeStyle = "#FFE600"; ctx.lineWidth = 7;
+        roundRectPath(ctx, w / 2 - colW, -h / 2, colW, h, 28);
+        ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "40px 'GmarketSansBold', sans-serif";
+        ctx.fillStyle = "#CBD5E1";
+        ctx.fillText(layer.vsLeftTitle || "시중 일반 보험", -w / 2 + colW / 2, -h / 2 + 56);
+        ctx.fillStyle = "#FFE600";
+        ctx.fillText(layer.vsRightTitle || "추천 핵심 플랜", w / 2 - colW / 2, -h / 2 + 56);
+
+        const lLines = (layer.vsLeftLines || "").split("\n").filter(Boolean).slice(0, 3);
+        const rLines = (layer.vsRightLines || "").split("\n").filter(Boolean).slice(0, 3);
+        ctx.textAlign = "left";
+        ctx.font = "700 31px 'Pretendard', sans-serif";
+        lLines.forEach((l, i) => {
+          ctx.fillStyle = "#E2E8F0";
+          ctx.fillText(`✕ ${l}`, -w / 2 + 34, -40 + i * 76, colW - 64);
+        });
+        ctx.font = "800 32px 'Pretendard', sans-serif";
+        rLines.forEach((l, i) => {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(`✔ ${l}`, w / 2 - colW + 34, -40 + i * 76, colW - 64);
+        });
+
+        // VS Center Badge
+        ctx.fillStyle = "#FFE600"; ctx.strokeStyle = "#090D16"; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#090D16"; ctx.font = "44px 'Black Han Sans', sans-serif";
+        ctx.textAlign = "center"; ctx.fillText("VS", 0, 4);
+
+        ctx.restore();
+        layer.bbox = { x: layer.x - (w * s) / 2, y: layer.y - (h * s) / 2, w: w * s, h: h * s };
+      } else if (layer.mode === "steps") {
+        const w = 1040, h = 420;
+        ctx.shadowColor = "rgba(0,0,0,0.4)"; ctx.shadowBlur = 20;
+        ctx.fillStyle = "rgba(11, 41, 68, 0.94)";
+        ctx.strokeStyle = "#00E6F6"; ctx.lineWidth = 6;
+        roundRectPath(ctx, -w / 2, -h / 2, w, h, 28);
+        ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+
+        ctx.fillStyle = "#00E6F6";
+        ctx.font = "38px 'GmarketSansBold', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.stepTitle || "단계별 든든 보장", 0, -h / 2 + 48);
+
+        const steps = (layer.stepLines || "").split("\n").filter(Boolean).slice(0, 4);
+        const count = Math.max(1, steps.length);
+        const slotW = (w - 120) / count;
+        steps.forEach((st, idx) => {
+          const parts = st.split(":");
+          const head = parts[0] ? parts[0].trim() : `${idx + 1}단계`;
+          const val = parts[1] ? parts.slice(1).join(":").trim() : st.trim();
+          const barH = 100 + ((idx + 1) / count) * 155;
+          const bx = -w / 2 + 60 + idx * slotW + 14;
+          const bw = slotW - 28;
+          const by = h / 2 - 36 - barH;
+
+          ctx.fillStyle = idx === count - 1 ? "#EF233C" : "#0284C7";
+          ctx.strokeStyle = "#FFE600";
+          ctx.lineWidth = idx === count - 1 ? 5 : 2;
+          roundRectPath(ctx, bx, by, bw, barH, 16);
+          ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = "#FFE600";
+          ctx.font = "28px 'GmarketSansBold', sans-serif";
+          ctx.fillText(head, bx + bw / 2, by - 24, bw + 10);
+
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "800 26px 'Pretendard', sans-serif";
+          const wrapped = wrapCanvasTextLines(ctx, val, bw - 20).slice(0, 2);
+          wrapped.forEach((wl, wi) => {
+            ctx.fillText(wl, bx + bw / 2, by + barH / 2 - (wrapped.length - 1) * 16 + wi * 32, bw - 16);
+          });
+        });
+
+        ctx.restore();
+        layer.bbox = { x: layer.x - (w * s) / 2, y: layer.y - (h * s) / 2, w: w * s, h: h * s };
+      } else if (layer.mode === "receipt") {
+        const w = 590, h = 390;
+        ctx.shadowColor = "rgba(0,0,0,0.42)"; ctx.shadowBlur = 22;
+        ctx.fillStyle = "#FFFDF9";
+        ctx.strokeStyle = "#1E293B"; ctx.lineWidth = 6;
+        roundRectPath(ctx, -w / 2, -h / 2, w, h, 16);
+        ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+
+        ctx.fillStyle = "#DC2626";
+        roundRectPath(ctx, -w / 2 + 20, -h / 2 + 20, w - 40, 62, 10);
+        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "32px 'GmarketSansBold', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.receiptHeader || "병원비 현실 청구서", 0, -h / 2 + 52, w - 60);
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "700 28px 'Pretendard', sans-serif";
+        ctx.fillText(layer.receiptDangerLabel || "예상 자비 부담액", 0, -34, w - 50);
+
+        ctx.fillStyle = "#E11D48";
+        ctx.font = "74px 'Black Han Sans', sans-serif";
+        ctx.fillText(layer.receiptDangerValue || "5,475만원!", 0, 38, w - 50);
+
+        ctx.fillStyle = "#0B2944";
+        roundRectPath(ctx, -w / 2 + 24, h / 2 - 92, w - 48, 68, 14);
+        ctx.fill();
+        ctx.fillStyle = "#FFE600";
+        ctx.font = "30px 'GmarketSansBold', sans-serif";
+        ctx.fillText(layer.receiptSolveText || "월 3만원대로 완벽 방어!", 0, h / 2 - 57, w - 70);
+
+        ctx.restore();
+        layer.bbox = { x: layer.x - (w * s) / 2, y: layer.y - (h * s) / 2, w: w * s, h: h * s };
+      } else if (layer.mode === "calendar") {
+        const r = 195;
+        ctx.shadowColor = "rgba(0,0,0,0.4)"; ctx.shadowBlur = 20;
+        ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        roundRectPath(ctx, -125, -105, 250, 175, 16);
+        ctx.fillStyle = "#F8FAFC"; ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
+        ctx.fillStyle = "#EF233C";
+        roundRectPath(ctx, -125, -105, 250, 48, 14);
+        ctx.fill();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "24px 'GmarketSansBold', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.calTopText || "180일+ 계속!", 0, -80, 230);
+
+        ctx.fillStyle = "#EF4444";
+        for (let row = 0; row < 2; row++) {
+          for (let col = 0; col < 4; col++) {
+            roundRectPath(ctx, -104 + col * 54, -40 + row * 48, 40, 34, 6);
+            ctx.fill();
+          }
+        }
+
+        ctx.fillStyle = "#0B2944";
+        roundRectPath(ctx, -175, 92, 350, 62, 31);
+        ctx.fill();
+        ctx.fillStyle = "#FFE600";
+        ctx.font = "27px 'GmarketSansBold', sans-serif";
+        ctx.fillText(layer.calBottomText || "요양병원 365일 케어", 0, 124, 320);
+
+        ctx.restore();
+        layer.bbox = { x: layer.x - r * s, y: layer.y - r * s, w: r * 2 * s, h: r * 2 * s };
+      } else {
+        // Default: Spec Card (3 visual styles)
+        const w = 520, h = 290;
+        const isDark = layer.specStyle === "dark_gold";
+        const isRed = layer.specStyle === "red_urgent";
+        ctx.shadowColor = "rgba(0,0,0,0.38)";
+        ctx.shadowBlur = 22; ctx.shadowOffsetY = 10;
+        ctx.fillStyle = isDark ? "#0F172A" : "#FFFFFF";
+        ctx.strokeStyle = isDark ? "#FFD000" : (isRed ? "#E11D48" : "#1D4ED8");
+        ctx.lineWidth = 8;
+        roundRectPath(ctx, -w / 2, -h / 2, w, h, 30);
+        ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.fillStyle = isDark ? "#F8FAFC" : "#0F172A";
+        ctx.font = "44px 'GmarketSansBold', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(layer.specTitle || "60세 유병자 남성", 0, -82, w - 48);
+
+        if (!isDark) {
+          ctx.fillStyle = "#FFE600";
+          roundRectPath(ctx, -w / 2 + 36, 18, w - 72, 18, 8);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = isDark ? "#FFD000" : "#E11D48";
+        ctx.font = "72px 'Black Han Sans', sans-serif";
+        ctx.fillText(layer.specPrice || "월 37,934원", 0, -4, w - 44);
+
+        ctx.fillStyle = isDark ? "#1E293B" : (isRed ? "#E11D48" : "#0B2944");
+        roundRectPath(ctx, -w / 2 + 40, 54, w - 80, 64, 32);
+        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 27px 'Pretendard', sans-serif";
+        ctx.fillText(layer.specSub || "(20년 갱신 · 80세까지 동결)", 0, 87, w - 100);
+
+        ctx.restore();
+        layer.bbox = { x: layer.x - (w * s) / 2, y: layer.y - (h * s) / 2, w: w * s, h: h * s };
+      }
+    }
+
+    // --- 6 Summary Bar Styles Renderer ---
+    function drawBottomSummaryLayer(ctx, layer) {
+      const lines = (layer.text || "").split("\n").filter(l => l.trim());
+      if (lines.length === 0) return;
+
+      ctx.save();
+      const s = layer.scale || 1;
+      ctx.translate(layer.x, layer.y);
+      ctx.scale(s, s);
+
+      const fontSize = layer.fontSize || 44;
+      const barW = 1110;
+      const barH = fontSize + 44;
+      const gap = 14;
+      const totalH = lines.length * barH + (lines.length - 1) * gap;
+      const startY = -totalH / 2;
+
+      if (layer.boxStyle === "navy_card" || layer.boxStyle === "white_card" || layer.boxStyle === "memo_note") {
+        const isWhite = layer.boxStyle === "white_card";
+        const isMemo = layer.boxStyle === "memo_note";
+        const pad = 32;
+        ctx.shadowColor = "rgba(0,0,0,0.42)";
+        ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = isMemo ? "#FEF9C3" : (isWhite ? "rgba(255,255,255,0.96)" : "rgba(11, 41, 68, 0.94)");
+        ctx.strokeStyle = isMemo ? "#D97706" : (isWhite ? "#113F67" : "#FFE600");
+        ctx.lineWidth = 6;
+        roundRectPath(ctx, -barW / 2, startY - pad, barW, totalH + pad * 2, isMemo ? 16 : 28);
+        ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        if (isMemo) {
+          ctx.fillStyle = "rgba(251, 146, 60, 0.55)";
+          ctx.fillRect(-110, startY - pad - 18, 220, 34);
+        }
+
+        lines.forEach((line, idx) => {
+          const cy = startY + idx * (barH + gap) + barH / 2;
+          drawSummaryChecklistLine(
+            ctx, line, -barW / 2 + 44, cy, fontSize, layer.fontFamily,
+            (isWhite || isMemo) ? "#0F172A" : "#FFFFFF",
+            (isWhite || isMemo) ? "#E11D48" : "#FFE600",
+            false
+          );
+        });
+      } else if (layer.boxStyle === "news_ticker") {
+        const pad = 28;
+        ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 20;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.96)";
+        roundRectPath(ctx, -barW / 2, startY - pad, barW, totalH + pad * 2, 16);
+        ctx.fill();
+        ctx.fillStyle = "#EF233C";
+        roundRectPath(ctx, -barW / 2, startY - pad, 26, totalH + pad * 2, 10);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        lines.forEach((line, idx) => {
+          const cy = startY + idx * (barH + gap) + barH / 2;
+          drawSummaryChecklistLine(ctx, line, -barW / 2 + 52, cy, fontSize, layer.fontFamily, "#FFFFFF", "#FFE600", false);
+        });
+      } else if (layer.boxStyle === "highlight_strips") {
+        lines.forEach((line, idx) => {
+          const cy = startY + idx * (barH + gap) + barH / 2;
+          drawSummaryChecklistLine(ctx, line, -barW / 2 + 38, cy, fontSize + 4, layer.fontFamily, "#FFFFFF", "#FFE600", true);
+        });
+      } else {
+        lines.forEach((line, idx) => {
+          const by = startY + idx * (barH + gap);
+          ctx.shadowColor = "rgba(0,0,0,0.4)";
+          ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+          ctx.fillStyle = "rgba(9, 13, 22, 0.93)";
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.lineWidth = 4;
+          roundRectPath(ctx, -barW / 2, by, barW, barH, 22);
+          ctx.fill(); ctx.stroke();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          drawSummaryChecklistLine(ctx, line, -barW / 2 + 38, by + barH / 2 + 2, fontSize, layer.fontFamily, "#FFFFFF", "#FFE600", false);
+        });
+      }
+
+      ctx.restore();
+      layer.bbox = {
+        x: layer.x - (barW * s) / 2,
+        y: layer.y - ((totalH + 50) * s) / 2,
+        w: barW * s,
+        h: (totalH + 50) * s
+      };
+    }
+
+    function drawSummaryChecklistLine(ctx, line, startX, centerY, fontSize, fontFamily, baseColor, hiColor, heavyStroke) {
+      ctx.font = `${fontSize}px ${fontFamily}`;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.lineJoin = "round";
+
+      const cleanLine = line.replace(/^[✔✓•\-]\s*/, "");
+      if (heavyStroke) {
+        ctx.strokeStyle = "#090D16";
+        ctx.lineWidth = 14;
+        ctx.strokeText("✔ ", startX, centerY);
+      }
+      ctx.fillStyle = hiColor;
+      ctx.fillText("✔ ", startX, centerY);
+      let cursorX = startX + ctx.measureText("✔ ").width;
+
+      const segs = parseHighlightSegments(cleanLine);
+      segs.forEach(seg => {
+        if (heavyStroke) {
+          ctx.strokeStyle = "#090D16";
+          ctx.lineWidth = 14;
+          ctx.strokeText(seg.text, cursorX, centerY);
+        }
+        ctx.fillStyle = seg.highlight ? hiColor : baseColor;
+        ctx.fillText(seg.text, cursorX, centerY);
+        cursorX += ctx.measureText(seg.text).width;
+      });
+    }
+
+    function drawBrandLogoLayer(ctx, layer) {
+      if (!layer.imgObj) return;
+      const targetW = CW * ((layer.scale || 20) / 100);
+      const ratio = layer.imgObj.height / layer.imgObj.width;
+      const targetH = targetW * ratio;
+      const drawX = layer.x - targetW / 2;
+      const drawY = layer.y - targetH / 2;
+      ctx.save();
+      ctx.drawImage(layer.imgObj, drawX, drawY, targetW, targetH);
+      ctx.restore();
+      layer.bbox = { x: drawX, y: drawY, w: targetW, h: targetH };
+    }
+
+    // =========================================================================
+    // 4B. 10 GOLDEN 1-CLICK LAYOUT PRESETS (Always Protects Top-Right Logo Space)
+    // =========================================================================
+    function applyLayoutPreset(presetName, notify = true) {
+      const badge = getLayer("hookBadge");
+      const title = getLayer("mainTitle");
+      const amount = getLayer("bigAmount");
+      const widget = getLayer("extraWidget");
+      const summary = getLayer("bottomSummary");
+
+      if (presetName === "standard") {
+        badge.visible = true; badge.badgeStyle = "burst_red"; badge.x = 240; badge.y = 130; badge.scale = 0.95;
+        title.visible = true; title.x = 620; title.y = 395; title.align = "center"; title.fontSize = 106;
+        amount.visible = true; amount.x = 620; amount.y = 685; amount.fontSize = 98; amount.pillBg = true;
+        widget.visible = true; widget.mode = "spec"; widget.x = 900; widget.y = 1125; widget.scale = 0.96;
+        summary.visible = true; summary.x = 620; summary.y = 1525; summary.boxStyle = "black_bars";
+      } else if (presetName === "homeshopping") {
+        badge.visible = true; badge.badgeStyle = "crown_gold"; badge.x = 235; badge.y = 140; badge.scale = 1.0;
+        title.visible = true; title.x = 620; title.y = 360; title.align = "center"; title.fontSize = 108;
+        amount.visible = true; amount.x = 620; amount.y = 690; amount.fontSize = 134; amount.pillBg = true;
+        widget.visible = true; widget.mode = "spec"; widget.specStyle = "dark_gold"; widget.x = 895; widget.y = 1135; widget.scale = 1.0;
+        summary.visible = true; summary.x = 620; summary.y = 1540; summary.boxStyle = "navy_card";
+      } else if (presetName === "variety") {
+        badge.visible = true; badge.badgeStyle = "speech_yellow"; badge.x = 245; badge.y = 145; badge.scale = 1.05;
+        title.visible = true; title.x = 620; title.y = 890; title.align = "center"; title.fontSize = 116;
+        amount.visible = true; amount.x = 620; amount.y = 1175; amount.fontSize = 96; amount.pillBg = false;
+        widget.visible = false;
+        summary.visible = true; summary.x = 620; summary.y = 1510; summary.boxStyle = "black_bars";
+      } else if (presetName === "kakao") {
+        badge.visible = true; badge.badgeStyle = "neon_tag"; badge.x = 250; badge.y = 125; badge.scale = 0.92;
+        title.visible = true; title.x = 620; title.y = 350; title.align = "center"; title.fontSize = 84;
+        amount.visible = false;
+        widget.visible = true; widget.mode = "kakao"; widget.x = 620; widget.y = 955; widget.scale = 1.0;
+        summary.visible = true; summary.x = 620; summary.y = 1545; summary.boxStyle = "navy_card";
+      } else if (presetName === "vs_compare") {
+        badge.visible = true; badge.badgeStyle = "stamp_red"; badge.x = 240; badge.y = 130; badge.scale = 0.95;
+        title.visible = true; title.x = 620; title.y = 365; title.align = "center"; title.fontSize = 96;
+        amount.visible = false;
+        widget.visible = true; widget.mode = "vs"; widget.x = 620; widget.y = 960; widget.scale = 1.0;
+        summary.visible = true; summary.x = 620; summary.y = 1525; summary.boxStyle = "black_bars";
+      } else if (presetName === "step_graph") {
+        badge.visible = true; badge.badgeStyle = "ribbon_navy"; badge.x = 250; badge.y = 130; badge.scale = 0.95;
+        title.visible = true; title.x = 620; title.y = 360; title.align = "center"; title.fontSize = 96;
+        amount.visible = false;
+        widget.visible = true; widget.mode = "steps"; widget.x = 620; widget.y = 955; widget.scale = 1.0;
+        summary.visible = true; summary.x = 620; summary.y = 1530; summary.boxStyle = "navy_card";
+      } else if (presetName === "receipt_shock") {
+        badge.visible = true; badge.badgeStyle = "stamp_red"; badge.x = 240; badge.y = 130; badge.scale = 0.96;
+        title.visible = true; title.x = 620; title.y = 375; title.align = "center"; title.fontSize = 100;
+        amount.visible = false;
+        widget.visible = true; widget.mode = "receipt"; widget.x = 820; widget.y = 1045; widget.scale = 0.98;
+        summary.visible = true; summary.x = 620; summary.y = 1530; summary.boxStyle = "black_bars";
+      } else if (presetName === "calendar_fact") {
+        badge.visible = true; badge.badgeStyle = "burst_red"; badge.x = 240; badge.y = 130; badge.scale = 0.95;
+        title.visible = true; title.x = 620; title.y = 375; title.align = "center"; title.fontSize = 102;
+        amount.visible = true; amount.x = 840; amount.y = 1080; amount.fontSize = 86; amount.pillBg = true;
+        widget.visible = true; widget.mode = "calendar"; widget.x = 285; widget.y = 1075; widget.scale = 0.98;
+        summary.visible = true; summary.x = 620; summary.y = 1535; summary.boxStyle = "white_card";
+      } else if (presetName === "breaking_news") {
+        badge.visible = true; badge.badgeStyle = "neon_tag"; badge.x = 245; badge.y = 130; badge.scale = 0.95;
+        title.visible = true; title.x = 620; title.y = 420; title.align = "center"; title.fontSize = 108;
+        amount.visible = true; amount.x = 620; amount.y = 1160; amount.fontSize = 104; amount.pillBg = true;
+        widget.visible = false;
+        summary.visible = true; summary.x = 620; summary.y = 1525; summary.boxStyle = "news_ticker";
+      } else if (presetName === "left_editorial") {
+        badge.visible = true; badge.badgeStyle = "ribbon_navy"; badge.x = 245; badge.y = 135; badge.scale = 0.92;
+        title.visible = true; title.x = 560; title.y = 415; title.align = "left"; title.fontSize = 102;
+        amount.visible = false;
+        widget.visible = true; widget.mode = "spec"; widget.specStyle = "red_urgent"; widget.x = 895; widget.y = 1135; widget.scale = 0.96;
+        summary.visible = true; summary.x = 620; summary.y = 1530; summary.boxStyle = "memo_note";
+      }
+
+      renderLayerPills();
+      renderActiveLayerInspector();
+      renderCanvas();
+      if (notify) showToast("✓ 황금 비율 레이아웃이 즉시 적용되었습니다!", "info");
+    }
+
+    // =========================================================================
     // 5. INTERACTIVE CANVAS MOUSE / TOUCH DRAG, CLICK-TO-EDIT FOCUS & WHEEL RESIZE
     // =========================================================================
     function switchCenterTab(mode) {
@@ -1722,7 +3129,7 @@ Strict Visual Exclusions: Completely free of any letters, words, numbers, signs,
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      lucide.createIcons();
+      try { if (window.lucide) lucide.createIcons(); } catch (e) {}
       initCanvasInteractions();
 
       renderVisualStyleCards();

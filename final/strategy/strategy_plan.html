@@ -1646,7 +1646,65 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           return parsedData.reverse(); 
       }
 
+      const STRATEGY_SB_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+      const STRATEGY_SB_KEY = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+      const STRATEGY_CMS_STORAGE_KEY = 'weracle_strategy_sales_v1';
+      let strategySupabaseCache = null;
+
+      async function fetchStrategyAllFromSupabase(forceRefresh = false) {
+          if (!forceRefresh && Array.isArray(strategySupabaseCache)) return strategySupabaseCache;
+          try {
+              const res = await fetch(STRATEGY_SB_URL + '/rest/v1/partners_settings?key=eq.strategy_sales_contents_v1&select=value', {
+                  cache: 'no-store',
+                  headers: {
+                      'apikey': STRATEGY_SB_KEY,
+                      'Authorization': 'Bearer ' + STRATEGY_SB_KEY
+                  }
+              });
+              if (res.ok) {
+                  const rows = await res.json().catch(() => []);
+                  if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.items) && rows[0].value.items.length > 0) {
+                      strategySupabaseCache = rows[0].value.items;
+                      try { localStorage.setItem(STRATEGY_CMS_STORAGE_KEY, JSON.stringify(rows[0].value)); } catch(_) {}
+                      return strategySupabaseCache;
+                  }
+              }
+          } catch (err) {
+              console.warn('[StrategyCMS] Supabase fetch warning:', err);
+          }
+          return null;
+      }
+
       async function loadSalesCategoryData(mainCat) {
+          // 1) 수파베이스 통합관제센터 데이터 우선 로드
+          const sbItems = await fetchStrategyAllFromSupabase(false);
+          if (Array.isArray(sbItems) && sbItems.length > 0) {
+              const matched = sbItems
+                  .filter(it => it && it.mainCategory === mainCat && String(it.title || '').trim() !== '')
+                  .map((it, idx) => ({
+                      id: it.id || ('sb_' + idx),
+                      mainCategory: it.mainCategory,
+                      subCategory: it.subCategory || '',
+                      yearMonth: String(it.yearMonth || '').trim(),
+                      title: String(it.title || ''),
+                      image: String(it.image || '').trim(),
+                      script: String(it.script || ''),
+                      proposalImages: Array.isArray(it.proposalImages) ? it.proposalImages.filter(Boolean) : [],
+                      proposalScript: String(it.proposalScript || ''),
+                      statusText: String(it.statusText || ''),
+                      companies: Array.isArray(it.companies) ? it.companies : String(it.companies || '').split(',').map(s => s.trim()).filter(Boolean)
+                  }));
+
+              matched.sort((a, b) => {
+                  const idA = parseInt(a.id) || 0;
+                  const idB = parseInt(b.id) || 0;
+                  if (idB !== idA) return idB - idA;
+                  return (b.yearMonth || '').localeCompare(a.yearMonth || '');
+              });
+              return matched;
+          }
+
+          // 2) 수파베이스 미저장 시 기존 구글 시트 CSV 자동 폴백
           const subCats = ssCategoryMap[mainCat];
           let fetchedData = [];
           
@@ -1678,6 +1736,23 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           
           return fetchedData;
       }
+
+      window.addEventListener('message', function(ev) {
+          if (ev.data && ev.data.type === 'WERACLE_STRATEGY_CMS_UPDATED' && ev.data.config && Array.isArray(ev.data.config.items)) {
+              strategySupabaseCache = ev.data.config.items;
+              if (typeof initSalesStrategy === 'function' && ssCurrentMainCat) {
+                  initSalesStrategy(ssCurrentMainCat);
+              }
+          }
+      });
+      window.addEventListener('storage', function(ev) {
+          if (ev.key === STRATEGY_CMS_STORAGE_KEY) {
+              strategySupabaseCache = null;
+              if (typeof initSalesStrategy === 'function' && ssCurrentMainCat) {
+                  initSalesStrategy(ssCurrentMainCat);
+              }
+          }
+      });
 
       async function initSalesStrategy(mainCat) {
           closeSsDetail(); 

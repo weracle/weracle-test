@@ -8715,6 +8715,15 @@ window.openDynamicList = function(type, val) {
                 }
             } catch(_) {}
         }
+        if (ev.data && ev.data.type === 'WERACLE_STRATEGY_CMS_UPDATED' && ev.data.config) {
+            try { localStorage.setItem('weracle_strategy_sales_v1', JSON.stringify(ev.data.config)); } catch(_) {}
+            try {
+                const mf = document.getElementById('mainFrame');
+                if (mf && mf.contentWindow) {
+                    mf.contentWindow.postMessage({ type: 'WERACLE_STRATEGY_CMS_UPDATED', config: ev.data.config }, '*');
+                }
+            } catch(_) {}
+        }
     });
     window.addEventListener('storage', function(ev) {
         if (ev.key === PAGE_PERM_STORAGE_KEY) loadPagePermissionsFromCache();

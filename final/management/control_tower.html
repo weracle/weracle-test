@@ -1536,6 +1536,102 @@
     .meta-media-tile-btn:hover { background: #e2e8f0; color: #0f172a; }
     .meta-media-tile-btn.del:hover { background: #fee2e2; color: #dc2626; }
 
+    /* ===== 3단계: 세일즈 전략플랜 CMS ===== */
+    .st-cat-bar {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .st-cat-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .st-main-pill {
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.14s;
+      font-family: inherit;
+    }
+    .st-main-pill:hover { border-color: #38bdf8; background: #f0f9ff; color: #0369a1; }
+    .st-main-pill.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.25);
+    }
+    .st-main-pill .cnt {
+      font-size: 11px;
+      background: rgba(15, 23, 42, 0.08);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .st-main-pill.active .cnt { background: rgba(255, 255, 255, 0.24); color: #ffffff; }
+    .st-sub-pill {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.14s;
+      font-family: inherit;
+    }
+    .st-sub-pill:hover { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    .st-sub-pill.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .st-card-preview-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .st-card-preview-img {
+      width: 96px;
+      height: 96px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      color: #94a3b8;
+      font-size: 22px;
+    }
+    .st-card-preview-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      cursor: zoom-in;
+    }
+
     @media (max-width: 1120px) {
       .dn-workspace-grid, .meta-cms-grid { grid-template-columns: 1fr; }
       .dn-preview-card { position: static; }
@@ -2430,7 +2526,7 @@
         <button type="button" class="cms-subtab-btn" data-cms-sub="strategy" onclick="switchCmsSubTab('strategy', this)">
           <i class="fa-solid fa-chess"></i>
           <span>세일즈 전략플랜</span>
-          <span class="cms-subtab-tag soon">3단계 예정</span>
+          <span class="cms-subtab-tag">실시간 연동</span>
         </button>
       </div>
 
@@ -2695,14 +2791,62 @@
         </div>
       </div>
 
-      <!-- [서브탭 3] 세일즈 전략플랜 (3단계 예정) -->
+      <!-- [서브탭 3] 세일즈 전략플랜 16개 카테고리 통합 관리 -->
       <div class="cms-subpane" id="cmsSubStrategy">
-        <div class="promo-admin-card" style="text-align:center; padding:48px 24px;">
-          <div style="font-size:34px; color:#0284c7; margin-bottom:10px;"><i class="fa-solid fa-chess"></i></div>
-          <h3 style="font-size:17px; font-weight:800; color:#0f172a; margin-bottom:8px;">세일즈 전략플랜 16개 카테고리 관리 (3단계 확장 예정)</h3>
-          <p style="font-size:13px; color:#64748b; max-width:520px; margin:0 auto; line-height:1.6;">
-            3번 시트(보장성·손보전략·생보전략·보장성기타 16개 탭, 카드뉴스 + 제안서 최대 10장 + 상품화법)를 이곳에서 통합 관리하도록 확장됩니다.
-          </p>
+        <div class="promo-dirty-note" id="stCmsDirtyBanner">
+          <span><i class="fa-solid fa-circle-exclamation" style="margin-right:6px;"></i>수정된 전략플랜 콘텐츠가 있습니다. <strong>[전략플랜 저장 · 즉시 반영]</strong> 버튼을 눌러야 홈페이지 전략플랜에 적용됩니다.</span>
+          <button type="button" class="btn-action-sm primary" onclick="saveTowerStrategyCms()">지금 저장하기</button>
+        </div>
+
+        <!-- 상단 툴바 -->
+        <div class="dn-sheet-toolbar" style="background:#ffffff; border:1px solid var(--border); border-radius:14px; margin-bottom:14px; box-shadow:0 2px 10px rgba(15,23,42,0.03);">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="dn-status-pill" id="stCmsSourceStatus"><i class="fa-solid fa-database"></i> 불러오는 중...</span>
+            <span style="font-size:12px; font-weight:700; color:#334155;" id="stCmsCountText">총 0건</span>
+            <span style="font-size:11.5px; color:#64748b;" id="stCmsUpdatedText"></span>
+          </div>
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button type="button" class="btn-action-sm outline" onclick="importStrategyFromGoogleSheets(true)">
+              <i class="fa-solid fa-table"></i> 기존 16개 시트 불러오기
+            </button>
+            <button type="button" class="btn-action-sm outline" onclick="addNewStrategyItem()" style="border-color:#0284c7; color:#0284c7;">
+              <i class="fa-solid fa-plus"></i> 새 전략 콘텐츠 추가
+            </button>
+            <button type="button" class="btn-action-sm primary" id="btnSaveStrategyCms" onclick="saveTowerStrategyCms()">
+              <i class="fa-solid fa-floppy-disk"></i> 전략플랜 저장 · 즉시 반영
+            </button>
+          </div>
+        </div>
+
+        <!-- 4대 대분류 + 16개 소분류 + 검색 -->
+        <div class="st-cat-bar">
+          <div class="st-cat-row" style="justify-content:space-between;">
+            <div class="st-cat-row" id="stMainCatBar"></div>
+            <div class="search-input-box" style="min-width:240px; max-width:300px;">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" class="search-input" id="stCmsSearchInput" placeholder="콘텐츠명, 보험사, 화법 검색..." oninput="renderStrategyCmsList()">
+            </div>
+          </div>
+          <div class="st-cat-row" id="stSubCatBar"></div>
+        </div>
+
+        <!-- 좌측 리스트 + 우측 상세 편집기 -->
+        <div class="meta-cms-grid">
+          <div class="meta-list-panel">
+            <div class="dn-sheet-toolbar" style="padding:11px 14px;">
+              <span style="font-size:13px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-list" style="color:#0284c7; margin-right:6px;"></i>콘텐츠 목록 (<span id="stFilteredCount">0</span>건)</span>
+              <span style="font-size:11px; color:#64748b; font-weight:600;">최신 고유ID 순</span>
+            </div>
+            <div class="meta-list-scroll" id="stCmsList">
+              <div style="text-align:center; padding:32px 14px; color:#94a3b8; font-size:12.5px;">목록을 불러오는 중...</div>
+            </div>
+          </div>
+
+          <div class="meta-editor-panel" id="stCmsEditorPanel">
+            <div style="padding:48px 24px; text-align:center; color:#94a3b8; font-size:13px;">
+              좌측에서 전략 콘텐츠를 선택하거나 <strong>[+ 새 전략 콘텐츠 추가]</strong> 버튼을 눌러주세요.
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -4900,6 +5044,7 @@
       loadTowerPromoBanners(true);
       loadTowerDailyNews(true);
       if (towerMetaLoadedOnce) loadTowerMetaCms(true);
+      if (towerStLoadedOnce) loadTowerStrategyCms(true);
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
       loadPagePermissionsAdmin(true);
@@ -6034,6 +6179,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       });
       if (subKey === 'meta' && !towerMetaLoadedOnce) {
         loadTowerMetaCms();
+      } else if (subKey === 'strategy' && !towerStLoadedOnce) {
+        loadTowerStrategyCms();
       }
     }
 
@@ -7066,6 +7213,774 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         showToast('📣 메타·SNS 광고 콘텐츠가 저장되어 홈페이지 광고관리에 즉시 반영되었습니다!');
       } catch (err) {
         alert('메타 광고 저장 중 오류가 발생했습니다: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      }
+    }
+
+    // ========================================================
+    // [탭 9] 통합 콘텐츠 관리 — 3단계: 세일즈 전략플랜 16개 탭 CMS
+    // ========================================================
+    const TOWER_ST_DB_KEY = 'strategy_sales_contents_v1';
+    const TOWER_ST_STORAGE_KEY = 'weracle_strategy_sales_v1';
+    const TOWER_ST_GSHEET_ID = '1tIKC7qB-80FYR31eCIO3pEhbEVIRHK9fGm_Cfejtj_U';
+    const TOWER_ST_CAT_MAP = {
+      '보장성': { '종합플랜': '500555388', '3대 진단비': '1989704367', '3대 치료&생활비': '908792265', '수술비': '2092190411', '간병&입원': '1042562448' },
+      '손보전략': { '운전자': '991351614', '펫보험': '543054837', '주택화재': '396645140', '재물보험': '628831710' },
+      '생보전략': { '연금': '806511873', '종신': '721094981', '정기': '1051077714' },
+      '보장성기타': { '치매장기요양': '1771369839', '후유장해': '1226644003', '치아': '1122325477', '기타': '8645056' }
+    };
+
+    let towerStItems = [];
+    let towerStMainCat = '보장성';
+    let towerStSubCat = '전체';
+    let towerStSelectedUid = '';
+    let towerStLoadedOnce = false;
+    let towerStDirty = false;
+    let towerStUploading = false;
+
+    function setStCmsDirty(isDirty) {
+      towerStDirty = !!isDirty;
+      const el = document.getElementById('stCmsDirtyBanner');
+      if (el) el.classList.toggle('show', towerStDirty);
+    }
+
+    function setStUpdatedLabel(isoStr) {
+      const el = document.getElementById('stCmsUpdatedText');
+      if (!el) return;
+      if (!isoStr) { el.textContent = ''; return; }
+      try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) { el.textContent = ''; return; }
+        el.textContent = `최근 저장: ${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch (_) { el.textContent = ''; }
+    }
+
+    function normalizeStItem(raw, idx) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const mainCategory = TOWER_ST_CAT_MAP[r.mainCategory] ? r.mainCategory : '보장성';
+      const subKeys = Object.keys(TOWER_ST_CAT_MAP[mainCategory]);
+      const subCategory = subKeys.includes(r.subCategory) ? r.subCategory : subKeys[0];
+      const companies = Array.isArray(r.companies)
+        ? r.companies.map(s => String(s || '').trim()).filter(Boolean)
+        : String(r.companies || '').split(',').map(s => s.trim()).filter(Boolean);
+      const proposalImages = Array.isArray(r.proposalImages)
+        ? r.proposalImages.map(s => String(s || '').trim()).filter(Boolean).slice(0, 10)
+        : [];
+      return {
+        _uid: String(r._uid || ('st_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
+        id: String(r.id !== undefined && r.id !== null && String(r.id).trim() !== '' ? r.id : (idx + 1)).trim(),
+        mainCategory,
+        subCategory,
+        yearMonth: String(r.yearMonth || '').trim(),
+        companies,
+        title: String(r.title || '').trim(),
+        image: String(r.image || '').trim(),
+        script: String(r.script || ''),
+        proposalImages,
+        proposalScript: String(r.proposalScript || ''),
+        statusText: String(r.statusText || '').trim()
+      };
+    }
+
+    function sortStItemsDesc(list) {
+      return list.slice().sort((a, b) => {
+        const idA = parseInt(a.id, 10) || 0;
+        const idB = parseInt(b.id, 10) || 0;
+        if (idB !== idA) return idB - idA;
+        return String(b.yearMonth || '').localeCompare(String(a.yearMonth || ''));
+      });
+    }
+
+    function getFilteredStItems() {
+      const q = (document.getElementById('stCmsSearchInput')?.value || '').trim().toLowerCase();
+      let list = towerStItems.filter(it => it.mainCategory === towerStMainCat);
+      if (towerStSubCat !== '전체') {
+        list = list.filter(it => it.subCategory === towerStSubCat);
+      }
+      if (q) {
+        list = list.filter(it => {
+          const hay = [it.title, it.subCategory, it.yearMonth, (it.companies || []).join(' '), it.script, it.proposalScript, it.statusText].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+      }
+      return sortStItemsDesc(list);
+    }
+
+    function renderStrategyCatBars() {
+      const mainEl = document.getElementById('stMainCatBar');
+      const subEl = document.getElementById('stSubCatBar');
+      const totalEl = document.getElementById('stCmsCountText');
+      if (totalEl) totalEl.textContent = `전체 16개 탭 총 ${towerStItems.length}건`;
+
+      if (mainEl) {
+        mainEl.innerHTML = Object.keys(TOWER_ST_CAT_MAP).map(mc => {
+          const cnt = towerStItems.filter(it => it.mainCategory === mc).length;
+          return `
+            <button type="button" class="st-main-pill ${mc === towerStMainCat ? 'active' : ''}" onclick="selectStMainCat('${mc}')">
+              <span>${mc}</span>
+              <span class="cnt">${cnt}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      if (subEl) {
+        const subs = Object.keys(TOWER_ST_CAT_MAP[towerStMainCat] || {});
+        const mainTotal = towerStItems.filter(it => it.mainCategory === towerStMainCat).length;
+        const pills = [
+          `<button type="button" class="st-sub-pill ${towerStSubCat === '전체' ? 'active' : ''}" onclick="selectStSubCat('전체')">전체보기 (${mainTotal})</button>`
+        ];
+        subs.forEach(sc => {
+          const cnt = towerStItems.filter(it => it.mainCategory === towerStMainCat && it.subCategory === sc).length;
+          pills.push(`<button type="button" class="st-sub-pill ${towerStSubCat === sc ? 'active' : ''}" onclick="selectStSubCat('${sc}')">${sc} (${cnt})</button>`);
+        });
+        subEl.innerHTML = pills.join('');
+      }
+    }
+
+    function selectStMainCat(mc) {
+      towerStMainCat = mc;
+      towerStSubCat = '전체';
+      renderStrategyCatBars();
+      renderStrategyCmsList(true);
+    }
+
+    function selectStSubCat(sc) {
+      towerStSubCat = sc;
+      renderStrategyCatBars();
+      renderStrategyCmsList(true);
+    }
+
+    function renderStrategyCmsList(autoSelectFirst = false) {
+      const listEl = document.getElementById('stCmsList');
+      const filtCntEl = document.getElementById('stFilteredCount');
+      const filtered = getFilteredStItems();
+      if (filtCntEl) filtCntEl.textContent = String(filtered.length);
+      if (!listEl) return;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:32px 14px; color:#94a3b8; font-size:12.5px; line-height:1.6;">
+            이 카테고리에 등록된 전략 콘텐츠가 없습니다.<br>
+            상단의 <strong>[+ 새 전략 콘텐츠 추가]</strong> 또는 <strong>[기존 16개 시트 불러오기]</strong>를 눌러주세요.
+          </div>
+        `;
+        if (autoSelectFirst) {
+          towerStSelectedUid = '';
+          renderStrategyCmsEditor();
+        }
+        return;
+      }
+
+      if (autoSelectFirst || !filtered.some(it => it._uid === towerStSelectedUid)) {
+        towerStSelectedUid = filtered[0]._uid;
+      }
+
+      listEl.innerHTML = filtered.map(it => {
+        const isActive = it._uid === towerStSelectedUid;
+        const thumbHtml = it.image
+          ? `<img src="${escapePromoAttr(it.image)}" alt="" onerror="this.style.display='none'">`
+          : '<i class="fa-regular fa-image"></i>';
+        const compText = (it.companies || []).join(', ');
+        return `
+          <div class="meta-item-card ${isActive ? 'active' : ''}" onclick="selectStrategyCmsItem('${escapePromoAttr(it._uid)}')">
+            <div class="meta-card-thumb">${thumbHtml}</div>
+            <div class="meta-card-info">
+              <div class="meta-card-badges">
+                <span class="meta-pill image">${escapePromoAttr(it.subCategory)}</span>
+                ${it.yearMonth ? `<span class="meta-pill">${escapePromoAttr(it.yearMonth)}</span>` : ''}
+                ${it.proposalImages.length > 0 ? `<span class="meta-pill" style="background:#dcfce7;color:#15803d;">제안서 ${it.proposalImages.length}장</span>` : ''}
+                ${it.statusText ? `<span class="meta-pill off">${escapePromoAttr(it.statusText)}</span>` : ''}
+              </div>
+              <div class="meta-card-title">${escapePromoAttr(it.title || '(콘텐츠명 미입력)')}</div>
+              <div class="meta-card-actions" onclick="event.stopPropagation()">
+                <span style="font-size:11px; color:#64748b; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:170px;">
+                  #${escapePromoAttr(it.id)} ${compText ? '· ' + escapePromoAttr(compText) : ''}
+                </span>
+                <button type="button" class="promo-mini-btn danger" style="padding:3px 7px; font-size:10.5px;" onclick="deleteStrategyCmsItem('${escapePromoAttr(it._uid)}')">삭제</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderStrategyCmsEditor();
+    }
+
+    function selectStrategyCmsItem(uid) {
+      towerStSelectedUid = uid;
+      renderStrategyCmsList(false);
+    }
+
+    function getSelectedStItem() {
+      return towerStItems.find(it => it._uid === towerStSelectedUid) || null;
+    }
+
+    function renderStrategyCmsEditor() {
+      const panel = document.getElementById('stCmsEditorPanel');
+      if (!panel) return;
+      const it = getSelectedStItem();
+      if (!it) {
+        panel.innerHTML = `
+          <div style="padding:52px 24px; text-align:center; color:#94a3b8; font-size:13px;">
+            좌측에서 전략 콘텐츠를 선택하거나 <strong>[+ 새 전략 콘텐츠 추가]</strong>를 눌러주세요.
+          </div>
+        `;
+        return;
+      }
+
+      const mainOpts = Object.keys(TOWER_ST_CAT_MAP).map(mc =>
+        `<option value="${mc}" ${mc === it.mainCategory ? 'selected' : ''}>${mc}</option>`
+      ).join('');
+      const subOpts = Object.keys(TOWER_ST_CAT_MAP[it.mainCategory] || {}).map(sc =>
+        `<option value="${sc}" ${sc === it.subCategory ? 'selected' : ''}>${sc}</option>`
+      ).join('');
+
+      const propGalleryHtml = it.proposalImages.length > 0
+        ? `<div class="meta-media-gallery">${it.proposalImages.map((u, pIdx) => `
+            <div class="meta-media-tile">
+              <img src="${escapePromoAttr(u)}" alt="제안서 ${pIdx + 1}" onclick="window.open('${escapePromoAttr(u)}','_blank')" style="cursor:zoom-in;">
+              <div class="meta-media-tile-bar">
+                <span>#${pIdx + 1}</span>
+                <div>
+                  <button type="button" class="meta-media-tile-btn" ${pIdx === 0 ? 'disabled' : ''} onclick="moveStProposalImg(${pIdx}, -1)" title="앞으로">◀</button>
+                  <button type="button" class="meta-media-tile-btn" ${pIdx === it.proposalImages.length - 1 ? 'disabled' : ''} onclick="moveStProposalImg(${pIdx}, 1)" title="뒤로">▶</button>
+                  <button type="button" class="meta-media-tile-btn del" onclick="removeStProposalImg(${pIdx})" title="삭제">✕</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}</div>`
+        : '<div style="margin-top:8px; font-size:12px; color:#94a3b8; text-align:center; padding:12px; background:#fff; border-radius:8px; border:1px dashed #cbd5e1;">등록된 제안서 이미지가 없습니다. 위 영역에 제안서 이미지(최대 10장)를 드래그하거나 클릭해 업로드하세요.</div>';
+
+      panel.innerHTML = `
+        <div class="dn-sheet-toolbar" style="padding:12px 18px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px;">${escapePromoAttr(it.mainCategory)} &gt; ${escapePromoAttr(it.subCategory)}</span>
+            <strong style="font-size:14px; color:#0f172a;">전략 콘텐츠 상세 편집</strong>
+          </div>
+          <button type="button" class="promo-mini-btn" onclick="duplicateStrategyCmsItem()">
+            <i class="fa-regular fa-copy"></i> 이 콘텐츠 복제
+          </button>
+        </div>
+
+        <div class="meta-editor-body">
+          <!-- 1. 분류 및 기본 정보 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title"><span>1. 카테고리 · 등록월 · 보험사 · 판매상태</span></div>
+            <div class="meta-form-grid-3" style="margin-bottom:10px;">
+              <div class="form-group">
+                <label class="form-label">대분류</label>
+                <select class="form-input" onchange="changeStItemMainCat(this.value)">${mainOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">세부 카테고리</label>
+                <select class="form-input" onchange="updateStItemField('subCategory', this.value, true)">${subOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">등록월 (YYYY-MM)</label>
+                <input type="text" class="form-input" value="${escapePromoAttr(it.yearMonth)}" placeholder="예: 2026-12" oninput="updateStItemField('yearMonth', this.value, true)">
+              </div>
+            </div>
+            <div class="meta-form-grid-3">
+              <div class="form-group">
+                <label class="form-label">고유ID (높을수록 상단 노출)</label>
+                <input type="text" class="form-input" value="${escapePromoAttr(it.id)}" placeholder="예: 10" oninput="updateStItemField('id', this.value, false)" onblur="renderStrategyCmsList(false)">
+              </div>
+              <div class="form-group">
+                <label class="form-label">보험사 (쉼표 구분)</label>
+                <input type="text" class="form-input" value="${escapePromoAttr((it.companies || []).join(', '))}" placeholder="예: 삼성생명, 한화생명" oninput="updateStCompanies(this.value)">
+              </div>
+              <div class="form-group">
+                <label class="form-label">판매상태 배지 문구 (선택)</label>
+                <input type="text" class="form-input" id="stStatusTextInput" value="${escapePromoAttr(it.statusText)}" placeholder="비워두면 정상판매" oninput="updateStItemField('statusText', this.value, true)">
+                <div style="display:flex; gap:4px; margin-top:5px; flex-wrap:wrap;">
+                  <button type="button" class="promo-mini-btn" style="padding:2px 7px; font-size:10.5px;" onclick="setStStatusPreset('')">정상(없음)</button>
+                  <button type="button" class="promo-mini-btn" style="padding:2px 7px; font-size:10.5px;" onclick="setStStatusPreset('상품판매종료')">상품판매종료</button>
+                  <button type="button" class="promo-mini-btn" style="padding:2px 7px; font-size:10.5px;" onclick="setStStatusPreset('설계조건변경')">설계조건변경</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 콘텐츠명 & 카드뉴스 썸네일 이미지 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title">
+              <span>2. 콘텐츠명 · 카드뉴스 대표 이미지 (1장)</span>
+              <span id="stCardUploadStatus" style="font-size:11.5px; font-weight:700; color:#0284c7;"></span>
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label">콘텐츠명 (제목)</label>
+              <input type="text" class="form-input" value="${escapePromoAttr(it.title)}" placeholder="예: 아파트 16억, 상속세 낼 '현금'이 없다면?" oninput="updateStItemField('title', this.value, true)">
+            </div>
+            <div class="st-card-preview-box">
+              <div class="st-card-preview-img">
+                ${it.image ? `<img src="${escapePromoAttr(it.image)}" alt="카드뉴스" onclick="window.open('${escapePromoAttr(it.image)}','_blank')">` : '<i class="fa-regular fa-image"></i>'}
+              </div>
+              <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:7px;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <input type="file" id="stCardImgInput" accept="image/*" style="display:none;" onchange="handleStCardImgUpload(this.files)">
+                  <button type="button" class="btn-action-sm primary" onclick="document.getElementById('stCardImgInput').click()">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> 카드뉴스 이미지 업로드
+                  </button>
+                  ${it.image ? '<button type="button" class="btn-action-sm outline" onclick="updateStItemField(\'image\', \'\', true); renderStrategyCmsEditor();">이미지 제거</button>' : ''}
+                </div>
+                <input type="text" class="form-input" style="height:34px; font-size:12px; font-family:ui-monospace,monospace;"
+                       value="${escapePromoAttr(it.image)}" placeholder="카드뉴스 이미지 URL (업로드 시 자동 입력)"
+                       oninput="updateStItemField('image', this.value, false)" onblur="renderStrategyCmsEditor(); renderStrategyCmsList(false);">
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 상품화법 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title"><span>3. 상품화법 (고객 상담 · 카톡 발송용)</span></div>
+            <textarea class="form-input" rows="6" style="height:auto; padding:10px; line-height:1.55; resize:vertical;"
+                      placeholder="고객에게 안내할 핵심 상품화법 내용을 입력하세요..."
+                      oninput="updateStItemField('script', this.value, false)">${escapePromoAttr(it.script)}</textarea>
+          </div>
+
+          <!-- 4. 제안서 이미지 (최대 10장) -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title">
+              <span>4. 제안서 이미지 (${it.proposalImages.length} / 10장 · 드래그 다중 업로드)</span>
+              <span id="stPropUploadStatus" style="font-size:11.5px; font-weight:700; color:#0284c7;"></span>
+            </div>
+            <div class="promo-dropzone" style="padding:13px; margin-bottom:6px;"
+                 onclick="document.getElementById('stPropImgsInput').click()"
+                 ondragover="event.preventDefault(); this.classList.add('dragover');"
+                 ondragleave="this.classList.remove('dragover');"
+                 ondrop="handleStPropImgsDrop(event)">
+              <input type="file" id="stPropImgsInput" accept="image/*" multiple style="display:none;" onchange="handleStPropImgsUpload(this.files)">
+              <div style="font-size:13px; font-weight:800; color:#0f172a;">
+                <i class="fa-solid fa-images" style="color:#0284c7; margin-right:6px;"></i>
+                제안서 이미지 최대 10장 클릭 · 드래그 업로드
+              </div>
+              <div style="font-size:11.5px; color:#64748b; margin-top:2px;">한글 파일명 그대로 여러 장 올리시면 순서대로 자동 등록됩니다.</div>
+            </div>
+            ${propGalleryHtml}
+          </div>
+
+          <!-- 5. 설계상세설명 -->
+          <div class="meta-sec-box">
+            <div class="meta-sec-title"><span>5. 설계상세설명 (설계사 참고용 포인트)</span></div>
+            <textarea class="form-input" rows="5" style="height:auto; padding:10px; line-height:1.55; resize:vertical;"
+                      placeholder="플랜 설계 포인트, 가입조건, 주의사항 등을 입력하세요..."
+                      oninput="updateStItemField('proposalScript', this.value, false)">${escapePromoAttr(it.proposalScript)}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateStItemField(field, val, rerenderList) {
+      const it = getSelectedStItem();
+      if (!it) return;
+      it[field] = String(val || '');
+      setStCmsDirty(true);
+      if (rerenderList) {
+        renderStrategyCatBars();
+        renderStrategyCmsList(false);
+      }
+    }
+
+    function updateStCompanies(val) {
+      const it = getSelectedStItem();
+      if (!it) return;
+      it.companies = String(val || '').split(',').map(s => s.trim()).filter(Boolean);
+      setStCmsDirty(true);
+      renderStrategyCmsList(false);
+    }
+
+    function setStStatusPreset(text) {
+      const it = getSelectedStItem();
+      if (!it) return;
+      it.statusText = text;
+      const inp = document.getElementById('stStatusTextInput');
+      if (inp) inp.value = text;
+      setStCmsDirty(true);
+      renderStrategyCmsList(false);
+    }
+
+    function changeStItemMainCat(newMainCat) {
+      const it = getSelectedStItem();
+      if (!it || !TOWER_ST_CAT_MAP[newMainCat]) return;
+      it.mainCategory = newMainCat;
+      it.subCategory = Object.keys(TOWER_ST_CAT_MAP[newMainCat])[0];
+      towerStMainCat = newMainCat;
+      towerStSubCat = '전체';
+      setStCmsDirty(true);
+      renderStrategyCatBars();
+      renderStrategyCmsList(false);
+    }
+
+    function addNewStrategyItem() {
+      const subs = Object.keys(TOWER_ST_CAT_MAP[towerStMainCat] || {});
+      const targetSub = (towerStSubCat !== '전체' && subs.includes(towerStSubCat)) ? towerStSubCat : subs[0];
+      const maxId = towerStItems
+        .filter(it => it.mainCategory === towerStMainCat && it.subCategory === targetSub)
+        .reduce((mx, it) => Math.max(mx, parseInt(it.id, 10) || 0), 0);
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const newItem = normalizeStItem({
+        id: String(maxId + 1),
+        mainCategory: towerStMainCat,
+        subCategory: targetSub,
+        yearMonth: ym,
+        companies: [],
+        title: '새 전략 콘텐츠 제목',
+        image: '',
+        script: '',
+        proposalImages: [],
+        proposalScript: '',
+        statusText: ''
+      }, towerStItems.length);
+      towerStItems.unshift(newItem);
+      towerStSelectedUid = newItem._uid;
+      setStCmsDirty(true);
+      renderStrategyCatBars();
+      renderStrategyCmsList(false);
+      showToast(`➕ [${towerStMainCat} > ${targetSub}]에 새 전략 콘텐츠가 추가되었습니다.`);
+    }
+
+    function duplicateStrategyCmsItem() {
+      const orig = getSelectedStItem();
+      if (!orig) return;
+      const maxId = towerStItems
+        .filter(it => it.mainCategory === orig.mainCategory && it.subCategory === orig.subCategory)
+        .reduce((mx, it) => Math.max(mx, parseInt(it.id, 10) || 0), 0);
+      const copy = normalizeStItem({
+        ...orig,
+        _uid: '',
+        id: String(maxId + 1),
+        title: (orig.title || '전략 콘텐츠') + ' (복사본)',
+        companies: [...(orig.companies || [])],
+        proposalImages: [...(orig.proposalImages || [])]
+      }, towerStItems.length);
+      towerStItems.unshift(copy);
+      towerStSelectedUid = copy._uid;
+      setStCmsDirty(true);
+      renderStrategyCatBars();
+      renderStrategyCmsList(false);
+      showToast('📋 전략 콘텐츠를 복제했습니다.');
+    }
+
+    function deleteStrategyCmsItem(uid) {
+      const idx = towerStItems.findIndex(it => it._uid === uid);
+      if (idx === -1) return;
+      if (!confirm('이 전략 콘텐츠를 목록에서 삭제하시겠습니까?\n(저장 버튼을 눌러야 실제 전략플랜 페이지에 반영됩니다.)')) return;
+      towerStItems.splice(idx, 1);
+      if (towerStSelectedUid === uid) towerStSelectedUid = '';
+      setStCmsDirty(true);
+      renderStrategyCatBars();
+      renderStrategyCmsList(true);
+    }
+
+    function moveStProposalImg(pIdx, delta) {
+      const it = getSelectedStItem();
+      if (!it) return;
+      const target = pIdx + delta;
+      if (target < 0 || target >= it.proposalImages.length) return;
+      const tmp = it.proposalImages[pIdx];
+      it.proposalImages[pIdx] = it.proposalImages[target];
+      it.proposalImages[target] = tmp;
+      setStCmsDirty(true);
+      renderStrategyCmsEditor();
+    }
+
+    function removeStProposalImg(pIdx) {
+      const it = getSelectedStItem();
+      if (!it) return;
+      it.proposalImages.splice(pIdx, 1);
+      setStCmsDirty(true);
+      renderStrategyCmsEditor();
+      renderStrategyCmsList(false);
+    }
+
+    async function handleStCardImgUpload(fileList) {
+      const it = getSelectedStItem();
+      const file = fileList && fileList[0];
+      const inp = document.getElementById('stCardImgInput');
+      if (inp) inp.value = '';
+      if (!it || !file) return;
+
+      const statusEl = document.getElementById('stCardUploadStatus');
+      towerStUploading = true;
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 카드뉴스 업로드 중...';
+      try {
+        const publicUrl = await uploadAssetToAdMediaBucket(file, 'strategy_cms');
+        it.image = publicUrl;
+        setStCmsDirty(true);
+        renderStrategyCmsEditor();
+        renderStrategyCmsList(false);
+        showToast('🖼️ 카드뉴스 이미지가 업로드되었습니다!');
+      } catch (err) {
+        alert('카드뉴스 이미지 업로드 오류: ' + err.message);
+      } finally {
+        towerStUploading = false;
+      }
+    }
+
+    function handleStPropImgsDrop(ev) {
+      ev.preventDefault();
+      if (ev.currentTarget) ev.currentTarget.classList.remove('dragover');
+      if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length > 0) {
+        handleStPropImgsUpload(ev.dataTransfer.files);
+      }
+    }
+
+    async function handleStPropImgsUpload(fileList) {
+      const it = getSelectedStItem();
+      const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+      const inp = document.getElementById('stPropImgsInput');
+      if (inp) inp.value = '';
+      if (!it || files.length === 0) return;
+
+      const remain = 10 - it.proposalImages.length;
+      if (remain <= 0) {
+        alert('제안서 이미지는 최대 10장까지 등록할 수 있습니다.');
+        return;
+      }
+
+      const targetFiles = files.slice(0, remain);
+      const statusEl = document.getElementById('stPropUploadStatus');
+      towerStUploading = true;
+      if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 제안서 ${targetFiles.length}장 업로드 중...`;
+
+      let added = 0;
+      for (const f of targetFiles) {
+        try {
+          const url = await uploadAssetToAdMediaBucket(f, 'strategy_cms');
+          it.proposalImages.push(url);
+          added++;
+        } catch (err) {
+          alert('제안서 이미지 업로드 오류 (' + f.name + '): ' + err.message);
+        }
+      }
+      towerStUploading = false;
+      if (added > 0) {
+        setStCmsDirty(true);
+        renderStrategyCmsEditor();
+        renderStrategyCmsList(false);
+        showToast(`📄 제안서 이미지 ${added}장이 업로드되었습니다!`);
+      } else if (statusEl) {
+        statusEl.textContent = '';
+      }
+    }
+
+    function parseStrategyGvizRows(gvizObj, mainCat, subCat) {
+      const cols = (gvizObj && gvizObj.table && Array.isArray(gvizObj.table.cols)) ? gvizObj.table.cols : [];
+      const rows = (gvizObj && gvizObj.table && Array.isArray(gvizObj.table.rows)) ? gvizObj.table.rows : [];
+      const headers = cols.map(c => String((c && c.label) || '').replace(/[\uFEFF\s"]/g, ''));
+
+      const kId = headers.findIndex(h => h.includes('고유ID'));
+      const kMonth = headers.findIndex(h => h.includes('등록월'));
+      const kCompany = headers.findIndex(h => h.includes('보험사'));
+      const kTitle = headers.findIndex(h => h.includes('콘텐츠명'));
+      const kImg = headers.findIndex(h => h.includes('카드뉴스'));
+      const kScript = headers.findIndex(h => h.includes('상품화법'));
+      const kPropScript = headers.findIndex(h => h.includes('설계상세설명'));
+      const kStatus = headers.findIndex(h => h.includes('판매상태'));
+
+      const propIdxList = [];
+      for (let j = 1; j <= 10; j++) {
+        const pIdx = headers.findIndex(h => h.includes('제안서_이미지URL_' + j));
+        if (pIdx !== -1) propIdxList.push(pIdx);
+      }
+
+      const cellText = (row, idx) => {
+        if (idx === -1 || !row || !row.c || !row.c[idx]) return '';
+        const c = row.c[idx];
+        const v = (c.f !== undefined && c.f !== null) ? c.f : c.v;
+        return v !== undefined && v !== null ? String(v) : '';
+      };
+
+      const out = [];
+      rows.forEach((row, rIdx) => {
+        const title = cellText(row, kTitle).trim();
+        if (!title) return;
+        const propImgs = [];
+        propIdxList.forEach(pi => {
+          const u = cellText(row, pi).trim();
+          if (u.startsWith('http')) propImgs.push(u);
+        });
+        out.push(normalizeStItem({
+          id: cellText(row, kId).trim() || String(rIdx + 1),
+          mainCategory: mainCat,
+          subCategory: subCat,
+          yearMonth: cellText(row, kMonth).trim(),
+          companies: cellText(row, kCompany),
+          title,
+          image: cellText(row, kImg).trim(),
+          script: cellText(row, kScript),
+          proposalImages: propImgs,
+          proposalScript: cellText(row, kPropScript),
+          statusText: cellText(row, kStatus).trim()
+        }, rIdx));
+      });
+      return out;
+    }
+
+    async function importStrategyFromGoogleSheets(markDirty = true) {
+      const statusEl = document.getElementById('stCmsSourceStatus');
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 기존 16개 구글 시트 일괄 불러오는 중...';
+
+      const jobs = [];
+      Object.entries(TOWER_ST_CAT_MAP).forEach(([mc, subs]) => {
+        Object.entries(subs).forEach(([sc, gid]) => {
+          jobs.push(
+            fetch(`https://docs.google.com/spreadsheets/d/${TOWER_ST_GSHEET_ID}/gviz/tq?tqx=out:json&gid=${gid}&_t=${Date.now()}`, { cache: 'no-store' })
+              .then(r => r.text())
+              .then(txt => {
+                const m = txt.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+                if (!m) return [];
+                return parseStrategyGvizRows(JSON.parse(m[1]), mc, sc);
+              })
+              .catch(() => [])
+          );
+        });
+      });
+
+      try {
+        const results = await Promise.all(jobs);
+        const merged = [];
+        results.forEach(arr => merged.push(...arr));
+        towerStItems = merged;
+        if (markDirty) setStCmsDirty(true);
+        renderStrategyCatBars();
+        renderStrategyCmsList(true);
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-table"></i> 기존 16개 구글시트 불러옴 (저장 시 수파베이스 반영)';
+        if (markDirty) showToast(`📥 기존 16개 구글 시트에서 총 ${towerStItems.length}건의 전략 콘텐츠를 불러왔습니다!`);
+        return true;
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> 시트 불러오기 실패';
+        if (markDirty) alert('16개 시트 불러오기 오류: ' + err.message);
+        return false;
+      }
+    }
+
+    async function loadTowerStrategyCms(showFeedback = false) {
+      towerStLoadedOnce = true;
+      const statusEl = document.getElementById('stCmsSourceStatus');
+      let dbPayload = null;
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_ST_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.items)) {
+            dbPayload = rows[0].value;
+          }
+        }
+      } catch (err) {
+        console.warn('[StrategyCMS] DB load warning:', err);
+      }
+
+      if (dbPayload && Array.isArray(dbPayload.items)) {
+        towerStItems = dbPayload.items.map((r, i) => normalizeStItem(r, i));
+        setStCmsDirty(false);
+        setStUpdatedLabel(dbPayload.updated_at);
+        renderStrategyCatBars();
+        renderStrategyCmsList(true);
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        try { localStorage.setItem(TOWER_ST_STORAGE_KEY, JSON.stringify(dbPayload)); } catch (_) {}
+        if (showFeedback) showToast('🔄 세일즈 전략플랜 콘텐츠를 새로 불러왔습니다.');
+        return;
+      }
+
+      await importStrategyFromGoogleSheets(false);
+      setStCmsDirty(false);
+      setStUpdatedLabel('');
+    }
+
+    async function saveTowerStrategyCms() {
+      if (towerStUploading) {
+        alert('이미지 업로드가 진행 중입니다. 잠시 후 다시 저장해 주세요.');
+        return;
+      }
+      const btn = document.getElementById('btnSaveStrategyCms');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
+      }
+
+      const payload = {
+        version: 1,
+        updated_at: new Date().toISOString(),
+        items: towerStItems.map((it, idx) => {
+          const norm = normalizeStItem(it, idx);
+          return {
+            id: norm.id,
+            mainCategory: norm.mainCategory,
+            subCategory: norm.subCategory,
+            yearMonth: norm.yearMonth,
+            companies: norm.companies,
+            title: norm.title,
+            image: norm.image,
+            script: norm.script,
+            proposalImages: norm.proposalImages,
+            proposalScript: norm.proposalScript,
+            statusText: norm.statusText
+          };
+        })
+      };
+
+      try {
+        const bodyStr = JSON.stringify({
+          key: TOWER_ST_DB_KEY,
+          value: payload,
+          description: '위라클 세일즈 전략플랜 16개 카테고리 통합 콘텐츠 (전략플랜 실시간 연동)'
+        });
+
+        let res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: bodyStr
+        });
+
+        if (!res.ok && (res.status === 401 || res.status === 403)) {
+          res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'apikey': SUPABASE_ANON,
+              'Authorization': 'Bearer ' + SUPABASE_ANON,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=representation'
+            },
+            body: bodyStr
+          });
+        }
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
+
+        try { localStorage.setItem(TOWER_ST_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'WERACLE_STRATEGY_CMS_UPDATED', config: payload }, '*');
+          }
+        } catch (_) {}
+
+        setStCmsDirty(false);
+        setStUpdatedLabel(payload.updated_at);
+        const statusEl = document.getElementById('stCmsSourceStatus');
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        showToast(`🎯 세일즈 전략플랜 ${payload.items.length}건이 저장되어 홈페이지에 즉시 반영되었습니다!`);
+      } catch (err) {
+        alert('전략플랜 저장 중 오류가 발생했습니다: ' + err.message);
       } finally {
         if (btn) {
           btn.disabled = false;

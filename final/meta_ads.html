@@ -2571,20 +2571,39 @@ let customContents = [];
 
 
       try {
+        let rows = null;
+        let loadedFromSupabase = false;
 
-        const res = await fetch(`${MASTER_SHEET_WEBAPP_URL}?mode=SNS_CONTENTS&_t=${Date.now()}`, {
+        // 1) 수파베이스 통합관제센터 메타·SNS 광고 콘텐츠 우선 로드
+        try {
+          const sbRes = await fetch('https://tjohrovsvgnkrlqhjkwt.supabase.co/rest/v1/partners_settings?key=eq.meta_sns_contents_v1&select=value', {
+            cache: 'no-store',
+            headers: {
+              'apikey': 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR',
+              'Authorization': 'Bearer sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR'
+            }
+          });
+          if (sbRes.ok) {
+            const sbRows = await sbRes.json().catch(() => []);
+            if (Array.isArray(sbRows) && sbRows.length > 0 && sbRows[0] && sbRows[0].value && Array.isArray(sbRows[0].value.items)) {
+              rows = sbRows[0].value.items.filter(it => String((it && it.status) || 'ON').trim().toUpperCase() !== 'OFF');
+              loadedFromSupabase = true;
+            }
+          }
+        } catch (sbErr) {
+          console.warn('[MetaCMS] Supabase fetch warning:', sbErr);
+        }
 
-          method: 'GET',
-
-          redirect: 'follow',
-
-          cache: 'no-store'
-
-        });
-
-        const json = await res.json();
-
-        const rows = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);
+        // 2) 수파베이스 미저장 시 기존 구글 시트 웹앱 자동 폴백
+        if (!loadedFromSupabase) {
+          const res = await fetch(`${MASTER_SHEET_WEBAPP_URL}?mode=SNS_CONTENTS&_t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+          const json = await res.json();
+          rows = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);
+        }
 
 
 
@@ -2780,7 +2799,9 @@ let customContents = [];
 
           statusPill.style.color = '#059669';
 
-          statusPill.innerText = `✅ 마스터 시트 실시간 연동 (${sheetContents.length}개)`;
+          statusPill.innerText = loadedFromSupabase
+            ? `✅ 통합관제센터 실시간 연동 (${sheetContents.length}개)`
+            : `✅ 마스터 시트 실시간 연동 (${sheetContents.length}개)`;
 
         }
 
@@ -2805,6 +2826,17 @@ let customContents = [];
       }
 
     }
+
+    window.addEventListener('message', function(ev) {
+      if (ev.data && ev.data.type === 'WERACLE_META_CMS_UPDATED') {
+        loadMasterSheetContents();
+      }
+    });
+    window.addEventListener('storage', function(ev) {
+      if (ev.key === 'weracle_meta_sns_contents_v1') {
+        loadMasterSheetContents();
+      }
+    });
 
 
 

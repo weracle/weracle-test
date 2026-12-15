@@ -1395,6 +1395,147 @@
         if (layer.type === "logo" && !options.includeLogo) return;
 
         if (layer.type === "badge") drawHookBadgeLayer(ctx, layer);
+        else if (layer.type === "title" || layer.type === "customText") drawRichTitleLayer(ctx, layer);
+        else if (layer.type === "amount") drawBigAmountLayer(ctx, layer);
+        else if (layer.type === "widget") drawExtraWidgetLayer(ctx, layer);
+        else if (layer.type === "summary") drawBottomSummaryLayer(ctx, layer);
+        else if (layer.type === "logo") drawBrandLogoLayer(ctx, layer);
+      });
+
+      // 4. Editor-Only Overlays (NEVER drawn during PNG download export!)
+      if (!options.forExport) {
+        if (state.showLogoGuide) {
+          ctx.save();
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 4;
+          ctx.setLineDash([14, 10]);
+          ctx.fillStyle = "rgba(0, 230, 246, 0.12)";
+          roundRectPath(ctx, CW - 340, 36, 300, 130, 18);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#00E6F6";
+          ctx.font = "bold 24px 'Pretendard', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("로고 위치 확인 가이드", CW - 190, 96);
+          ctx.font = "600 19px 'Pretendard', sans-serif";
+          ctx.fillText("(다운로드 시 절대 미포함)", CW - 190, 126);
+          ctx.restore();
+        }
+
+        if (state.snapCenterX) {
+          ctx.save();
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.moveTo(CW / 2, 0);
+          ctx.lineTo(CW / 2, CH);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const sel = getLayer(state.selectedLayerId);
+        if (sel && sel.visible && sel.bbox) {
+          ctx.save();
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 4;
+          ctx.setLineDash([12, 8]);
+          roundRectPath(ctx, sel.bbox.x - 12, sel.bbox.y - 12, sel.bbox.w + 24, sel.bbox.h + 24, 16);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#113F67";
+          ctx.strokeStyle = "#00E6F6";
+          ctx.lineWidth = 3;
+          const corners = [
+            [sel.bbox.x - 12, sel.bbox.y - 12],
+            [sel.bbox.x + sel.bbox.w + 12, sel.bbox.y - 12],
+            [sel.bbox.x - 12, sel.bbox.y + sel.bbox.h + 12],
+            [sel.bbox.x + sel.bbox.w + 12, sel.bbox.y + sel.bbox.h + 12]
+          ];
+          corners.forEach(([cx, cy]) => {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+      }
+    }
+
+    // --- Layer Renderer 2: Multi-Line Double-Stroke + 3D Extruded Korean Headline ---
+    function drawRichTitleLayer(ctx, layer) {
+      const lines = (layer.text || "").split("\n").filter(l => l.length > 0);
+      if (lines.length === 0) return;
+
+      ctx.save();
+      ctx.translate(layer.x, layer.y);
+      ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+
+      const fontSize = layer.fontSize || 104;
+      const lineGap = fontSize * (layer.lineHeight || 1.18);
+      ctx.font = `${fontSize}px ${layer.fontFamily}`;
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+
+      let maxW = 0;
+      const parsedLines = lines.map(line => {
+        const segs = parseHighlightSegments(line);
+        let totalW = 0;
+        segs.forEach(s => {
+          s.w = ctx.measureText(s.text).width;
+          totalW += s.w;
+        });
+        if (totalW > maxW) maxW = totalW;
+        return { segs, totalW };
+      });
+
+      const totalH = parsedLines.length * lineGap;
+      const startY = -totalH / 2 + lineGap / 2;
+
+      parsedLines.forEach((pLine, idx) => {
+        const ly = startY + idx * lineGap;
+        let startX = layer.align === "left" ? -maxW / 2 : -pLine.totalW / 2;
+
+        let cursorX = startX;
+        pLine.segs.forEach(seg => {
+          ctx.fillStyle = layer.shadowColor || "#000000";
+          ctx.strokeStyle = layer.strokeColor || "#090D16";
+          ctx.lineWidth = (layer.strokeWidth || 20) + 6;
+          ctx.strokeText(seg.text, cursorX + 7, ly + 11);
+          ctx.fillText(seg.text, cursorX + 7, ly + 11);
+          cursorX += seg.w;
+        });
+
+        cursorX = startX;
+        pLine.segs.forEach(seg => {
+          if ((layer.strokeWidth || 0) > 0) {
+            ctx.strokeStyle = layer.strokeColor || "#090D16";
+            ctx.lineWidth = layer.strokeWidth;
+            ctx.strokeText(seg.text, cursorX, ly);
+          }
+          cursorX += seg.w;
+        });
+
+        cursorX = startX;
+        pLine.segs.forEach(seg => {
+          ctx.fillStyle = seg.highlight ? (layer.highlightColor || "#FFE600") : (layer.fillColor || "#FFFFFF");
+          ctx.fillText(seg.text, cursorX, ly);
+          cursorX += seg.w;
+        });
+      });
+
+      ctx.restore();
+      layer.bbox = {
+        x: layer.x - maxW / 2 - 20,
+        y: layer.y - totalH / 2 - 15,
+        w: maxW + 40,
+        h: totalH + 30
+      };
+    }
+
     // --- Layer Renderer 1: Top-Left Spiky Burst / Crown / Neon / Stamp / Ribbon / Speech Hook Badge ---
     function drawHookBadgeLayer(ctx, layer) {
       ctx.save();
@@ -2187,175 +2328,6 @@
       layer.bbox = { x: layer.x - boxW / 2, y: layer.y - boxH / 2, w: boxW, h: boxH };
     }
 
-    // --- Layer Renderer 4: Age/Premium Spec Card OR Authentic KakaoTalk Chat Bubbles ---
-    function drawExtraWidgetLayer(ctx, layer) {
-      ctx.save();
-      const s = layer.scale || 1;
-      ctx.translate(layer.x, layer.y);
-      ctx.scale(s, s);
-
-      if (layer.mode === "kakao") {
-        const rawLines = (layer.kakaoLines || "").split("\n").filter(l => l.trim());
-        const cardW = 1040;
-        const bubbleGap = 24;
-        let curY = -(rawLines.length * 108) / 2;
-
-        rawLines.forEach((line, idx) => {
-          const parts = line.split(":");
-          const speaker = parts.length > 1 ? parts[0].trim() : (idx % 2 === 0 ? "언니" : "동생");
-          const msg = parts.length > 1 ? parts.slice(1).join(":").trim() : line.trim();
-          const isMe = idx % 2 === 1;
-
-          ctx.font = "700 33px 'Pretendard', 'Noto Sans KR', sans-serif";
-          const mw = Math.min(820, ctx.measureText(msg).width + 64);
-          const bh = 84;
-          const bx = isMe ? cardW / 2 - mw - 20 : -cardW / 2 + 95;
-
-          // Avatar circle for incoming bubble
-          if (!isMe) {
-            ctx.fillStyle = "#113F67";
-            ctx.beginPath();
-            ctx.arc(-cardW / 2 + 45, curY + bh / 2, 34, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#00E6F6";
-            ctx.font = "800 22px 'Pretendard', sans-serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(speaker.slice(0, 2), -cardW / 2 + 45, curY + bh / 2);
-          }
-
-          // Bubble Box
-          ctx.shadowColor = "rgba(0,0,0,0.22)";
-          ctx.shadowBlur = 12;
-          ctx.shadowOffsetY = 5;
-          ctx.fillStyle = isMe ? "#FEE500" : "#FFFFFF";
-          roundRectPath(ctx, bx, curY, mw, bh, 24);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.shadowOffsetY = 0;
-
-          ctx.fillStyle = "#111827";
-          ctx.font = "800 32px 'Pretendard', 'Noto Sans KR', sans-serif";
-          ctx.textAlign = "left";
-          ctx.textBaseline = "middle";
-          ctx.fillText(msg, bx + 30, curY + bh / 2 + 1, mw - 56);
-
-          curY += bh + bubbleGap;
-        });
-
-        const totalH = rawLines.length * 108 + 20;
-        ctx.restore();
-        layer.bbox = { x: layer.x - (cardW * s) / 2, y: layer.y - (totalH * s) / 2, w: cardW * s, h: totalH * s };
-      } else {
-        // Age & Monthly Premium Spec Box (Home-Shopping Card Style)
-        const w = 520;
-        const h = 290;
-        ctx.shadowColor = "rgba(0,0,0,0.38)";
-        ctx.shadowBlur = 22;
-        ctx.shadowOffsetY = 10;
-        ctx.fillStyle = "#FFFFFF";
-        ctx.strokeStyle = "#1D4ED8";
-        ctx.lineWidth = 8;
-        roundRectPath(ctx, -w / 2, -h / 2, w, h, 30);
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
-
-        // Top Target Row
-        ctx.fillStyle = "#0F172A";
-        ctx.font = "46px 'GmarketSansBold', sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(layer.specTitle || "60세 유병자 남성", 0, -82);
-
-        // Center Crimson Price + Yellow Marker Underline
-        ctx.fillStyle = "#FFE600";
-        roundRectPath(ctx, -w / 2 + 36, 18, w - 72, 18, 8);
-        ctx.fill();
-
-        ctx.fillStyle = "#E11D48";
-        ctx.font = "74px 'Black Han Sans', sans-serif";
-        ctx.fillText(layer.specPrice || "월 37,934원", 0, -4);
-
-        // Bottom Dark Pill Sub-note
-        ctx.fillStyle = "#0B2944";
-        roundRectPath(ctx, -w / 2 + 44, 54, w - 88, 64, 32);
-        ctx.fill();
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "700 28px 'Pretendard', sans-serif";
-        ctx.fillText(layer.specSub || "(20년 갱신 · 80세까지 동결)", 0, 87);
-
-        ctx.restore();
-        layer.bbox = { x: layer.x - (w * s) / 2, y: layer.y - (h * s) / 2, w: w * s, h: h * s };
-      }
-    }
-
-    // --- Layer Renderer 5: Bottom 3-Line Summary Bars / Card ---
-    function drawBottomSummaryLayer(ctx, layer) {
-      const lines = (layer.text || "").split("\n").filter(l => l.trim());
-      if (lines.length === 0) return;
-
-      ctx.save();
-      const s = layer.scale || 1;
-      ctx.translate(layer.x, layer.y);
-      ctx.scale(s, s);
-
-      const fontSize = layer.fontSize || 44;
-      const barW = 1110;
-      const barH = fontSize + 44;
-      const gap = 16;
-      const totalH = lines.length * barH + (lines.length - 1) * gap;
-      let startY = -totalH / 2;
-
-      if (layer.boxStyle === "navy_card" || layer.boxStyle === "white_card") {
-        const isWhite = layer.boxStyle === "white_card";
-        const pad = 34;
-        ctx.shadowColor = "rgba(0,0,0,0.45)";
-        ctx.shadowBlur = 22;
-        ctx.shadowOffsetY = 8;
-        ctx.fillStyle = isWhite ? "rgba(255,255,255,0.95)" : "rgba(11, 41, 68, 0.94)";
-        ctx.strokeStyle = isWhite ? "#113F67" : "#FFE600";
-        ctx.lineWidth = 6;
-        roundRectPath(ctx, -barW / 2, startY - pad, barW, totalH + pad * 2, 28);
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
-
-        lines.forEach((line, idx) => {
-          const cy = startY + idx * (barH + gap) + barH / 2;
-          drawSummaryChecklistLine(ctx, line, -barW / 2 + 44, cy, fontSize, layer.fontFamily, isWhite ? "#0F172A" : "#FFFFFF", isWhite ? "#E11D48" : "#FFE600");
-        });
-      } else {
-        // Default: 3 Solid Black Pill Bars (High-Conversion Flyer Style)
-        lines.forEach((line, idx) => {
-          const by = startY + idx * (barH + gap);
-          ctx.shadowColor = "rgba(0,0,0,0.4)";
-          ctx.shadowBlur = 14;
-          ctx.shadowOffsetY = 6;
-          ctx.fillStyle = "rgba(9, 13, 22, 0.93)";
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-          ctx.lineWidth = 4;
-          roundRectPath(ctx, -barW / 2, by, barW, barH, 22);
-          ctx.fill();
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-          ctx.shadowOffsetY = 0;
-
-          drawSummaryChecklistLine(ctx, line, -barW / 2 + 38, by + barH / 2 + 2, fontSize, layer.fontFamily, "#FFFFFF", "#FFE600");
-        });
-      }
-
-      ctx.restore();
-      layer.bbox = {
-        x: layer.x - (barW * s) / 2,
-        y: layer.y - ((totalH + 50) * s) / 2,
-        w: barW * s,
-        h: (totalH + 50) * s
-      };
-    }
-
     function drawSummaryChecklistLine(ctx, line, startX, centerY, fontSize, fontFamily, baseColor, hiColor) {
       ctx.font = `${fontSize}px ${fontFamily}`;
       ctx.textBaseline = "middle";
@@ -2488,6 +2460,20 @@
       if (notify) showToast("✨ 선택한 레이아웃·위젯·타이포 테마가 한 번에 적용되었습니다!", "info");
     }
 
+    // =========================================================================
+    // 5. INTERACTIVE CANVAS MOUSE / TOUCH DRAG & WHEEL RESIZE
+    // =========================================================================
+    function getCanvasCoords(evt) {
+      const canvas = document.getElementById("a4StageCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * CW,
+        y: ((clientY - rect.top) / rect.height) * CH
+      };
+    }
+
     function hitTestLayer(px, py) {
       // Iterate top-most layer first
       for (let i = state.layers.length - 1; i >= 0; i--) {
@@ -2588,49 +2574,7 @@
     }
 
     // =========================================================================
-    // 6. GOLDEN 1-CLICK LAYOUT PRESETS (Always Protects Top-Right Logo Space)
-    // =========================================================================
-    function applyLayoutPreset(presetName, notify = true) {
-      const badge = getLayer("hookBadge");
-      const title = getLayer("mainTitle");
-      const amount = getLayer("bigAmount");
-      const widget = getLayer("extraWidget");
-      const summary = getLayer("bottomSummary");
-
-      if (presetName === "standard") {
-        badge.visible = true; badge.x = 240; badge.y = 130; badge.scale = 0.95;
-        title.visible = true; title.x = 620; title.y = 395; title.align = "center"; title.fontSize = 106;
-        amount.visible = true; amount.x = 620; amount.y = 685; amount.fontSize = 98; amount.pillBg = true;
-        widget.visible = true; widget.mode = "spec"; widget.x = 910; widget.y = 1125; widget.scale = 0.96;
-        summary.visible = true; summary.x = 620; summary.y = 1525; summary.boxStyle = "black_bars";
-      } else if (presetName === "homeshopping") {
-        badge.visible = true; badge.badgeStyle = "crown_gold"; badge.x = 235; badge.y = 140; badge.scale = 1.0;
-        title.visible = true; title.x = 620; title.y = 365; title.align = "center"; title.fontSize = 112;
-        amount.visible = true; amount.x = 620; amount.y = 695; amount.fontSize = 138; amount.pillBg = true;
-        widget.visible = true; widget.mode = "spec"; widget.x = 895; widget.y = 1140; widget.scale = 1.02;
-        summary.visible = true; summary.x = 620; summary.y = 1545; summary.boxStyle = "navy_card";
-      } else if (presetName === "variety") {
-        badge.visible = true; badge.badgeStyle = "burst_red"; badge.x = 245; badge.y = 145; badge.scale = 1.08;
-        title.visible = true; title.x = 620; title.y = 890; title.align = "center"; title.fontSize = 118;
-        amount.visible = true; amount.x = 620; amount.y = 1165; amount.fontSize = 96; amount.pillBg = false;
-        widget.visible = false;
-        summary.visible = true; summary.x = 620; summary.y = 1505; summary.boxStyle = "black_bars";
-      } else if (presetName === "kakao") {
-        badge.visible = true; badge.badgeStyle = "neon_tag"; badge.x = 250; badge.y = 125; badge.scale = 0.92;
-        title.visible = true; title.x = 620; title.y = 355; title.align = "center"; title.fontSize = 86;
-        amount.visible = false;
-        widget.visible = true; widget.mode = "kakao"; widget.x = 620; widget.y = 955; widget.scale = 1.0;
-        summary.visible = true; summary.x = 620; summary.y = 1545; summary.boxStyle = "navy_card";
-      }
-
-      renderLayerPills();
-      renderActiveLayerInspector();
-      renderCanvas();
-      if (notify) showToast("✓ 황금 비율 레이아웃이 적용되었습니다! 마우스로 미세 이동도 가능합니다.", "info");
-    }
-
-    // =========================================================================
-    // 7. UI RENDERERS (Hook Cards, 12 Styles, History, Layer Inspector)
+    // 7. UI RENDERERS (Hook Cards, 24 Styles, History, Layer Inspector)
     // =========================================================================
     function renderHookRecCards() {
       const wrap = document.getElementById("hookRecCards");
@@ -2857,6 +2801,36 @@
             state.selectedLayerId = "hookBadge";
             showToast(`⚡ 좌상단 뱃지에 "${phrase}" 문구가 장착되었습니다!`);
           }
+          renderLayerPills();
+          renderActiveLayerInspector();
+          renderCanvas();
+        });
+      });
+    }
+
+    function renderLayerPills() {
+      const wrap = document.getElementById("layerSelectorPills");
+      if (!wrap) return;
+      const editableLayers = state.layers.filter(l => l.type !== "logo");
+      wrap.innerHTML = editableLayers.map(l => {
+        const active = state.selectedLayerId === l.id;
+        return `
+          <button type="button" data-lid="${l.id}" class="layer-pill px-2.5 py-1.5 rounded-xl border text-xs font-extrabold transition flex items-center gap-1 ${active ? 'layer-pill-active' : 'bg-white border-slate-200 text-slate-700 hover:border-navy'} ${!l.visible ? 'opacity-50' : ''}">
+            <span>${l.visible ? '●' : '○'}</span>
+            <span>${l.name}</span>
+          </button>
+        `;
+      }).join("");
+
+      const current = getLayer(state.selectedLayerId);
+      const lbl = document.getElementById("canvasSelectedLabel");
+      if (current && lbl) {
+        lbl.textContent = `${current.name} ${current.visible ? '' : '(숨김)'}`;
+      }
+
+      wrap.querySelectorAll(".layer-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedLayerId = btn.getAttribute("data-lid");
           renderLayerPills();
           renderActiveLayerInspector();
           renderCanvas();
@@ -3232,21 +3206,51 @@
     // 8. AI PROPOSAL ANALYSIS (gemini-3-flash-preview) & CLEAN BG GEN (gemini-3.1-flash-image)
     // =========================================================================
     function handleProposalFiles(files) {
-      Array.from(files).forEach(file => {
-        if (!file.type.startsWith("image/")) return;
+      const validFiles = Array.from(files || []).filter(f => f.type && f.type.startsWith("image/"));
+      if (validFiles.length === 0) {
+        showToast("이미지 파일(PNG, JPG, WEBP)만 첨부할 수 있습니다.", "error");
+        return;
+      }
+
+      validFiles.forEach(file => {
         const reader = new FileReader();
         reader.onload = e => {
-          const dataUrl = e.target.result;
-          state.uploadedProposals.push({
-            name: file.name,
-            mimeType: file.type,
-            base64: dataUrl.split(",")[1],
-            dataUrl
-          });
-          renderProposalThumbs();
+          const rawUrl = e.target.result;
+          const img = new Image();
+          img.onload = () => {
+            // Auto-optimize large captures (max 1600px) so Vercel /api/gemini never hits 4.5MB payload limit
+            const maxDim = 1600;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const off = document.createElement("canvas");
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext("2d");
+            octx.drawImage(img, 0, 0, w, h);
+            const optimizedUrl = off.toDataURL("image/jpeg", 0.88);
+
+            state.uploadedProposals.push({
+              name: file.name,
+              mimeType: "image/jpeg",
+              base64: optimizedUrl.split(",")[1],
+              dataUrl: optimizedUrl
+            });
+            renderProposalThumbs();
+          };
+          img.src = rawUrl;
         };
         reader.readAsDataURL(file);
       });
+      showToast(`📎 설계서 이미지 ${validFiles.length}장 첨부 완료!`);
     }
 
     function renderProposalThumbs() {

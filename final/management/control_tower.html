@@ -2548,6 +2548,11 @@
           <span>AI 누끼 관리</span>
           <span class="cms-subtab-tag">1일 한도</span>
         </button>
+        <button type="button" class="cms-subtab-btn" data-cms-sub="a4studio" onclick="switchCmsSubTab('a4studio', this)">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>A4 썸네일 스튜디오</span>
+          <span class="cms-subtab-tag">AI 제작</span>
+        </button>
       </div>
 
       <!-- [서브탭 1] 데일리뉴스 시트형 관리 -->
@@ -3045,6 +3050,27 @@
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      <!-- [서브탭 6] 보험 게시물 & A4 썸네일 스튜디오 (a4.html 연동) -->
+      <div class="cms-subpane" id="cmsSubA4Studio">
+        <div class="dn-sheet-toolbar" style="background:#ffffff; border:1px solid var(--border); border-radius:14px; margin-bottom:14px; box-shadow:0 2px 10px rgba(15,23,42,0.03);">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="dn-status-pill"><i class="fa-solid fa-wand-magic-sparkles"></i> 오타 0% 하이브리드 A4 캔버스</span>
+            <span style="font-size:12px; color:#475569; font-weight:600;">설계서 분석 · 게시물 4종 · AI 클린 배경 · A4 PNG 저장을 한 곳에서 작업합니다.</span>
+          </div>
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button type="button" class="btn-action-sm outline" onclick="reloadA4StudioIframe()">
+              <i class="fa-solid fa-rotate"></i> 스튜디오 새로고침
+            </button>
+            <button type="button" class="btn-action-sm primary" onclick="window.open('a4.html?v=20261215_1', '_blank')">
+              <i class="fa-solid fa-up-right-from-square"></i> 새 창으로 넓게 열기
+            </button>
+          </div>
+        </div>
+        <div style="background:#f4f7fb; border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:0 6px 22px rgba(15,23,42,0.06);">
+          <iframe id="a4StudioIframe" data-src="a4.html?v=20261215_1" title="보험 게시물 & A4 썸네일 스튜디오" style="width:100%; height:calc(100vh - 165px); min-height:880px; border:none; display:block; background:#f4f7fb;"></iframe>
         </div>
       </div>
     </div>
@@ -6372,7 +6398,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       document.querySelectorAll('.cms-subtab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.cmsSub === subKey);
       });
-      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy', target: 'cmsSubTarget', cutout: 'cmsSubCutout' };
+      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy', target: 'cmsSubTarget', cutout: 'cmsSubCutout', a4studio: 'cmsSubA4Studio' };
       Object.entries(map).forEach(([k, id]) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', k === subKey);
@@ -6385,6 +6411,18 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         loadTowerTargetCms();
       } else if (subKey === 'cutout') {
         loadTowerCutoutAdmin(false);
+      } else if (subKey === 'a4studio') {
+        const fr = document.getElementById('a4StudioIframe');
+        if (fr && !fr.getAttribute('src')) {
+          fr.setAttribute('src', fr.getAttribute('data-src') || 'a4.html?v=20261215_1');
+        }
+      }
+    }
+
+    function reloadA4StudioIframe() {
+      const fr = document.getElementById('a4StudioIframe');
+      if (fr) {
+        fr.setAttribute('src', 'a4.html?v=' + Date.now());
       }
     }
 

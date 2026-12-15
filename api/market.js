@@ -461,18 +461,33 @@ async function handleGemini(req, res) {
     return res.status(400).json({ error: '분석할 콘텐츠(parts)가 비어 있습니다.' });
   }
 
+  const isImageMode = body.mode === 'image';
+
   // 속도·가성비 최우선 + 타임아웃 방지용 검증 모델 순서 (고속 모델 우선)
-  const defaultModels = [
-    'gemini-3.5-flash',
-    'gemini-3-flash-preview',
-    'gemini-3.8-flash',
-    'gemini-3.5-flash-lite'
-  ];
+  const defaultModels = isImageMode
+    ? [
+        'gemini-3.1-flash-image-preview',
+        'gemini-2.5-flash-image',
+        'gemini-2.0-flash-exp-image-generation'
+      ]
+    : [
+        'gemini-3.5-flash',
+        'gemini-3-flash-preview',
+        'gemini-2.5-flash',
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite'
+      ];
   const models = Array.isArray(body.preferredModels) && body.preferredModels.length
     ? [...new Set([...body.preferredModels, ...defaultModels])]
     : defaultModels;
 
   function buildGenConfigForModel(modelName) {
+    if (isImageMode) {
+      return Object.assign(
+        { responseModalities: ['IMAGE'] },
+        body.generationConfig || {}
+      );
+    }
     const base = Object.assign(
       { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 16384 },
       body.generationConfig || {}
@@ -517,6 +532,22 @@ async function handleGemini(req, res) {
       if (!upstream.ok || json.error) {
         errs.push(`[${m}] ${json.error?.message || upstream.status}`);
         continue;
+      }
+      if (isImageMode) {
+        const resParts = json?.candidates?.[0]?.content?.parts || [];
+        const imgPart = resParts.find(p => p && p.inlineData && p.inlineData.data);
+        if (!imgPart) {
+          errs.push(`[${m}] empty image response`);
+          continue;
+        }
+        return res.status(200).json({
+          success: true,
+          model: m,
+          inlineData: {
+            mimeType: imgPart.inlineData.mimeType || 'image/png',
+            data: imgPart.inlineData.data
+          }
+        });
       }
       const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       if (!text) {

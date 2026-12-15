@@ -2926,29 +2926,110 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
             updateCustomerList(isAllTab ? 'contacts' : 'crm', currentLeftMenuTitle);
         });
 
+        const TARGET_DN_SUPABASE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+        const TARGET_DN_SUPABASE_ANON = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+        const TARGET_DN_STORAGE_KEY = 'weracle_daily_news_v1';
+
+        function buildDailyNewsObjFromValues(vals) {
+            if (!Array.isArray(vals) || vals.length === 0) return null;
+            const getVal = (idx) => (vals[idx] !== undefined && vals[idx] !== null) ? String(vals[idx]) : '';
+            let dateValue = getVal(0);
+            if (!dateValue || dateValue.includes('오늘') || dateValue.includes('자동')) {
+                const now = new Date();
+                dateValue = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}. ${['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'][now.getDay()]}`;
+            }
+            return {
+                date: dateValue,
+                sectionTitle: getVal(1) || '오늘의 핫뉴스 TOP3',
+                news: [
+                    { title: getVal(2), desc: getVal(3) },
+                    { title: getVal(4), desc: getVal(5) },
+                    { title: getVal(6), desc: getVal(7) }
+                ],
+                trends: [getVal(8), getVal(9), getVal(10)]
+            };
+        }
+
         async function fetchDailyNews() {
             try {
                 const cachedNews = localStorage.getItem('weracle_daily_news_cache');
                 if (cachedNews) {
                     try { newsDataObj = JSON.parse(cachedNews); } catch(e) {}
                 }
-                let res = await fetch(NEWS_API_URL);
-                if(res.ok) {
-                    let data = await res.json();
-                    let rows = data.values || [];
-                    if(rows.length > 0) {
-                        const getValue = (index) => (rows[index] && rows[index].length > 1) ? rows[index][1] : '';
-                        let dateValue = getValue(0);
-                        if(dateValue.includes('오늘') || dateValue.includes('자동')) {
-                            const now = new Date();
-                            dateValue = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}. ${['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'][now.getDay()]}`;
+
+                // 1) 수파베이스 통합관제센터 데일리뉴스 우선 로드
+                let loadedFromSupabase = false;
+                try {
+                    const sbRes = await fetch(TARGET_DN_SUPABASE_URL + '/rest/v1/partners_settings?key=eq.daily_news_v1&select=value', {
+                        cache: 'no-store',
+                        headers: {
+                            'apikey': TARGET_DN_SUPABASE_ANON,
+                            'Authorization': 'Bearer ' + TARGET_DN_SUPABASE_ANON
                         }
-                        newsDataObj = { date: dateValue, sectionTitle: getValue(1) || '오늘의 핫뉴스 TOP3', news: [ { title: getValue(2), desc: getValue(3) }, { title: getValue(4), desc: getValue(5) }, { title: getValue(6), desc: getValue(7) } ], trends: [getValue(8), getValue(9), getValue(10)] };
-                        try { localStorage.setItem('weracle_daily_news_cache', JSON.stringify(newsDataObj)); } catch(e) {}
+                    });
+                    if (sbRes.ok) {
+                        const sbRows = await sbRes.json().catch(() => []);
+                        if (Array.isArray(sbRows) && sbRows.length > 0 && sbRows[0] && sbRows[0].value && Array.isArray(sbRows[0].value.rows)) {
+                            const vals = sbRows[0].value.rows;
+                            if (vals.slice(2).some(v => String(v || '').trim() !== '')) {
+                                const obj = buildDailyNewsObjFromValues(vals);
+                                if (obj) {
+                                    newsDataObj = obj;
+                                    try { localStorage.setItem('weracle_daily_news_cache', JSON.stringify(newsDataObj)); } catch(e) {}
+                                    loadedFromSupabase = true;
+                                }
+                            }
+                        }
+                    }
+                } catch(sbErr) {
+                    console.warn('수파베이스 데일리뉴스 로드 경고:', sbErr);
+                }
+
+                // 2) 수파베이스 미저장 시 기존 구글 시트 자동 폴백
+                if (!loadedFromSupabase) {
+                    let res = await fetch(NEWS_API_URL);
+                    if(res.ok) {
+                        let data = await res.json();
+                        let rows = data.values || [];
+                        if(rows.length > 0) {
+                            const vals = [];
+                            for (let i = 0; i < 11; i++) {
+                                vals.push((rows[i] && rows[i].length > 1) ? rows[i][1] : '');
+                            }
+                            const obj = buildDailyNewsObjFromValues(vals);
+                            if (obj) {
+                                newsDataObj = obj;
+                                try { localStorage.setItem('weracle_daily_news_cache', JSON.stringify(newsDataObj)); } catch(e) {}
+                            }
+                        }
                     }
                 }
             } catch(e) { console.error('뉴스 연동 실패:', e); }
         }
+
+        window.addEventListener('message', function(ev) {
+            if (ev.data && ev.data.type === 'WERACLE_DAILY_NEWS_UPDATED' && ev.data.config && Array.isArray(ev.data.config.rows)) {
+                const obj = buildDailyNewsObjFromValues(ev.data.config.rows);
+                if (obj) {
+                    newsDataObj = obj;
+                    try { localStorage.setItem('weracle_daily_news_cache', JSON.stringify(newsDataObj)); } catch(e) {}
+                }
+            }
+        });
+        window.addEventListener('storage', function(ev) {
+            if (ev.key === TARGET_DN_STORAGE_KEY && ev.newValue) {
+                try {
+                    const parsed = JSON.parse(ev.newValue);
+                    if (parsed && Array.isArray(parsed.rows)) {
+                        const obj = buildDailyNewsObjFromValues(parsed.rows);
+                        if (obj) {
+                            newsDataObj = obj;
+                            try { localStorage.setItem('weracle_daily_news_cache', JSON.stringify(newsDataObj)); } catch(e) {}
+                        }
+                    }
+                } catch(_) {}
+            }
+        });
 
         function generateNewsImage(useLogo) {
             if (!newsDataObj) return null;

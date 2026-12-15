@@ -1083,6 +1083,283 @@
     }
     .promo-dirty-note.show { display: flex; }
 
+    /* ===== 콘텐츠 관리 (서브탭 + 데일리뉴스 시트형 에디터) ===== */
+    .cms-subtabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .cms-subtab-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .cms-subtab-btn:hover { background: rgba(255,255,255,0.7); color: #0f172a; }
+    .cms-subtab-btn.active {
+      background: #ffffff;
+      color: #0284c7;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    .cms-subtab-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .cms-subtab-tag.soon {
+      background: #e2e8f0;
+      color: #64748b;
+    }
+    .cms-subpane { display: none; }
+    .cms-subpane.active { display: block; }
+
+    .dn-workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .dn-sheet-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .dn-sheet-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 13px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .dn-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+    .dn-paste-drawer {
+      display: none;
+      padding: 14px 16px;
+      background: #f0f9ff;
+      border-bottom: 1px solid #bae6fd;
+    }
+    .dn-paste-drawer.open { display: block; }
+    .dn-sheet-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .dn-sheet-table thead th {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      border-right: 1px solid #e2e8f0;
+    }
+    .dn-sheet-table thead th:last-child { border-right: none; }
+    .dn-sheet-table tbody td {
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      vertical-align: middle;
+      padding: 0;
+    }
+    .dn-sheet-table tbody td:last-child { border-right: none; }
+    .dn-row-num {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #64748b;
+      background: #f8fafc;
+      user-select: none;
+    }
+    .dn-row-label {
+      padding: 8px 12px !important;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      background: #f8fafc;
+      white-space: nowrap;
+    }
+    .dn-row-label .dn-sub-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      color: #64748b;
+      margin-left: 4px;
+    }
+    .dn-cell-wrap {
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+    }
+    .dn-cell-input, .dn-cell-textarea {
+      width: 100%;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      color: #0f172a;
+      background: #ffffff;
+      outline: none;
+      transition: border-color 0.14s, background 0.14s;
+      line-height: 1.45;
+    }
+    .dn-cell-input:hover, .dn-cell-textarea:hover {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    .dn-cell-input:focus, .dn-cell-textarea:focus {
+      background: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+    }
+    .dn-cell-textarea {
+      resize: vertical;
+      min-height: 54px;
+    }
+    .dn-row-group-sep td {
+      border-top: 2px solid #cbd5e1;
+    }
+    /* 실시간 미리보기 신문 카드 */
+    .dn-preview-card {
+      background: #eaf2f8;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 14px;
+      position: sticky;
+      top: 76px;
+    }
+    .dn-paper {
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      padding: 18px 18px 20px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    .dn-paper-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      padding-bottom: 8px;
+      border-bottom: 3px double #1e293b;
+    }
+    .dn-paper-masthead {
+      text-align: center;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #0f172a;
+      padding: 10px 0 8px;
+      border-bottom: 3px double #1e293b;
+      margin-bottom: 12px;
+    }
+    .dn-paper-banner {
+      background: linear-gradient(90deg, #113f67, #0284c7);
+      color: #fde047;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+    .dn-paper-item {
+      margin-bottom: 11px;
+    }
+    .dn-paper-item-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.4;
+      margin-bottom: 3px;
+    }
+    .dn-paper-item-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: #0284c7;
+      border-radius: 1px;
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+    .dn-paper-item-desc {
+      font-size: 11.5px;
+      color: #475569;
+      line-height: 1.48;
+      padding-left: 12px;
+    }
+    .dn-paper-trends {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
+    }
+    .dn-paper-trends-head {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0369a1;
+      margin-bottom: 6px;
+    }
+    .dn-paper-trend-row {
+      font-size: 11.2px;
+      color: #334155;
+      line-height: 1.45;
+      margin-bottom: 4px;
+      padding-left: 10px;
+      position: relative;
+    }
+    .dn-paper-trend-row::before {
+      content: '·';
+      position: absolute;
+      left: 2px;
+      font-weight: 900;
+      color: #0284c7;
+    }
+    @media (max-width: 1120px) {
+      .dn-workspace-grid { grid-template-columns: 1fr; }
+      .dn-preview-card { position: static; }
+    }
+
     @media (max-width: 960px) {
       .kpi-grid, .an-kpi-grid, .an-two-col { grid-template-columns: repeat(2, 1fr); }
       .b1-dock { border-radius: 16px; }
@@ -1213,6 +1490,9 @@
       </button>
       <button class="tower-tab-btn" data-tab-idx="7" onclick="switchTowerTab(7, this)">
         <i class="fa-solid fa-shield-halved"></i><span>페이지 권한</span><span class="badge-pill" id="tabBadgePermissions">0</span>
+      </button>
+      <button class="tower-tab-btn" data-tab-idx="8" onclick="switchTowerTab(8, this)">
+        <i class="fa-solid fa-newspaper"></i><span>콘텐츠 관리</span><span class="badge-pill" id="tabBadgeContents">LIVE</span>
       </button>
     </nav>
   </div>
@@ -1934,6 +2214,249 @@
         </table>
       </div>
     </div>
+
+    <!-- ========================================================
+         [탭 9] 통합 콘텐츠 관리 (데일리뉴스 · 메타광고 · 전략플랜)
+         ======================================================== -->
+    <div class="tab-panel" id="paneContents">
+      <div class="panel-header" style="margin-bottom:14px;">
+        <div>
+          <h2 class="panel-title">
+            <i class="fa-solid fa-newspaper" style="color:var(--primary);"></i>
+            통합 콘텐츠 관리 센터
+            <span style="font-size:11.5px; font-weight:800; background:#e0f2fe; color:#0369a1; padding:3px 9px; border-radius:999px; margin-left:6px;">구글시트 대체 · 수파베이스 실시간 반영</span>
+          </h2>
+          <p class="panel-desc">기존 구글 시트에 입력하던 콘텐츠를 통합관제센터에서 시트처럼 간편하게 입력·붙여넣기하고 즉시 홈페이지에 반영합니다.</p>
+        </div>
+      </div>
+
+      <!-- 서브탭: 1단계 데일리뉴스 / 2단계 메타·SNS 광고 / 3단계 세일즈 전략플랜 -->
+      <div class="cms-subtabs">
+        <button type="button" class="cms-subtab-btn active" data-cms-sub="dailynews" onclick="switchCmsSubTab('dailynews', this)">
+          <i class="fa-solid fa-newspaper"></i>
+          <span>데일리뉴스</span>
+          <span class="cms-subtab-tag">실시간 연동</span>
+        </button>
+        <button type="button" class="cms-subtab-btn" data-cms-sub="meta" onclick="switchCmsSubTab('meta', this)">
+          <i class="fa-solid fa-bullhorn"></i>
+          <span>메타·SNS 광고</span>
+          <span class="cms-subtab-tag soon">2단계 예정</span>
+        </button>
+        <button type="button" class="cms-subtab-btn" data-cms-sub="strategy" onclick="switchCmsSubTab('strategy', this)">
+          <i class="fa-solid fa-chess"></i>
+          <span>세일즈 전략플랜</span>
+          <span class="cms-subtab-tag soon">3단계 예정</span>
+        </button>
+      </div>
+
+      <!-- [서브탭 1] 데일리뉴스 시트형 관리 -->
+      <div class="cms-subpane active" id="cmsSubDailyNews">
+        <div class="promo-dirty-note" id="dnDirtyBanner">
+          <span><i class="fa-solid fa-circle-exclamation" style="margin-right:6px;"></i>수정된 내용이 있습니다. <strong>[데일리뉴스 저장 · 즉시 반영]</strong> 버튼을 눌러야 홈페이지(데일리뉴스·타겟관리)에 적용됩니다.</span>
+          <button type="button" class="btn-action-sm primary" onclick="saveTowerDailyNews()">지금 저장하기</button>
+        </div>
+
+        <div class="dn-workspace-grid">
+          <!-- 좌측: 구글 시트와 동일한 11행 편집 테이블 -->
+          <div class="dn-sheet-card">
+            <div class="dn-sheet-toolbar">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="dn-status-pill" id="dnSourceStatus"><i class="fa-solid fa-database"></i> 불러오는 중...</span>
+                <span style="font-size:11.5px; color:#64748b; font-weight:600;" id="dnLastUpdatedText"></span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-action-sm outline" onclick="toggleDnPasteDrawer()" title="시트나 메모장에서 복사한 11줄을 한 번에 붙여넣기">
+                  <i class="fa-solid fa-paste"></i> 일괄 붙여넣기
+                </button>
+                <button type="button" class="btn-action-sm outline" onclick="importDailyNewsFromGoogleSheet(true)" title="기존 구글 시트 데일리뉴스 탭 데이터 가져오기">
+                  <i class="fa-solid fa-table"></i> 구글시트 불러오기
+                </button>
+                <button type="button" class="btn-action-sm primary" id="btnSaveDailyNews" onclick="saveTowerDailyNews()">
+                  <i class="fa-solid fa-floppy-disk"></i> 데일리뉴스 저장 · 즉시 반영
+                </button>
+              </div>
+            </div>
+
+            <!-- 일괄 붙여넣기 드로어 -->
+            <div class="dn-paste-drawer" id="dnPasteDrawer">
+              <div style="font-size:12.5px; font-weight:800; color:#0369a1; margin-bottom:6px;">
+                📋 구글 시트(B1:B11 또는 A1:B11)에서 복사해서 아래에 붙여넣고 [11행 자동 채우기]를 누르세요!
+              </div>
+              <textarea id="dnBulkPasteInput" class="form-input" rows="5" style="height:auto; padding:10px; font-size:12.5px; line-height:1.5; margin-bottom:8px;" placeholder="여기에 시트 11줄을 Ctrl+V로 붙여넣으세요...&#10;(예: 날짜 / 메인 타이틀 / 1 뉴스제목 / 1 뉴스내용 ... 순서)"></textarea>
+              <div style="display:flex; justify-content:flex-end; gap:6px;">
+                <button type="button" class="btn-action-sm outline" onclick="toggleDnPasteDrawer(false)">닫기</button>
+                <button type="button" class="btn-action-sm primary" onclick="applyDnBulkPaste()"><i class="fa-solid fa-wand-magic-sparkles"></i> 11행 자동 채우기</button>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table class="dn-sheet-table" id="dnSheetTable">
+                <thead>
+                  <tr>
+                    <th style="width:44px; text-align:center;">행</th>
+                    <th style="width:142px;">A열 (항목)</th>
+                    <th>B열 (내용 입력 — 시트에서 여러 줄 복사 후 바로 Ctrl+V 가능)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="dn-row-num">1</td>
+                    <td class="dn-row-label">날짜</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow0" data-dn-idx="0" value="오늘날짜 자동계산" placeholder="오늘날짜 자동계산 또는 2026.12.15. 화요일" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 0)">
+                        <button type="button" class="promo-mini-btn" style="flex-shrink:0;" onclick="setDnAutoDate()" title="오늘 날짜 자동 계산으로 설정">오늘자동</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="dn-row-num">2</td>
+                    <td class="dn-row-label">메인 타이틀</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow1" data-dn-idx="1" value="오늘의 메인뉴스" placeholder="예: 오늘의 메인뉴스" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 1)">
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr class="dn-row-group-sep">
+                    <td class="dn-row-num">3</td>
+                    <td class="dn-row-label">1 뉴스제목</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow2" data-dn-idx="2" placeholder="첫 번째 메인 뉴스 제목을 입력하세요" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 2)">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="dn-row-num">4</td>
+                    <td class="dn-row-label">1 뉴스내용</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <textarea class="dn-cell-textarea" id="dnRow3" data-dn-idx="3" rows="2" placeholder="첫 번째 메인 뉴스 요약 내용을 입력하세요" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 3)"></textarea>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr class="dn-row-group-sep">
+                    <td class="dn-row-num">5</td>
+                    <td class="dn-row-label">2 뉴스제목</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow4" data-dn-idx="4" placeholder="두 번째 메인 뉴스 제목을 입력하세요" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 4)">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="dn-row-num">6</td>
+                    <td class="dn-row-label">2 뉴스내용</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <textarea class="dn-cell-textarea" id="dnRow5" data-dn-idx="5" rows="2" placeholder="두 번째 메인 뉴스 요약 내용을 입력하세요" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 5)"></textarea>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr class="dn-row-group-sep">
+                    <td class="dn-row-num">7</td>
+                    <td class="dn-row-label">3 뉴스제목</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow6" data-dn-idx="6" placeholder="세 번째 메인 뉴스 제목을 입력하세요" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 6)">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="dn-row-num">8</td>
+                    <td class="dn-row-label">3 뉴스내용</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <textarea class="dn-cell-textarea" id="dnRow7" data-dn-idx="7" rows="2" placeholder="세 번째 메인 뉴스 요약 내용을 입력하세요" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 7)"></textarea>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr class="dn-row-group-sep">
+                    <td class="dn-row-num">9</td>
+                    <td class="dn-row-label">하단콘텐츠1</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow8" data-dn-idx="8" placeholder="하단 단신/트렌드 1 (예: 날씨, 증시, 이슈 등)" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 8)">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="dn-row-num">10</td>
+                    <td class="dn-row-label">하단콘텐츠2</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow9" data-dn-idx="9" placeholder="하단 단신/트렌드 2" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 9)">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="dn-row-num">11</td>
+                    <td class="dn-row-label">하단콘텐츠3</td>
+                    <td>
+                      <div class="dn-cell-wrap">
+                        <input type="text" class="dn-cell-input" id="dnRow10" data-dn-idx="10" placeholder="하단 단신/트렌드 3" oninput="onDnInputChange()" onpaste="handleDnCellPaste(event, 10)">
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="padding:10px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; font-size:11.5px; color:#64748b; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+              <span>💡 <strong>반영 위치</strong>: 브랜딩 &gt; <strong>데일리뉴스</strong> + 영업전략 &gt; <strong>타겟관리(데일리뉴스 발송)</strong> 동시 자동 반영</span>
+              <span>팁: 시트 B1~B11 복사 후 1행에 Ctrl+V 하면 11칸이 자동 입력됩니다</span>
+            </div>
+          </div>
+
+          <!-- 우측: 실시간 데일리뉴스 미리보기 -->
+          <div class="dn-preview-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span style="font-size:12.5px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-eye" style="color:#0284c7; margin-right:5px;"></i>실시간 적용 미리보기</span>
+              <span style="font-size:11px; font-weight:700; color:#64748b;">입력 즉시 갱신</span>
+            </div>
+            <div class="dn-paper" id="dnLivePreview">
+              <div class="dn-paper-top">
+                <span style="color:#0284c7; font-weight:900;">WERACLE</span>
+                <span id="dnPrevDate">-</span>
+              </div>
+              <div class="dn-paper-masthead">DAILY NEWS</div>
+              <div class="dn-paper-banner" id="dnPrevMainTitle">오늘의 메인뉴스</div>
+              <div id="dnPrevNewsList"></div>
+              <div class="dn-paper-trends">
+                <div class="dn-paper-trends-head">📌 오늘의 주요 이슈 &amp; 단신</div>
+                <div id="dnPrevTrendsList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [서브탭 2] 메타·SNS 광고 (2단계 예정) -->
+      <div class="cms-subpane" id="cmsSubMeta">
+        <div class="promo-admin-card" style="text-align:center; padding:48px 24px;">
+          <div style="font-size:34px; color:#0284c7; margin-bottom:10px;"><i class="fa-solid fa-bullhorn"></i></div>
+          <h3 style="font-size:17px; font-weight:800; color:#0f172a; margin-bottom:8px;">메타 · SNS 광고 콘텐츠 관리 (2단계 확장 예정)</h3>
+          <p style="font-size:13px; color:#64748b; max-width:520px; margin:0 auto; line-height:1.6;">
+            데일리뉴스 연동 확인 후, 2번 시트(메타 광고 이미지·릴스 영상·광고문구·댓글키워드·PDF 링크)를 이곳에서 직접 업로드·관리하도록 연결됩니다.
+          </p>
+        </div>
+      </div>
+
+      <!-- [서브탭 3] 세일즈 전략플랜 (3단계 예정) -->
+      <div class="cms-subpane" id="cmsSubStrategy">
+        <div class="promo-admin-card" style="text-align:center; padding:48px 24px;">
+          <div style="font-size:34px; color:#0284c7; margin-bottom:10px;"><i class="fa-solid fa-chess"></i></div>
+          <h3 style="font-size:17px; font-weight:800; color:#0f172a; margin-bottom:8px;">세일즈 전략플랜 16개 카테고리 관리 (3단계 확장 예정)</h3>
+          <p style="font-size:13px; color:#64748b; max-width:520px; margin:0 auto; line-height:1.6;">
+            3번 시트(보장성·손보전략·생보전략·보장성기타 16개 탭, 카드뉴스 + 제안서 최대 10장 + 상품화법)를 이곳에서 통합 관리하도록 확장됩니다.
+          </p>
+        </div>
+      </div>
+    </div>
   </main>
 
   <!-- 다중 선택 일괄 변경 플로팅 액션 바 -->
@@ -2461,6 +2984,7 @@
       updateKPICards();
       loadTowerNotices();
       loadTowerPromoBanners();
+      loadTowerDailyNews();
       loadSiteAnalytics(currentAnalyticsRange);
     });
 
@@ -4094,14 +4618,14 @@
     // 탭 전환 & 유틸리티
     // ========================================================
     function switchTowerTab(idx, btn) {
-      const tabNames = ['회원 관리', '구독 관리', '결제 관리', '마켓 관리', '결제연동관리', '공지·주요소식 관리', '방문·이용 통계', '페이지별 권한 설정'];
+      const tabNames = ['회원 관리', '구독 관리', '결제 관리', '마켓 관리', '결제연동관리', '공지·주요소식 관리', '방문·이용 통계', '페이지별 권한 설정', '통합 콘텐츠 관리'];
       document.querySelectorAll('.tower-tab-btn').forEach((b, i) => {
         const bIdx = b.dataset.tabIdx !== undefined ? Number(b.dataset.tabIdx) : i;
         b.classList.toggle('active', bIdx === idx);
       });
       const crumbEl = document.getElementById('towerBreadcrumbLabel');
       if (crumbEl && tabNames[idx]) crumbEl.innerText = tabNames[idx];
-      const panes = ['paneUsers', 'paneSubs', 'paneBilling', 'paneOrders', 'panePG', 'paneNotices', 'paneAnalytics', 'panePermissions'];
+      const panes = ['paneUsers', 'paneSubs', 'paneBilling', 'paneOrders', 'panePG', 'paneNotices', 'paneAnalytics', 'panePermissions', 'paneContents'];
       panes.forEach((id, i) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', i === idx);
@@ -4112,6 +4636,8 @@
         loadSiteAnalytics(currentAnalyticsRange);
       } else if (idx === 7 && (!permCatalogPages || permCatalogPages.length === 0)) {
         loadPagePermissionsAdmin();
+      } else if (idx === 8 && !towerDnLoadedOnce) {
+        loadTowerDailyNews();
       }
     }
 
@@ -4123,6 +4649,7 @@
       loadMarketOrdersFromDB();
       loadTowerNotices();
       loadTowerPromoBanners(true);
+      loadTowerDailyNews(true);
       updateKPICards();
       loadSiteAnalytics(currentAnalyticsRange);
       loadPagePermissionsAdmin(true);
@@ -5222,6 +5749,345 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         showToast('📢 위라클 주요소식 배너가 저장되어 첫화면에 즉시 반영되었습니다!');
       } catch (err) {
         alert('주요소식 배너 저장 중 오류가 발생했습니다: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      }
+    }
+
+    // ========================================================
+    // [탭 9] 통합 콘텐츠 관리 — 1단계: 데일리뉴스 시트형 에디터
+    // ========================================================
+    const TOWER_DN_DB_KEY = 'daily_news_v1';
+    const TOWER_DN_STORAGE_KEY = 'weracle_daily_news_v1';
+    const TOWER_DN_GSHEET_ID = '1rfanzbOCpG9cFDJ-jwUQJx5nNhSIrCXh4YklZEJdIEw';
+    const TOWER_DN_DEFAULT_ROWS = [
+      '오늘날짜 자동계산',
+      '오늘의 메인뉴스',
+      '', '', '', '', '', '',
+      '', '', ''
+    ];
+
+    let towerDnLoadedOnce = false;
+    let towerDnDirty = false;
+
+    function switchCmsSubTab(subKey, btn) {
+      document.querySelectorAll('.cms-subtab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.cmsSub === subKey);
+      });
+      const map = { dailynews: 'cmsSubDailyNews', meta: 'cmsSubMeta', strategy: 'cmsSubStrategy' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', k === subKey);
+      });
+    }
+
+    function setDnDirty(isDirty) {
+      towerDnDirty = !!isDirty;
+      const el = document.getElementById('dnDirtyBanner');
+      if (el) el.classList.toggle('show', towerDnDirty);
+    }
+
+    function formatTodayDailyNewsDate() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+      return `${y}.${m}.${d}. ${days[now.getDay()]}`;
+    }
+
+    function resolveDnDateDisplay(rawDate) {
+      const s = String(rawDate || '').trim();
+      if (!s || s.includes('오늘') || s.includes('자동')) {
+        return formatTodayDailyNewsDate();
+      }
+      return s;
+    }
+
+    function getDnRowsFromInputs() {
+      const rows = [];
+      for (let i = 0; i < 11; i++) {
+        const el = document.getElementById('dnRow' + i);
+        rows.push(el ? String(el.value || '').trim() : '');
+      }
+      return rows;
+    }
+
+    function fillDnInputs(rows) {
+      const arr = Array.isArray(rows) ? rows : [];
+      for (let i = 0; i < 11; i++) {
+        const el = document.getElementById('dnRow' + i);
+        if (el) {
+          const v = arr[i] !== undefined && arr[i] !== null ? String(arr[i]) : (TOWER_DN_DEFAULT_ROWS[i] || '');
+          el.value = v;
+        }
+      }
+      renderDnLivePreview();
+    }
+
+    function setDnAutoDate() {
+      const el = document.getElementById('dnRow0');
+      if (el) {
+        el.value = '오늘날짜 자동계산';
+        onDnInputChange();
+      }
+    }
+
+    function onDnInputChange() {
+      setDnDirty(true);
+      renderDnLivePreview();
+    }
+
+    function renderDnLivePreview() {
+      const rows = getDnRowsFromInputs();
+      const dateEl = document.getElementById('dnPrevDate');
+      const titleEl = document.getElementById('dnPrevMainTitle');
+      const newsEl = document.getElementById('dnPrevNewsList');
+      const trendsEl = document.getElementById('dnPrevTrendsList');
+
+      if (dateEl) dateEl.textContent = resolveDnDateDisplay(rows[0]);
+      if (titleEl) titleEl.textContent = rows[1] || '오늘의 메인뉴스';
+
+      if (newsEl) {
+        const items = [
+          { t: rows[2], d: rows[3] },
+          { t: rows[4], d: rows[5] },
+          { t: rows[6], d: rows[7] }
+        ].filter(x => x.t || x.d);
+
+        if (items.length === 0) {
+          newsEl.innerHTML = '<div style="font-size:12px; color:#94a3b8; text-align:center; padding:14px 0;">좌측 표에 뉴스 제목과 내용을 입력해 주세요.</div>';
+        } else {
+          newsEl.innerHTML = items.map(it => `
+            <div class="dn-paper-item">
+              <div class="dn-paper-item-title">${escapePromoAttr(it.t || '(제목 없음)')}</div>
+              ${it.d ? `<div class="dn-paper-item-desc">${escapePromoAttr(it.d)}</div>` : ''}
+            </div>
+          `).join('');
+        }
+      }
+
+      if (trendsEl) {
+        const trends = [rows[8], rows[9], rows[10]].filter(Boolean);
+        if (trends.length === 0) {
+          trendsEl.innerHTML = '<div style="font-size:11.5px; color:#94a3b8;">하단콘텐츠 1~3 입력 시 여기에 표시됩니다.</div>';
+        } else {
+          trendsEl.innerHTML = trends.map(tr => `<div class="dn-paper-trend-row">${escapePromoAttr(tr)}</div>`).join('');
+        }
+      }
+    }
+
+    function parseSheetLinesToValues(rawText) {
+      const normalized = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const lines = normalized.split('\n');
+      while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+      return lines.map(line => {
+        if (line.includes('\t')) {
+          const cols = line.split('\t');
+          return (cols.length >= 2 ? cols[1] : cols[0]).trim();
+        }
+        return line.trim();
+      });
+    }
+
+    function handleDnCellPaste(ev, startIdx) {
+      const text = (ev.clipboardData || window.clipboardData)?.getData('text') || '';
+      if (!text.includes('\n') && !text.includes('\t')) return;
+      const values = parseSheetLinesToValues(text);
+      if (values.length <= 1 && !text.includes('\t')) return;
+
+      ev.preventDefault();
+      for (let i = 0; i < values.length && (startIdx + i) < 11; i++) {
+        const el = document.getElementById('dnRow' + (startIdx + i));
+        if (el) el.value = values[i];
+      }
+      onDnInputChange();
+      showToast(`📋 시트 데이터 ${Math.min(values.length, 11 - startIdx)}개 행이 자동 입력되었습니다!`);
+    }
+
+    function toggleDnPasteDrawer(forceState) {
+      const el = document.getElementById('dnPasteDrawer');
+      if (!el) return;
+      const next = typeof forceState === 'boolean' ? forceState : !el.classList.contains('open');
+      el.classList.toggle('open', next);
+      if (next) {
+        const ta = document.getElementById('dnBulkPasteInput');
+        if (ta) { ta.value = ''; ta.focus(); }
+      }
+    }
+
+    function applyDnBulkPaste() {
+      const ta = document.getElementById('dnBulkPasteInput');
+      const raw = ta ? ta.value : '';
+      const values = parseSheetLinesToValues(raw);
+      if (values.length === 0) {
+        alert('붙여넣을 내용을 입력해 주세요.');
+        return;
+      }
+      for (let i = 0; i < Math.min(values.length, 11); i++) {
+        const el = document.getElementById('dnRow' + i);
+        if (el) el.value = values[i];
+      }
+      toggleDnPasteDrawer(false);
+      onDnInputChange();
+      showToast(`📋 ${Math.min(values.length, 11)}개 행을 표에 자동 입력했습니다. 저장 버튼을 눌러 반영하세요!`);
+    }
+
+    async function fetchDailyNewsRowsFromGoogleSheet() {
+      const url = `https://docs.google.com/spreadsheets/d/${TOWER_DN_GSHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent('데일리뉴스')}&_t=${Date.now()}`;
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+      if (!match) throw new Error('구글 시트 응답을 해석할 수 없습니다.');
+      const parsed = JSON.parse(match[1]);
+      const gRows = (parsed && parsed.table && Array.isArray(parsed.table.rows)) ? parsed.table.rows : [];
+      const values = [];
+      for (let i = 0; i < 11; i++) {
+        const row = gRows[i];
+        const cell = row && row.c && row.c[1];
+        const v = cell ? (cell.f !== undefined && cell.f !== null ? cell.f : cell.v) : '';
+        values.push(v !== undefined && v !== null ? String(v) : '');
+      }
+      return values;
+    }
+
+    async function importDailyNewsFromGoogleSheet(markDirty = true) {
+      const statusEl = document.getElementById('dnSourceStatus');
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 구글 시트 불러오는 중...';
+      try {
+        const values = await fetchDailyNewsRowsFromGoogleSheet();
+        fillDnInputs(values);
+        if (markDirty) setDnDirty(true);
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-table"></i> 기존 구글시트 데이터 불러옴 (저장 시 수파베이스 반영)';
+        if (markDirty) showToast('📥 기존 구글 시트의 데일리뉴스 11행을 그대로 불러왔습니다!');
+        return true;
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> 구글 시트 불러오기 실패';
+        if (markDirty) alert('구글 시트 불러오기 중 오류가 발생했습니다: ' + err.message);
+        return false;
+      }
+    }
+
+    function setDnUpdatedLabel(isoStr) {
+      const el = document.getElementById('dnLastUpdatedText');
+      if (!el) return;
+      if (!isoStr) { el.textContent = ''; return; }
+      try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) { el.textContent = ''; return; }
+        el.textContent = `최근 저장: ${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch (_) { el.textContent = ''; }
+    }
+
+    async function loadTowerDailyNews(showFeedback = false) {
+      towerDnLoadedOnce = true;
+      const statusEl = document.getElementById('dnSourceStatus');
+
+      let dbPayload = null;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_DN_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.rows)) {
+            dbPayload = rows[0].value;
+          }
+        }
+      } catch (err) {
+        console.warn('[DailyNews] DB load warning:', err);
+      }
+
+      if (dbPayload && Array.isArray(dbPayload.rows)) {
+        fillDnInputs(dbPayload.rows);
+        setDnDirty(false);
+        setDnUpdatedLabel(dbPayload.updated_at);
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        try { localStorage.setItem(TOWER_DN_STORAGE_KEY, JSON.stringify(dbPayload)); } catch (_) {}
+        if (showFeedback) showToast('🔄 데일리뉴스 데이터를 새로 불러왔습니다.');
+        return;
+      }
+
+      // 수파베이스에 아직 저장 이력이 없으면 기존 구글 시트에서 11행 자동 미리 채우기
+      const imported = await importDailyNewsFromGoogleSheet(false);
+      if (!imported) {
+        fillDnInputs(TOWER_DN_DEFAULT_ROWS);
+      }
+      setDnDirty(false);
+      setDnUpdatedLabel('');
+    }
+
+    async function saveTowerDailyNews() {
+      const btn = document.getElementById('btnSaveDailyNews');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
+      }
+
+      const rows = getDnRowsFromInputs();
+      const payload = {
+        version: 1,
+        updated_at: new Date().toISOString(),
+        rows: rows
+      };
+
+      try {
+        const bodyStr = JSON.stringify({
+          key: TOWER_DN_DB_KEY,
+          value: payload,
+          description: '위라클 데일리뉴스 11행 콘텐츠 데이터 (브랜딩 데일리뉴스 + 타겟관리 공용)'
+        });
+
+        let res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            ...getActiveHeaders(false),
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: bodyStr
+        });
+
+        if (!res.ok && (res.status === 401 || res.status === 403)) {
+          res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'apikey': SUPABASE_ANON,
+              'Authorization': 'Bearer ' + SUPABASE_ANON,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=representation'
+            },
+            body: bodyStr
+          });
+        }
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
+
+        try { localStorage.setItem(TOWER_DN_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+        try { localStorage.removeItem('weracle_daily_news_cache'); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'WERACLE_DAILY_NEWS_UPDATED', config: payload }, '*');
+          }
+        } catch (_) {}
+
+        setDnDirty(false);
+        setDnUpdatedLabel(payload.updated_at);
+        const statusEl = document.getElementById('dnSourceStatus');
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        showToast('📰 데일리뉴스가 저장되어 데일리뉴스·타겟관리에 즉시 반영되었습니다!');
+      } catch (err) {
+        alert('데일리뉴스 저장 중 오류가 발생했습니다: ' + err.message);
       } finally {
         if (btn) {
           btn.disabled = false;

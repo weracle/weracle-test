@@ -294,7 +294,7 @@
                         <i class="fa-solid fa-circle-check"></i> 사용 준비 완료
                     </div>
                     <p style="font-size:13px; color: #15803d; margin-top:10px; word-break: keep-all; line-height:1.5;">
-                        구글 시트에서 최신 뉴스를 연동했습니다. 미리보기를 확인하고 다운로드 버튼을 눌러주세요.
+                        최신 데일리뉴스를 실시간으로 연동했습니다. 미리보기를 확인하고 다운로드 버튼을 눌러주세요.
                     </p>
                 </div>
             </div>
@@ -623,51 +623,110 @@
         }
         let pendingDraw = null;
 
-        async function fetchNewsData() {
-            try {
-                let res = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + TAB_NAME + '?key=' + API_KEY);
-                if(res.ok) {
-                    let data = await res.json();
-                    let rows = data.values || [];
-                    
-                    if(rows.length > 0) {
-                        const getValue = (index) => (rows[index] && rows[index].length > 1) ? rows[index][1] : '';
-                        
-                        let dateValue = getValue(0);
-                        if(dateValue.includes('오늘') || dateValue.includes('자동')) {
-                            const now = new Date();
-                            const year = now.getFullYear();
-                            const month = String(now.getMonth() + 1).padStart(2, '0');
-                            const day = String(now.getDate()).padStart(2, '0');
-                            const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
-                            const dayName = days[now.getDay()];
-                            dateValue = `${year}.${month}.${day}. ${dayName}`;
-                        }
+        const DN_SUPABASE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+        const DN_SUPABASE_ANON = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+        const DN_STORAGE_KEY = 'weracle_daily_news_v1';
 
-                        dateInput.value = dateValue;
-                        newsSectionTitle.value = getValue(1) || '오늘의 핫뉴스 TOP3';
-                        n1_title.value = getValue(2);
-                        n1_desc.value = getValue(3);
-                        n2_title.value = getValue(4);
-                        n2_desc.value = getValue(5);
-                        n3_title.value = getValue(6);
-                        n3_desc.value = getValue(7);
-                        c1.value = getValue(8);
-                        c2.value = getValue(9);
-                        c3.value = getValue(10);
-                    } else {
-                        alert("구글 시트에 데이터가 없습니다. 시트를 확인해주세요.");
+        function applyDailyNewsRowValues(valuesList) {
+            if (!Array.isArray(valuesList) || valuesList.length === 0) return false;
+            const getVal = (idx) => (valuesList[idx] !== undefined && valuesList[idx] !== null) ? String(valuesList[idx]) : '';
+            let dateValue = getVal(0);
+            if (!dateValue || dateValue.includes('오늘') || dateValue.includes('자동')) {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+                dateValue = `${year}.${month}.${day}. ${days[now.getDay()]}`;
+            }
+
+            dateInput.value = dateValue;
+            newsSectionTitle.value = getVal(1) || '오늘의 핫뉴스 TOP3';
+            n1_title.value = getVal(2);
+            n1_desc.value = getVal(3);
+            n2_title.value = getVal(4);
+            n2_desc.value = getVal(5);
+            n3_title.value = getVal(6);
+            n3_desc.value = getVal(7);
+            c1.value = getVal(8);
+            c2.value = getVal(9);
+            c3.value = getVal(10);
+            return true;
+        }
+
+        async function fetchNewsData() {
+            let loadedFromSupabase = false;
+
+            // 1) 수파베이스 통합관제센터 데일리뉴스 우선 로드
+            try {
+                const sbRes = await fetch(DN_SUPABASE_URL + '/rest/v1/partners_settings?key=eq.daily_news_v1&select=value', {
+                    cache: 'no-store',
+                    headers: {
+                        'apikey': DN_SUPABASE_ANON,
+                        'Authorization': 'Bearer ' + DN_SUPABASE_ANON
                     }
-                } else {
-                    console.error("Fetch failed:", res.status);
+                });
+                if (sbRes.ok) {
+                    const sbRows = await sbRes.json().catch(() => []);
+                    if (Array.isArray(sbRows) && sbRows.length > 0 && sbRows[0] && sbRows[0].value && Array.isArray(sbRows[0].value.rows)) {
+                        const vals = sbRows[0].value.rows;
+                        const hasAnyContent = vals.slice(2).some(v => String(v || '').trim() !== '');
+                        if (hasAnyContent) {
+                            applyDailyNewsRowValues(vals);
+                            try { localStorage.setItem(DN_STORAGE_KEY, JSON.stringify(sbRows[0].value)); } catch(_) {}
+                            loadedFromSupabase = true;
+                        }
+                    }
                 }
-            } catch(e) {
-                console.error('Failed to fetch Google Sheet data:', e);
+            } catch (sbErr) {
+                console.warn('Supabase DailyNews fetch warning:', sbErr);
+            }
+
+            // 2) 수파베이스 미저장 시 기존 구글 시트 자동 폴백
+            if (!loadedFromSupabase) {
+                try {
+                    let res = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + TAB_NAME + '?key=' + API_KEY);
+                    if(res.ok) {
+                        let data = await res.json();
+                        let rows = data.values || [];
+                        if(rows.length > 0) {
+                            const vals = [];
+                            for (let i = 0; i < 11; i++) {
+                                vals.push((rows[i] && rows[i].length > 1) ? rows[i][1] : '');
+                            }
+                            applyDailyNewsRowValues(vals);
+                        } else {
+                            alert("구글 시트에 데이터가 없습니다. 시트를 확인해주세요.");
+                        }
+                    } else {
+                        console.error("Fetch failed:", res.status);
+                    }
+                } catch(e) {
+                    console.error('Failed to fetch Google Sheet data:', e);
+                }
             }
             
             document.getElementById('loadingOverlay').style.display = 'none';
             triggerDraw();
         }
+
+        window.addEventListener('message', function(ev) {
+            if (ev.data && ev.data.type === 'WERACLE_DAILY_NEWS_UPDATED' && ev.data.config && Array.isArray(ev.data.config.rows)) {
+                applyDailyNewsRowValues(ev.data.config.rows);
+                triggerDraw();
+            }
+        });
+        window.addEventListener('storage', function(ev) {
+            if (ev.key === DN_STORAGE_KEY && ev.newValue) {
+                try {
+                    const parsed = JSON.parse(ev.newValue);
+                    if (parsed && Array.isArray(parsed.rows)) {
+                        applyDailyNewsRowValues(parsed.rows);
+                        triggerDraw();
+                    }
+                } catch(_) {}
+            }
+        });
 
         const themeBtns = document.querySelectorAll('.theme-btn');
         themeBtns.forEach(btn => {

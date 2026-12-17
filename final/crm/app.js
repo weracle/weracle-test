@@ -2562,7 +2562,7 @@ if (ownedFiles.length > 0) {
         const missingTabs = [];
         if (!hasGenTab) missingTabs.push("weraclecrm");
         if (!hasCorpTab) missingTabs.push("corporatecrm");
-        ["보험관리", "CRM_Contacts", "CRM_Blacklist", "월별_실적_목표", "schedule", "dashboard_stats"].forEach(t => {
+        ["보험관리", "CRM_Contacts", "CRM_Blacklist", "월별_실적_목표"].forEach(t => {
             if (!existingTabs.includes(t)) missingTabs.push(t);
         });
           
@@ -2623,9 +2623,7 @@ sheets: [
   { properties: { title: "보험관리" } },
   { properties: { title: "CRM_Contacts" } },
   { properties: { title: "CRM_Blacklist" } },
-  { properties: { title: "월별_실적_목표" } },
-  { properties: { title: "schedule" } },
-  { properties: { title: "dashboard_stats" } }
+  { properties: { title: "월별_실적_목표" } }
   ]
 }
 });

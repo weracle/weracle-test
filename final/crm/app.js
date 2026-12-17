@@ -1627,11 +1627,36 @@ if (insSheetCheck) {
             await gapi.client.sheets.spreadsheets.values.update({
                 spreadsheetId: id,
                 range: `보험관리!A1`,
-                valueInputOption: "USER_ENTERED",
+                valueInputOption: "RAW",
                 resource: { values: [insHeadersToRecover] }
             });
         }
     } catch(e) { console.warn('Failed to check/add 보험관리 headers', e); }
+}
+
+// Check and auto-upgrade 'CRM_Contacts' header to 11 columns (A1:K1 including UID)
+const conSheetCheck = sheets.find(s => s.properties.title === "CRM_Contacts");
+if (conSheetCheck) {
+    try {
+        const conCheckResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId: id, range: `CRM_Contacts!A1:K1` });
+        const curConHeaders = (conCheckResp.result.values && conCheckResp.result.values[0]) ? conCheckResp.result.values[0].map(h => String(h || '').trim()) : [];
+        const stdConHeaders = ['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모', 'UID'];
+        if (curConHeaders.length === 0 || !curConHeaders[0]) {
+            await gapi.client.sheets.spreadsheets.values.update({
+                spreadsheetId: id,
+                range: 'CRM_Contacts!A1:K1',
+                valueInputOption: 'RAW',
+                resource: { values: [stdConHeaders] }
+            });
+        } else if (!curConHeaders.includes('UID')) {
+            await gapi.client.sheets.spreadsheets.values.update({
+                spreadsheetId: id,
+                range: 'CRM_Contacts!A1:K1',
+                valueInputOption: 'RAW',
+                resource: { values: [stdConHeaders] }
+            });
+        }
+    } catch(e) { console.warn('Failed to check/upgrade CRM_Contacts UID header', e); }
 }
 
 // Check and create '월별_실적_목표' if not exists
@@ -2555,7 +2580,7 @@ if (ownedFiles.length > 0) {
               for (const sName of missingTabs) {
                   let rowsToWrite = null;
                   if (sName === "보험관리") rowsToWrite = [getInsuranceHeaders()];
-                  else if (sName === "CRM_Contacts") rowsToWrite = [["등록일시", "고객명", "전화번호", "출처", "태그", "상태", "성별", "연령대", "인사이트", "메모"]];
+                  else if (sName === "CRM_Contacts") rowsToWrite = [["등록일시", "고객명", "전화번호", "출처", "태그", "상태", "성별", "연령대", "인사이트", "메모", "UID"]];
                   else if (sName === "CRM_Blacklist") rowsToWrite = [["차단일시", "고객명", "전화번호", "차단사유", "상태"]];
                   else if (sName === "월별_실적_목표") rowsToWrite = [["기준월", "손보_목표", "생보_목표", "이번달_다짐", "손보_현재실적", "생보_현재실적", "관리고객_총수"], [nowYM, 1000000, 1000000, "이번 달도 화이팅!", 0, 0, 0]];
                   else if (sName === "weraclecrm" || sName === "corporatecrm") rowsToWrite = [getCrmHeaders(sName)];
@@ -2617,7 +2642,7 @@ const initialTabRows = {
     'weraclecrm': [getCrmHeaders('weraclecrm')],
     'corporatecrm': [getCrmHeaders('corporatecrm')],
     '보험관리': [getInsuranceHeaders()],
-    'CRM_Contacts': [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모']],
+    'CRM_Contacts': [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모', 'UID']],
     'CRM_Blacklist': [['차단일시', '고객명', '전화번호', '차단사유', '상태']],
     '월별_실적_목표': [
         ['기준월', '손보_목표', '생보_목표', '이번달_다짐', '손보_현재실적', '생보_현재실적', '관리고객_총수'],
@@ -3112,7 +3137,7 @@ async function saveClientToServer(clientObj, insRows) {
                 await gapi.client.sheets.spreadsheets.values.update({
                     spreadsheetId,
                     range: `'${insSheetName}'!A1`,
-                    valueInputOption: "USER_ENTERED",
+                    valueInputOption: "RAW",
                     resource: { values: [insHeaders] }
                 });
                 existingSheets.push(insSheetName);
@@ -3120,6 +3145,7 @@ async function saveClientToServer(clientObj, insRows) {
             }
         } catch (e) { console.warn("시트 동기화 오류:", e); }
 
+        const _prevEditRow = (curEditMode && targetIdx !== -1 && globalCustomerData[targetIdx]) ? { ...globalCustomerData[targetIdx] } : null;
         if (curEditMode && targetIdx !== -1) {
             const rNum = (globalCustomerData[targetIdx] && globalCustomerData[targetIdx].rowNumber) ? globalCustomerData[targetIdx].rowNumber : (targetIdx + 2);
             await gapi.client.sheets.spreadsheets.values.update({
@@ -3130,6 +3156,55 @@ async function saveClientToServer(clientObj, insRows) {
             });
             globalCustomerData[targetIdx] = { ...globalCustomerData[targetIdx], ...clientObj, rowNumber: rNum };
             clientObj.rowNumber = rNum;
+
+            // Sync phone/name/UID changes to CRM_Contacts so old phone numbers never remain orphaned
+            try {
+                const _normP = (v) => String(v || '').replace(/[^0-9]/g, '');
+                const oldP = _normP(_prevEditRow['폰번호'] || _prevEditRow['연락처'] || _prevEditRow['대표자폰번호'] || '');
+                const newP = _normP(clientObj['폰번호'] || clientObj['대표자폰번호'] || '');
+                const oldN = String(_prevEditRow['고객명'] || _prevEditRow['대표자명'] || '').trim();
+                const newN = String(clientObj['고객명'] || clientObj['대표자명'] || '').trim();
+                const cUid = String(clientObj['UID'] || _prevEditRow['UID'] || '').trim();
+                if ((oldP && newP && oldP !== newP) || (oldN && newN && oldN !== newN)) {
+                    const topWin = (window.top && window.top !== window) ? window.top : ((window.parent && window.parent !== window) ? window.parent : window);
+                    const liveContacts = (Array.isArray(topWin.crmContactsData) && topWin.crmContactsData.length > 0)
+                        ? topWin.crmContactsData
+                        : (Array.isArray(window.crmContactsData) ? window.crmContactsData : []);
+                    if (liveContacts.length > 0) {
+                        let conChanged = false;
+                        const updatedContacts = liveContacts.map(row => {
+                            if (!row || typeof row !== 'object') return row;
+                            const rUid = String(row['UID'] || row.uid || '').trim();
+                            const rP = _normP(row['전화번호'] || row.phone || '');
+                            const rN = String(row['고객명'] || row.name || '').trim();
+                            const hitByUid = Boolean(cUid && rUid && rUid === cUid);
+                            const hitByOldPhone = Boolean(oldP && rP && rP === oldP && (!oldN || !rN || rN === oldN));
+                            if (hitByUid || hitByOldPhone) {
+                                conChanged = true;
+                                const fmtNewP = (typeof formatPhone === 'function') ? formatPhone(clientObj['폰번호'] || clientObj['대표자폰번호'] || '') : (clientObj['폰번호'] || '');
+                                return {
+                                    ...row,
+                                    '고객명': newN || row['고객명'] || row.name || '',
+                                    name: newN || row.name || row['고객명'] || '',
+                                    '전화번호': fmtNewP || row['전화번호'] || row.phone || '',
+                                    phone: fmtNewP || row.phone || row['전화번호'] || '',
+                                    'UID': cUid || rUid,
+                                    uid: cUid || rUid
+                                };
+                            }
+                            return row;
+                        });
+                        if (conChanged) {
+                            topWin.crmContactsData = updatedContacts;
+                            window.crmContactsData = updatedContacts;
+                            try { localStorage.setItem('weracle_unreg_contacts', JSON.stringify(updatedContacts)); } catch (_) {}
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'SAVE_CONTACTS_SHEET', payload: updatedContacts, initialSheetSynced: true }, '*');
+                            }
+                        }
+                    }
+                }
+            } catch (_syncConErr) { console.warn('[CRM->Contacts sync warn]', _syncConErr); }
         } else {
             const appendResp = await gapi.client.sheets.spreadsheets.values.append({
                 spreadsheetId,
@@ -3267,6 +3342,13 @@ async function saveClientToServer(clientObj, insRows) {
                         else if (h === "피보험자") val = iName || iClient["고객명"] || "";
                         else if (h === "보험사명") val = insObj["보험사명"] || insObj["차_보험사명"] || "";
                         else if (h === "상품명") val = insObj["상품명"] || insObj["차_상품명"] || "";
+                        else if (h === "차량용도") {
+                            const baseU = String(insObj["차량용도"] || "").trim();
+                            const bikeU = String(insObj["이륜차용도"] || "").trim();
+                            if (baseU === "이륜차" && bikeU) val = `이륜차(${bikeU})`;
+                            else if (!baseU && bikeU) val = `이륜차(${bikeU})`;
+                            else val = baseU;
+                        }
                         else if (h === "결제방식") val = insObj["결제방식"] || insObj["차_결제방식"] || "";
                         else if (h === "체결일") val = insObj["체결일"] || insObj["책임개시일"] || "";
                         else if (h === "결제일") val = insObj["결제일"] || insObj["차_결제일"] || "";
@@ -3295,11 +3377,11 @@ async function saveClientToServer(clientObj, insRows) {
             if (hasIncomingIns || removedAnyIns) {
                 const safeInsRows = allInsRows.map(row => Array.isArray(row) ? row.map(sanitizeSheetCell) : row);
                 if (safeInsRows.length > 0) {
-                    // 1) 먼저 새 보험 데이터를 A2부터 안전하게 덮어쓰기 (clear 도중 끊겨 전체 유실되는 위험 차단)
+                    // 1) 먼저 새 보험 데이터를 A2부터 RAW로 안전하게 덮어쓰기 (유효기간 05/28 날짜 변형 및 계좌번호 앞자리 0 탈락 방지)
                     await gapi.client.sheets.spreadsheets.values.update({
                         spreadsheetId,
                         range: `'${targetInsTab}'!A2`,
-                        valueInputOption: "USER_ENTERED",
+                        valueInputOption: "RAW",
                         resource: { values: safeInsRows }
                     });
                     // 2) 이전보다 행 수가 줄어든 경우에만 꼬리 잔여 행 삭제
@@ -4435,9 +4517,17 @@ async function submitCrmData(event) {
   const preAssignedFamUid = (activeFamObj && activeFamObj.data && activeFamObj.data["UID"])
       ? String(activeFamObj.data["UID"]).trim()
       : "";
-  const currentCustomerUid = (existingClient && existingClient["UID"]) 
-      ? existingClient["UID"] 
-      : (preAssignedFamUid || ("UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000)));
+  let _prefillContactUid = "";
+  try {
+      const _spUid = new URLSearchParams(window.location.search).get("prefillUid");
+      if (_spUid && !String(submittingCustId || "").includes("-")) _prefillContactUid = String(_spUid).trim();
+  } catch (_) {}
+  const currentCustomerUid = (existingClient && existingClient["UID"])
+      ? existingClient["UID"]
+      : (_prefillContactUid || preAssignedFamUid || ("UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000)));
+  if (_prefillContactUid && activeFamObj && activeFamObj.data) {
+      activeFamObj.data["UID"] = currentCustomerUid;
+  }
 
 const requiredFields = form.querySelectorAll('input[required]');
   const isSubFamily = window.isFamilySubmit && submittingCustId.includes("-");
@@ -7513,20 +7603,31 @@ div.innerHTML = `
                     </div>
                 </div>
 
+                ${(() => {
+                    const _rawCarU = String((data && data.차량용도) || '').trim();
+                    const _bikeM = _rawCarU.match(/^이륜차\((.+)\)$/);
+                    if (_bikeM && data) {
+                        data._parsedCarUsage = '이륜차';
+                        if (!data.이륜차용도) data.이륜차용도 = _bikeM[1].trim();
+                    } else if (data) {
+                        data._parsedCarUsage = _rawCarU;
+                    }
+                    return '';
+                })()}
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; margin-bottom: 10px;">
                     <div class="input-field" style="margin:0;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">차량용도</label>
                         <select name="차량용도" style="width:100%; padding:8px; border-radius:4px; border:1px solid #cbd5e1; font-size:13px;" onchange="if(window.handleCarUsageChange) window.handleCarUsageChange(this, ${insCount})">
                             <option value="">선택</option>
-                            <option value="개인용" ${data && data.차량용도 === "개인용" ? "selected" : ""}>개인용</option>
-                            <option value="업무용" ${data && data.차량용도 === "업무용" ? "selected" : ""}>업무용</option>
-                            <option value="영업용" ${data && data.차량용도 === "영업용" ? "selected" : ""}>영업용</option>
-                            <option value="이륜차" ${data && data.차량용도 === "이륜차" ? "selected" : ""}>이륜차</option>
+                            <option value="개인용" ${data && (data._parsedCarUsage || data.차량용도) === "개인용" ? "selected" : ""}>개인용</option>
+                            <option value="업무용" ${data && (data._parsedCarUsage || data.차량용도) === "업무용" ? "selected" : ""}>업무용</option>
+                            <option value="영업용" ${data && (data._parsedCarUsage || data.차량용도) === "영업용" ? "selected" : ""}>영업용</option>
+                            <option value="이륜차" ${data && (data._parsedCarUsage || data.차량용도) === "이륜차" ? "selected" : ""}>이륜차</option>
                         </select>
                     </div>
                     <div class="input-field" style="margin:0;">
                           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                               <label style="font-size:12px; font-weight:700;">보험사명</label>
-                              <label id="direct-wrapper-${insCount}" style="display:${data && data.차량용도 === '이륜차' ? 'none' : 'flex'}; align-items:center; gap:4px; font-size:11px; cursor:pointer;">
+                              <label id="direct-wrapper-${insCount}" style="display:${data && (data._parsedCarUsage || data.차량용도) === '이륜차' ? 'none' : 'flex'}; align-items:center; gap:4px; font-size:11px; cursor:pointer;">
                                   <input type="checkbox" name="다이렉트여부" value="다이렉트" ${data && (data.차_다이렉트여부 === '다이렉트' || data.차_다이렉트여부 === 'on' || data.다이렉트여부 === '다이렉트' || data.다이렉트여부 === 'on') ? 'checked' : ''}> 다이렉트
                               </label>
                           </div>
@@ -7542,7 +7643,7 @@ div.innerHTML = `
                     <div class="input-field" style="margin:0;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">차량번호</label><input type="text" name="차량번호" value="${data && data.차량번호 ? data.차량번호 : ''}" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
                     <div class="input-field" style="margin:0;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">차종</label><input type="text" name="차종" value="${data && data.차종 ? data.차종 : ''}" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
                 </div>
-                  <div id="bike-usage-wrapper-${insCount}" style="display:${data && data.차량용도 === '이륜차' ? 'block' : 'none'}; margin-bottom: 10px;">
+                  <div id="bike-usage-wrapper-${insCount}" style="display:${data && (data._parsedCarUsage || data.차량용도) === '이륜차' ? 'block' : 'none'}; margin-bottom: 10px;">
                       <div class="input-field single full-width" style="margin:0;">
                           <label style="font-size:12px; margin-bottom:6px; font-weight:700; display:block;">이륜차 용도</label>
                           <div style="display:flex; gap:15px; font-size:13px; align-items:center; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc;">
@@ -11272,7 +11373,7 @@ window.addEventListener('message', async function(event) {
             const meta = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: targetSpreadsheetId });
             let targetSheetObj = (meta.result.sheets || []).find(s => s.properties.title === sName);
             
-            const headers = ['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모'];
+            const headers = ['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모', 'UID'];
 
             if (!targetSheetObj) {
                 console.log('Creating missing sheet: ' + sName);
@@ -11283,11 +11384,11 @@ window.addEventListener('message', async function(event) {
                 targetSheetObj = addResp.result.replies[0].addSheet;
             }
             
-            // 헤더 보장 (기존 A:F 호환 + G:J 성별·연령대·인사이트·메모 확장)
+            // 헤더 보장 (기존 A:J 호환 + K열 UID 정식 확장)
             await gapi.client.sheets.spreadsheets.values.update({
                 spreadsheetId: targetSpreadsheetId,
-                range: sName + '!A1:J1',
-                valueInputOption: 'USER_ENTERED',
+                range: sName + '!A1:K1',
+                valueInputOption: 'RAW',
                 resource: { values: [headers] }
             });
             
@@ -11297,43 +11398,49 @@ window.addEventListener('message', async function(event) {
                 try {
                     const existingRows = await fetchClientsFromSheet('CRM_Contacts');
                     if (Array.isArray(existingRows) && existingRows.length > 0) {
+                        const seenUids = new Set(incomingPayload.map(r => String(r.uid || r.UID || r['UID'] || '').trim()).filter(Boolean));
                         const seenPhones = new Set(incomingPayload.map(r => String(r.phone || r['전화번호'] || '').replace(/[^0-9]/g, '')).filter(Boolean));
                         const merged = [...incomingPayload];
                         existingRows.forEach(er => {
+                            const eu = String(er['UID'] || er.uid || '').trim();
                             const ep = String(er['전화번호'] || er.phone || '').replace(/[^0-9]/g, '');
-                            if (!ep || !seenPhones.has(ep)) {
-                                if (ep) seenPhones.add(ep);
-                                merged.push(er);
-                            }
+                            if (eu && seenUids.has(eu)) return;
+                            if (!eu && ep && seenPhones.has(ep)) return;
+                            if (eu) seenUids.add(eu);
+                            if (ep) seenPhones.add(ep);
+                            merged.push(er);
                         });
                         finalPayload = merged;
                     }
                 } catch (_) {}
             }
 
-            //  [핵심] 기존 미등록 연락처 영역 초기화 (활성 관리 풀 동기화)
+            //  [핵심] 기존 연락처 영역 초기화 (활성 관리 풀 동기화 A2:K)
             await gapi.client.sheets.spreadsheets.values.clear({
                 spreadsheetId: targetSpreadsheetId,
-                range: sName + '!A2:J'
+                range: sName + '!A2:K'
             });
 
             if (finalPayload && Array.isArray(finalPayload) && finalPayload.length > 0) {
                 const nowStr = new Date().toLocaleString('ko-KR');
-                const toInsert = finalPayload.map(row => {
+                const baseTs = Date.now();
+                const toInsert = finalPayload.map((row, idx) => {
                     const insightsStr = Array.isArray(row.insights)
                         ? row.insights.filter(Boolean).join(', ')
                         : (row.insights || row.groups || row['인사이트'] || row['그룹'] || '');
+                    const rowUid = String(row.uid || row.UID || row['UID'] || '').trim() || ('CUID_' + baseTs + '_' + idx + '_' + Math.floor(Math.random() * 10000));
                     return [
                         row.date || row['등록일시'] || nowStr,
                         row.name || row['고객명'] || '미등록 고객',
                         row.phone || row['전화번호'] || '',
                         row.source || row['출처'] || '연락처 고객관리',
-                        row.tags || row.tag || row['태그'] || insightsStr || '연락처',
+                        row.tags || row.tag || row['태그'] || '연락처',
                         row.status || row['상태'] || '관리중',
                         row.gender || row['성별'] || '',
                         row.ageGroup || row['연령대'] || '',
                         insightsStr,
-                        row.memo || row['메모'] || ''
+                        row.memo || row['메모'] || '',
+                        rowUid
                     ];
                 });
 
@@ -11527,9 +11634,9 @@ window.addEventListener('message', async function(event) {
                     });
                     await gapi.client.sheets.spreadsheets.values.update({
                         spreadsheetId: targetSpreadsheetId,
-                        range: 'CRM_Contacts!A1:J1',
-                        valueInputOption: 'USER_ENTERED',
-                        resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모']] }
+                        range: 'CRM_Contacts!A1:K1',
+                        valueInputOption: 'RAW',
+                        resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모', 'UID']] }
                     });
                 }
                 
@@ -11778,7 +11885,7 @@ async function deleteSheetRowPhysically(sheetDocId, tabTitle, rNum) {
     await gapi.client.sheets.spreadsheets.values.update({
         spreadsheetId: sheetDocId,
         range: "'" + tabTitle + "'!A" + rNum,
-        valueInputOption: "USER_ENTERED",
+        valueInputOption: "RAW",
         resource: { values: [emptyRow] }
     });
 }
@@ -12683,7 +12790,7 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
                             await gapi.client.sheets.spreadsheets.values.update({
                                 spreadsheetId,
                                 range: `${sName}!${colLetter}${rNum}`,
-                                valueInputOption: "USER_ENTERED",
+                                valueInputOption: "RAW",
                                 resource: { values: [[targetClient["UID"]]] }
                             });
                         }
@@ -12698,7 +12805,7 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
                             await gapi.client.sheets.spreadsheets.values.update({
                                 spreadsheetId,
                                 range: `${sName}!${colLetter}${rNum}`,
-                                valueInputOption: "USER_ENTERED",
+                                valueInputOption: "RAW",
                                 resource: { values: [[item.newRelation]] }
                             });
                         }

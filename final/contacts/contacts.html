@@ -2203,6 +2203,12 @@
     }
 
     /* ================= Data Normalization & Hydration ================= */
+    let _cuidSeq = 0;
+    function generateContactUid() {
+      _cuidSeq++;
+      return 'CUID_' + Date.now() + '_' + _cuidSeq + '_' + Math.floor(Math.random() * 10000);
+    }
+
     function normalizeContactRow(row) {
       if (!row || typeof row !== 'object') return null;
       const name = String(row.name || row['고객명'] || row['성함'] || row['이름'] || '').trim();
@@ -2210,8 +2216,10 @@
       if (!name && !phone) return null;
       const rawIns = row.insights !== undefined ? row.insights : (row['인사이트'] || row['그룹'] || row.groups || '');
       const insights = parseInsightsField(rawIns);
+      const uid = String(row.uid || row.UID || row['UID'] || '').trim();
       return {
-        key: makeKey(name, phone),
+        key: uid ? ('u:' + uid) : makeKey(name, phone),
+        uid,
         date: String(row.date || row['등록일시'] || new Date().toLocaleString('ko-KR')).trim(),
         name: name || '미등록 고객',
         phone,
@@ -2506,33 +2514,37 @@
 
     function toSheetContactPayload(c) {
       const insStr = (c.insights || []).filter(Boolean).join(', ');
+      if (!c.uid) c.uid = generateContactUid();
       return {
         date: c.date || new Date().toLocaleString('ko-KR'),
         name: c.name || '미등록 고객',
         phone: formatPhone(c.phone),
         source: c.source || '연락처 고객관리',
-        tags: insStr || c.tags || '연락처',
+        tags: c.tags || '연락처',
         status: c.status || '관리중',
         gender: c.gender || '',
         ageGroup: c.ageGroup || '',
         insights: insStr,
-        memo: c.memo || ''
+        memo: c.memo || '',
+        uid: c.uid
       };
     }
 
     function toParentSheetFormat(c) {
       const insStr = (c.insights || []).filter(Boolean).join(', ');
+      if (!c.uid) c.uid = generateContactUid();
       return {
         '등록일시': c.date || '',
         '고객명': c.name || '',
         '전화번호': formatPhone(c.phone),
         '출처': c.source || '연락처 고객관리',
-        '태그': insStr || c.tags || '연락처',
+        '태그': c.tags || '연락처',
         '상태': c.status || '관리중',
         '성별': c.gender || '',
         '연령대': c.ageGroup || '',
         '인사이트': insStr,
-        '메모': c.memo || ''
+        '메모': c.memo || '',
+        'UID': c.uid
       };
     }
 
@@ -2866,6 +2878,7 @@
       const legacyTouch = parseInsightsField(c['터치인사이트'] || '');
       return {
         id: String(c['고객번호'] || c['사업자번호'] || c['ID'] || ''),
+        uid: String(c['UID'] || '').trim(),
         name,
         phone,
         gender,
@@ -2960,11 +2973,13 @@
       const crmList = getLiveCrmNormalizedList();
       if (!crmList.length) return;
       const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
+      const byUidMap = new Map();
       const byPhoneMap = new Map();
       const byCrmIdMap = new Map();
       const byNoPhoneNameMap = new Map();
       for (let i = 0; i < state.contacts.length; i++) {
         const c = state.contacts[i];
+        if (c.uid && !byUidMap.has(c.uid)) byUidMap.set(c.uid, c);
         const cd = normalizePhone(c.phone);
         if (cd) {
           if (!byPhoneMap.has(cd)) byPhoneMap.set(cd, c);
@@ -2982,17 +2997,20 @@
         const d = normalizePhone(cm.phone);
         if (d && blPhoneSet.has(d)) continue;
         const nmLower = String(cm.name || '').trim().toLowerCase();
+        const uidHit = cm.uid ? byUidMap.get(cm.uid) : null;
         const phoneHit = d ? byPhoneMap.get(d) : null;
         const phoneHitDiffPerson = Boolean(
           phoneHit && cm.id && phoneHit._crmId && phoneHit._crmId !== cm.id &&
           String(phoneHit.name || '').trim().toLowerCase() !== nmLower
         );
-        const exist = d
+        const exist = uidHit || (d
           ? ((cm.id && byCrmIdMap.get(cm.id)) || (phoneHitDiffPerson ? null : phoneHit))
-          : ((cm.id && byCrmIdMap.get(cm.id)) || byNoPhoneNameMap.get(nmLower));
+          : ((cm.id && byCrmIdMap.get(cm.id)) || byNoPhoneNameMap.get(nmLower)));
         if (!exist) {
+          const entryUid = cm.uid || generateContactUid();
           const newEntry = {
-            key: d ? (phoneHitDiffPerson ? (makeKey(cm.name || '고객', cm.phone) + '#crm_' + cm.id) : makeKey(cm.name || '고객', cm.phone)) : (cm.id ? ('id:' + cm.id) : makeKey(cm.name || '고객', '')),
+            key: cm.uid ? ('u:' + cm.uid) : (d ? (phoneHitDiffPerson ? (makeKey(cm.name || '고객', cm.phone) + '#crm_' + cm.id) : makeKey(cm.name || '고객', cm.phone)) : (cm.id ? ('id:' + cm.id) : makeKey(cm.name || '고객', ''))),
+            uid: entryUid,
             _crmId: cm.id || '',
             name: cm.name || '고객',
             phone: d ? formatPhone(cm.phone) : (cm.phone || '폰없음'),
@@ -3007,10 +3025,12 @@
           };
           if (isContactTouchEdited(newEntry)) newEntry.insights = [];
           toPrepend.push(newEntry);
+          if (newEntry.uid) byUidMap.set(newEntry.uid, newEntry);
           if (d) byPhoneMap.set(d, newEntry);
           else if (nmLower) byNoPhoneNameMap.set(nmLower, newEntry);
           if (cm.id) byCrmIdMap.set(cm.id, newEntry);
         } else {
+          if (cm.uid && !exist.uid) exist.uid = cm.uid;
           if (cm.id && !exist._crmId) exist._crmId = cm.id;
           if (!exist.gender && cm.gender) exist.gender = cm.gender;
           if (!exist.ageGroup && cm.ageGroup) exist.ageGroup = cm.ageGroup;
@@ -3029,7 +3049,7 @@
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v11' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v12' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -3065,8 +3085,10 @@
         if (!proceed) return;
         finalKey = baseKey + '#dup_' + Date.now();
       }
+      const newUid = generateContactUid();
       state.contacts.unshift({
-        key: finalKey,
+        key: 'u:' + newUid,
+        uid: newUid,
         date: new Date().toLocaleString('ko-KR'),
         name,
         phone,
@@ -3200,7 +3222,7 @@
       closeModal('quickRegisterModal');
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v11');
+      params.set('v', '20261217_v12');
       params.set('embed', '1');
       params.set('regMode', regMode);
       iframe.src = '../crm/crm_test.html?' + params.toString();
@@ -3209,7 +3231,7 @@
     function openCrmBridgePopup(mode, contactObj) {
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v11');
+      params.set('v', '20261217_v12');
       params.set('embed', '1');
       if (mode === 'detail') {
         if (contactObj.crmId) params.set('openId', contactObj.crmId);
@@ -3220,6 +3242,7 @@
         params.set('prefillName', contactObj.name || '');
         params.set('prefillPhone', contactObj.phone || '');
         params.set('prefillGender', contactObj.gender || '');
+        if (contactObj.uid) params.set('prefillUid', contactObj.uid);
       }
       iframe.src = '../crm/crm_test.html?' + params.toString();
       openModal('crmBridgeModal');
@@ -3233,9 +3256,10 @@
       }
       const editingObj = state.editingContactKey ? state.contacts.find(c => c.key === state.editingContactKey) : null;
       const crmId = editingObj ? (editingObj._crmId || '') : '';
+      const contactUid = editingObj ? (editingObj.uid || '') : '';
       saveContactModal();
       const existingCrm = getContractCustomerInfo(phone, name, crmId);
-      openCrmBridgePopup(existingCrm ? 'detail' : 'register', { name, phone, gender: state.cmGender, crmId: existingCrm ? existingCrm.id : crmId });
+      openCrmBridgePopup(existingCrm ? 'detail' : 'register', { name, phone, gender: state.cmGender, uid: contactUid, crmId: existingCrm ? existingCrm.id : crmId });
     }
     function closeCrmBridgeModal() {
       closeModal('crmBridgeModal');
@@ -3540,8 +3564,9 @@
           const safePhoneArg = escapeHtml(c.phone).replace(/'/g, "\\'");
           const safeGenderArg = escapeHtml(c.gender || '').replace(/'/g, "\\'");
           const safeCrmIdArg = escapeHtml((crmInfo && crmInfo.id) || c._crmId || '').replace(/'/g, "\\'");
+          const safeUidArg = escapeHtml(c.uid || '').replace(/'/g, "\\'");
           const contractBadgeHtml = (crmInfo && crmInfo.isContract) ? '<span class="contract-badge"><i class="fa-solid fa-shield-heart"></i>계약고객</span>' : '';
-          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}',crmId:'${safeCrmIdArg}'})"><i class="fa-solid fa-file-lines"></i>상세보기</button>`;
+          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}',uid:'${safeUidArg}',crmId:'${safeCrmIdArg}'})"><i class="fa-solid fa-file-lines"></i>상세보기</button>`;
           return `<tr class="${chk ? 'checked-row' : ''}">
             <td><input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onchange="toggleRowKey('${safeKey}', this.checked)" /></td>
             <td style="white-space:nowrap"><strong>${escapeHtml(c.name)}</strong>${contractBadgeHtml}</td>
@@ -3774,8 +3799,10 @@
           if (!proceed) return;
           finalKey = baseKey + '#dup_' + Date.now();
         }
+        const newUid = generateContactUid();
         state.contacts.unshift({
-          key: finalKey,
+          key: 'u:' + newUid,
+          uid: newUid,
           date: new Date().toLocaleString('ko-KR'),
           name,
           phone,
@@ -4463,8 +4490,10 @@
         const hasSameKey = state.contacts.some(c => c.key === baseKey);
         const finalKey = hasSameKey ? (baseKey + '#dup_' + baseTs + '_' + idx) : baseKey;
 
+        const newUid = generateContactUid();
         state.contacts.unshift({
-          key: finalKey,
+          key: 'u:' + newUid,
+          uid: newUid,
           date: nowStr,
           name: r.name,
           phone: formatPhone(r.phone),

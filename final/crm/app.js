@@ -1955,9 +1955,30 @@ try {
             // Customer is insured ONLY if their name matches insInsured
             const isInsured = hasInsured && (myName === insInsured);
 
-            const isUidMatch = Boolean(myUid && insUid && (insUid === myUid || insUid.startsWith(myUid + "_") || insUid.includes("_" + myUid)));
+            // Exact UID token boundary match (prevents prefix collisions like UID_..._12 vs UID_..._123)
+            const isUidMatch = Boolean(myUid && insUid && (
+                insUid === myUid ||
+                insUid.startsWith(myUid + "_") ||
+                insUid.endsWith("_" + myUid) ||
+                insUid.includes("_" + myUid + "_")
+            ));
+            const hasAuthoritativeUids = Boolean(myUid && insUid && insUid.includes("UID_"));
 
-            if (hasContractor || hasInsured) {
+            if (hasAuthoritativeUids) {
+                // Both customer & policy have real UIDs -> trust UID strictly (prevents 동명이인 cross-matching!)
+                if (isUidMatch) {
+                    isMatch = true;
+                } else if (hasContractor && hasInsured && insContractor !== insInsured && isInsured) {
+                    // Legacy safety fallback ONLY for same-family group where an older sync collapsed [A]_[B] -> [A]_[A]
+                    const uidParts = insUid.split("UID_").filter(Boolean).map(p => "UID_" + p.replace(/_+$/, ""));
+                    const isCollapsedSamePair = uidParts.length >= 2 && uidParts[0] === uidParts[1];
+                    const myFamRoot = cid ? cid.split("-")[0] : "";
+                    const insFamRoot = insCid ? insCid.split("-")[0] : "";
+                    if (isCollapsedSamePair && myFamRoot && insFamRoot && myFamRoot === insFamRoot) {
+                        isMatch = true;
+                    }
+                }
+            } else if (hasContractor || hasInsured) {
                 isMatch = (isContractor || isInsured || isUidMatch);
             } else if (!hasContractor && !hasInsured) {
                 // Fallback for legacy rows without contractor/insured
@@ -2226,9 +2247,30 @@ try {
             // Customer is insured ONLY if their name matches insInsured
             const isInsured = hasInsured && (myName === insInsured);
 
-            const isUidMatch = Boolean(myUid && insUid && (insUid === myUid || insUid.startsWith(myUid + "_") || insUid.includes("_" + myUid)));
+            // Exact UID token boundary match (prevents prefix collisions like UID_..._12 vs UID_..._123)
+            const isUidMatch = Boolean(myUid && insUid && (
+                insUid === myUid ||
+                insUid.startsWith(myUid + "_") ||
+                insUid.endsWith("_" + myUid) ||
+                insUid.includes("_" + myUid + "_")
+            ));
+            const hasAuthoritativeUids = Boolean(myUid && insUid && insUid.includes("UID_"));
 
-            if (hasContractor || hasInsured) {
+            if (hasAuthoritativeUids) {
+                // Both customer & policy have real UIDs -> trust UID strictly (prevents 동명이인 cross-matching!)
+                if (isUidMatch) {
+                    isMatch = true;
+                } else if (hasContractor && hasInsured && insContractor !== insInsured && isInsured) {
+                    // Legacy safety fallback ONLY for same-family group where an older sync collapsed [A]_[B] -> [A]_[A]
+                    const uidParts = insUid.split("UID_").filter(Boolean).map(p => "UID_" + p.replace(/_+$/, ""));
+                    const isCollapsedSamePair = uidParts.length >= 2 && uidParts[0] === uidParts[1];
+                    const myFamRoot = cid ? cid.split("-")[0] : "";
+                    const insFamRoot = insCid ? insCid.split("-")[0] : "";
+                    if (isCollapsedSamePair && myFamRoot && insFamRoot && myFamRoot === insFamRoot) {
+                        isMatch = true;
+                    }
+                }
+            } else if (hasContractor || hasInsured) {
                 isMatch = (isContractor || isInsured || isUidMatch);
             } else if (!hasContractor && !hasInsured) {
                 // Fallback for legacy rows without contractor/insured
@@ -2880,14 +2922,15 @@ async function saveClientToServer(clientObj, insRows) {
             let sName = tClient.sheetName || "weraclecrm";
             let headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : ((typeof window.getCrmHeaders === 'function') ? window.getCrmHeaders(sName) : []);
             if (headers.length > 0) {
-                let rowData = headers.map(h => tClient[h] !== undefined ? tClient[h] : "");
+                let rowData = headers.map(h => sanitizeSheetCell(tClient[h] !== undefined ? tClient[h] : ""));
                 let rNum = tClient.rowNumber;
-                if (rNum && typeof gapi !== 'undefined' && gapi.client && gapi.client.sheets) {
+                const routedDocId = (typeof resolveActiveSpreadsheetId === 'function' ? resolveActiveSpreadsheetId() : null) || window.spreadsheetId || localStorage.getItem("g_sheet_id");
+                if (rNum && routedDocId && typeof gapi !== 'undefined' && gapi.client && gapi.client.sheets) {
                     try {
                         await gapi.client.sheets.spreadsheets.values.update({
-                            spreadsheetId: (window.spreadsheetId || localStorage.getItem("g_sheet_id")),
-                            range: sName + "!A" + rNum,
-                            valueInputOption: "USER_ENTERED",
+                            spreadsheetId: routedDocId,
+                            range: "'" + sName + "'!A" + rNum,
+                            valueInputOption: "RAW",
                             resource: { values: [rowData] }
                         });
                     } catch (e) {

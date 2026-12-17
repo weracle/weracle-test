@@ -1637,7 +1637,14 @@
 
     let contactFilterHtml = '';
     const allList = state.lists.all || [];
-    if (state.activeTab === 'target' && !state.hasTargetingRules) {
+    if (state.activeTab === 'target' && state.hasTargetingRules) {
+      const mTitle = state.menuTitle ? escapeHtml(state.menuTitle) : '현재 탭';
+      contactFilterHtml = `
+        <div id="wls-target-rule-banner" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; padding:6px 10px; border-radius:8px; background:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; font-size:11px; font-weight:800;">
+          <span>🎯 자동 추천 타겟 적용 중 · ${mTitle}</span>
+          <span style="color:#0284c7; font-size:10.5px;">${(state.lists.recommended || []).length}명</span>
+        </div>`;
+    } else if (state.activeTab === 'target' && !state.hasTargetingRules) {
       contactFilterHtml = `
         <div style="width:100%; display:flex; gap:5px; margin-bottom:6px;">
           <select id="wls-target-preset" style="flex:1; height:29px; border-radius:7px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-size:11.5px; font-weight:800; padding:0 8px;">
@@ -2034,8 +2041,13 @@
         state.selectedMap.clear();
         state.lists.recommended.slice(0, PAGE_SIZE).forEach(c => state.selectedMap.set(c.key, c));
       }
-    } else if (state.activeTab !== 'target' && state.activeTab !== 'all') {
-      state.activeTab = 'all';
+    } else {
+      if (msg.resetSelection) {
+        state.selectedMap.clear();
+      }
+      if (state.activeTab !== 'target' && state.activeTab !== 'all') {
+        state.activeTab = 'all';
+      }
     }
     state.pageIndex = 0;
 

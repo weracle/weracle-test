@@ -7596,20 +7596,20 @@ div.innerHTML = `
                           <div class="input-field" style="margin:0;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">결제방식</label>
                               <select name="차_결제방식" class="pay-method-select" onchange="toggleCarPayFields(this, ${insCount})" style="width:100%; padding:8px; border-radius:4px; border:1px solid #cbd5e1; font-size:13px;">
                                   <option value="">선택</option>
-                                  <option value="카드" ${data && data.차_결제방식 === "카드" ? "selected" : ""}>카드</option>
-                                  <option value="가상계좌" ${data && data.차_결제방식 === "가상계좌" ? "selected" : ""}>가상계좌</option>
+                                  <option value="카드" ${data && (data.차_결제방식 || data.결제방식) === "카드" ? "selected" : ""}>카드</option>
+                                  <option value="가상계좌" ${data && ((data.차_결제방식 || data.결제방식) === "가상계좌" || (data.차_결제방식 || data.결제방식) === "자동이체") ? "selected" : ""}>가상계좌</option>
                               </select>
                           </div>
                       </div>
                     
                     <div class="input-field dynamic-pay-container" style="margin:10px 0 0 0;">
-                        <div class="pay-card-fields" id="car-pay-card-${insCount}" style="display:${data && data.차_결제방식 === '카드' ? 'flex' : 'none'}; gap:10px;">
-                            <div style="flex:2;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">카드번호</label><input type="text" name="차_카드번호" value="${data && data.차_카드번호 ? data.차_카드번호 : ''}" oninput="autoHyphenCard(this)" maxlength="19" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
-                            <div style="flex:1;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">유효기간</label><input type="text" name="차_유효기간" value="${data && data.차_유효기간 ? data.차_유효기간 : ''}" oninput="autoFormatCardValid(this)" placeholder="YY.MM" maxlength="5" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
+                        <div class="pay-card-fields" id="car-pay-card-${insCount}" style="display:${data && (data.차_결제방식 || data.결제방식) === '카드' ? 'flex' : 'none'}; gap:10px;">
+                            <div style="flex:2;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">카드번호</label><input type="text" name="차_카드번호" value="${data && (data.차_카드번호 || data.카드번호) ? (data.차_카드번호 || data.카드번호) : ''}" oninput="autoHyphenCard(this)" maxlength="19" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
+                            <div style="flex:1;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">유효기간</label><input type="text" name="차_유효기간" value="${data && (data.차_유효기간 || data.유효기간) ? (data.차_유효기간 || data.유효기간) : ''}" oninput="autoFormatCardValid(this)" placeholder="YY.MM" maxlength="5" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
                         </div>
-                        <div class="pay-bank-fields" id="car-pay-bank-${insCount}" style="display:${data && data.차_결제방식 === '가상계좌' ? 'flex' : 'none'}; gap:10px;">
-                            <div style="flex:1;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">은행명</label><input type="text" name="차_은행명" value="${data && data.차_은행명 ? data.차_은행명 : ''}" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
-                            <div style="flex:2;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">계좌번호</label><input type="text" name="차_계좌번호" value="${data && data.차_계좌번호 ? data.차_계좌번호 : ''}" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
+                        <div class="pay-bank-fields" id="car-pay-bank-${insCount}" style="display:${data && ((data.차_결제방식 || data.결제방식) === '가상계좌' || (data.차_결제방식 || data.결제방식) === '자동이체') ? 'flex' : 'none'}; gap:10px;">
+                            <div style="flex:1;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">은행명</label><input type="text" name="차_은행명" value="${data && (data.차_은행명 || data.은행명) ? (data.차_은행명 || data.은행명) : ''}" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
+                            <div style="flex:2;"><label style="font-size:12px; margin-bottom:4px; font-weight:700; display:block;">계좌번호</label><input type="text" name="차_계좌번호" value="${data && (data.차_계좌번호 || data.계좌번호) ? (data.차_계좌번호 || data.계좌번호) : ''}" style="padding:8px; font-size:13px; width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px;"></div>
                         </div>
                     </div>
                 </div>
@@ -7635,8 +7635,15 @@ area.appendChild(div);
 
 // Add alril rows
     const tbody = div.querySelector(".alril-tbody");
-    if (data && Array.isArray(data.알릴의무사항) && data.알릴의무사항.length > 0) {
-        data.알릴의무사항.forEach(row => {
+    let parsedAlrilRows = [];
+    if (data && data.알릴의무사항) {
+        if (Array.isArray(data.알릴의무사항)) parsedAlrilRows = data.알릴의무사항;
+        else if (typeof data.알릴의무사항 === "string" && data.알릴의무사항.trim().startsWith("[")) {
+            try { const tmp = JSON.parse(data.알릴의무사항); if (Array.isArray(tmp)) parsedAlrilRows = tmp; } catch (_) {}
+        }
+    }
+    if (parsedAlrilRows.length > 0) {
+        parsedAlrilRows.forEach(row => {
             const tr = document.createElement("div");
             tr.className = "alril-card";
             tr.style.cssText = "border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; background: #fff; position: relative;";

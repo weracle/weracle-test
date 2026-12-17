@@ -1696,7 +1696,27 @@ sheetIdVal = 0;
 }
 let isLoadingCRMData = false;
 let lastLoadCRMDataTime = 0;
-async function loadCRMData() { if (isLoadingCRMData) { console.log('loadCRMData already in progress, skipping.'); return; } const now = Date.now(); if (now - lastLoadCRMDataTime < 5000) { console.log('loadCRMData called too soon, skipping.'); return; } isLoadingCRMData = true; lastLoadCRMDataTime = now; const isInitialLoad = !window.globalCustomerData || window.globalCustomerData.length === 0; try { await _doLoadCRMData(!isInitialLoad); } finally { isLoadingCRMData = false; } } async function _doLoadCRMData(silent = false) { let retryCount = 0; while ((typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) && retryCount < 10) { await new Promise(r => setTimeout(r, 500)); retryCount++; } // showLoading removed
+async function loadCRMData() { if (isLoadingCRMData) { console.log('loadCRMData already in progress, skipping.'); return; } const now = Date.now(); if (!window.__forceFullSheetReload && now - lastLoadCRMDataTime < 5000) { console.log('loadCRMData called too soon, skipping.'); return; } isLoadingCRMData = true; lastLoadCRMDataTime = now; const isInitialLoad = !window.globalCustomerData || window.globalCustomerData.length === 0; try { await _doLoadCRMData(!isInitialLoad); } finally { isLoadingCRMData = false; } }
+window.forceReloadCRMData = async function() {
+    try {
+        if (window.WeracleSheetSync && typeof window.WeracleSheetSync.flushQueue === 'function') {
+            await window.WeracleSheetSync.flushQueue();
+        }
+    } catch (fe) { console.warn('[ForceReload] flushQueue warning:', fe); }
+    let waitCnt = 0;
+    while (isLoadingCRMData && waitCnt < 30) {
+        await new Promise(r => setTimeout(r, 100));
+        waitCnt++;
+    }
+    window.__forceFullSheetReload = true;
+    lastLoadCRMDataTime = 0;
+    try {
+        await loadCRMData();
+    } finally {
+        window.__forceFullSheetReload = false;
+    }
+};
+async function _doLoadCRMData(silent = false) { let retryCount = 0; while ((typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) && retryCount < 10) { await new Promise(r => setTimeout(r, 500)); retryCount++; } // showLoading removed
 try {
 if (isDemoMode) {
 const localData = localStorage.getItem("demo_crm_data");
@@ -2703,6 +2723,21 @@ if (client["주민등록번호"] && client["주민등록번호"].length >= 6) {
     }
 }
 return client;
+}).filter(c => {
+    // [빈 유령 행(-) 차단] 물리적 시트 행번호(rowNumber = idx + 2)는 위에서 그대로 보존하고,
+    // 과거 빈칸 덮어쓰기 삭제 등으로 남은 완전 빈 행은 로딩 단계에서 제외
+    const isMeaningful = (v) => {
+        if (v === undefined || v === null) return false;
+        if (Array.isArray(v)) return v.length > 0;
+        const s = String(v).trim();
+        return s !== "" && s !== "-";
+    };
+    const isClientTab = (sName === "weraclecrm" || sName === "corporatecrm" || sName === "일반고객" || sName === "사업자고객");
+    if (isClientTab) {
+        const keyFields = ["고객명", "이름", "대표자명", "상호명(법인명)", "법인명", "고객번호", "사업자번호", "폰번호", "연락처", "대표자폰번호", "대표자핸드폰", "주민번호", "주민등록번호"];
+        return keyFields.some(k => isMeaningful(c[k]));
+    }
+    return headers.some(h => isMeaningful(c[h]));
 });
 } catch (err) {
 console.warn(`Failed to fetch from sheet: ${sName}`, err);
@@ -2892,13 +2927,34 @@ async function saveClientToServer(clientObj, insRows) {
         if (myCustId) {
             targetIdx = globalCustomerData.findIndex(c => String(c["고객번호"] || c["사업자번호"] || "").trim() === myCustId);
         }
-        // Priority 2: Match by UID ONLY if not conflicting with an existing customer
+        // Priority 2: Match by UID (prevents duplicate append if ID refreshed during tab save)
         if (targetIdx === -1 && clientObj["UID"]) {
-            targetIdx = globalCustomerData.findIndex(c => c["UID"] && c["UID"] === clientObj["UID"] && (!myCustId || String(c["고객번호"] || c["사업자번호"] || "").trim() === myCustId));
+            targetIdx = globalCustomerData.findIndex(c => c["UID"] && c["UID"] === clientObj["UID"]);
+        }
+        // Priority 3: Safety net against duplicate append for identical person (exact 13-digit RRN, or same Name + 9+ digit Phone)
+        if (targetIdx === -1) {
+            const normName = String(clientObj["고객명"] || clientObj["대표자명"] || "").replace(/\s+/g, "").trim();
+            const normPh = typeof normalizePhoneDigits === 'function' ? normalizePhoneDigits(clientObj["폰번호"] || clientObj["대표자폰번호"] || "") : String(clientObj["폰번호"] || "").replace(/\D/g, "");
+            const normRrn = String(clientObj["주민번호"] || "").replace(/\D/g, "");
+            if (normRrn.length === 13) {
+                targetIdx = globalCustomerData.findIndex(c => String(c["주민번호"] || "").replace(/\D/g, "") === normRrn);
+            }
+            if (targetIdx === -1 && normName && normPh.length >= 9) {
+                targetIdx = globalCustomerData.findIndex(c => {
+                    const cn = String(c["고객명"] || c["대표자명"] || "").replace(/\s+/g, "").trim();
+                    const cp = typeof normalizePhoneDigits === 'function' ? normalizePhoneDigits(c["폰번호"] || c["대표자폰번호"] || "") : String(c["폰번호"] || "").replace(/\D/g, "");
+                    return cn === normName && cp === normPh;
+                });
+            }
         }
 
-        // If this customer ID does NOT exist in globalCustomerData, it is a brand-new customer (APPEND), NEVER an overwrite!
-        if (targetIdx === -1) {
+        // Existing row found -> UPDATE (never append duplicate); otherwise APPEND brand-new row
+        if (targetIdx !== -1) {
+            curEditMode = true;
+            if (!myCustId && globalCustomerData[targetIdx]["고객번호"]) {
+                clientObj["고객번호"] = globalCustomerData[targetIdx]["고객번호"];
+            }
+        } else {
             curEditMode = false;
         }
         const sName = (targetIdx !== -1 && globalCustomerData[targetIdx] && globalCustomerData[targetIdx].sheetName) ? globalCustomerData[targetIdx].sheetName : (window.targetSheetName || "weraclecrm");
@@ -3012,8 +3068,8 @@ async function saveClientToServer(clientObj, insRows) {
                 valueInputOption: "USER_ENTERED",
                 resource: { values: [custValues] }
             });
-            const updatedRange = appendResp.result.updates.updatedRange;
-            const match = updatedRange.match(/!A(\d+)/);
+            const updatedRange = (appendResp && appendResp.result && appendResp.result.updates && appendResp.result.updates.updatedRange) || "";
+            const match = updatedRange.match(/![A-Z]+(\d+)/i);
             if (match) clientObj.rowNumber = parseInt(match[1], 10);
             globalCustomerData.push(clientObj);
         }
@@ -3157,8 +3213,27 @@ async function saveClientToServer(clientObj, insRows) {
             window._lastInsSaveWarning = e && (e.message || (e.result && e.result.error && e.result.error.message)) || "보험 내역 동기화 오류";
         }
 
-        // 시트 자동 정렬(sortSheetByColumnA) 및 전체 새로고침(_doLoadCRMData)을 제거하여
-        // 저장 시 API 호출량을 13회 -> 2회로 대폭 줄이고 429 에러(모든 데이터 0명 표시)를 원천 차단합니다.
+        // 저장 직후 큐 즉시 플러시 + 로컬/IndexedDB 스냅샷 최신화 (수정 전 캐시로 되돌아가는 현상 원천 차단)
+        try {
+            localStorage.setItem("weracle_crm_customers_cache", JSON.stringify(globalCustomerData));
+        } catch(e) {}
+        try {
+            if (window.WeracleSheetSync) {
+                if (typeof window.WeracleSheetSync.flushQueue === 'function') {
+                    await window.WeracleSheetSync.flushQueue();
+                }
+                if (typeof window.WeracleSheetSync.saveSnapshot === 'function' && spreadsheetId) {
+                    const snapUid = (window.currentUser && window.currentUser.id) || (window.currentProfile && window.currentProfile.id) || (window.parent && window.parent.currentUser && window.parent.currentUser.id) || 'anon';
+                    await window.WeracleSheetSync.saveSnapshot(snapUid, spreadsheetId, {
+                        modifiedTime: '',
+                        globalCustomerData: globalCustomerData,
+                        crmContactsData: window.crmContactsData || [],
+                        globalTargetData: globalTargetData || [],
+                        sheetActualHeadersMap: window.sheetActualHeadersMap || {}
+                    });
+                }
+            }
+        } catch (syncSnapErr) { console.warn('[SaveSync] snapshot refresh warning:', syncSnapErr); }
         if(window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
         }
@@ -3268,7 +3343,7 @@ endIndex: rowIndex + 1
 }
 });
 showCustomAlert(" 삭제 완료", `고객 [${name}] 님의 정보가 구글 시트에서 안전하게 영구 삭제되었습니다.`);
-await loadCRMData();
+await window.forceReloadCRMData();
 } catch (err) {
 console.error("Delete Error:", err);
 if (isGoogleScopeError(err)) {
@@ -6943,9 +7018,14 @@ window.manualSync = async function() {
     if (icon) icon.classList.add('fa-spin');
     if (typeof showLoading === 'function') showLoading(true);
     try {
-        if (typeof lastLoadCRMDataTime !== 'undefined') lastLoadCRMDataTime = 0;
-        if (typeof isLoadingCRMData !== 'undefined') isLoadingCRMData = false;
-        await loadCRMData();
+        if (typeof window.forceReloadCRMData === 'function') {
+            await window.forceReloadCRMData();
+        } else {
+            window.__forceFullSheetReload = true;
+            if (typeof lastLoadCRMDataTime !== 'undefined') lastLoadCRMDataTime = 0;
+            if (typeof isLoadingCRMData !== 'undefined') isLoadingCRMData = false;
+            try { await loadCRMData(); } finally { window.__forceFullSheetReload = false; }
+        }
         if (typeof updateAgentHeaderUI === 'function') updateAgentHeaderUI();
         if (typeof updateQuickFilterCounts === 'function') updateQuickFilterCounts();
         if (typeof renderTable === 'function') renderTable();
@@ -11368,32 +11448,81 @@ window.toggleFamilyStatus = function() {
     }
 };
 
+async function deleteSheetRowPhysically(sheetDocId, tabTitle, rNum) {
+    if (window.WeracleSheetSync && typeof window.WeracleSheetSync.flushQueue === 'function') {
+        try { await window.WeracleSheetSync.flushQueue(); } catch (_) {}
+    }
+    let resolvedSid = null;
+    try {
+        const meta = await gapi.client.sheets.spreadsheets.get({
+            spreadsheetId: sheetDocId,
+            fields: 'sheets.properties(sheetId,title)'
+        });
+        const matched = (meta.result.sheets || []).find(s => s.properties && s.properties.title === tabTitle);
+        if (matched && typeof matched.properties.sheetId === 'number') {
+            resolvedSid = matched.properties.sheetId;
+        }
+    } catch (metaErr) {
+        console.warn("[DeleteRow] sheetId 조회 실패:", metaErr);
+    }
+    if (resolvedSid !== null && rNum >= 2) {
+        await gapi.client.sheets.spreadsheets.batchUpdate({
+            spreadsheetId: sheetDocId,
+            resource: {
+                requests: [{
+                    deleteDimension: {
+                        range: {
+                            sheetId: resolvedSid,
+                            dimension: "ROWS",
+                            startIndex: rNum - 1,
+                            endIndex: rNum
+                        }
+                    }
+                }]
+            }
+        });
+        return;
+    }
+    // Fallback: clear row values (fetchClientsFromSheet will exclude completely blank rows)
+    const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[tabTitle]) ? window.sheetActualHeadersMap[tabTitle] : getCrmHeaders(tabTitle);
+    const emptyRow = new Array(headers.length).fill("");
+    await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId: sheetDocId,
+        range: "'" + tabTitle + "'!A" + rNum,
+        valueInputOption: "USER_ENTERED",
+        resource: { values: [emptyRow] }
+    });
+}
+
 window.deleteCustomerData = async function() {
     if(!window.isEditMode || !window.editTargetId) return;
     if(!confirm("이 고객 데이터를 완전히 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.")) return;
-    
+    if (!isDemoMode) {
+        const tk = await ensureValidToken();
+        if (!tk) return;
+    }
     showLoading(true);
     try {
-        const targetIdx = globalCustomerData.findIndex(c => String(c["고객번호"] || c["사업자번호"]) === window.editTargetId);
+        const targetIdx = globalCustomerData.findIndex(c => String(c["고객번호"] || c["사업자번호"] || "") === String(window.editTargetId));
         if(targetIdx === -1) throw new Error("데이터를 찾을 수 없습니다.");
         
         const rNum = globalCustomerData[targetIdx].rowNumber;
         const sName = globalCustomerData[targetIdx].sheetName || "weraclecrm";
+        const targetDocId = (typeof spreadsheetId !== 'undefined' && spreadsheetId) || window.spreadsheetId || localStorage.getItem("g_sheet_id");
         
-        const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
-        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName);
-        const emptyRow = new Array(headers.length).fill("");
+        await deleteSheetRowPhysically(targetDocId, sName, rNum);
+        globalCustomerData.splice(targetIdx, 1);
         
-        await gapi.client.sheets.spreadsheets.values.update({
-            spreadsheetId,
-            range: sName + "!A" + rNum,
-            valueInputOption: "USER_ENTERED",
-            resource: { values: [emptyRow] }
-        });
+        if (typeof window.forceSyncInsuranceSheet === 'function') {
+            try { await window.forceSyncInsuranceSheet(); } catch (_) {}
+        }
         
         showCustomAlert("삭제 완료", "데이터가 성공적으로 삭제되었습니다.");
         if(typeof closeRegModal === 'function') closeRegModal();
-        await loadCRMData();
+        await window.forceReloadCRMData();
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+        }
     } catch(err) {
         console.error("Delete Error", err);
         alert("삭제 실패: " + err.message);
@@ -12349,25 +12478,21 @@ async function updateCustomerIdInSheet(oldId, newId, successMsg, newRelation = "
 
 window.deleteCustomerFromProfile = async function(custId, custName) {
     if(!confirm(`정말 [${custName}] 고객을 완전히 삭제하시겠습니까?\n이 작업은 되돌릴 수 없으며 보험 데이터도 함께 삭제됩니다.`)) return;
-    
+    if (!isDemoMode) {
+        const tk = await ensureValidToken();
+        if (!tk) return;
+    }
     showLoading(true);
     try {
-        const targetIdx = globalCustomerData.findIndex(c => String(c["고객번호"] || c["사업자번호"] || c["ID"]) === String(custId));
+        const targetIdx = globalCustomerData.findIndex(c => String(c["고객번호"] || c["사업자번호"] || c["ID"] || "") === String(custId));
         if(targetIdx === -1) throw new Error("데이터를 찾을 수 없습니다.");
         
         const rNum = globalCustomerData[targetIdx].rowNumber;
         const sName = globalCustomerData[targetIdx].sheetName || "weraclecrm";
-        const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
-        const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName);
-        const emptyRow = new Array(headers.length).fill("");
+        const targetDocId = (typeof spreadsheetId !== 'undefined' && spreadsheetId) || window.spreadsheetId || localStorage.getItem("g_sheet_id");
         
-        // 1. Delete from weraclecrm
-        await gapi.client.sheets.spreadsheets.values.update({
-            spreadsheetId,
-            range: sName + "!A" + rNum,
-            valueInputOption: "USER_ENTERED",
-            resource: { values: [emptyRow] }
-        });
+        // 1. Physically delete row from weraclecrm (no blank ghost row left behind)
+        await deleteSheetRowPhysically(targetDocId, sName, rNum);
 
         // 2. Clear global customer data locally so the next sync removes their insurance
         globalCustomerData.splice(targetIdx, 1);
@@ -12380,7 +12505,10 @@ window.deleteCustomerFromProfile = async function(custId, custName) {
         showCustomAlert("삭제 완료", `[${custName}] 고객의 데이터가 삭제되었습니다.`);
         const p1 = document.getElementById('profileModal');
         if (p1) { p1.classList.remove('show'); p1.classList.remove('active'); p1.style.display = 'none'; }
-        await loadCRMData();
+        await window.forceReloadCRMData();
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+        }
         
     } catch(err) {
         console.error("Delete Error", err);

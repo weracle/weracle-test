@@ -1261,28 +1261,38 @@ window.submitFamilyForm = async function(e) {
             }
         }
         
-        if (activeF.isSaved) {
+        if (activeF.isSaved && activeF.data && activeF.data["고객번호"]) {
             window.isEditMode = true;
             window.editTargetId = activeF.data["고객번호"];
         } else {
-            window.isEditMode = true;
+            window.isEditMode = false;
             window.editTargetId = null;
         }
 
-        const event = new Event("submit", { cancelable: true });
-        window.isSubmittingCrm = false; 
-        
-        let savedClient = await window.submitCrmData(event);
-        if (savedClient === false) {
-            return;
+        const submitBtns = document.querySelectorAll('#crmRegForm button[type="submit"], #crmRegBottomBar button[type="submit"]');
+        submitBtns.forEach(b => { b.disabled = true; });
+        try {
+            const event = new Event("submit", { cancelable: true });
+            window.isSubmittingCrm = false;
+            let savedClient = await window.submitCrmData(event);
+            if (savedClient === false) {
+                return;
+            }
+            if (savedClient) {
+                activeF.isSaved = true;
+                activeF.data = Object.assign({}, activeF.data || {}, {
+                    "고객번호": savedClient["고객번호"] || (activeF.data && activeF.data["고객번호"]) || "",
+                    "UID": savedClient["UID"] || (activeF.data && activeF.data["UID"]) || ""
+                });
+                const baseIdEl2 = document.getElementById("base-cust-id");
+                if (baseIdEl2 && savedClient["고객번호"]) baseIdEl2.value = savedClient["고객번호"];
+                if (savedClient.rowNumber) activeF.rowNumber = savedClient.rowNumber;
+                showCustomAlert("현재 탭 저장 완료", activeF.label + " 정보가 성공적으로 저장되었습니다.");
+            }
+            shouldReloadAfter = true;
+        } finally {
+            submitBtns.forEach(b => { b.disabled = false; });
         }
-        
-        if (savedClient) {
-            activeF.isSaved = true;
-            if (savedClient.rowNumber) activeF.rowNumber = savedClient.rowNumber;
-            showCustomAlert("현재 탭 저장 완료", activeF.label + " 정보가 성공적으로 저장되었습니다.");
-        }
-        shouldReloadAfter = true;
     } catch (err) {
         console.error("Tab Save Error:", err);
     } finally {
@@ -1293,8 +1303,9 @@ window.submitFamilyForm = async function(e) {
         window.familyInsRowsCache = null;
         if(typeof showLoading === 'function') showLoading(false);
     }
-    if (shouldReloadAfter && typeof window.loadCRMData === 'function') {
-        window.loadCRMData();
+    if (shouldReloadAfter) {
+        if (typeof window.forceReloadCRMData === 'function') window.forceReloadCRMData();
+        else if (typeof window.loadCRMData === 'function') window.loadCRMData();
     }
 };
 
@@ -1405,6 +1416,11 @@ window.submitAllFamilyData = async function(e) {
                 let savedClient = await window.submitCrmData(event);
                 if (savedClient) {
                     fam.isSaved = true;
+                    fam.data = Object.assign({}, fam.data || {}, {
+                        "고객번호": savedClient["고객번호"] || (fam.data && fam.data["고객번호"]) || "",
+                        "UID": savedClient["UID"] || (fam.data && fam.data["UID"]) || ""
+                    });
+                    if (savedClient.rowNumber) fam.rowNumber = savedClient.rowNumber;
                     successCount++;
                 } else {
                     switchFamilyTab(fam.id);
@@ -1434,13 +1450,17 @@ window.submitAllFamilyData = async function(e) {
     
     if (validationAborted || scopeAborted) return;
     const notifyFam = (title, msg) => (typeof showCustomAlert === 'function' ? showCustomAlert(title, msg) : alert(msg));
+    const triggerReload = () => {
+        if (typeof window.forceReloadCRMData === 'function') window.forceReloadCRMData();
+        else if (typeof window.loadCRMData === 'function') window.loadCRMData();
+    };
     if (successCount > 0 && failedLabels.length === 0) {
         notifyFam("저장 완료", successCount + "명의 고객 데이터가 일괄 저장되었습니다.");
         window.closeRegModal();
-        window.loadCRMData();
+        triggerReload();
     } else if (successCount > 0 && failedLabels.length > 0) {
         notifyFam("일부 저장 오류", successCount + "명은 저장되었으나 아래 구성원 저장에 실패했습니다.\n실패: " + failedLabels.join(", "));
-        window.loadCRMData();
+        triggerReload();
     } else {
         notifyFam("저장 실패", "저장에 실패했습니다. 필수값 및 구글 연동 상태를 확인해주세요.");
     }

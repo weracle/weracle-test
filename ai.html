@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>위라클랩 AI 언더라이팅 실제 결과 체험</title>
+    <!-- Pretendard Font & Font Awesome 6 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        :root {
+            --brand-navy: #113f67;
+            --brand-navy-dark: #0c2e4d;
+            --brand-mint: #00e6f6;
+            --brand-primary: #2563eb;
+            --brand-blue: #1d4ed8;
+            --brand-dark: #0f172a;
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --border: #e2e8f0;
+            --border-light: #f1f5f9;
+            --text-title: #1e293b;
+            --text-body: #334155;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --kakao-yellow: #fee500;
+            --kakao-text: #191919;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            background: var(--bg-page);
+            color: var(--text-body);
+            line-height: 1.5;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            padding-bottom: 100px; /* 모바일 하단 스티키 CTA 공간 확보 */
+        }
+
+        /* =========================================================
+           1. 상단 광고 유입 전용 히어로 헤더
+           ========================================================= */
+        .ad-hero-header {
+            background: linear-gradient(135deg, #0b2944 0%, #113f67 65%, #165182 100%);
+            color: #ffffff;
+            padding: 28px 16px 24px;
+            text-align: center;
+            border-bottom: 3px solid var(--brand-mint);
+        }
+        .ad-hero-inner {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+        .ad-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 230, 246, 0.14);
+            color: var(--brand-mint);
+            border: 1px solid rgba(0, 230, 246, 0.45);
+            font-size: 12px;
+            font-weight: 800;
+            padding: 5px 12px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+            letter-spacing: -0.2px;
+        }
+        .ad-hero-title {
+            font-size: clamp(21px, 4.5vw, 30px);
+            font-weight: 900;
+            line-height: 1.32;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+        .ad-hero-title span {
+            color: var(--brand-mint);
+        }
+        .ad-hero-sub {
+            font-size: clamp(13px, 2.5vw, 15px);
+            color: #e2e8f0;
+            font-weight: 500;
+            line-height: 1.5;
+        }
+        .ad-guide-hint {
+            margin-top: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #bae6fd;
+            background: rgba(15, 23, 42, 0.35);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+
+        /* 메인 컨테이너 */
+        .container {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 16px 14px 20px;
+        }
+        @media(min-width: 768px) {
+            .container { padding: 20px 24px 28px; }
+        }
+
+        /* =========================================================
+           2. 원본 계승: 상단 고객 메타 바
+           ========================================================= */
+        .top-meta-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 13px 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .meta-left { display: flex; align-items: center; gap: 12px; }
+        .cust-avatar-badge {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: var(--brand-navy);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .cust-info-main { display: flex; flex-direction: column; gap: 2px; }
+        .cust-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .cust-name { font-size: 16px; font-weight: 900; color: var(--text-title); }
+        .cust-demo-pill {
+            font-size: 11px;
+            font-weight: 700;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            padding: 2px 7px;
+            border-radius: 4px;
+        }
+        .cust-tag-verified {
+            font-size: 11px;
+            font-weight: 800;
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+            padding: 2px 8px;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .cust-meta-sub { font-size: 12px; color: var(--text-sub); }
+        .meta-actions { display: flex; gap: 7px; align-items: center; }
+
+        .btn-sgez {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            color: var(--text-body);
+            padding: 8px 13px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-sgez:hover { border-color: #94a3b8; background: #f8fafc; color: var(--text-title); }
+        .btn-sgez.btn-navy { background: var(--brand-navy); border-color: var(--brand-navy); color: #ffffff; }
+        .btn-sgez.btn-navy:hover { background: var(--brand-navy-dark); border-color: var(--brand-navy-dark); }
+        .btn-sgez.btn-primary { background: #059669; border-color: #059669; color: #ffffff; }
+        .btn-sgez.btn-primary:hover { background: #047857; border-color: #047857; }
+
+        /* =========================================================
+           3. 심평원 청구 반영 지연 안내 배너
+           ========================================================= */
+        .nhis-lag-notice {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-left: 4px solid var(--brand-navy);
+            border-radius: 10px;
+            padding: 11px 14px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            color: #1e3a8a;
+            line-height: 1.5;
+        }
+        .nhis-lag-notice i { color: var(--brand-navy); margin-top: 2px; font-size: 14px; flex-shrink: 0; }
+
+        /* =========================================================
+           4. 메인 5대 탭바 (모바일 가로 스크롤 및 깔끔한 그리드 대응)
+           ========================================================= */
+        .sgez-main-tabs-wrap {
+            background: #e2e8f0;
+            padding: 5px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .sgez-main-tabs-wrap::-webkit-scrollbar { display: none; }
+        .sgez-main-tabs {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+            min-width: 540px;
+        }
+        .sgez-tab-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 10px 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #475569;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+        .sgez-tab-btn.active {
+            background: #ffffff;
+            border-color: #cbd5e1;
+            color: var(--brand-navy);
+            font-weight: 900;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+
+        .tab-pane { display: none; animation: fadeIn 0.22s ease; }
+        .tab-pane.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 서브 필터 알약 버튼 */
+        .sub-pill-bar {
+            display: flex;
+            gap: 7px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .sub-pill {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 7px 14px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-body);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .sub-pill:hover { border-color: #94a3b8; }
+        .sub-pill.active {
+            background: var(--brand-navy);
+            border-color: var(--brand-navy);
+            color: #ffffff;
+            font-weight: 800;
+        }
+
+        /* =========================================================
+           5. 요약브리핑 4대 카드 & 실행 보드
+           ========================================================= */
+        .summary-unified-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        @media(max-width: 1024px) { .summary-unified-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media(max-width: 480px) { .summary-unified-grid { grid-template-columns: 1fr; } }
+
+        .sum-tile-card {
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .sum-tile-card:hover, .sum-tile-card:active {
+            border-color: var(--brand-navy);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(17,63,103,0.08);
+        }
+        .sum-tile-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #475569;
+        }
+        .sum-tile-head span:last-child { color: var(--brand-navy); font-size: 11.5px; }
+        .sum-verdict-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 10px;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+        .sum-verdict-title { font-size: 19px; font-weight: 900; color: #1d4ed8; letter-spacing: -0.3px; }
+        .sum-verdict-title.is-warn { color: #dc2626; }
+        .sum-verdict-title.is-green { color: #059669; }
+        .sum-verdict-sub { font-size: 11.5px; color: #64748b; margin-top: 3px; font-weight: 600; }
+        .sum-tile-fact-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            padding: 5px 0;
+            border-bottom: 1px dashed #f1f5f9;
+            color: #475569;
+        }
+        .sum-tile-fact-row:last-child { border-bottom: none; }
+        .sum-tile-fact-row b.warn { color: #dc2626; }
+        .sum-tile-fact-row b.ok { color: #059669; }
+
+        /* 하단 핵심 브리핑 보드 */
+        .exec-board-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-top: 4px solid var(--brand-navy);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .exec-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .exec-verdict-line {
+            font-size: clamp(16px, 3vw, 19px);
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.3px;
+            margin-top: 6px;
+        }
+        .exec-reason-line {
+            font-size: 13px;
+            color: #334155;
+            margin-top: 4px;
+            font-weight: 600;
+        }
+        .exec-risk-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-top: 14px;
+            font-size: 12.5px;
+            color: #92400e;
+            line-height: 1.45;
+        }
+        .exec-grid-checklist {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 14px;
+        }
+        @media(max-width: 768px) { .exec-grid-checklist { grid-template-columns: 1fr; } }
+        .exec-check-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px;
+            background: #ffffff;
+        }
+        .exec-check-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .exec-check-title { font-size: 13px; font-weight: 800; color: #1e293b; }
+        .exec-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .exec-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 9px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+
+        /* =========================================================
+           6. 핵심 브리핑 히어로 카드 (건강체 · 유병자)
+           ========================================================= */
+        .hero-brief-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-left: 6px solid var(--brand-navy);
+            border-radius: 14px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+        }
+        .hero-brief-card.hero-simple { border-left-color: #059669; }
+        .hero-brief-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .hero-brief-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .hero-brief-headline {
+            font-size: clamp(16px, 3vw, 19px);
+            font-weight: 900;
+            color: #0f172a;
+            line-height: 1.4;
+            letter-spacing: -0.3px;
+            margin-bottom: 12px;
+        }
+        .hero-stat-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .hero-stat-pill {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .hero-stat-pill b { font-size: 13.5px; font-weight: 900; }
+        .hero-brief-details {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 13px;
+            color: #1e293b;
+            line-height: 1.65;
+            font-weight: 500;
+        }
+        .hero-lag-subnote {
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px dashed #e2e8f0;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #b45309;
+        }
+
+        /* =========================================================
+           7. 테이블 & 배지 시스템
+           ========================================================= */
+        .section-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-title);
+            margin: 18px 0 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .result-focus-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+        .result-focus-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
+        .result-focus-title { font-size: 14px; font-weight: 800; color: var(--text-title); }
+        .result-focus-body { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; background: #f8fafc; border-radius: 8px; padding: 10px 14px; }
+        .res-metric-num { font-size: 18px; font-weight: 900; color: var(--brand-navy); }
+        .res-metric-unit { font-size: 11px; color: var(--text-sub); }
+
+        .tbl-box {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 14px;
+            background: #ffffff;
+        }
+        table.sgez-tbl {
+            width: 100%;
+            min-width: 680px;
+            border-collapse: collapse;
+            font-size: 12.5px;
+            text-align: left;
+        }
+        table.sgez-tbl th {
+            background: #f8fafc;
+            color: var(--text-sub);
+            font-weight: 800;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        table.sgez-tbl td {
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--border-light);
+            color: var(--text-title);
+            vertical-align: middle;
+            background: #ffffff;
+        }
+        table.sgez-tbl tr:last-child td { border-bottom: none; }
+
+        .point-tag { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
+        .point-tag.tag-pass { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .point-tag.tag-warn { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+        .uw-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .b-hosp { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        .b-surg { background: #f3e8ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+        .b-treat7 { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+        .b-drug30 { background: #dbeafe; color: #2563eb; border: 1px solid #bfdbfe; }
+        .b-special { background: #113f67; color: #00e6f6; border: 1px solid #113f67; }
+        .b-muted { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .b-green { background: #059669; color: #ffffff; border: 1px solid #059669; }
+
+        tr.row-hosp td:first-child { border-left: 4px solid #dc2626; }
+        tr.row-surg td:first-child { border-left: 4px solid #7c3aed; }
+        tr.row-treat7 td:first-child { border-left: 4px solid #d97706; }
+        tr.row-drug30 td:first-child { border-left: 4px solid #2563eb; }
+        tr.row-special td:first-child { border-left: 4px solid #113f67; }
+
+        /* =========================================================
+           8. 하단 오픈톡 전환 CTA 배너 & 푸터
+           ========================================================= */
+        .bottom-cta-card {
+            margin-top: 28px;
+            background: linear-gradient(135deg, #113f67 0%, #0b2944 100%);
+            border-radius: 16px;
+            padding: 28px 20px;
+            text-align: center;
+            color: #ffffff;
+            box-shadow: 0 10px 25px rgba(17, 63, 103, 0.18);
+            border: 1px solid rgba(0, 230, 246, 0.25);
+        }
+        .bottom-cta-title {
+            font-size: clamp(18px, 3.8vw, 23px);
+            font-weight: 900;
+            margin-bottom: 8px;
+            line-height: 1.35;
+        }
+        .bottom-cta-title span { color: var(--brand-mint); }
+        .bottom-cta-desc {
+            font-size: 13.5px;
+            color: #cbd5e1;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        .btn-kakao-cta {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: var(--kakao-yellow);
+            color: var(--kakao-text);
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: 900;
+            padding: 14px 26px;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(254, 229, 0, 0.35);
+            transition: transform 0.15s, box-shadow 0.15s;
+            max-width: 100%;
+        }
+        .btn-kakao-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(254, 229, 0, 0.45);
+        }
+
+        .site-footer {
+            text-align: center;
+            padding: 24px 16px 12px;
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.6;
+        }
+        .site-footer a {
+            color: var(--brand-navy);
+            font-weight: 800;
+            text-decoration: none;
+        }
+
+        /* =========================================================
+           9. 모바일 고정 스티키 하단 CTA 바
+           ========================================================= */
+        .sticky-bottom-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(8px);
+            padding: 11px 14px calc(11px + env(safe-area-inset-bottom));
+            z-index: 9999;
+            border-top: 1px solid rgba(0, 230, 246, 0.35);
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
+        }
+        .sticky-bottom-inner {
+            max-width: 1120px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .sticky-text {
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.3;
+            display: none;
+        }
+        @media(min-width: 640px) { .sticky-text { display: block; } }
+        .sticky-text span { color: var(--brand-mint); font-weight: 900; }
+        .sticky-btn {
+            width: 100%;
+            background: var(--kakao-yellow);
+            color: var(--kakao-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 900;
+            padding: 12px 16px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            white-space: nowrap;
+        }
+        @media(min-width: 640px) {
+            .sticky-btn { width: auto; padding: 11px 22px; }
+        }
+
+        /* 토스트 알림 */
+        .toast-msg {
+            position: fixed;
+            bottom: 84px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: #0f172a;
+            color: #ffffff;
+            border: 1px solid var(--brand-mint);
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            z-index: 10000;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+            white-space: nowrap;
+        }
+        .toast-msg.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. 상단 광고 유입 헤더 -->
+    <header class="ad-hero-header">
+        <div class="ad-hero-inner">
+            <div class="ad-badge">
+                <i class="fa-solid fa-bolt"></i> 위라클랩 AI 언더라이팅 실제 결과 체험
+            </div>
+            <h1 class="ad-hero-title">
+                카톡 인증 한 번으로 끝나는<br><span>5년 병력 자동 분석 리포트</span>
+            </h1>
+            <p class="ad-hero-sub">
+                복잡한 건강보험심사평가원 진료·투약 내역을 AI가 일반심사·유병자 기준으로 즉시 분류해 드립니다.
+            </p>
+            <div class="ad-guide-hint">
+                <i class="fa-solid fa-hand-pointer"></i> 아래 탭과 필터 버튼을 직접 눌러 실제 결과 화면을 체험해 보세요!
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- 2. 가상 고객 예시 정보 바 -->
+        <div class="top-meta-bar">
+            <div class="meta-left">
+                <div class="cust-avatar-badge">홍</div>
+                <div class="cust-info-main">
+                    <div class="cust-name-row">
+                        <span class="cust-name">홍길동 님</span>
+                        <span class="cust-demo-pill">예시 데이터</span>
+                        <span class="cust-tag-verified"><i class="fa-solid fa-circle-check"></i> AI 병력 심사 완료</span>
+                    </div>
+                    <div class="cust-meta-sub">
+                        남성 · 1978년생 (만 48세) · 조회기준: 최근 5년 (2021.12 ~ 2026.12)
+                    </div>
+                </div>
+            </div>
+            <div class="meta-actions">
+                <button type="button" class="btn-sgez btn-navy" onclick="copyUwText('standard')">
+                    <i class="fa-regular fa-copy" style="color:#00e6f6;"></i> 고지문 복사 체험
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. 심평원 청구 반영 지연 안내 배너 -->
+        <div class="nhis-lag-notice">
+            <i class="fa-solid fa-circle-info"></i>
+            <div>
+                <b>[중요] 최근 3개월 이내 병원 기록 미반영 주의 안내:</b> 병·의원이 심평원·건보공단에 진료비를 청구하기까지 통상 <b>1~3개월의 반영 시차</b>가 발생하며, 비급여 진료(도수·수액·검진 등)는 전산에 조회되지 않습니다. 따라서 <b>최근 3개월 이내 실제 방문·검사·처방 이력은 고객님께 반드시 직접 재확인</b>해 주시기 바랍니다.
+            </div>
+        </div>
+
+        <!-- 4. 메인 5대 탭바 -->
+        <div class="sgez-main-tabs-wrap">
+            <div class="sgez-main-tabs">
+                <button type="button" class="sgez-tab-btn active" onclick="switchMainTab('tabSummary', this)">
+                    <i class="fa-solid fa-chart-pie"></i> 요약브리핑
+                </button>
+                <button type="button" class="sgez-tab-btn" onclick="switchMainTab('tabStandard', this)">
+                    <i class="fa-solid fa-shield-heart"></i> 건강체 (일반심사)
+                </button>
+                <button type="button" class="sgez-tab-btn" onclick="switchMainTab('tabSimple', this)">
+                    <i class="fa-solid fa-notes-medical"></i> 유병자 (간편심사)
+                </button>
+                <button type="button" class="sgez-tab-btn" onclick="switchMainTab('tabAllMedical', this)">
+                    <i class="fa-solid fa-hospital"></i> 모든진료내역
+                </button>
+                <button type="button" class="sgez-tab-btn" onclick="switchMainTab('tabAllDrugs', this)">
+                    <i class="fa-solid fa-pills"></i> 모든투약내역
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 1: 요약브리핑 -->
+        <div id="tabSummary" class="tab-pane active">
+            <div class="summary-unified-grid">
+                <div class="sum-tile-card" onclick="goTab('tabStandard')">
+                    <div class="sum-tile-head"><span>건강체 (일반심사)</span><span>상세 →</span></div>
+                    <div class="sum-verdict-box">
+                        <div class="sum-verdict-title is-warn">고지대상 4건</div>
+                        <div class="sum-verdict-sub">3개월·1년·5년·11대질병</div>
+                    </div>
+                    <div class="sum-tile-fact-row"><span>1년 내 추가검사</span><b class="warn">위내시경 조직검사</b></div>
+                    <div class="sum-tile-fact-row"><span>5년 수술·7일·30일</span><b class="warn">3건 해당</b></div>
+                </div>
+
+                <div class="sum-tile-card" onclick="goTab('tabSimple')">
+                    <div class="sum-tile-head"><span>유병자 (간편심사)</span><span>상세 →</span></div>
+                    <div class="sum-verdict-box">
+                        <div class="sum-verdict-title is-green">3·5·5 플랜 추천</div>
+                        <div class="sum-verdict-sub">3/N/5 고지 및 가능 상품군</div>
+                    </div>
+                    <div class="sum-tile-fact-row"><span>5년 내 입원·수술</span><b class="warn">용종절제 (3년 경과)</b></div>
+                    <div class="sum-tile-fact-row"><span>5년 내 6대 중대질병</span><b class="ok">해당 없음</b></div>
+                </div>
+
+                <div class="sum-tile-card" onclick="goTab('tabAllMedical')">
+                    <div class="sum-tile-head"><span>모든진료내역</span><span>상세 →</span></div>
+                    <div class="sum-verdict-box">
+                        <div class="sum-verdict-title">14건</div>
+                        <div class="sum-verdict-sub">병·의원 실제 진료 기준</div>
+                    </div>
+                    <div class="sum-tile-fact-row"><span>1년 내 검사 내역</span><b class="warn">1건 (위조직검사)</b></div>
+                    <div class="sum-tile-fact-row"><span>최근 3개월 내원</span><b>단순 감기 1건</b></div>
+                </div>
+
+                <div class="sum-tile-card" onclick="goTab('tabAllDrugs')">
+                    <div class="sum-tile-head"><span>모든투약내역</span><span>상세 →</span></div>
+                    <div class="sum-verdict-box">
+                        <div class="sum-verdict-title">5건</div>
+                        <div class="sum-verdict-sub">상병코드 교차매칭 완료</div>
+                    </div>
+                    <div class="sum-tile-fact-row"><span>3개월 내 5대 특별약물</span><b class="warn">고혈압약 포함</b></div>
+                    <div class="sum-tile-fact-row"><span>5년 계속 30일이상 투약</span><b class="warn">1건 (180일+)</b></div>
+                </div>
+            </div>
+
+            <!-- 하단 핵심 결론 브리핑 보드 -->
+            <div class="exec-board-card">
+                <div class="exec-head">
+                    <div>
+                        <span class="uw-badge b-special"><i class="fa-solid fa-robot"></i> AI 핵심 심사 브리핑</span>
+                        <div class="exec-verdict-line">유병자 간편심사(3·5·5) 또는 조건부 일반심사 설계 권장</div>
+                        <div class="exec-reason-line">고혈압(30일 이상 장기투약)과 대장용종 절제술(2년 전), 허리디스크 물리치료(7일 이상) 이력이 확인됩니다.</div>
+                    </div>
+                    <button type="button" class="btn-sgez btn-navy" onclick="copyUwText('standard')">
+                        <i class="fa-regular fa-copy" style="color:#00e6f6;"></i> 전체 고지문 복사
+                    </button>
+                </div>
+
+                <div class="exec-risk-strip">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span><b>핵심 체크포인트:</b> 일반심사 진행 시 <b>고혈압(혈압약)</b> 및 <b>대장용종 절제술</b> 부담보/할증 가능성을 안내하시고, <b>최근 3개월 이내 비급여·미반영 내원</b> 여부를 구두 확인하세요.</span>
+                </div>
+
+                <div class="exec-grid-checklist">
+                    <div class="exec-check-item">
+                        <div class="exec-check-top">
+                            <span class="exec-check-title">1. 최근 3개월 · 1년 고지 항목</span>
+                            <span class="point-tag tag-warn">확인 필요</span>
+                        </div>
+                        <div class="exec-chip-list">
+                            <span class="exec-chip"><i class="fa-solid fa-circle-dot" style="color:#e11d48;"></i> 급성 비인두염(감기) 통원</span>
+                            <span class="exec-chip"><i class="fa-solid fa-circle-dot" style="color:#d97706;"></i> 위내시경 조직검사 (양성)</span>
+                        </div>
+                    </div>
+                    <div class="exec-check-item">
+                        <div class="exec-check-top">
+                            <span class="exec-check-title">2. 최근 5년 입원·수술·장기투약</span>
+                            <span class="point-tag tag-warn">3건 검출</span>
+                        </div>
+                        <div class="exec-chip-list">
+                            <span class="exec-chip"><i class="fa-solid fa-circle-dot" style="color:#7c3aed;"></i> 대장용종 절제술 (수술)</span>
+                            <span class="exec-chip"><i class="fa-solid fa-circle-dot" style="color:#d97706;"></i> 요추간판탈출증 (물리치료 8일)</span>
+                            <span class="exec-chip"><i class="fa-solid fa-circle-dot" style="color:#2563eb;"></i> 본태성 고혈압 (180일+ 투약)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: 건강체 (일반심사) -->
+        <div id="tabStandard" class="tab-pane">
+            <div class="sub-pill-bar">
+                <button type="button" class="sub-pill active" onclick="filterStandard('all', this)">전체보기</button>
+                <button type="button" class="sub-pill" onclick="filterStandard('3m', this)">최근 3개월</button>
+                <button type="button" class="sub-pill" onclick="filterStandard('1y', this)">최근 1년</button>
+                <button type="button" class="sub-pill" onclick="filterStandard('5y', this)">5년 입원·수술·7일·30일</button>
+            </div>
+
+            <div class="hero-brief-card">
+                <div class="hero-brief-top">
+                    <div class="hero-brief-label">
+                        <span class="uw-badge b-special" style="font-size:12px; padding:4px 10px;">건강체(일반심사) 핵심 결과</span>
+                        <span class="point-tag tag-warn">고지대상 4건 발견</span>
+                    </div>
+                    <button type="button" class="btn-sgez btn-navy" onclick="copyUwText('standard')">
+                        <i class="fa-regular fa-copy" style="color:#00e6f6;"></i> 일반심사 고지문 복사
+                    </button>
+                </div>
+                <div class="hero-brief-headline">
+                    일반심사 고지 대상: 3개월 통원 1건 · 1년 검사 1건 · 5년 수술/치료/투약 3건
+                </div>
+                <div class="hero-stat-strip">
+                    <span class="hero-stat-pill">3개월 <b style="color:#dc2626;">1건</b></span>
+                    <span class="hero-stat-pill">1년 검사 <b style="color:#d97706;">1건</b></span>
+                    <span class="hero-stat-pill">5년 수술 <b style="color:#7c3aed;">1건</b></span>
+                    <span class="hero-stat-pill">7일 치료 <b style="color:#d97706;">1건</b></span>
+                    <span class="hero-stat-pill">30일 투약 <b style="color:#2563eb;">1건</b></span>
+                </div>
+                <div class="hero-brief-details">
+                    - <b>본태성 고혈압(I10)</b>: 최근 5년간 30일 이상 지속 투약(아모디핀정) 이력으로 고지의무 필수 해당.<br>
+                    - <b>대장용종 절제술(D12)</b>: 2024년 5월 내시경적 용종 절제 수술 이력 확인 (5년 내 수술 고지).<br>
+                    - <b>요추간판탈출증(M51)</b>: 2025년 2월 동일 상병으로 8일간 물리치료 통원 (7일 이상 치료 고지).
+                </div>
+                <div class="hero-lag-subnote">
+                    ※ 최근 1~3개월 이내 실제 내원·검사·처방 기록은 심평원 청구 시차로 아직 전산에 반영되지 않았을 수 있으니 반드시 고객께 구두 재확인하세요.
+                </div>
+            </div>
+
+            <div class="tbl-box">
+                <table class="sgez-tbl" id="stdTable">
+                    <thead>
+                        <tr>
+                            <th style="width:115px;">일자 / 기간</th>
+                            <th>상병코드(진단명) · 검사 · 수술 · 투약약물</th>
+                            <th style="width:155px;">알릴의무 분류</th>
+                            <th style="width:90px; text-align:center;">일수/횟수</th>
+                            <th style="width:150px;">의료기관</th>
+                            <th style="width:95px; text-align:center;">고지판정</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stdTableTbody">
+                        <tr class="row-special" data-cat="3m">
+                            <td><b>2026-10-18</b></td>
+                            <td><b>[J00] 급성 비인두염(감기)</b><br><span style="color:#64748b; font-size:11.5px;">일반 외래 진료 및 해열진통제 3일 처방</span></td>
+                            <td><span class="uw-badge b-hosp">최근 3개월 진료·투약</span></td>
+                            <td style="text-align:center;">1회 / 3일</td>
+                            <td>서울365이비인후과</td>
+                            <td style="text-align:center;"><span class="point-tag tag-warn">고지대상</span></td>
+                        </tr>
+                        <tr class="row-treat7" data-cat="1y">
+                            <td><b>2026-03-12</b></td>
+                            <td><b>[K29] 위염 의심 (위내시경 조직검사)</b><br><span style="color:#64748b; font-size:11.5px;">건강검진 후 추가 조직생검 시행 (최종 양성)</span></td>
+                            <td><span class="uw-badge b-treat7">최근 1년 추가검사</span></td>
+                            <td style="text-align:center;">1회</td>
+                            <td>위라클내과의원</td>
+                            <td style="text-align:center;"><span class="point-tag tag-warn">고지대상</span></td>
+                        </tr>
+                        <tr class="row-drug30" data-cat="5y">
+                            <td><b>2022-04 ~ 현재</b></td>
+                            <td><b>[I10] 본태성(원발성) 고혈압</b><br><span style="color:#64748b; font-size:11.5px;">혈압강하제 (아모디핀정 등) 장기 처방 지속</span></td>
+                            <td><span class="uw-badge b-drug30">5년 계속 30일투약</span></td>
+                            <td style="text-align:center;">180일 이상</td>
+                            <td>위라클내과의원</td>
+                            <td style="text-align:center;"><span class="point-tag tag-warn">고지대상</span></td>
+                        </tr>
+                        <tr class="row-surg" data-cat="5y">
+                            <td><b>2024-05-14</b></td>
+                            <td><b>[D12] 결장의 양성 신생물 (대장용종 절제술)</b><br><span style="color:#64748b; font-size:11.5px;">내시경적 용종 절제 수술 (Q7703)</span></td>
+                            <td><span class="uw-badge b-surg">5년 이내 수술</span></td>
+                            <td style="text-align:center;">수술 1회</td>
+                            <td>연세속편한내과</td>
+                            <td style="text-align:center;"><span class="point-tag tag-warn">고지대상</span></td>
+                        </tr>
+                        <tr class="row-treat7" data-cat="5y">
+                            <td><b>2025-02-03 ~ 02-21</b></td>
+                            <td><b>[M51] 요추 및 기타 추간판장애 (허리디스크)</b><br><span style="color:#64748b; font-size:11.5px;">동일 상병 통원 물리치료 및 약물 처방</span></td>
+                            <td><span class="uw-badge b-treat7">5년 계속 7일치료</span></td>
+                            <td style="text-align:center;">통원 8일</td>
+                            <td>바른척정형외과</td>
+                            <td style="text-align:center;"><span class="point-tag tag-warn">고지대상</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: 유병자 (간편심사) -->
+        <div id="tabSimple" class="tab-pane">
+            <div class="hero-brief-card hero-simple">
+                <div class="hero-brief-top">
+                    <div class="hero-brief-label">
+                        <span class="uw-badge b-green" style="font-size:12px; padding:4px 10px;">유병자(간편심사 3/N/5) 핵심 결과</span>
+                        <span class="point-tag tag-pass">3·2·5 / 3·5·5 가입 유력</span>
+                    </div>
+                    <button type="button" class="btn-sgez btn-navy" onclick="copyUwText('simple')">
+                        <i class="fa-solid fa-bolt" style="color:#00e6f6;"></i> 간편심사 고지문 복사
+                    </button>
+                </div>
+                <div class="hero-brief-headline">
+                    추천 플랜: 3·2·5 간편심사 (무사고 경과 2년 7개월)
+                </div>
+                <div class="hero-stat-strip">
+                    <span class="hero-stat-pill">3개월 입원/수술/재검 <b style="color:#059669;">없음</b></span>
+                    <span class="hero-stat-pill">N년 내 입원·수술 <b style="color:#7c3aed;">2년 7개월 경과</b></span>
+                    <span class="hero-stat-pill">5년 6대 중대질병 <b style="color:#059669;">없음</b></span>
+                </div>
+                <div class="hero-brief-details">
+                    - <b>고혈압(I10)</b> 및 <b>허리디스크(M51) 통원</b>은 입원·수술 이력이 없으므로 간편심사 고지 제외.<br>
+                    - <b>대장용종 절제술(2024-05-14)</b>이 가장 최근 수술 이력으로, 현재 기준 약 <b>2년 7개월 경과</b>되어 <b>3·2·5(또는 3·1·5)</b> 플랜 즉시 가입 가능.
+                </div>
+            </div>
+
+            <div class="tbl-box">
+                <table class="sgez-tbl">
+                    <thead>
+                        <tr>
+                            <th style="width:125px;">간편심사 유형</th>
+                            <th>고지 기준 (3개월 / N년 입원·수술 / 5년 6대질병)</th>
+                            <th style="width:160px;">해당 이력</th>
+                            <th style="width:120px; text-align:center;">플랜 매칭 판정</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><b>3·5·5 간편심사</b></td>
+                            <td>5년 내 입원·수술 및 6대 중대질병</td>
+                            <td>2024-05 대장용종 절제</td>
+                            <td style="text-align:center;"><span class="point-tag tag-warn">고지 필요</span></td>
+                        </tr>
+                        <tr class="row-surg">
+                            <td><b>3·2·5 간편심사</b></td>
+                            <td>2년 내 입원·수술 및 5년 내 6대 중대질병</td>
+                            <td>해당 없음 (2년7개월 경과)</td>
+                            <td style="text-align:center;"><span class="point-tag tag-pass">추천 (가입가능)</span></td>
+                        </tr>
+                        <tr>
+                            <td><b>3·1·5 간편심사</b></td>
+                            <td>1년 내 입원·수술 및 5년 내 6대 중대질병</td>
+                            <td>해당 없음</td>
+                            <td style="text-align:center;"><span class="point-tag tag-pass">가입가능</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: 모든진료내역 -->
+        <div id="tabAllMedical" class="tab-pane">
+            <div class="result-focus-card">
+                <div class="result-focus-head">
+                    <span class="result-focus-title">모든진료내역 전수 점검 결과</span>
+                    <span class="point-tag tag-pass">최근 5년 병·의원</span>
+                </div>
+                <div class="result-focus-body">
+                    <div><span class="res-metric-num">14건</span></div>
+                    <div style="font-size:12.5px; color:#334155;">약국 단순 조제 중복을 제외한 실제 병·의원 진료 및 검사·수술 내역입니다. (주요 예시 데이터 발췌)</div>
+                </div>
+            </div>
+
+            <div class="section-title"><i class="fa-regular fa-clipboard"></i> 기본 진료 및 처치 · 수술 · 검사 내역</div>
+            <div class="tbl-box">
+                <table class="sgez-tbl">
+                    <thead>
+                        <tr>
+                            <th style="width:105px;">진료일자</th>
+                            <th style="width:145px;">의료기관명</th>
+                            <th style="width:105px;">구분/진료과</th>
+                            <th style="width:80px;">주상병코드</th>
+                            <th>주상병명 및 처치 내용</th>
+                            <th style="width:65px; text-align:center;">일수</th>
+                            <th style="width:95px; text-align:right;">총진료비</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>2026-10-18</td>
+                            <td>서울365이비인후과</td>
+                            <td>외래 / 이비인후과</td>
+                            <td><b>J00</b></td>
+                            <td>급성 비인두염(감기) - 기본진찰</td>
+                            <td style="text-align:center;">1일</td>
+                            <td style="text-align:right;">18,400원</td>
+                        </tr>
+                        <tr class="row-treat7">
+                            <td>2026-03-12</td>
+                            <td>위라클내과의원</td>
+                            <td>외래 / 내과</td>
+                            <td><b>K29</b></td>
+                            <td>위염 및 십이지장염 - <b>위내시경 조직검사</b></td>
+                            <td style="text-align:center;">1일</td>
+                            <td style="text-align:right;">112,500원</td>
+                        </tr>
+                        <tr class="row-drug30">
+                            <td>2025-11-05</td>
+                            <td>위라클내과의원</td>
+                            <td>외래 / 내과</td>
+                            <td><b>I10</b></td>
+                            <td>본태성(원발성) 고혈압 - 정기처방</td>
+                            <td style="text-align:center;">90일</td>
+                            <td style="text-align:right;">24,600원</td>
+                        </tr>
+                        <tr class="row-treat7">
+                            <td>2025-02-21</td>
+                            <td>바른척정형외과</td>
+                            <td>외래 / 정형외과</td>
+                            <td><b>M51</b></td>
+                            <td>요추간판탈출증 - 통원 물리치료 (누적 8일차)</td>
+                            <td style="text-align:center;">8일</td>
+                            <td style="text-align:right;">148,000원</td>
+                        </tr>
+                        <tr class="row-surg">
+                            <td>2024-05-14</td>
+                            <td>연세속편한내과</td>
+                            <td>외래 / 내과</td>
+                            <td><b>D12</b></td>
+                            <td>결장의 양성 신생물 - <b>대장용종 절제술(Q7703)</b></td>
+                            <td style="text-align:center;">1일</td>
+                            <td style="text-align:right;">285,000원</td>
+                        </tr>
+                        <tr>
+                            <td>2023-08-22</td>
+                            <td>미소치과의원</td>
+                            <td>외래 / 치과</td>
+                            <td><b>K05</b></td>
+                            <td>치은염 및 치주질환 - 치석제거(스케일링)</td>
+                            <td style="text-align:center;">1일</td>
+                            <td style="text-align:right;">54,200원</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 5: 모든투약내역 -->
+        <div id="tabAllDrugs" class="tab-pane">
+            <div class="sub-pill-bar">
+                <button type="button" class="sub-pill active" onclick="filterDrugs('all', this)">전체보기</button>
+                <button type="button" class="sub-pill" onclick="filterDrugs('warn_only', this)">주의약물 · 30일이상만</button>
+            </div>
+
+            <div class="result-focus-card">
+                <div class="result-focus-head">
+                    <span class="result-focus-title">처방·조제 의약품 통합 목록 (상병코드 자동매칭)</span>
+                    <span class="point-tag tag-pass">중복제거 완료</span>
+                </div>
+                <div class="result-focus-body">
+                    <div>
+                        <span class="res-metric-num">5건</span>
+                        <div class="res-metric-unit">장기·5대약물</div>
+                    </div>
+                    <div style="font-size:12.5px; color:#334155;">처방일자와 진료과·약효를 교차 분석하여 각 투약 건별 원인 상병코드·진단명을 매칭했습니다.</div>
+                </div>
+            </div>
+
+            <div class="tbl-box">
+                <table class="sgez-tbl" id="drugTable">
+                    <thead>
+                        <tr>
+                            <th style="width:95px;">처방일자</th>
+                            <th style="width:175px;">매칭 상병코드 (진단명)</th>
+                            <th>처방 약물명 (성분)</th>
+                            <th style="width:115px;">약효 분류</th>
+                            <th style="width:75px; text-align:center;">투약일수</th>
+                            <th style="width:135px;">처방 병·의원</th>
+                            <th style="width:115px; text-align:center;">분류 배지</th>
+                        </tr>
+                    </thead>
+                    <tbody id="drugTableTbody">
+                        <tr data-warn="false">
+                            <td>2026-10-18</td>
+                            <td>[J00] 급성 비인두염</td>
+                            <td>타이레놀8시간이알서방정 등</td>
+                            <td>해열진통소염제</td>
+                            <td style="text-align:center;">3일</td>
+                            <td>서울365이비인후과</td>
+                            <td style="text-align:center;"><span class="uw-badge b-muted">일반 단기약</span></td>
+                        </tr>
+                        <tr class="row-drug30" data-warn="true">
+                            <td><b>2026-08-05</b></td>
+                            <td><b>[I10] 본태성 고혈압</b></td>
+                            <td><b>아모디핀정 5mg (암로디핀)</b></td>
+                            <td>혈압강하제</td>
+                            <td style="text-align:center;"><b>90일</b></td>
+                            <td>위라클내과의원</td>
+                            <td style="text-align:center;"><span class="uw-badge b-drug30">5대약물·30일+</span></td>
+                        </tr>
+                        <tr class="row-drug30" data-warn="true">
+                            <td><b>2025-11-05</b></td>
+                            <td><b>[I10] 본태성 고혈압</b></td>
+                            <td><b>아모디핀정 5mg (암로디핀)</b></td>
+                            <td>혈압강하제</td>
+                            <td style="text-align:center;"><b>90일</b></td>
+                            <td>위라클내과의원</td>
+                            <td style="text-align:center;"><span class="uw-badge b-drug30">5대약물·30일+</span></td>
+                        </tr>
+                        <tr data-warn="false">
+                            <td>2025-02-03</td>
+                            <td>[M51] 요추간판탈출증</td>
+                            <td>아세로낙정 (소염진통)</td>
+                            <td>근이완·진통제</td>
+                            <td style="text-align:center;">7일</td>
+                            <td>바른척정형외과</td>
+                            <td style="text-align:center;"><span class="uw-badge b-muted">단기 처방</span></td>
+                        </tr>
+                        <tr data-warn="false">
+                            <td>2024-05-14</td>
+                            <td>[D12] 결장의 양성 신생물</td>
+                            <td>위장관 점막보호제</td>
+                            <td>소화기계 약물</td>
+                            <td style="text-align:center;">5일</td>
+                            <td>연세속편한내과</td>
+                            <td style="text-align:center;"><span class="uw-badge b-muted">수술 후 처방</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 8. 본문 하단 오픈톡 전환 CTA 배너 -->
+        <section class="bottom-cta-card">
+            <h2 class="bottom-cta-title">
+                내 고객도 카톡 동의 링크 하나로<br><span>1분 만에 자동 분석</span>해 보세요!
+            </h2>
+            <p class="bottom-cta-desc">
+                복잡한 서류 요청 없이 위라클랩 AI 언더라이팅으로 상담 시간을 아끼고 계약 성공률을 높이세요.<br>
+                무료 체험 문의 및 사용 방법은 아래 공식 오픈톡방에서 바로 안내해 드립니다.
+            </p>
+            <a href="https://open.kakao.com/o/gD7lYlYi" target="_blank" rel="noopener noreferrer" class="btn-kakao-cta">
+                <i class="fa-solid fa-comment"></i> 위라클랩 오픈톡 입장하기
+            </a>
+        </section>
+
+        <!-- 푸터 -->
+        <footer class="site-footer">
+            <div>© 2026 위라클랩 (WERACLE LAB). All rights reserved.</div>
+            <div>공식 홈페이지: <a href="https://www.weraclelab.com" target="_blank" rel="noopener noreferrer">www.weraclelab.com</a></div>
+        </footer>
+    </div>
+
+    <!-- 9. 모바일 고정 스티키 하단 CTA 바 -->
+    <div class="sticky-bottom-bar">
+        <div class="sticky-bottom-inner">
+            <div class="sticky-text">
+                내 고객도 카톡 링크 하나로 <span>1분 만에 병력 분석!</span>
+            </div>
+            <a href="https://open.kakao.com/o/gD7lYlYi" target="_blank" rel="noopener noreferrer" class="sticky-btn">
+                <i class="fa-solid fa-comment"></i> 위라클랩 오픈톡 입장하기 →
+            </a>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 -->
+    <div id="toastMsg" class="toast-msg">고지문이 클립보드에 복사되었습니다!</div>
+
+    <script>
+        // 1. 메인 탭 전환
+        function switchMainTab(tabId, btnEl) {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.sgez-tab-btn').forEach(b => b.classList.remove('active'));
+            const target = document.getElementById(tabId);
+            if (target) target.classList.add('active');
+            if (btnEl) btnEl.classList.add('active');
+        }
+
+        // 요약 카드 클릭 시 해당 탭으로 이동
+        function goTab(tabId) {
+            const btns = Array.from(document.querySelectorAll('.sgez-tab-btn'));
+            const targetBtn = btns.find(b => (b.getAttribute('onclick') || '').includes(tabId));
+            switchMainTab(tabId, targetBtn);
+            window.scrollTo({ top: 180, behavior: 'smooth' });
+        }
+
+        // 2. 건강체(일반심사) 테이블 필터링
+        function filterStandard(cat, btnEl) {
+            const bar = btnEl.closest('.sub-pill-bar');
+            bar.querySelectorAll('.sub-pill').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+
+            const rows = document.querySelectorAll('#stdTableTbody tr');
+            rows.forEach(row => {
+                if (cat === 'all' || row.getAttribute('data-cat') === cat) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        // 3. 모든투약내역 필터링
+        function filterDrugs(mode, btnEl) {
+            const bar = btnEl.closest('.sub-pill-bar');
+            bar.querySelectorAll('.sub-pill').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+
+            const rows = document.querySelectorAll('#drugTableTbody tr');
+            rows.forEach(row => {
+                if (mode === 'all' || row.getAttribute('data-warn') === 'true') {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        // 4. 고지문 클립보드 복사 체험 (execCommand 폴백 포함)
+        function copyUwText(type) {
+            const stdText = `[위라클랩 AI 일반심사 고지문 예시 - 홍길동 님]
+1. 최근 3개월 이내: 2026-10-18 급성 비인두염(J00) 통원 1회 / 3일 처방
+2. 최근 1년 이내: 2026-03-12 위내시경 조직검사 (양성)
+3. 최근 5년 이내 수술: 2024-05-14 대장용종 절제술(D12)
+4. 최근 5년 계속 7일치료: 2025-02 요추간판탈출증(M51) 통원 8일
+5. 최근 5년 계속 30일투약: 2022-04~현재 본태성 고혈압(I10) 혈압약 복용`;
+
+            const simText = `[위라클랩 AI 간편심사(3·2·5) 고지문 예시 - 홍길동 님]
+1. 최근 3개월 입원/수술/재검 소견: 해당 없음
+2. 최근 2년 이내 입원/수술: 해당 없음 (가장 최근 수술: 2024-05 대장용종 절제, 2년 7개월 경과)
+3. 최근 5년 내 6대 중대질병: 해당 없음`;
+
+            const textToCopy = type === 'simple' ? simText : stdText;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+            } catch (e) {}
+            document.body.removeChild(textarea);
+
+            showToast(type === 'simple' ? '간편심사 고지문이 복사되었습니다!' : '일반심사 고지문이 복사되었습니다!');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toastMsg');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+        }
+    </script>
+</body>
+</html>

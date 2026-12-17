@@ -4454,57 +4454,47 @@ const requiredFields = form.querySelectorAll('input[required]');
       }
   }
 
-// 통일된 중복 검사: (1) 고객번호 중복은 폰/주민 미입력 시에도 무조건 검사, (2) 전화번호 010 보정 후 9자리+ 일치, (3) 주민번호 13자리 완전일치(6~7자리 생일 오차단 방지)
+// 통일된 중복 검사: (1) 타인 고객번호 직접 충돌은 차단, (2) 전화번호 중복은 CRM+일반고객 통합 검사 후 [예/아니오] 선택
 {
     const rawPhone = formData.get("폰번호") || formData.get("대표자폰번호") || "";
-    const rawJumin = formData.get("주민번호") || "";
-    const inputPhone = normalizePhoneDigits(rawPhone);
-    const inputJumin = String(rawJumin || "").replace(/\D/g, '');
-
-    const checkPhone = inputPhone.length >= 9;
-    const checkJumin = inputJumin.length === 13;
     const currentId = submittingCustId;
+    const editId = (window.isEditMode && window.editTargetId !== undefined && window.editTargetId !== null) ? String(window.editTargetId).trim() : "";
 
-    if (Array.isArray(globalCustomerData) && (currentId || checkPhone || checkJumin)) {
-        let dupReason = "";
-        const dup = globalCustomerData.find(c => {
+    // 1. 타인이 이미 사용 중인 고객번호/사업자번호 충돌 차단 (데이터 무결성 보호)
+    if (Array.isArray(globalCustomerData) && currentId) {
+        const idDup = globalCustomerData.find(c => {
             const cId = String(c["고객번호"] || "").trim();
             const cBiz = String(c["사업자번호"] || "").trim();
-            const editId = window.editTargetId !== undefined && window.editTargetId !== null ? String(window.editTargetId).trim() : "";
-            const isSelf = Boolean(window.isEditMode && editId && (cId === editId || cBiz === editId));
+            const isSelf = Boolean(editId && (cId === editId || cBiz === editId));
             if (isSelf) return false;
-
-            // 1. 타인이 이미 사용 중인 고객번호/사업자번호 차단 (폰/주민 없어도 항상 검사)
-            if (currentId && ((cId && cId === currentId) || (cBiz && cBiz === currentId))) {
-                dupReason = "고객번호 중복";
-                return true;
-            }
-
-            // 2. 전화번호 일치 (앞자리 0 탈락 보정 포함)
-            if (checkPhone) {
-                const cPhone = normalizePhoneDigits(c["폰번호"] || c["연락처"] || c["대표자폰번호"] || c["대표자핸드폰"] || "");
-                if (cPhone && cPhone === inputPhone) {
-                    dupReason = "연락처 중복";
-                    return true;
-                }
-            }
-
-            // 3. 주민번호 13자리 완전 일치 (생년월일 6자리/마스킹 7자리 오차단 방지)
-            if (checkJumin) {
-                const cJumin = String(c["주민번호"] || "").replace(/\D/g, '');
-                if (cJumin.length === 13 && cJumin === inputJumin) {
-                    dupReason = "주민번호 중복";
-                    return true;
-                }
-            }
-            return false;
+            return (cId && cId === currentId) || (cBiz && cBiz === currentId);
         });
-
-        if (dup) {
+        if (idDup) {
             window.isSubmittingCrm = false;
-            const dupId = dup["고객번호"] || dup["사업자번호"] || "번호없음";
-            const dupName = dup["고객명"] || dup["상호명(법인명)"] || dup["대표자명"] || "이름없음";
-            showCustomAlert("중복 등록 차단", "이미 등록된 고객입니다. (" + dupReason + ")\n고객번호: " + dupId + " / 이름: " + dupName);
+            const dupId = idDup["고객번호"] || idDup["사업자번호"] || "번호없음";
+            const dupName = idDup["고객명"] || idDup["상호명"] || idDup["대표자명"] || "이름없음";
+            showCustomAlert("고객번호 중복", "이미 사용 중인 고객번호입니다.\n고객번호: " + dupId + " / 이름: " + dupName);
+            return false;
+        }
+    }
+
+    // 2. 전화번호 기준 통합 중복 체크 (수정 모드에서 본인 기존 번호 그대로 저장 시 중복 팝업 생략)
+    const origEditPhone = (window.isEditMode && existingClient && typeof window.normalizePhoneForDupCheck === 'function')
+        ? window.normalizePhoneForDupCheck(existingClient["폰번호"] || existingClient["연락처"] || existingClient["대표자폰번호"] || existingClient["대표자핸드폰"] || "")
+        : "";
+    const curSubmitPhone = (typeof window.normalizePhoneForDupCheck === 'function')
+        ? window.normalizePhoneForDupCheck(rawPhone)
+        : "";
+    const isUnchangedEditPhone = Boolean(window.isEditMode && origEditPhone && curSubmitPhone && origEditPhone === curSubmitPhone);
+    const phoneDup = (!isUnchangedEditPhone && typeof window.findDuplicateByPhoneAll === 'function')
+        ? window.findDuplicateByPhoneAll(rawPhone, editId, { skipContactsIfPrefill: true })
+        : null;
+    if (phoneDup) {
+        const proceed = (typeof window.showPhoneDuplicateConfirm === 'function')
+            ? await window.showPhoneDuplicateConfirm(phoneDup)
+            : confirm("기존에 등록된 고객(" + phoneDup.name + " · " + phoneDup.phone + ")인데 새로 등록하시겠습니까?");
+        if (!proceed) {
+            window.isSubmittingCrm = false;
             return false;
         }
     }
@@ -8039,37 +8029,9 @@ const sameProdObserver = new MutationObserver((mutations) => {
 });
 sameProdObserver.observe(document.body, { childList: true, subtree: true });
 window.checkDuplicate = function(inputEl, type) {
-    if (!inputEl || !inputEl.value || !Array.isArray(globalCustomerData)) return;
-    const normPhone = type === 'phone' ? normalizePhoneDigits(inputEl.value) : '';
-    const normJumin = type === 'jumin' ? String(inputEl.value).replace(/\D/g, '') : '';
-    if (type === 'phone' && normPhone.length < 9) return;
-    if (type === 'jumin' && normJumin.length !== 13) return; // 6~7자리 생년월일만으로 타인 오차단 방지
-
-    const editId = (window.isEditMode && window.editTargetId !== undefined && window.editTargetId !== null)
-        ? String(window.editTargetId).trim() : '';
-
-    const dup = globalCustomerData.find(c => {
-        if (editId) {
-            const cId = String(c["고객번호"] || "").trim();
-            const cBiz = String(c["사업자번호"] || "").trim();
-            if (cId === editId || cBiz === editId) return false;
-        }
-        if (type === 'phone') {
-            const cPhone = normalizePhoneDigits(c["폰번호"] || c["연락처"] || c["대표자폰번호"] || c["대표자핸드폰"] || "");
-            return Boolean(cPhone && cPhone === normPhone);
-        } else if (type === 'jumin') {
-            const cJumin = String(c["주민번호"] || "").replace(/\D/g, '');
-            return cJumin.length === 13 && cJumin === normJumin;
-        }
-        return false;
-    });
-
-    if (dup) {
-        const dupId = dup["고객번호"] || dup["사업자번호"] || "번호없음";
-        const dupName = dup["고객명"] || dup["상호명(법인명)"] || dup["대표자명"] || "이름없음";
-        showCustomAlert("중복 알림", "이미 등록된 고객입니다.\n고객번호: " + dupId + " / 이름: " + dupName);
-        if (!window.isEditMode) inputEl.value = "";
-    }
+    // 전화번호 기준 중복 확인은 모든 등록 방식에서 저장 시 통일된 [예 / 아니오] 확인창(showPhoneDuplicateConfirm)으로 처리함
+    // (blur 시 입력값을 강제 삭제하거나 일방 차단하지 않음)
+    return;
 };
 
 // --- Added for Card format ---
@@ -10308,25 +10270,12 @@ window.renderBulkPreviewTable = function() {
         const cleanJ = item.주민번호 ? item.주민번호.replace(/\D/g, '') : '';
 
         let dupInfo = null;
-        if (typeof window.findDuplicateCustomer === 'function') {
-            const dup = window.findDuplicateCustomer(cleanP, cleanJ);
+        let dupMatchObj = null;
+        if (typeof window.findDuplicateByPhoneAll === 'function') {
+            const dup = window.findDuplicateByPhoneAll(cleanP);
             if (dup) {
-                const exName = dup['고객명'] || dup['대표자명'] || '기존고객';
-                const exId = dup['고객번호'] || dup['ID'] || '';
-                dupInfo = `기존고객 [${exName}(No.${exId})]과 중복`;
-            }
-        } else if (window.globalCustomerData && Array.isArray(window.globalCustomerData)) {
-            const hasP = cleanP.length >= 9;
-            const hasJ = cleanJ.length >= 13;
-            const dup = window.globalCustomerData.find(c => {
-                const cp = String(c['폰번호'] || c['연락처'] || c['대표자폰번호'] || '').replace(/\D/g, '');
-                const cj = String(c['주민번호'] || c['사업자번호'] || '').replace(/\D/g, '');
-                return (hasP && cp === cleanP) || (hasJ && cj === cleanJ);
-            });
-            if (dup) {
-                const exName = dup['고객명'] || dup['대표자명'] || '기존고객';
-                const exId = dup['고객번호'] || dup['ID'] || '';
-                dupInfo = `기존고객 [${exName}(No.${exId})]과 중복`;
+                dupMatchObj = dup;
+                dupInfo = `기존고객 [${dup.name}${dup.id ? '(No.' + dup.id + ')' : ''}]과 번호 중복`;
             }
         }
 
@@ -10334,9 +10283,9 @@ window.renderBulkPreviewTable = function() {
             for (let prevIdx = 0; prevIdx < i; prevIdx++) {
                 const prev = bulkParsedData[prevIdx];
                 const prevP = prev.폰번호 ? normalizePhoneDigits(prev.폰번호) : '';
-                const prevJ = prev.주민번호 ? prev.주민번호.replace(/\D/g, '') : '';
-                if ((cleanP && cleanP.length >= 9 && cleanP === prevP) || (cleanJ && cleanJ.length >= 13 && cleanJ === prevJ)) {
-                    dupInfo = `목록 내 ${prevIdx + 1}행과 중복`;
+                if (cleanP && cleanP.length >= 9 && cleanP === prevP) {
+                    dupInfo = `목록 내 ${prevIdx + 1}행과 번호 중복`;
+                    dupMatchObj = { source: '현재 목록', name: prev.고객명 || '이전행', phone: prev.폰번호 || item.폰번호, id: '', status: '목록 내 중복' };
                     break;
                 }
             }
@@ -10344,12 +10293,12 @@ window.renderBulkPreviewTable = function() {
 
         item.isDuplicate = !!dupInfo;
         item.dupInfo = dupInfo || '';
+        item.dupMatchObj = dupMatchObj;
         if (item.isDuplicate) {
             dupCount++;
-            if (item.userChecked === undefined) item.checked = false;
-        } else {
-            if (item.userChecked === undefined) item.checked = !isNameMissing;
         }
+        // 중복 번호도 선택 상태로 두고 등록 클릭 시 [예/아니오] 확인창에서 일괄 선택 가능하도록 함
+        if (item.userChecked === undefined) item.checked = !isNameMissing;
     });
 
     const okCount = bulkParsedData.filter(d => !d.isDuplicate && d.고객명).length;
@@ -10467,13 +10416,38 @@ window.submitBulkData = async function() {
         return;
     }
 
-    const selectedData = checkedBoxes.map(cb => {
+    let selectedData = checkedBoxes.map(cb => {
         const idx = parseInt(cb.getAttribute('data-idx'), 10);
         return bulkParsedData[idx];
     }).filter(Boolean);
 
     if (selectedData.length === 0) return;
-    if (!confirm(`선택하신 총 ${selectedData.length}명의 고객을 등록하시겠습니까?`)) return;
+
+    // 통일된 전화번호 기준 중복 체크 (기존 CRM/일반고객 + 목록 내 번호 중복)
+    const bulkDupMatches = [];
+    const seenBulkPhones = new Set();
+    selectedData.forEach(d => {
+        const np = (typeof window.normalizePhoneForDupCheck === 'function') ? window.normalizePhoneForDupCheck(d.폰번호) : '';
+        let hit = (typeof window.findDuplicateByPhoneAll === 'function') ? window.findDuplicateByPhoneAll(d.폰번호) : null;
+        if (!hit && np && seenBulkPhones.has(np)) {
+            hit = { source: '목록 내 중복', name: d.고객명 || '고객', phone: d.폰번호 || '', id: '', status: '중복 번호' };
+        }
+        if (np) seenBulkPhones.add(np);
+        d._isDupForSubmit = !!hit;
+        if (hit) bulkDupMatches.push(hit);
+    });
+
+    if (bulkDupMatches.length > 0) {
+        const allowDup = (typeof window.showPhoneDuplicateConfirm === 'function')
+            ? await window.showPhoneDuplicateConfirm(bulkDupMatches)
+            : confirm(`기존에 등록된 고객 번호가 ${bulkDupMatches.length}건 있습니다. 새로 등록하시겠습니까?`);
+        if (!allowDup) {
+            selectedData = selectedData.filter(d => !d._isDupForSubmit);
+            if (selectedData.length === 0) return;
+        }
+    } else {
+        if (!confirm(`선택하신 총 ${selectedData.length}명의 고객을 등록하시겠습니까?`)) return;
+    }
 
     if (!isDemoMode) {
         const validTok = await ensureValidToken();

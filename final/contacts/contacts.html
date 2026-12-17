@@ -2247,21 +2247,112 @@
 
     function mergeUniqueRows(primaryArr, secondaryArr, normalizer) {
       const map = new Map();
-      [...(primaryArr || []), ...(secondaryArr || [])].forEach(item => {
-        const norm = normalizer(item);
-        if (!norm) return;
-        if (!map.has(norm.key)) {
-          map.set(norm.key, norm);
-        } else {
-          // Preserve richer fields if primary lacked gender/age/insights/memo
+      let dupSeq = 0;
+      const ingestList = (arr, isPrimary) => {
+        (arr || []).forEach(item => {
+          const norm = normalizer(item);
+          if (!norm) return;
+          if (!map.has(norm.key)) {
+            map.set(norm.key, norm);
+            return;
+          }
           const cur = map.get(norm.key);
+          const curName = String(cur.name || '').trim().toLowerCase();
+          const newName = String(norm.name || '').trim().toLowerCase();
+          // 사용자가 [예, 새로 등록]으로 동일 번호의 별도 고객을 등록한 경우 시트 재조회 시 보존
+          if (isPrimary && ((curName && newName && curName !== newName) || (cur.date && norm.date && cur.date !== norm.date))) {
+            dupSeq++;
+            norm.key = norm.key + '#dup_' + dupSeq;
+            map.set(norm.key, norm);
+            return;
+          }
           if (!cur.gender && norm.gender) cur.gender = norm.gender;
           if (!cur.ageGroup && norm.ageGroup) cur.ageGroup = norm.ageGroup;
           if ((!cur.insights || cur.insights.length === 0) && norm.insights && norm.insights.length > 0) cur.insights = norm.insights;
           if (!cur.memo && norm.memo) cur.memo = norm.memo;
-        }
-      });
+        });
+      };
+      ingestList(primaryArr, true);
+      ingestList(secondaryArr, false);
       return Array.from(map.values());
+    }
+
+    function findDuplicateByPhoneAll(phone, excludeKey) {
+      const clean = normalizePhone(phone);
+      if (!clean || clean.length < 9) return null;
+      const conHit = state.contacts.find(c => {
+        if (excludeKey && c.key === excludeKey) return false;
+        return normalizePhone(c.phone) === clean;
+      });
+      if (conHit) {
+        return {
+          source: '일반 고객',
+          name: conHit.name || '기존고객',
+          phone: formatPhone(conHit.phone || phone),
+          id: conHit._crmId || '',
+          status: conHit.status || '관리중'
+        };
+      }
+      const crmHit = getLiveCrmNormalizedList().find(c => normalizePhone(c.phone) === clean);
+      if (crmHit) {
+        return {
+          source: '계약/CRM 고객',
+          name: crmHit.name || '기존고객',
+          phone: formatPhone(crmHit.phone || phone),
+          id: crmHit.id || '',
+          status: crmHit.status || 'CRM'
+        };
+      }
+      return null;
+    }
+
+    function showPhoneDuplicateConfirm(dupInfoOrList) {
+      return new Promise((resolve) => {
+        const list = Array.isArray(dupInfoOrList) ? dupInfoOrList.filter(Boolean) : (dupInfoOrList ? [dupInfoOrList] : []);
+        if (list.length === 0) { resolve(true); return; }
+
+        let detailHtml = '';
+        if (list.length === 1) {
+          const d = list[0];
+          const meta = [d.source, d.id ? ('No.' + d.id) : '', d.status].filter(Boolean).join(' · ');
+          detailHtml = `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:12px 14px;margin:12px 0;text-align:left;">
+            <div style="font-size:13.5px;font-weight:800;color:#0f172a;">${escapeHtml(d.name)} <span style="color:#0284c7;font-weight:700;">(${escapeHtml(d.phone)})</span></div>
+            ${meta ? `<div style="font-size:11.5px;color:#64748b;margin-top:3px;font-weight:600;">${escapeHtml(meta)}</div>` : ''}
+          </div>`;
+        } else {
+          const rows = list.slice(0, 4).map(d => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;border-bottom:1px dashed #e0f2fe;">
+            <span style="font-weight:800;color:#0f172a;">${escapeHtml(d.name)}</span>
+            <span style="color:#0284c7;font-weight:700;">${escapeHtml(d.phone)}</span>
+          </div>`).join('');
+          const more = list.length > 4 ? `<div style="font-size:11.5px;color:#64748b;margin-top:5px;text-align:right;font-weight:700;">외 ${list.length - 4}건</div>` : '';
+          detailHtml = `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:10px 14px;margin:12px 0;text-align:left;">
+            <div style="font-size:12px;font-weight:800;color:#0369a1;margin-bottom:6px;">중복 번호 총 ${list.length}건</div>${rows}${more}
+          </div>`;
+        }
+
+        const prev = document.getElementById('weraclePhoneDupConfirmModal');
+        if (prev) prev.remove();
+        const ov = document.createElement('div');
+        ov.id = 'weraclePhoneDupConfirmModal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,0.52);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        ov.innerHTML = `<div style="width:100%;max-width:400px;background:#ffffff;border-radius:20px;box-shadow:0 24px 60px rgba(15,23,42,0.28);border:1px solid #e0f2fe;overflow:hidden;">
+          <div style="padding:22px 22px 16px;text-align:center;">
+            <div style="width:46px;height:46px;border-radius:14px;background:#fef3c7;color:#d97706;display:inline-flex;align-items:center;justify-content:center;font-size:21px;margin-bottom:12px;">⚠️</div>
+            <div style="font-size:16.5px;font-weight:900;color:#0f172a;">중복 번호 확인</div>
+            <div style="font-size:13.5px;color:#334155;font-weight:700;line-height:1.55;margin-top:8px;">기존에 등록된 고객인데<br>새로 등록하시겠습니까?</div>
+            ${detailHtml}
+          </div>
+          <div style="display:flex;gap:8px;padding:0 20px 20px;">
+            <button type="button" id="wDupNoBtn" style="flex:1;height:42px;border-radius:11px;border:1.5px solid #cbd5e1;background:#ffffff;color:#475569;font-size:13.5px;font-weight:800;cursor:pointer;">아니오</button>
+            <button type="button" id="wDupYesBtn" style="flex:1;height:42px;border-radius:11px;border:none;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(2,132,199,0.28);">예, 새로 등록</button>
+          </div>
+        </div>`;
+        const done = (ans) => { ov.remove(); resolve(ans); };
+        ov.querySelector('#wDupNoBtn').onclick = () => done(false);
+        ov.querySelector('#wDupYesBtn').onclick = () => done(true);
+        ov.addEventListener('click', (e) => { if (e.target === ov) done(false); });
+        document.body.appendChild(ov);
+      });
     }
 
     function syncInsightMetaFromContacts() {
@@ -2891,12 +2982,17 @@
         const d = normalizePhone(cm.phone);
         if (d && blPhoneSet.has(d)) continue;
         const nmLower = String(cm.name || '').trim().toLowerCase();
+        const phoneHit = d ? byPhoneMap.get(d) : null;
+        const phoneHitDiffPerson = Boolean(
+          phoneHit && cm.id && phoneHit._crmId && phoneHit._crmId !== cm.id &&
+          String(phoneHit.name || '').trim().toLowerCase() !== nmLower
+        );
         const exist = d
-          ? byPhoneMap.get(d)
+          ? ((cm.id && byCrmIdMap.get(cm.id)) || (phoneHitDiffPerson ? null : phoneHit))
           : ((cm.id && byCrmIdMap.get(cm.id)) || byNoPhoneNameMap.get(nmLower));
         if (!exist) {
           const newEntry = {
-            key: d ? makeKey(cm.name || '고객', cm.phone) : (cm.id ? ('id:' + cm.id) : makeKey(cm.name || '고객', '')),
+            key: d ? (phoneHitDiffPerson ? (makeKey(cm.name || '고객', cm.phone) + '#crm_' + cm.id) : makeKey(cm.name || '고객', cm.phone)) : (cm.id ? ('id:' + cm.id) : makeKey(cm.name || '고객', '')),
             _crmId: cm.id || '',
             name: cm.name || '고객',
             phone: d ? formatPhone(cm.phone) : (cm.phone || '폰없음'),
@@ -2933,7 +3029,7 @@
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v10' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v11' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -2948,7 +3044,7 @@
       openModal('quickRegisterModal');
       setTimeout(() => document.getElementById('qrName')?.focus(), 60);
     }
-    function saveQuickRegister() {
+    async function saveQuickRegister() {
       const name = document.getElementById('qrName').value.trim();
       const rawPhone = document.getElementById('qrPhone').value.trim();
       const phone = formatPhone(rawPhone);
@@ -2961,27 +3057,28 @@
         state.blacklist = state.blacklist.filter(b => normalizePhone(b.phone) !== blDigit);
         persistBlacklist(true);
       }
-      const newKey = makeKey(name, phone);
-      const dup = state.contacts.find(c => c.key === newKey);
-      if (dup) {
-        dup.name = name;
-        showToast(`${name} 님은 이미 등록된 연락처여서 성함을 업데이트했습니다.`);
-      } else {
-        state.contacts.unshift({
-          key: newKey,
-          date: new Date().toLocaleString('ko-KR'),
-          name,
-          phone,
-          source: '일반 고객등록',
-          tags: '연락처',
-          status: '관리중',
-          gender: '',
-          ageGroup: '',
-          insights: [],
-          memo: ''
-        });
-        showToast(`${name} 님이 일반 고객으로 가볍게 등록되었습니다.`);
+      const baseKey = makeKey(name, phone);
+      const phoneDup = findDuplicateByPhoneAll(phone);
+      let finalKey = baseKey;
+      if (phoneDup) {
+        const proceed = await showPhoneDuplicateConfirm(phoneDup);
+        if (!proceed) return;
+        finalKey = baseKey + '#dup_' + Date.now();
       }
+      state.contacts.unshift({
+        key: finalKey,
+        date: new Date().toLocaleString('ko-KR'),
+        name,
+        phone,
+        source: '일반 고객등록',
+        tags: '연락처',
+        status: '관리중',
+        gender: '',
+        ageGroup: '',
+        insights: [],
+        memo: ''
+      });
+      showToast(`${name} 님이 일반 고객으로 등록되었습니다.`);
       persistContacts(true);
       closeModal('quickRegisterModal');
       renderAll();
@@ -3103,7 +3200,7 @@
       closeModal('quickRegisterModal');
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v10');
+      params.set('v', '20261217_v11');
       params.set('embed', '1');
       params.set('regMode', regMode);
       iframe.src = '../crm/crm_test.html?' + params.toString();
@@ -3112,7 +3209,7 @@
     function openCrmBridgePopup(mode, contactObj) {
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v10');
+      params.set('v', '20261217_v11');
       params.set('embed', '1');
       if (mode === 'detail') {
         if (contactObj.crmId) params.set('openId', contactObj.crmId);
@@ -3617,7 +3714,7 @@
       showToast(`'${name}' 인사이트가 추가되었습니다.`);
     }
 
-    function saveContactModal() {
+    async function saveContactModal() {
       const name = document.getElementById('cmName').value.trim();
       const rawPhone = document.getElementById('cmPhone').value.trim();
       const phone = formatPhone(rawPhone);
@@ -3635,16 +3732,28 @@
       }
 
       const existingEditObj = state.editingContactKey ? state.contacts.find(c => c.key === state.editingContactKey) : null;
-      const newKey = blDigit ? makeKey(name, phone) : ((existingEditObj && existingEditObj._crmId) ? ('id:' + existingEditObj._crmId) : makeKey(name, phone));
+      const baseKey = blDigit ? makeKey(name, phone) : ((existingEditObj && existingEditObj._crmId) ? ('id:' + existingEditObj._crmId) : makeKey(name, phone));
       const insights = Array.from(state.cmInsights);
 
       if (state.editingContactKey) {
+        const prevDigit = existingEditObj ? normalizePhone(existingEditObj.phone) : '';
+        let finalKey = state.editingContactKey;
+        if (blDigit && blDigit !== prevDigit) {
+          const phoneDup = findDuplicateByPhoneAll(phone, state.editingContactKey);
+          if (phoneDup) {
+            const proceed = await showPhoneDuplicateConfirm(phoneDup);
+            if (!proceed) return;
+            finalKey = baseKey + '#dup_' + Date.now();
+          } else {
+            finalKey = baseKey;
+          }
+        }
         const idx = state.contacts.findIndex(c => c.key === state.editingContactKey);
         if (idx >= 0) {
           const prevObj = state.contacts[idx];
           state.contacts[idx] = {
             ...prevObj,
-            key: newKey,
+            key: finalKey,
             name,
             phone,
             gender: state.cmGender,
@@ -3658,30 +3767,27 @@
         }
         showToast(`${name} 고객 정보가 수정되었습니다.`);
       } else {
-        const dup = state.contacts.find(c => c.key === newKey);
-        if (dup) {
-          dup.name = name;
-          dup.gender = state.cmGender || dup.gender;
-          dup.ageGroup = state.cmAge || dup.ageGroup;
-          dup.insights = [...new Set([...(dup.insights || []), ...insights])];
-          dup.memo = memo || dup.memo;
-          showToast(`이미 등록된 번호여서 기존 정보를 업데이트했습니다.`);
-        } else {
-          state.contacts.unshift({
-            key: newKey,
-            date: new Date().toLocaleString('ko-KR'),
-            name,
-            phone,
-            source: '직접 등록',
-            tags: insights.join(', ') || '연락처',
-            status: '관리중',
-            gender: state.cmGender,
-            ageGroup: state.cmAge,
-            insights,
-            memo
-          });
-          showToast(`${name} 연락처가 추가되었습니다.`);
+        const phoneDup = findDuplicateByPhoneAll(phone);
+        let finalKey = baseKey;
+        if (phoneDup) {
+          const proceed = await showPhoneDuplicateConfirm(phoneDup);
+          if (!proceed) return;
+          finalKey = baseKey + '#dup_' + Date.now();
         }
+        state.contacts.unshift({
+          key: finalKey,
+          date: new Date().toLocaleString('ko-KR'),
+          name,
+          phone,
+          source: '직접 등록',
+          tags: insights.join(', ') || '연락처',
+          status: '관리중',
+          gender: state.cmGender,
+          ageGroup: state.cmAge,
+          insights,
+          memo
+        });
+        showToast(`${name} 연락처가 추가되었습니다.`);
       }
 
       persistContacts(true);
@@ -4274,7 +4380,10 @@
     }
 
     function prepareImportPreview(parsed) {
-      const existingPhones = new Set(state.contacts.map(c => normalizePhone(c.phone)).filter(Boolean));
+      const existingPhones = new Set([
+        ...state.contacts.map(c => normalizePhone(c.phone)),
+        ...getLiveCrmNormalizedList().map(c => normalizePhone(c.phone))
+      ].filter(Boolean));
       const blPhones = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
       const seen = new Set();
 
@@ -4286,7 +4395,7 @@
         let status = '신규';
         let checked = true;
         if (p && blPhones.has(p)) { status = '블랙리스트'; checked = false; }
-        else if (p && existingPhones.has(p)) { status = '중복'; checked = false; }
+        else if (p && existingPhones.has(p)) { status = '중복'; checked = true; }
         state.importRows.push({ ...r, _idx: idx, _status: status, _checked: checked });
       });
 
@@ -4323,39 +4432,50 @@
       renderImportPreview();
     }
 
-    function commitImportRows() {
-      const selected = state.importRows.filter(r => r._checked);
+    async function commitImportRows() {
+      let selected = state.importRows.filter(r => r._checked);
       if (selected.length === 0) return;
+
+      // 통일된 전화번호 기준 중복 확인 ([예 / 아니오] 선택)
+      const dupMatches = [];
+      selected.forEach(r => {
+        const hit = findDuplicateByPhoneAll(r.phone);
+        r._isDupForCommit = !!hit;
+        if (hit) dupMatches.push(hit);
+      });
+      if (dupMatches.length > 0) {
+        const allowDup = await showPhoneDuplicateConfirm(dupMatches);
+        if (!allowDup) {
+          selected = selected.filter(r => !r._isDupForCommit);
+          if (selected.length === 0) return;
+        }
+      }
+
       const defIns = document.getElementById('importDefaultInsight').value;
+      const baseTs = Date.now();
       const nowStr = new Date().toLocaleString('ko-KR');
 
-      selected.forEach(r => {
-        const key = makeKey(r.name, r.phone);
+      selected.forEach((r, idx) => {
+        const baseKey = makeKey(r.name, r.phone);
         const insSet = new Set(r.insights || []);
         if (defIns) insSet.add(defIns);
         const insArr = Array.from(insSet);
+        const hasSameKey = state.contacts.some(c => c.key === baseKey);
+        const finalKey = hasSameKey ? (baseKey + '#dup_' + baseTs + '_' + idx) : baseKey;
 
-        const existing = state.contacts.find(c => c.key === key);
-        if (existing) {
-          existing.insights = [...new Set([...(existing.insights || []), ...insArr])];
-          if (!existing.gender && r.gender) existing.gender = r.gender;
-          if (!existing.ageGroup && r.ageGroup) existing.ageGroup = r.ageGroup;
-          if (!existing.memo && r.memo) existing.memo = r.memo;
-        } else {
-          state.contacts.unshift({
-            key,
-            date: nowStr,
-            name: r.name,
-            phone: formatPhone(r.phone),
-            source: '파일 가져오기',
-            tags: insArr.join(', ') || '연락처',
-            status: '관리중',
-            gender: r.gender || '',
-            ageGroup: r.ageGroup || '',
-            insights: insArr,
-            memo: r.memo || ''
-          });
-        }
+        state.contacts.unshift({
+          key: finalKey,
+          date: nowStr,
+          name: r.name,
+          phone: formatPhone(r.phone),
+          source: '파일 가져오기',
+          tags: insArr.join(', ') || '연락처',
+          status: '관리중',
+          gender: r.gender || '',
+          ageGroup: r.ageGroup || '',
+          insights: insArr,
+          memo: r.memo || ''
+        });
       });
 
       syncInsightMetaFromContacts();

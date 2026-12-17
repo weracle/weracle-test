@@ -2586,11 +2586,17 @@
       renderAll();
     }
 
+    let _searchDebounceTimer = null;
     function onSearchInput(val) {
       state.filters.search = val || '';
       state.page = 0;
       document.getElementById('mainSearchClear').classList.toggle('show', state.filters.search.length > 0);
-      renderTableArea();
+      if (_searchDebounceTimer) clearTimeout(_searchDebounceTimer);
+      if (state.contacts.length > 300) {
+        _searchDebounceTimer = setTimeout(() => { renderTableArea(); }, 90);
+      } else {
+        renderTableArea();
+      }
     }
 
     function clearSearch() {
@@ -2770,43 +2776,113 @@
         raw: c
       };
     }
+    // O(1) 고속 CRM 조회 캐시 (대량 고객 시 O(N*M) 렉/프리징 완전 제거)
+    let _crmIdxCache = {
+      rawRef: null,
+      rawLen: -1,
+      lsSig: null,
+      list: [],
+      byPhone: new Map(),
+      byId: new Map(),
+      byNoPhoneName: new Map()
+    };
+    function invalidateCrmLookupCache() {
+      _crmIdxCache.rawRef = null;
+      _crmIdxCache.rawLen = -1;
+      _crmIdxCache.lsSig = null;
+    }
+    function getCrmLookupIndex() {
+      const root = getRootWeracleWindow();
+      const rootArr = (root && Array.isArray(root.globalCustomerData) && root.globalCustomerData.length > 0) ? root.globalCustomerData : null;
+      if (rootArr) {
+        if (_crmIdxCache.rawRef === rootArr && _crmIdxCache.rawLen === rootArr.length) {
+          return _crmIdxCache;
+        }
+      } else {
+        let rawLs = '';
+        try { rawLs = localStorage.getItem('weracle_crm_customers_cache') || ''; } catch (_) {}
+        const sig = rawLs.length + ':' + rawLs.slice(0, 64) + ':' + rawLs.slice(-64);
+        if (_crmIdxCache.rawRef === null && _crmIdxCache.lsSig === sig) {
+          return _crmIdxCache;
+        }
+        _crmIdxCache.lsSig = sig;
+      }
+
+      const rawList = rootArr || getLiveCrmRawList();
+      const list = [];
+      const byPhone = new Map();
+      const byId = new Map();
+      const byNoPhoneName = new Map();
+      for (let i = 0; i < rawList.length; i++) {
+        const cm = normalizeLiveCrmRow(rawList[i]);
+        if (!cm) continue;
+        list.push(cm);
+        const d = normalizePhone(cm.phone);
+        if (d) {
+          if (!byPhone.has(d)) byPhone.set(d, cm);
+        } else {
+          const nm = String(cm.name || '').trim().toLowerCase();
+          if (nm && !byNoPhoneName.has(nm)) byNoPhoneName.set(nm, cm);
+        }
+        if (cm.id && !byId.has(cm.id)) byId.set(cm.id, cm);
+      }
+      _crmIdxCache.rawRef = rootArr;
+      _crmIdxCache.rawLen = rootArr ? rootArr.length : list.length;
+      _crmIdxCache.list = list;
+      _crmIdxCache.byPhone = byPhone;
+      _crmIdxCache.byId = byId;
+      _crmIdxCache.byNoPhoneName = byNoPhoneName;
+      return _crmIdxCache;
+    }
     function getLiveCrmNormalizedList() {
-      return getLiveCrmRawList().map(normalizeLiveCrmRow).filter(Boolean);
+      return getCrmLookupIndex().list;
     }
     function getContractCustomerInfo(phone, name, crmId) {
-      const list = getLiveCrmNormalizedList();
+      const idx = getCrmLookupIndex();
       const d = normalizePhone(phone);
-      if (d) {
-        return list.find(c => normalizePhone(c.phone) === d) || null;
-      }
+      if (d) return idx.byPhone.get(d) || null;
       if (crmId) {
-        const byId = list.find(c => c.id && c.id === String(crmId));
+        const byId = idx.byId.get(String(crmId));
         if (byId) return byId;
       }
       const nm = String(name || '').trim().toLowerCase();
-      if (nm) {
-        return list.find(c => !normalizePhone(c.phone) && String(c.name || '').trim().toLowerCase() === nm) || null;
-      }
+      if (nm) return idx.byNoPhoneName.get(nm) || null;
       return null;
     }
     function isContractCustomer(phone, name, crmId) {
       const info = getContractCustomerInfo(phone, name, crmId);
       return !!(info && info.isContract);
     }
-    // 안전 메모리 병합 (구글 시트를 자동 덮어쓰지 않음! 폰없음 고객 포함 + 사용자 편집 후 옛 터치인사이트 재부활 차단)
+    // 안전 메모리 병합 O(N + M) (구글 시트를 자동 덮어쓰지 않음! 폰없음 고객 포함 + 사용자 편집 후 옛 터치인사이트 재부활 차단)
     function syncContractedIntoGeneralList() {
       const crmList = getLiveCrmNormalizedList();
       if (!crmList.length) return;
       const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
-      crmList.forEach(cm => {
+      const byPhoneMap = new Map();
+      const byCrmIdMap = new Map();
+      const byNoPhoneNameMap = new Map();
+      for (let i = 0; i < state.contacts.length; i++) {
+        const c = state.contacts[i];
+        const cd = normalizePhone(c.phone);
+        if (cd) {
+          if (!byPhoneMap.has(cd)) byPhoneMap.set(cd, c);
+        } else {
+          const cnm = String(c.name || '').trim().toLowerCase();
+          if (cnm && !byNoPhoneNameMap.has(cnm)) byNoPhoneNameMap.set(cnm, c);
+        }
+        if (c._crmId && !byCrmIdMap.has(c._crmId)) byCrmIdMap.set(c._crmId, c);
+      }
+
+      const toPrepend = [];
+      const nowStr = new Date().toLocaleString('ko-KR');
+      for (let i = 0; i < crmList.length; i++) {
+        const cm = crmList[i];
         const d = normalizePhone(cm.phone);
-        if (d && blPhoneSet.has(d)) return;
+        if (d && blPhoneSet.has(d)) continue;
+        const nmLower = String(cm.name || '').trim().toLowerCase();
         const exist = d
-          ? state.contacts.find(c => normalizePhone(c.phone) === d)
-          : state.contacts.find(c =>
-              (cm.id && c._crmId && c._crmId === cm.id) ||
-              (!normalizePhone(c.phone) && String(c.name || '').trim().toLowerCase() === String(cm.name || '').trim().toLowerCase())
-            );
+          ? byPhoneMap.get(d)
+          : ((cm.id && byCrmIdMap.get(cm.id)) || byNoPhoneNameMap.get(nmLower));
         if (!exist) {
           const newEntry = {
             key: d ? makeKey(cm.name || '고객', cm.phone) : (cm.id ? ('id:' + cm.id) : makeKey(cm.name || '고객', '')),
@@ -2820,10 +2896,13 @@
             source: '계약고객 자동연동',
             tags: '계약고객',
             status: '관리중',
-            date: new Date().toLocaleString('ko-KR')
+            date: nowStr
           };
           if (isContactTouchEdited(newEntry)) newEntry.insights = [];
-          state.contacts.unshift(newEntry);
+          toPrepend.push(newEntry);
+          if (d) byPhoneMap.set(d, newEntry);
+          else if (nmLower) byNoPhoneNameMap.set(nmLower, newEntry);
+          if (cm.id) byCrmIdMap.set(cm.id, newEntry);
         } else {
           if (cm.id && !exist._crmId) exist._crmId = cm.id;
           if (!exist.gender && cm.gender) exist.gender = cm.gender;
@@ -2833,14 +2912,17 @@
             exist.insights = Array.from(mergedSet);
           }
         }
-      });
+      }
+      if (toPrepend.length > 0) {
+        state.contacts = toPrepend.reverse().concat(state.contacts);
+      }
     }
     function goToContractTab(queryStr) {
       const root = getRootWeracleWindow();
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v3' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v4' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -3037,6 +3119,7 @@
       closeModal('crmBridgeModal');
       const iframe = document.getElementById('crmBridgeIframe');
       if (iframe) iframe.src = 'about:blank';
+      invalidateCrmLookupCache();
       syncContractedIntoGeneralList();
       renderAll();
     }
@@ -3072,6 +3155,7 @@
             root.globalCustomerData = safePayload.data;
             root.postMessage(safePayload, '*');
           }
+          invalidateCrmLookupCache();
           syncContractedIntoGeneralList();
           renderAll();
           return;
@@ -3085,13 +3169,19 @@
         if (iframe && iframe.contentWindow && iframe.src && iframe.src !== 'about:blank') {
           try { iframe.contentWindow.postMessage(ev.data, '*'); } catch (_) {}
         }
+        invalidateCrmLookupCache();
         syncContractedIntoGeneralList();
         renderAll();
       }
     });
 
+    let _lastMergedCrmLen = -1;
     function renderAll() {
-      syncContractedIntoGeneralList();
+      const idx = getCrmLookupIndex();
+      if (idx.list.length !== _lastMergedCrmLen) {
+        _lastMergedCrmLen = idx.list.length;
+        syncContractedIntoGeneralList();
+      }
       renderTopCounts();
       renderSidebar();
       renderSheetDropdown();

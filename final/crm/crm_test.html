@@ -2629,7 +2629,9 @@ html.is-desktop-device .container {
     };
 
     function syncS2TouchGauges() {
-        const spans = document.querySelectorAll('#s2TouchStage span[id^="touch-count-"]');
+        const st = document.getElementById('s2TouchStage');
+        if (!st || st.offsetParent === null) return;
+        const spans = st.querySelectorAll('span[id^="touch-count-"]');
         if (!spans.length) return;
         let maxVal = 0;
         const vals = [];
@@ -6617,18 +6619,27 @@ window.addEventListener('resize', function() {
         });
       }
     };
+    let hasMemContacts = false;
     try {
-      if (window.parent && window.parent !== window && Array.isArray(window.parent.crmContactsData)) {
+      if (window.parent && window.parent !== window && Array.isArray(window.parent.crmContactsData) && window.parent.crmContactsData.length > 0) {
         window.parent.crmContactsData.forEach(addRow);
+        hasMemContacts = true;
       }
     } catch (_) {}
-    try {
-      if (Array.isArray(window.crmContactsData)) window.crmContactsData.forEach(addRow);
-    } catch (_) {}
-    try {
-      const unreg = JSON.parse(localStorage.getItem('weracle_unreg_contacts') || '[]');
-      if (Array.isArray(unreg)) unreg.forEach(addRow);
-    } catch (_) {}
+    if (!hasMemContacts) {
+      try {
+        if (Array.isArray(window.crmContactsData) && window.crmContactsData.length > 0) {
+          window.crmContactsData.forEach(addRow);
+          hasMemContacts = true;
+        }
+      } catch (_) {}
+    }
+    if (!hasMemContacts) {
+      try {
+        const unreg = JSON.parse(localStorage.getItem('weracle_unreg_contacts') || '[]');
+        if (Array.isArray(unreg)) unreg.forEach(addRow);
+      } catch (_) {}
+    }
     getLiveCrmList().forEach(addRow);
     return Array.from(map.values());
   }
@@ -6648,7 +6659,7 @@ window.addEventListener('resize', function() {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'general' }, '*');
     } else {
-      window.location.href = '../contacts/contacts.html?v=20261217_v3';
+      window.location.href = '../contacts/contacts.html?v=20261217_v4';
     }
   };
 
@@ -6855,8 +6866,10 @@ window.addEventListener('resize', function() {
       window.updateT3AndTraitCounts();
     }, 350);
 
-    // Rename step-2 tab + hide touch-insight tab inside #profileModal (since touch insights moved to 일반 고객관리)
-    const obs = new MutationObserver(() => {
+    // Rename step-2 tab + hide touch-insight tab inside #profileModal (scoped observers, zero global body lag!)
+    let _modalLabelRaf = 0;
+    const applyModalLabelCleanups = () => {
+      _modalLabelRaf = 0;
       document.querySelectorAll('#tier-2-tabs .nav-item').forEach(el => {
         if (el.textContent && el.textContent.includes('터치인사이트')) {
           el.innerHTML = el.innerHTML.replace('터치인사이트', '추가정보·메모');
@@ -6867,8 +6880,16 @@ window.addEventListener('resize', function() {
           el.style.display = 'none';
         }
       });
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
+    };
+    const scheduleModalLabelCleanups = () => {
+      if (!_modalLabelRaf) _modalLabelRaf = requestAnimationFrame(applyModalLabelCleanups);
+    };
+    applyModalLabelCleanups();
+    const obs = new MutationObserver(scheduleModalLabelCleanups);
+    const t2El = document.getElementById('tier-2-tabs');
+    const pmEl = document.getElementById('profileModalContent');
+    if (t2El) obs.observe(t2El, { childList: true, subtree: true });
+    if (pmEl) obs.observe(pmEl, { childList: true, subtree: true });
 
     window.addEventListener('message', (ev) => {
       if (ev.data && ev.data.type === 'syncData') {

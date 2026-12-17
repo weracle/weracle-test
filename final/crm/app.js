@@ -1560,7 +1560,7 @@ if (foundSheet) {
 targetSheet = foundSheet;
 window.targetSheetName = foundSheet.properties.title;
 try {
-    const checkResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId: spreadsheetId, range: `${window.targetSheetName}!A1:B1` });
+    const checkResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId: id, range: `${window.targetSheetName}!A1:B1` });
     if (!checkResp.result.values || checkResp.result.values.length === 0 || !checkResp.result.values[0][0]) {
         console.log('Target sheet exists but missing headers, adding them now.');
         const headers = getCrmHeaders(window.targetSheetName);
@@ -1639,7 +1639,7 @@ const targetSheetName2 = "월별_실적_목표";
 const foundTargetSheet = sheets.find(s => s.properties.title === targetSheetName2);
 if (foundTargetSheet) {
 try {
-const checkResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId: spreadsheetId, range: `${targetSheetName2}!A1:G1` });
+const checkResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId: id, range: `${targetSheetName2}!A1:G1` });
 if (!checkResp.result.values || checkResp.result.values.length === 0 || checkResp.result.values[0][0] !== '기준월') {
 console.log('Target sheet missing headers, adding them now.');
 const targetHeaders = ['기준월', '손보_목표', '생보_목표', '이번달_다짐', '손보_현재실적', '생보_현재실적', '관리고객_총수'];
@@ -2532,10 +2532,14 @@ if (ownedFiles.length > 0) {
     try {
         const sheetMeta = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: existingId, fields: 'sheets.properties.title' });
         const existingTabs = (sheetMeta.result.sheets || []).map(s => s.properties.title);
-        const genSheetName = "weraclecrm";
-        const corpSheetName = "corporatecrm";
-        const requiredTabs = [genSheetName, corpSheetName, "schedule", "dashboard_stats", "보험관리"];
-        const missingTabs = requiredTabs.filter(t => !existingTabs.includes(t) && !existingTabs.includes("일반고객") && !existingTabs.includes("법인고객") && !existingTabs.includes("CRM_Contacts"));
+        const hasGenTab = existingTabs.includes("weraclecrm") || existingTabs.includes("일반고객");
+        const hasCorpTab = existingTabs.includes("corporatecrm") || existingTabs.includes("법인고객") || existingTabs.includes("사업자고객");
+        const missingTabs = [];
+        if (!hasGenTab) missingTabs.push("weraclecrm");
+        if (!hasCorpTab) missingTabs.push("corporatecrm");
+        ["보험관리", "CRM_Contacts", "CRM_Blacklist", "월별_실적_목표", "schedule", "dashboard_stats"].forEach(t => {
+            if (!existingTabs.includes(t)) missingTabs.push(t);
+        });
           
           if (missingTabs.length > 0) {
               console.log(" 누락된 탭 추가 생성 중...", missingTabs);
@@ -2545,16 +2549,24 @@ if (ownedFiles.length > 0) {
                   resource: { requests }
               });
               
-              if(batchResp.status !== 200) throw new Error("Batch update failed");
+              if (batchResp && batchResp.status && batchResp.status !== 200) throw new Error("Batch update failed");
 
+              const nowYM = new Date().toISOString().substring(0, 7);
               for (const sName of missingTabs) {
-                  const headers = sName === "보험관리" ? getInsuranceHeaders() : getCrmHeaders(sName);
-                  await gapi.client.sheets.spreadsheets.values.update({
-                      spreadsheetId: existingId,
-                      range: sName + "!A1",
-                      valueInputOption: "USER_ENTERED",
-                      resource: { values: [headers] }
-                  });
+                  let rowsToWrite = null;
+                  if (sName === "보험관리") rowsToWrite = [getInsuranceHeaders()];
+                  else if (sName === "CRM_Contacts") rowsToWrite = [["등록일시", "고객명", "전화번호", "출처", "태그", "상태", "성별", "연령대", "인사이트", "메모"]];
+                  else if (sName === "CRM_Blacklist") rowsToWrite = [["차단일시", "고객명", "전화번호", "차단사유", "상태"]];
+                  else if (sName === "월별_실적_목표") rowsToWrite = [["기준월", "손보_목표", "생보_목표", "이번달_다짐", "손보_현재실적", "생보_현재실적", "관리고객_총수"], [nowYM, 1000000, 1000000, "이번 달도 화이팅!", 0, 0, 0]];
+                  else if (sName === "weraclecrm" || sName === "corporatecrm") rowsToWrite = [getCrmHeaders(sName)];
+                  if (rowsToWrite) {
+                      await gapi.client.sheets.spreadsheets.values.update({
+                          spreadsheetId: existingId,
+                          range: sName + "!A1",
+                          valueInputOption: "RAW",
+                          resource: { values: rowsToWrite }
+                      });
+                  }
               }
               console.log(" 누락된 탭 및 헤더 생성 완료.");
           }
@@ -2583,9 +2595,12 @@ properties: { title: "위라클_고객관리" },
 sheets: [
   { properties: { title: "weraclecrm" } },
   { properties: { title: "corporatecrm" } },
+  { properties: { title: "보험관리" } },
+  { properties: { title: "CRM_Contacts" } },
+  { properties: { title: "CRM_Blacklist" } },
+  { properties: { title: "월별_실적_목표" } },
   { properties: { title: "schedule" } },
-  { properties: { title: "dashboard_stats" } },
-  { properties: { title: "보험관리" } }
+  { properties: { title: "dashboard_stats" } }
   ]
 }
 });
@@ -2596,22 +2611,33 @@ try {
     localStorage.setItem("g_sheet_id", newSheetId);
 } catch(e) {}
 
-// 새로 생성된 시트의 첫 번째 탭 이름을 알아와 세팅
-await initSheetMetadata(newSheetId);
-
-// 4개 시트 모두에 헤더 초기화
-const sheetsToInit = ['weraclecrm', 'corporatecrm', 'schedule', 'dashboard_stats', '보험관리'];
-for (const sName of sheetsToInit) {
-    const headers = sName === "보험관리" ? getInsuranceHeaders() : getCrmHeaders(sName);
-    const range = sName + "!A1";
+// 모든 핵심 탭 헤더 초기화 (신규 첫 고객도 즉시 UID/연락처/블랙리스트/보험관리/실적목표 완비)
+const nowNewYM = new Date().toISOString().substring(0, 7);
+const initialTabRows = {
+    'weraclecrm': [getCrmHeaders('weraclecrm')],
+    'corporatecrm': [getCrmHeaders('corporatecrm')],
+    '보험관리': [getInsuranceHeaders()],
+    'CRM_Contacts': [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모']],
+    'CRM_Blacklist': [['차단일시', '고객명', '전화번호', '차단사유', '상태']],
+    '월별_실적_목표': [
+        ['기준월', '손보_목표', '생보_목표', '이번달_다짐', '손보_현재실적', '생보_현재실적', '관리고객_총수'],
+        [nowNewYM, 1000000, 1000000, '이번 달도 화이팅!', 0, 0, 0]
+    ]
+};
+for (const [sName, rowsVal] of Object.entries(initialTabRows)) {
     await gapi.client.sheets.spreadsheets.values.update({
       spreadsheetId: newSheetId,
-      range: range,
-      valueInputOption: "USER_ENTERED",
-      resource: { values: [headers] }
+      range: sName + "!A1",
+      valueInputOption: "RAW",
+      resource: { values: rowsVal }
     });
-    await formatSheetColumnsAsText(newSheetId, sName, headers);
-  }
+    if (sName === 'weraclecrm' || sName === 'corporatecrm' || sName === '보험관리' || sName === 'CRM_Contacts') {
+        await formatSheetColumnsAsText(newSheetId, sName, rowsVal[0]);
+    }
+}
+
+// 새로 생성된 시트 메타데이터 세팅
+await initSheetMetadata(newSheetId);
 console.log(" 모든 탭 헤더 초기화 및 폰번호/주민번호 열 텍스트 서식 지정 완료.");
 return newSheetId;
 } finally {
@@ -3013,9 +3039,9 @@ async function saveClientToServer(clientObj, insRows) {
         }
 
         let custHeaders = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? [...window.sheetActualHeadersMap[sName]] : getCrmHeaders(sName);
-        // 시트에 새로운 펫 컬럼이 없으면 시트 1행 끝에 자동으로 추가
-        const petNewCols = ["동물생일", "동물모색", "동물성별"];
-        const missingNewCols = petNewCols.filter(col => !custHeaders.includes(col));
+        // 구버전 시트에 누락된 필수 컬럼(펫/사업여부/UID)이 있으면 시트 1행 끝에 안전하게 자동 추가
+        const requiredNewCols = ["동물생일", "동물모색", "동물성별", "사업여부", "UID"];
+        const missingNewCols = requiredNewCols.filter(col => !custHeaders.includes(col));
         if (missingNewCols.length > 0 && !isDemoMode && typeof gapi !== 'undefined' && gapi.client && gapi.client.sheets) {
             try {
                 const getColLtr = (idx) => {
@@ -3025,15 +3051,15 @@ async function saveClientToServer(clientObj, insRows) {
                 };
                 const startLtr = getColLtr(custHeaders.length);
                 const endLtr = getColLtr(custHeaders.length + missingNewCols.length - 1);
-                gapi.client.sheets.spreadsheets.values.update({
+                await gapi.client.sheets.spreadsheets.values.update({
                     spreadsheetId,
                     range: `'${sName}'!${startLtr}1:${endLtr}1`,
-                    valueInputOption: "USER_ENTERED",
+                    valueInputOption: "RAW",
                     resource: { values: [missingNewCols] }
                 });
                 custHeaders.push(...missingNewCols);
                 if (window.sheetActualHeadersMap) window.sheetActualHeadersMap[sName] = custHeaders;
-            } catch(e) { console.warn("Missing pet header auto-append:", e); }
+            } catch(e) { console.warn("Missing header auto-append:", e); }
         }
         let custValues = custHeaders.map(h => {
             let v = '';
@@ -3099,7 +3125,7 @@ async function saveClientToServer(clientObj, insRows) {
             await gapi.client.sheets.spreadsheets.values.update({
                 spreadsheetId,
                 range: `'${sName}'!A${rNum}`,
-                valueInputOption: "USER_ENTERED",
+                valueInputOption: "RAW",
                 resource: { values: [custValues] }
             });
             globalCustomerData[targetIdx] = { ...globalCustomerData[targetIdx], ...clientObj, rowNumber: rNum };
@@ -3108,7 +3134,7 @@ async function saveClientToServer(clientObj, insRows) {
             const appendResp = await gapi.client.sheets.spreadsheets.values.append({
                 spreadsheetId,
                 range: `'${sName}'!A1`,
-                valueInputOption: "USER_ENTERED",
+                valueInputOption: "RAW",
                 resource: { values: [custValues] }
             });
             const updatedRange = (appendResp && appendResp.result && appendResp.result.updates && appendResp.result.updates.updatedRange) || "";

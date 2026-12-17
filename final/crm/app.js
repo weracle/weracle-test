@@ -9389,7 +9389,7 @@ window.closeProfile = function() {
     const modal = document.getElementById("profileModal");
     if (modal) {
         modal.classList.remove("show");
-        setTimeout(() => { modal.style.display = "none"; }, 200);
+        setTimeout(() => { if (!modal.classList.contains("show")) modal.style.display = "none"; }, 200);
     }
 };
 function closeProfile() { return window.closeProfile(); }

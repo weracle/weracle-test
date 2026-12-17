@@ -2091,7 +2091,8 @@
       bulkSelectedInsights: new Set(),
       // Modal 4
       importRows: [],
-      syncState: 'ready'
+      syncState: 'ready',
+      initialSheetSynced: false
     };
 
     /* ================= Utility Helpers ================= */
@@ -2338,6 +2339,7 @@
       state.blacklist = mergeUniqueRows(parentBlacklist, localBlacklist, normalizeBlacklistRow);
       const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
 
+      if (parentContacts.length > 0) state.initialSheetSynced = true;
       const mergedContacts = parentContacts.length > 0
         ? mergeUniqueRows(parentContacts, [], normalizeContactRow)
         : mergeUniqueRows(localContacts, [], normalizeContactRow);
@@ -2454,7 +2456,7 @@
           }
           if (syncSheet) {
             setSyncBadge('saving', '구글 시트 저장 중...');
-            window.parent.postMessage({ type: 'SAVE_CONTACTS_SHEET', payload }, '*');
+            window.parent.postMessage({ type: 'SAVE_CONTACTS_SHEET', payload, initialSheetSynced: !!state.initialSheetSynced }, '*');
           }
         } else {
           setSyncBadge('local', '로컬 저장 완료');
@@ -2541,7 +2543,16 @@
         }
         return;
       }
+      if (e.data && e.data.type === 'CONTACTS_SAVE_ERROR') {
+        setSyncBadge('local', '구글 시트 저장 실패');
+        const reason = e.data.reason === 'auth'
+          ? '구글 연동 세션이 만료되어 구글 시트에 저장되지 않았습니다. 상단에서 구글 연동을 다시 진행해 주세요.'
+          : ('구글 시트 저장 중 오류가 발생했습니다: ' + (e.data.message || '네트워크 확인'));
+        showToast(reason, 'fa-triangle-exclamation');
+        return;
+      }
       if (!e.data || e.data.type !== 'syncData') return;
+      state.initialSheetSynced = true;
       let changed = false;
       if (Array.isArray(e.data.blacklist)) {
         const incomingBl = mergeUniqueRows(e.data.blacklist, [], normalizeBlacklistRow);
@@ -2922,7 +2933,7 @@
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v4' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v5' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -3037,28 +3048,13 @@
         return `<button type="button" class="ti-btn ${on ? 'on' : ''}" onclick="toggleInsightFilter('${tag}')"><span>${tag}</span><span class="cnt">${cnt}</span></button>`;
       }).join('');
     }
-    function relaySessionToBridgeIframe() {
+    let _bridgeSessionSentAt = 0;
+    let _bridgeDataRelayGuardUntil = 0;
+    function relaySyncDataOnlyToBridgeIframe() {
       const iframe = document.getElementById('crmBridgeIframe');
       const root = getRootWeracleWindow();
-      if (!iframe || !iframe.contentWindow) return;
+      if (!iframe || !iframe.contentWindow || !iframe.src || iframe.src === 'about:blank') return;
       try {
-        if (root && root.currentUser) {
-          iframe.contentWindow.postMessage({
-            type: 'SB_SESSION_SYNC',
-            user: root.currentUser,
-            profile: root.currentProfile || {
-              nickname: (root.currentUser.user_metadata && root.currentUser.user_metadata.nickname) || (root.currentUser.email || '').split('@')[0],
-              user_grade: 'normal'
-            }
-          }, '*');
-          const gToken = typeof root.getValidUnifiedGoogleToken === 'function'
-            ? root.getValidUnifiedGoogleToken(root.currentUser.id, root.currentProfile ? root.currentProfile.google_access_token : null)
-            : (localStorage.getItem('g_access_token') || (root.currentProfile ? root.currentProfile.google_access_token : null));
-          if (gToken) {
-            const gTime = parseInt(localStorage.getItem('g_token_time') || '0', 10) || Date.now();
-            iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: gToken, tokenTime: gTime }, '*');
-          }
-        }
         const liveData = getLiveCrmRawList();
         iframe.contentWindow.postMessage({
           type: 'syncData',
@@ -3066,13 +3062,42 @@
           crmContacts: (root && root.crmContactsData) || [],
           blacklist: (root && root.crmBlacklistData) || []
         }, '*');
+      } catch (e) { console.warn('[BridgeRelay] data relay warn:', e); }
+    }
+    function relaySessionToBridgeIframe(forceSession) {
+      const iframe = document.getElementById('crmBridgeIframe');
+      const root = getRootWeracleWindow();
+      if (!iframe || !iframe.contentWindow || !iframe.src || iframe.src === 'about:blank') return;
+      try {
+        const now = Date.now();
+        if (forceSession || (now - _bridgeSessionSentAt) > 1500) {
+          _bridgeSessionSentAt = now;
+          if (root && root.currentUser) {
+            iframe.contentWindow.postMessage({
+              type: 'SB_SESSION_SYNC',
+              user: root.currentUser,
+              profile: root.currentProfile || {
+                nickname: (root.currentUser.user_metadata && root.currentUser.user_metadata.nickname) || (root.currentUser.email || '').split('@')[0],
+                user_grade: 'normal'
+              }
+            }, '*');
+            const gToken = typeof root.getValidUnifiedGoogleToken === 'function'
+              ? root.getValidUnifiedGoogleToken(root.currentUser.id, root.currentProfile ? root.currentProfile.google_access_token : null)
+              : (localStorage.getItem('g_access_token') || (root.currentProfile ? root.currentProfile.google_access_token : null));
+            if (gToken) {
+              const gTime = parseInt(localStorage.getItem('g_token_time') || '0', 10) || Date.now();
+              iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: gToken, tokenTime: gTime }, '*');
+            }
+          }
+        }
+        relaySyncDataOnlyToBridgeIframe();
       } catch (e) { console.warn('[BridgeRelay] session relay warn:', e); }
     }
     function onCrmBridgeIframeLoaded() {
       const iframe = document.getElementById('crmBridgeIframe');
       if (!iframe || !iframe.src || iframe.src === 'about:blank') return;
-      relaySessionToBridgeIframe();
-      setTimeout(relaySessionToBridgeIframe, 350);
+      _bridgeSessionSentAt = 0;
+      relaySessionToBridgeIframe(true);
     }
     function launchConvenienceReg(regMode) {
       closeModal('quickRegisterModal');
@@ -3136,23 +3161,26 @@
       }
       if (fromBridge) {
         if (ev.data.type === 'CRM_REQUEST_SESSION' || ev.data.type === 'REQUEST_SESSION') {
-          relaySessionToBridgeIframe();
+          relaySessionToBridgeIframe(false);
           return;
         }
         if (ev.data.type === 'requestSyncData') {
-          relaySessionToBridgeIframe();
-          if (root) root.postMessage(ev.data, '*');
+          // NEVER resend SB_SESSION_SYNC on requestSyncData (prevents infinite ping-pong loop!)
+          relaySyncDataOnlyToBridgeIframe();
           return;
         }
         if (ev.data.type === 'syncData') {
+          _bridgeDataRelayGuardUntil = Date.now() + 800;
           if (root) {
             const safePayload = Object.assign({}, ev.data, {
               data: (Array.isArray(ev.data.data) && ev.data.data.length > 0) ? ev.data.data : (root.globalCustomerData || []),
               crmContacts: (Array.isArray(ev.data.crmContacts) && ev.data.crmContacts.length > 0) ? ev.data.crmContacts : (root.crmContactsData || []),
               blacklist: (Array.isArray(ev.data.blacklist) && ev.data.blacklist.length > 0) ? ev.data.blacklist : (root.crmBlacklistData || []),
-              targetData: (Array.isArray(ev.data.targetData) && ev.data.targetData.length > 0) ? ev.data.targetData : (root.globalTargetData || [])
+              targetData: (Array.isArray(ev.data.targetData) && ev.data.targetData.length > 0) ? ev.data.targetData : (root.globalTargetData || []),
+              _fromBridgeSave: true
             });
             root.globalCustomerData = safePayload.data;
+            try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(safePayload.data)); } catch (_) {}
             root.postMessage(safePayload, '*');
           }
           invalidateCrmLookupCache();
@@ -3165,8 +3193,8 @@
           return;
         }
       } else if (ev.data.type === 'syncData') {
-        // index.html에서 내려온 최신 syncData 반영
-        if (iframe && iframe.contentWindow && iframe.src && iframe.src !== 'about:blank') {
+        // index.html에서 내려온 최신 syncData 반영 (방금 bridge에서 올라온 echo는 다시 bridge로 되돌리지 않음)
+        if (Date.now() > _bridgeDataRelayGuardUntil && iframe && iframe.contentWindow && iframe.src && iframe.src !== 'about:blank') {
           try { iframe.contentWindow.postMessage(ev.data, '*'); } catch (_) {}
         }
         invalidateCrmLookupCache();

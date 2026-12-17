@@ -11034,13 +11034,40 @@ window.executeSpeedSearch = function(query) {
 };
 
 
+let _weracleSheetWriteQueue = Promise.resolve();
+function enqueueContactSheetWrite(fn) {
+    _weracleSheetWriteQueue = _weracleSheetWriteQueue.then(fn, fn).catch(err => console.error('[SheetWriteQueue]', err));
+    return _weracleSheetWriteQueue;
+}
+function resolveActiveSpreadsheetId() {
+    const uid = (window.currentUser && window.currentUser.id) || localStorage.getItem('g_token_owner_uid') || '';
+    return spreadsheetId || window.spreadsheetId || (uid ? localStorage.getItem('g_sheet_id_' + uid) : null) || localStorage.getItem('g_sheet_id');
+}
+
 window.addEventListener('message', async function(event) {
+    if (event.data && event.data.type === 'UPDATE_WORKER_CRM_CACHE' && Array.isArray(event.data.data) && event.data.data.length > 0) {
+        globalCustomerData = event.data.data;
+        window.globalCustomerData = event.data.data;
+        return;
+    }
+
     if (event.data && (event.data.type === 'SAVE_TARGET_CSV' || event.data.type === 'SAVE_CONTACTS_SHEET')) {
         console.log('Received SAVE_TARGET_CSV/SAVE_CONTACTS_SHEET in app.js', event.data.payload);
+        const incomingPayload = Array.isArray(event.data.payload) ? event.data.payload : [];
+        const senderSynced = event.data.initialSheetSynced !== false;
+        enqueueContactSheetWrite(async () => {
         try {
-            const targetSpreadsheetId = spreadsheetId || window.spreadsheetId || localStorage.getItem('g_sheet_id');
-            if (!window.gapi || !targetSpreadsheetId) {
+            if (typeof ensureValidToken === 'function') {
+                const tok = await ensureValidToken();
+                if (!tok) {
+                    window.parent.postMessage({ type: 'CONTACTS_SAVE_ERROR', reason: 'auth' }, '*');
+                    return;
+                }
+            }
+            const targetSpreadsheetId = resolveActiveSpreadsheetId();
+            if (!window.gapi || !gapi.client || !gapi.client.sheets || !targetSpreadsheetId) {
                 console.error('GAPI not ready or spreadsheetId missing');
+                window.parent.postMessage({ type: 'CONTACTS_SAVE_ERROR', reason: 'not_ready', message: '구글 시트 연동 준비 중입니다.' }, '*');
                 return;
             }
             
@@ -11067,15 +11094,35 @@ window.addEventListener('message', async function(event) {
                 resource: { values: [headers] }
             });
             
+            // [안전 가드] 신규 기기에서 초기 시트 로딩 완료 전에 저장 시 기존 시트 연락처가 덮어씌워지지 않도록 병합 보호
+            let finalPayload = incomingPayload;
+            if (!senderSynced) {
+                try {
+                    const existingRows = await fetchClientsFromSheet('CRM_Contacts');
+                    if (Array.isArray(existingRows) && existingRows.length > 0) {
+                        const seenPhones = new Set(incomingPayload.map(r => String(r.phone || r['전화번호'] || '').replace(/[^0-9]/g, '')).filter(Boolean));
+                        const merged = [...incomingPayload];
+                        existingRows.forEach(er => {
+                            const ep = String(er['전화번호'] || er.phone || '').replace(/[^0-9]/g, '');
+                            if (!ep || !seenPhones.has(ep)) {
+                                if (ep) seenPhones.add(ep);
+                                merged.push(er);
+                            }
+                        });
+                        finalPayload = merged;
+                    }
+                } catch (_) {}
+            }
+
             //  [핵심] 기존 미등록 연락처 영역 초기화 (활성 관리 풀 동기화)
             await gapi.client.sheets.spreadsheets.values.clear({
                 spreadsheetId: targetSpreadsheetId,
                 range: sName + '!A2:J'
             });
 
-            if (event.data.payload && Array.isArray(event.data.payload) && event.data.payload.length > 0) {
+            if (finalPayload && Array.isArray(finalPayload) && finalPayload.length > 0) {
                 const nowStr = new Date().toLocaleString('ko-KR');
-                const toInsert = event.data.payload.map(row => {
+                const toInsert = finalPayload.map(row => {
                     const insightsStr = Array.isArray(row.insights)
                         ? row.insights.filter(Boolean).join(', ')
                         : (row.insights || row.groups || row['인사이트'] || row['그룹'] || '');
@@ -11120,17 +11167,20 @@ window.addEventListener('message', async function(event) {
                 await gapi.client.sheets.spreadsheets.values.update({
                     spreadsheetId: targetSpreadsheetId,
                     range: sName + '!A2',
-                    valueInputOption: 'USER_ENTERED',
+                    valueInputOption: 'RAW',
                     resource: { values: toInsert }
                 });
             }
             
-            try { window.crmContactsData = await fetchClientsFromSheet('CRM_Contacts'); } catch(e) { console.error('CRM_Contacts fetch error:', e); window.crmContactsData = []; }
-            window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData, crmContacts: window.crmContactsData || [], blacklist: window.crmBlacklistData || [] }, '*');
+            try { window.crmContactsData = await fetchClientsFromSheet('CRM_Contacts'); window.isCrmContactsFetched = true; } catch(e) { console.error('CRM_Contacts fetch error:', e); window.crmContactsData = []; }
+            window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData, crmContacts: window.crmContactsData || [], blacklist: window.crmBlacklistData || [], _authoritativeContacts: true }, '*');
             console.log('CRM_Contacts active pool synced successfully in Google Sheet');
         } catch(e) {
             console.error('Error saving contacts:', e);
+            const isAuth = (e && (e.status === 401 || e.status === 403 || (e.result && e.result.error && (e.result.error.code === 401 || e.result.error.code === 403))));
+            window.parent.postMessage({ type: 'CONTACTS_SAVE_ERROR', reason: isAuth ? 'auth' : 'error', message: (e && e.message) || '' }, '*');
         }
+        });
     }
 
     if (event.data && event.data.type === 'UPDATE_CONTACT_STATUS') {
@@ -11169,10 +11219,20 @@ window.addEventListener('message', async function(event) {
 
     if (event.data && event.data.type === 'SAVE_BLACKLIST_SHEET') {
         console.log('Received SAVE_BLACKLIST_SHEET in app.js', event.data.payload);
+        const blPayload = Array.isArray(event.data.payload) ? event.data.payload : [];
+        enqueueContactSheetWrite(async () => {
         try {
-            const targetSpreadsheetId = spreadsheetId || window.spreadsheetId || localStorage.getItem('g_sheet_id');
-            if (!window.gapi || !targetSpreadsheetId) {
+            if (typeof ensureValidToken === 'function') {
+                const tok = await ensureValidToken();
+                if (!tok) {
+                    window.parent.postMessage({ type: 'CONTACTS_SAVE_ERROR', reason: 'auth' }, '*');
+                    return;
+                }
+            }
+            const targetSpreadsheetId = resolveActiveSpreadsheetId();
+            if (!window.gapi || !gapi.client || !gapi.client.sheets || !targetSpreadsheetId) {
                 console.error('GAPI not ready or spreadsheetId missing');
+                window.parent.postMessage({ type: 'CONTACTS_SAVE_ERROR', reason: 'not_ready', message: '구글 시트 연동 준비 중입니다.' }, '*');
                 return;
             }
             
@@ -11205,9 +11265,9 @@ window.addEventListener('message', async function(event) {
                 range: sName + '!A2:E'
             });
 
-            if (event.data.payload && Array.isArray(event.data.payload) && event.data.payload.length > 0) {
+            if (blPayload && blPayload.length > 0) {
                 const nowStr = new Date().toLocaleString('ko-KR');
-                const values = event.data.payload.map(row => [
+                const values = blPayload.map(row => [
                     row.date || nowStr,
                     row.name || '차단고객',
                     row.phone || '',
@@ -11240,17 +11300,20 @@ window.addEventListener('message', async function(event) {
                 await gapi.client.sheets.spreadsheets.values.update({
                     spreadsheetId: targetSpreadsheetId,
                     range: sName + '!A2',
-                    valueInputOption: 'USER_ENTERED',
+                    valueInputOption: 'RAW',
                     resource: { values: values }
                 });
             }
             
-            try { window.crmBlacklistData = await fetchClientsFromSheet('CRM_Blacklist'); } catch(e) { console.error('CRM_Blacklist fetch error:', e); window.crmBlacklistData = []; }
-            window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData, crmContacts: window.crmContactsData || [], blacklist: window.crmBlacklistData || [] }, '*');
+            try { window.crmBlacklistData = await fetchClientsFromSheet('CRM_Blacklist'); window.isBlacklistFetched = true; } catch(e) { console.error('CRM_Blacklist fetch error:', e); window.crmBlacklistData = []; }
+            window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData, crmContacts: window.crmContactsData || [], blacklist: window.crmBlacklistData || [], _authoritativeContacts: true }, '*');
             console.log('CRM_Blacklist active pool synced successfully in Google Sheet');
         } catch(e) {
             console.error('Error saving blacklist:', e);
+            const isAuth = (e && (e.status === 401 || e.status === 403 || (e.result && e.result.error && (e.result.error.code === 401 || e.result.error.code === 403))));
+            window.parent.postMessage({ type: 'CONTACTS_SAVE_ERROR', reason: isAuth ? 'auth' : 'error', message: (e && e.message) || '' }, '*');
         }
+        });
     }
 
     if (event.data && event.data.type === 'INIT_TOWER_SHEETS') {

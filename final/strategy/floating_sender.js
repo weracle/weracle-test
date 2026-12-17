@@ -18,18 +18,20 @@
     mode: 'content', // 'content' | 'upload'
     editorOpen: false,
     uploadCollapsed: false,
-    activeTab: 'crm', // 'recommended' | 'crm' | 'contacts'
+    activeTab: 'all', // 'target' | 'all'
+    targetPreset: 'contract',
     searchQuery: '',
-    contactInsightFilter: '',
+    customInsightFilter: '',
+    touchInsightFilter: '',
     contactGenderFilter: '',
     contactAgeFilter: '',
+    customInsightNames: [],
     pageIndex: 0,
     menuTitle: '',
     hasTargetingRules: false,
     lists: {
       recommended: [],
-      crm: [],
-      contacts: []
+      all: []
     },
     selectedMap: new Map(), // key -> { key, name, phone, badge }
     content: {
@@ -94,24 +96,235 @@
     ).trim();
   }
 
+  const TOUCH_INSIGHT_CATS = {
+    '건강 / 의료': ['종합','진단비','주요치료비','수술비','실손','입원','간병','치매','장기요양','어무디','고당대통','치아','후유장해','기타'],
+    '라이프': ['자동차','운전자','바이크','골프','펫보험','태아보험'],
+    '노후 / 자산': ['연금','재테크','종신','정기','생활비','주택화재','재물보험']
+  };
+  const TOUCH_INSIGHT_SET = new Set(Object.values(TOUCH_INSIGHT_CATS).flat());
+  const WLS_TARGET_PRESETS = [
+    { id: 'contract', label: '계약 고객 전체' },
+    { id: 'sangryung', label: '상령일 도래 (30일)' },
+    { id: 'birthday', label: '생일 도래 (30일)' },
+    { id: 'expiry', label: '만기 도래 (30일)' },
+    { id: 'driver', label: '운전 고객' },
+    { id: 'pet', label: '반려인 고객' },
+    { id: 'sole', label: '개인사업자 고객' },
+    { id: 'corp', label: '법인 고객' }
+  ];
+
+  function normalizeGenderVal(g, jumin) {
+    const s = String(g || '').trim().toLowerCase();
+    if (s === '남' || s === '남성' || s === '남자' || s === 'm' || s === 'male') return '남성';
+    if (s === '여' || s === '여성' || s === '여자' || s === 'f' || s === 'female') return '여성';
+    const j = String(jumin || '').replace(/[^0-9]/g, '');
+    if (j.length >= 7) {
+      if ('1357'.includes(j[6])) return '남성';
+      if ('2468'.includes(j[6])) return '여성';
+    }
+    return '';
+  }
+
+  function normalizeAgeGroupVal(ageGroup, ageRaw, jumin) {
+    const ag = String(ageGroup || '').trim();
+    if (['20대 미만','20대','30대','40대','50대','60대 이상'].includes(ag)) return ag;
+    if (ag) {
+      if (ag.includes('미만') || ag.includes('10대')) return '20대 미만';
+      if (ag.includes('60') || ag.includes('70') || ag.includes('80') || ag.includes('이상')) return '60대 이상';
+      const gm = ag.match(/(\d{2})/);
+      if (gm) {
+        const gn = parseInt(gm[1], 10);
+        if (gn < 20) return '20대 미만';
+        if (gn < 30) return '20대';
+        if (gn < 40) return '30대';
+        if (gn < 50) return '40대';
+        if (gn < 60) return '50대';
+        return '60대 이상';
+      }
+    }
+    let age = parseInt(String(ageRaw || '').replace(/[^0-9]/g, ''), 10);
+    if (isNaN(age) || age <= 0) {
+      const j = String(jumin || '').replace(/[^0-9]/g, '');
+      if (j.length >= 6) {
+        const yy = parseInt(j.slice(0, 2), 10);
+        const curYY = new Date().getFullYear() % 100;
+        const d7 = j.length >= 7 ? j[6] : '';
+        const fullY = '3478'.includes(d7) ? (2000 + yy) : ('1256'.includes(d7) ? (1900 + yy) : (yy <= curYY ? 2000 + yy : 1900 + yy));
+        age = new Date().getFullYear() - fullY;
+      }
+    }
+    if (isNaN(age) || age <= 0) return '';
+    if (age < 20) return '20대 미만';
+    if (age < 30) return '20대';
+    if (age < 40) return '30대';
+    if (age < 50) return '40대';
+    if (age < 60) return '50대';
+    return '60대 이상';
+  }
+
+  function parseInsightsTokens(raw) {
+    if (Array.isArray(raw)) return raw.map(s => String(s || '').trim()).filter(Boolean);
+    return String(raw || '').split(/[,/|]/).map(s => s.trim()).filter(Boolean);
+  }
+
+  function isWithinDaysMM(mmdd, days) {
+    const m = String(mmdd || '').match(/(\d{1,2})[\-\.\/](\d{1,2})/);
+    if (!m) return false;
+    const now = new Date(); now.setHours(0,0,0,0);
+    const y = now.getFullYear();
+    let d = new Date(y, parseInt(m[1],10) - 1, parseInt(m[2],10));
+    if (d < now) d = new Date(y + 1, parseInt(m[1],10) - 1, parseInt(m[2],10));
+    const diff = Math.round((d - now) / 86400000);
+    return diff >= 0 && diff <= days;
+  }
+
+  function isWithinDaysFull(dateStr, days) {
+    const m = String(dateStr || '').match(/(\d{4})[\-\.\/](\d{1,2})[\-\.\/](\d{1,2})/);
+    if (!m) return false;
+    const now = new Date(); now.setHours(0,0,0,0);
+    const d = new Date(parseInt(m[1],10), parseInt(m[2],10) - 1, parseInt(m[3],10));
+    const diff = Math.round((d - now) / 86400000);
+    return diff >= 0 && diff <= days;
+  }
+
+  function isContractCrmRow(r) {
+    if (!r) return false;
+    const st = String(r['상태'] || '').trim();
+    if (st === '체결유지' || st === '계약완료' || st === '유지') return true;
+    if (Array.isArray(r['보험가입리스트']) && r['보험가입리스트'].length > 0) return true;
+    const gh = r['가입내역'];
+    if (Array.isArray(gh) && gh.length > 0) return true;
+    if (typeof gh === 'string' && gh.trim().startsWith('[') && gh.trim().length > 2) return true;
+    return false;
+  }
+
+  function matchWlsTargetPreset(cust, presetId) {
+    const r = cust.rawCrm;
+    if (presetId === 'contract') return !!cust.isContract;
+    if (!r) return false;
+    if (presetId === 'sangryung') return isWithinDaysMM(r['상령일'], 30);
+    if (presetId === 'birthday') return isWithinDaysMM(r['생일'] || r['생년월일'], 30);
+    if (presetId === 'expiry') {
+      if (isWithinDaysFull(r['만기일'] || r['갱신일'], 30)) return true;
+      const insArr = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
+      return insArr.some(i => isWithinDaysFull(i['만기일'] || i['갱신일'], 30));
+    }
+    if (presetId === 'driver') {
+      const drv = String(r['운전여부'] || '').trim().toUpperCase();
+      const isNon = drv === '비운전' || drv === '아니오' || drv === '안함' || drv === '무' || drv === 'N' || drv === 'NO' || drv === '-';
+      const cleanCar = v => { const s = String(v || '').trim(); return (s === '-' || s === '없음' || s === '무' || s === '해당없음') ? '' : s; };
+      const car = [r['차량용도'], r['차량용도_개인용'], r['차량용도_업무용'], r['차량용도_영업용']].map(cleanCar).join('');
+      if (car.length > 0) return true;
+      if (isNon) return false;
+      return drv === '예' || drv === '운전' || drv === '유' || drv === 'Y' || drv.includes('운전');
+    }
+    if (presetId === 'pet') {
+      const pet = String(r['반려동물'] || '').trim().toLowerCase();
+      const pn = String(r['동물이름'] || '').trim().toLowerCase();
+      return (pet.length > 0 && !['없음','무','n','no','-'].includes(pet)) || (pn.length > 0 && !['없음','무','n','no','-'].includes(pn));
+    }
+    if (presetId === 'sole') {
+      const biz = String(r['사업여부'] || '').trim();
+      const job = String(r['직업'] || '').trim();
+      if (biz.includes('법인')) return false;
+      return biz.includes('개인') || biz === 'Y' || biz === '사업자' || job.includes('자영업') || job.includes('개인사업');
+    }
+    if (presetId === 'corp') {
+      const biz = String(r['사업여부'] || '').trim();
+      const cn = String(r['법인명'] || r['법인번호'] || '').trim();
+      return biz.includes('법인') || cn.length > 0;
+    }
+    return false;
+  }
+
   function getBlacklistSet() {
     const set = new Set();
+    const ingest = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(item => {
+        const p = normalizePhone(typeof item === 'object' && item ? (item.phone || item['전화번호'] || item['폰번호']) : item);
+        if (p) set.add(p);
+      });
+    };
     try {
-      const raw = JSON.parse(localStorage.getItem('weracle_blacklist') || '[]');
-      if (Array.isArray(raw)) {
-        raw.forEach(item => {
-          const p = normalizePhone(typeof item === 'object' && item ? item.phone : item);
-          if (p) set.add(p);
-        });
-      }
+      if (Array.isArray(window.crmBlacklistData)) ingest(window.crmBlacklistData);
+      ingest(JSON.parse(localStorage.getItem('weracle_crm_blacklist_v1') || '[]'));
+      ingest(JSON.parse(localStorage.getItem('weracle_blacklist') || '[]'));
     } catch (_) {}
     return set;
   }
 
+  function getTouchEditedKeySet() {
+    const set = new Set();
+    try {
+      const raw = JSON.parse(localStorage.getItem('weracle_touch_edited_keys') || '[]');
+      if (Array.isArray(raw)) raw.forEach(k => { if (k) set.add(String(k)); });
+    } catch (_) {}
+    return set;
+  }
+
+  function getSavedCustomInsightMetaNames() {
+    const out = [];
+    const ingestMeta = (lsKey) => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(lsKey) || '[]');
+        if (Array.isArray(raw)) {
+          raw.forEach(item => {
+            const nm = typeof item === 'string' ? item.trim() : String((item && (item.name || item.label)) || '').trim();
+            if (nm && !TOUCH_INSIGHT_SET.has(nm) && !out.includes(nm)) out.push(nm);
+          });
+        }
+      } catch (_) {}
+    };
+    ingestMeta('weracle_contact_insights_meta');
+    ingestMeta('weracle_custom_insights_v1');
+    return out;
+  }
+
+  let _wlsMetaHydrated = false;
+  async function hydrateCustomInsightsMetaFromSupabase() {
+    if (_wlsMetaHydrated) return;
+    try {
+      const sb = window.sb;
+      const uid = window.currentUser && window.currentUser.id;
+      if (!sb || !uid) return;
+      _wlsMetaHydrated = true;
+      let changed = false;
+      const { data } = await sb.from('partners_settings').select('value').eq('key', 'contacts_insights_meta_' + uid).maybeSingle();
+      if (data && data.value) {
+        const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existing = JSON.parse(localStorage.getItem('weracle_contact_insights_meta') || '[]');
+          const byName = new Map((Array.isArray(existing) ? existing : []).filter(m => m && m.name).map(m => [String(m.name).trim(), m]));
+          parsed.forEach(m => {
+            if (!m || !m.name) return;
+            const nm = String(m.name).trim();
+            if (!byName.has(nm)) { byName.set(nm, { name: nm, color: m.color || '#0284c7' }); changed = true; }
+          });
+          if (changed) localStorage.setItem('weracle_contact_insights_meta', JSON.stringify(Array.from(byName.values())));
+        }
+      }
+      const { data: edData } = await sb.from('partners_settings').select('value').eq('key', 'contacts_touch_edited_' + uid).maybeSingle();
+      if (edData && edData.value) {
+        const parsedEd = typeof edData.value === 'string' ? JSON.parse(edData.value) : edData.value;
+        if (Array.isArray(parsedEd) && parsedEd.length > 0) {
+          const curEd = new Set(JSON.parse(localStorage.getItem('weracle_touch_edited_keys') || '[]'));
+          const before = curEd.size;
+          parsedEd.forEach(k => { if (k) curEd.add(String(k)); });
+          if (curEd.size !== before) {
+            localStorage.setItem('weracle_touch_edited_keys', JSON.stringify(Array.from(curEd)));
+            changed = true;
+          }
+        }
+      }
+      if (changed) refreshFromParent();
+    } catch (_) {}
+  }
+
   function loadFallbackListsFromParent() {
     const blSet = getBlacklistSet();
+    const editedTouchSet = getTouchEditedKeySet();
 
-    // 1) CRM 고객
     let rawCrm = [];
     if (Array.isArray(window.globalCustomerData) && window.globalCustomerData.length > 0) {
       rawCrm = window.globalCustomerData;
@@ -123,67 +336,93 @@
       } catch (_) {}
     }
 
-    const crmSeen = new Set();
-    const crmNormalized = [];
-    rawCrm.forEach(item => {
-      const name = extractName(item);
-      const phone = normalizePhone(extractPhone(item));
-      if (!name && !phone) return;
-      if (phone && blSet.has(phone)) return;
-      const key = phone ? ('p:' + phone) : ('n:' + name);
-      if (crmSeen.has(key)) return;
-      crmSeen.add(key);
-      crmNormalized.push({
-        key,
-        name: name || 'CRM 고객',
-        originalName: name || 'CRM 고객',
-        phone,
-        badge: item['상태'] || 'CRM',
-        badgeBg: '#ffffff',
-        badgeCol: '#0284c7'
-      });
-    });
+    let rawContacts = [];
+    if (Array.isArray(window.crmContactsData) && window.crmContactsData.length > 0) {
+      rawContacts = window.crmContactsData;
+    } else {
+      try {
+        const unreg = JSON.parse(localStorage.getItem('weracle_unreg_contacts') || '[]');
+        const lsCon = JSON.parse(localStorage.getItem('weracle_crm_contacts_v1') || '[]');
+        rawContacts = (Array.isArray(unreg) && unreg.length > 0) ? unreg : (Array.isArray(lsCon) ? lsCon : []);
+      } catch (_) {}
+    }
 
-    // 2) 연락처 고객 (crmContactsData + weracle_unreg_contacts)
-    const rawContacts = [];
-    if (Array.isArray(window.crmContactsData)) rawContacts.push(...window.crmContactsData);
-    try {
-      const unreg = JSON.parse(localStorage.getItem('weracle_unreg_contacts') || '[]');
-      if (Array.isArray(unreg)) rawContacts.push(...unreg);
-    } catch (_) {}
+    const byKey = new Map();
+    const mergeInto = (entry) => {
+      const ex = byKey.get(entry.key);
+      if (!ex) { byKey.set(entry.key, entry); return; }
+      if (!ex.gender && entry.gender) ex.gender = entry.gender;
+      if (!ex.ageGroup && entry.ageGroup) ex.ageGroup = entry.ageGroup;
+      if (!ex.rawCrm && entry.rawCrm) ex.rawCrm = entry.rawCrm;
+      if (entry.isContract) ex.isContract = true;
+      entry.customInsights.forEach(t => { if (!ex.customInsights.includes(t)) ex.customInsights.push(t); });
+      entry.touchInsights.forEach(t => { if (!ex.touchInsights.includes(t)) ex.touchInsights.push(t); });
+      ex.insights = [...ex.customInsights, ...ex.touchInsights];
+      ex.badge = ex.customInsights[0] || ex.touchInsights[0] || (ex.isContract ? '계약고객' : ex.badge);
+    };
 
-    const contactSeen = new Set();
-    const contactsNormalized = [];
     rawContacts.forEach(item => {
+      if (!item || typeof item !== 'object') return;
       const name = extractName(item);
       const phone = normalizePhone(extractPhone(item));
       if (!name && !phone) return;
       if (phone && blSet.has(phone)) return;
-      const key = phone ? ('p:' + phone) : ('n:' + name);
-      if (contactSeen.has(key)) return;
-      contactSeen.add(key);
-      const rawIns = item.insights !== undefined ? item.insights : (item['인사이트'] || item['그룹'] || item.groups || '');
-      const insightsArr = Array.isArray(rawIns)
-        ? rawIns.map(s => String(s || '').trim()).filter(Boolean)
-        : String(rawIns || '').split(/[,/|]/).map(s => s.trim()).filter(Boolean);
-      const genderVal = String(item.gender || item['성별'] || '').trim();
-      const ageVal = String(item.ageGroup || item['연령대'] || item['나이대'] || '').trim();
-      contactsNormalized.push({
+      const key = phone ? ('p:' + phone) : ('n:' + name.toLowerCase());
+      const tokens = parseInsightsTokens(item.insights !== undefined ? item.insights : (item['인사이트'] || item['그룹'] || item.groups || ''));
+      const touchInsights = tokens.filter(t => TOUCH_INSIGHT_SET.has(t));
+      const customInsights = tokens.filter(t => !TOUCH_INSIGHT_SET.has(t));
+      mergeInto({
         key,
-        name: name || '연락처 고객',
-        originalName: name || '연락처 고객',
+        name: name || '고객',
+        originalName: name || '고객',
         phone,
-        gender: genderVal,
-        ageGroup: ageVal,
-        insights: insightsArr,
-        badge: insightsArr.length > 0 ? insightsArr.join(', ') : (item.tag || item.tags || item['태그'] || '연락처'),
+        gender: normalizeGenderVal(item.gender || item['성별'], ''),
+        ageGroup: normalizeAgeGroupVal(item.ageGroup || item['연령대'] || item['나이대'], '', ''),
+        touchInsights,
+        customInsights,
+        insights: [...customInsights, ...touchInsights],
+        isContract: false,
+        rawCrm: null,
+        badge: customInsights[0] || touchInsights[0] || (item.tag || item.tags || item['태그'] || '일반고객'),
         badgeBg: '#ffffff',
         badgeCol: '#0369a1'
       });
     });
 
-    state.lists.crm = crmNormalized;
-    state.lists.contacts = contactsNormalized;
+    rawCrm.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const name = extractName(item);
+      const rawPh = extractPhone(item);
+      const phone = String(rawPh).trim() === '폰없음' ? '' : normalizePhone(rawPh);
+      if (!name && !phone) return;
+      if (phone && blSet.has(phone)) return;
+      const key = phone ? ('p:' + phone) : ('n:' + name.toLowerCase());
+      const legacyTokens = editedTouchSet.has(key) ? [] : parseInsightsTokens(item['터치인사이트'] || '');
+      const touchInsights = legacyTokens.filter(t => TOUCH_INSIGHT_SET.has(t));
+      const customInsights = legacyTokens.filter(t => !TOUCH_INSIGHT_SET.has(t));
+      const isContract = isContractCrmRow(item);
+      mergeInto({
+        key,
+        name: name || '고객',
+        originalName: name || '고객',
+        phone,
+        gender: normalizeGenderVal(item['성별'] || item.gender, item['주민번호']),
+        ageGroup: normalizeAgeGroupVal(item['연령대'] || item.ageGroup, item['나이'], item['주민번호']),
+        touchInsights,
+        customInsights,
+        insights: [...customInsights, ...touchInsights],
+        isContract,
+        rawCrm: item,
+        badge: customInsights[0] || touchInsights[0] || (isContract ? '계약고객' : (item['상태'] || '일반고객')),
+        badgeBg: '#ffffff',
+        badgeCol: isContract ? '#0284c7' : '#0369a1'
+      });
+    });
+
+    state.lists.all = Array.from(byKey.values());
+    const customSet = new Set(getSavedCustomInsightMetaNames());
+    state.lists.all.forEach(c => (c.customInsights || []).forEach(n => customSet.add(n)));
+    state.customInsightNames = Array.from(customSet);
   }
 
   function normalizeIncomingList(arr, defaultBadge) {
@@ -1128,21 +1367,28 @@
     }, 4200);
   }
 
-  function getActiveRawList() {
-    if (state.activeTab === 'recommended' && state.hasTargetingRules) {
+  function getTargetList() {
+    if (state.hasTargetingRules) {
       return state.lists.recommended || [];
     }
-    if (state.activeTab === 'contacts') {
-      return state.lists.contacts || [];
+    return (state.lists.all || []).filter(c => matchWlsTargetPreset(c, state.targetPreset || 'contract'));
+  }
+
+  function getActiveRawList() {
+    if (state.activeTab === 'target') {
+      return getTargetList();
     }
-    return state.lists.crm || [];
+    return state.lists.all || [];
   }
 
   function getFilteredList() {
     let raw = getActiveRawList();
-    if (state.activeTab === 'contacts') {
-      if (state.contactInsightFilter) {
-        raw = raw.filter(c => Array.isArray(c.insights) && c.insights.includes(state.contactInsightFilter));
+    if (state.activeTab === 'all') {
+      if (state.customInsightFilter) {
+        raw = raw.filter(c => Array.isArray(c.customInsights) && c.customInsights.includes(state.customInsightFilter));
+      }
+      if (state.touchInsightFilter) {
+        raw = raw.filter(c => Array.isArray(c.touchInsights) && c.touchInsights.includes(state.touchInsightFilter));
       }
       if (state.contactGenderFilter) {
         raw = raw.filter(c => c.gender === state.contactGenderFilter);
@@ -1158,7 +1404,8 @@
       const nameHit = (c.name || '').toLowerCase().includes(q);
       const phoneHit = qDigits ? normalizePhone(c.phone).includes(qDigits) : (c.phone || '').includes(q);
       const badgeHit = (c.badge || '').toLowerCase().includes(q);
-      return nameHit || phoneHit || badgeHit;
+      const insHit = (c.insights || []).some(t => t.toLowerCase().includes(q));
+      return nameHit || phoneHit || badgeHit || insHit;
     });
   }
 
@@ -1322,12 +1569,12 @@
     const el = document.getElementById('wls-tabs');
     if (!el) return;
 
-    const tabs = [];
-    if (state.hasTargetingRules) {
-      tabs.push({ id: 'recommended', label: `추천 타겟 (${state.lists.recommended.length})` });
-    }
-    tabs.push({ id: 'crm', label: `CRM 고객 (${state.lists.crm.length})` });
-    tabs.push({ id: 'contacts', label: `연락처 (${state.lists.contacts.length})` });
+    const targetCnt = getTargetList().length;
+    const allCnt = (state.lists.all || []).length;
+    const tabs = [
+      { id: 'target', label: `타겟 고객 (${targetCnt})` },
+      { id: 'all', label: `전체 고객 (${allCnt})` }
+    ];
 
     if (!tabs.some(t => t.id === state.activeTab)) {
       state.activeTab = tabs[0].id;
@@ -1389,25 +1636,53 @@
     const allFilteredChecked = filtered.length > 0 && filtered.every(c => state.selectedMap.has(c.key));
 
     let contactFilterHtml = '';
-    if (state.activeTab === 'contacts') {
-      const insSet = new Set();
-      (state.lists.contacts || []).forEach(c => (c.insights || []).forEach(n => insSet.add(n)));
-      const insList = Array.from(insSet);
+    const allList = state.lists.all || [];
+    if (state.activeTab === 'target' && !state.hasTargetingRules) {
       contactFilterHtml = `
-        <div style="width:100%; display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px;">
-          <select id="wls-contact-ins-flt" style="flex:1; min-width:110px; height:28px; border-radius:7px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-size:11.5px; font-weight:800; padding:0 7px;">
-            <option value="">나만의 인사이트 전체</option>
-            ${insList.map(n => `<option value="${escapeHtml(n)}" ${state.contactInsightFilter === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
+        <div style="width:100%; display:flex; gap:5px; margin-bottom:6px;">
+          <select id="wls-target-preset" style="flex:1; height:29px; border-radius:7px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-size:11.5px; font-weight:800; padding:0 8px;">
+            ${WLS_TARGET_PRESETS.map(p => {
+              const cnt = allList.filter(c => matchWlsTargetPreset(c, p.id)).length;
+              return `<option value="${p.id}" ${state.targetPreset === p.id ? 'selected' : ''}>${p.label} (${cnt}명)</option>`;
+            }).join('')}
           </select>
-          <select id="wls-contact-gen-flt" style="height:28px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:11px; font-weight:700; padding:0 6px;">
-            <option value="">성별</option>
-            <option value="남성" ${state.contactGenderFilter === '남성' ? 'selected' : ''}>남성</option>
-            <option value="여성" ${state.contactGenderFilter === '여성' ? 'selected' : ''}>여성</option>
-          </select>
-          <select id="wls-contact-age-flt" style="height:28px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:11px; font-weight:700; padding:0 6px;">
-            <option value="">연령대</option>
-            ${['20대 미만','20대','30대','40대','50대','60대 이상'].map(a => `<option value="${a}" ${state.contactAgeFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
-          </select>
+        </div>`;
+    } else if (state.activeTab === 'all') {
+      const customCounts = {};
+      const touchCounts = {};
+      allList.forEach(c => {
+        (c.customInsights || []).forEach(n => { customCounts[n] = (customCounts[n] || 0) + 1; });
+        (c.touchInsights || []).forEach(n => { touchCounts[n] = (touchCounts[n] || 0) + 1; });
+      });
+      const customNames = state.customInsightNames || [];
+      const hasAnyFlt = Boolean(state.customInsightFilter || state.touchInsightFilter || state.contactGenderFilter || state.contactAgeFilter);
+      const touchOptGroups = Object.entries(TOUCH_INSIGHT_CATS).map(([grp, tags]) =>
+        `<optgroup label="${grp}">${tags.map(t => `<option value="${escapeHtml(t)}" ${state.touchInsightFilter === t ? 'selected' : ''}>${escapeHtml(t)}${touchCounts[t] ? ' (' + touchCounts[t] + '명)' : ''}</option>`).join('')}</optgroup>`
+      ).join('');
+      contactFilterHtml = `
+        <div style="width:100%; display:flex; flex-direction:column; gap:5px; margin-bottom:6px;">
+          <div style="display:flex; gap:5px;">
+            <select id="wls-custom-ins-flt" style="flex:1; min-width:0; height:28px; border-radius:7px; border:1px solid #c7d2fe; background:#eef2ff; color:#4338ca; font-size:11px; font-weight:800; padding:0 6px;">
+              <option value="">나만의 인사이트 (${customNames.length})</option>
+              ${customNames.map(n => `<option value="${escapeHtml(n)}" ${state.customInsightFilter === n ? 'selected' : ''}>${escapeHtml(n)} (${customCounts[n] || 0}명)</option>`).join('')}
+            </select>
+            <select id="wls-touch-ins-flt" style="flex:1; min-width:0; height:28px; border-radius:7px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-size:11px; font-weight:800; padding:0 6px;">
+              <option value="">터치인사이트 전체</option>
+              ${touchOptGroups}
+            </select>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <select id="wls-contact-gen-flt" style="flex:1; height:27px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:11px; font-weight:700; padding:0 6px;">
+              <option value="">성별 전체</option>
+              <option value="남성" ${state.contactGenderFilter === '남성' ? 'selected' : ''}>남성</option>
+              <option value="여성" ${state.contactGenderFilter === '여성' ? 'selected' : ''}>여성</option>
+            </select>
+            <select id="wls-contact-age-flt" style="flex:1; height:27px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:11px; font-weight:700; padding:0 6px;">
+              <option value="">연령대 전체</option>
+              ${['20대 미만','20대','30대','40대','50대','60대 이상'].map(a => `<option value="${a}" ${state.contactAgeFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
+            </select>
+            ${hasAnyFlt ? '<button type="button" id="wls-reset-flt" style="height:27px; padding:0 8px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#475569; font-size:10.5px; font-weight:800; cursor:pointer; white-space:nowrap;">초기화</button>' : ''}
+          </div>
         </div>`;
     }
     ctrlBar.style.flexWrap = 'wrap';
@@ -1425,12 +1700,18 @@
       </div>
       ${state.selectedMap.size > 0 ? `<button type="button" class="wls-check-all-btn" id="wls-clear-sel" style="color:#64748b;">선택 초기화</button>` : ''}
     `;
-    const insFltEl = document.getElementById('wls-contact-ins-flt');
-    if (insFltEl) insFltEl.onchange = () => { state.contactInsightFilter = insFltEl.value; state.pageIndex = 0; renderList(); };
+    const tpEl = document.getElementById('wls-target-preset');
+    if (tpEl) tpEl.onchange = () => { state.targetPreset = tpEl.value; state.pageIndex = 0; renderTabs(); renderList(); };
+    const cInsEl = document.getElementById('wls-custom-ins-flt');
+    if (cInsEl) cInsEl.onchange = () => { state.customInsightFilter = cInsEl.value; state.pageIndex = 0; renderList(); };
+    const tInsEl = document.getElementById('wls-touch-ins-flt');
+    if (tInsEl) tInsEl.onchange = () => { state.touchInsightFilter = tInsEl.value; state.pageIndex = 0; renderList(); };
     const genFltEl = document.getElementById('wls-contact-gen-flt');
     if (genFltEl) genFltEl.onchange = () => { state.contactGenderFilter = genFltEl.value; state.pageIndex = 0; renderList(); };
     const ageFltEl = document.getElementById('wls-contact-age-flt');
     if (ageFltEl) ageFltEl.onchange = () => { state.contactAgeFilter = ageFltEl.value; state.pageIndex = 0; renderList(); };
+    const rstEl = document.getElementById('wls-reset-flt');
+    if (rstEl) rstEl.onclick = () => { state.customInsightFilter = ''; state.touchInsightFilter = ''; state.contactGenderFilter = ''; state.contactAgeFilter = ''; state.pageIndex = 0; renderList(); };
 
     const pageBtn = document.getElementById('wls-toggle-page-all');
     if (pageBtn) {
@@ -1688,9 +1969,8 @@
   }
 
   function openDrawer() {
-    if (state.lists.crm.length === 0 && state.lists.contacts.length === 0) {
-      loadFallbackListsFromParent();
-    }
+    loadFallbackListsFromParent();
+    hydrateCustomInsightsMetaFromSupabase();
     state.drawerOpen = true;
     const win = document.getElementById('wls-window');
     if (win) win.classList.add('wls-open');
@@ -1740,27 +2020,22 @@
     state.menuTitle = msg.menuTitle || '';
     state.hasTargetingRules = Boolean(msg.hasTargetingRules);
 
-    if (Array.isArray(msg.crmList)) {
-      state.lists.crm = normalizeIncomingList(msg.crmList, 'CRM');
-    }
-    if (Array.isArray(msg.contactsList)) {
-      state.lists.contacts = normalizeIncomingList(msg.contactsList, '연락처');
-    }
+    // Always refresh unified all-customers pool from parent (preserving custom/touch insights, gender, ageGroup!)
+    loadFallbackListsFromParent();
     if (Array.isArray(msg.recommendedList)) {
       state.lists.recommended = normalizeIncomingList(msg.recommendedList, state.menuTitle || '추천타겟');
     } else {
       state.lists.recommended = [];
     }
 
-    // If menu has recommended targets, switch to recommended tab & pre-check up to first 100 recommended targets if user hasn't picked custom ones yet
     if (state.hasTargetingRules) {
-      state.activeTab = 'recommended';
+      state.activeTab = 'target';
       if (msg.resetSelection) {
         state.selectedMap.clear();
         state.lists.recommended.slice(0, PAGE_SIZE).forEach(c => state.selectedMap.set(c.key, c));
       }
-    } else {
-      if (state.activeTab === 'recommended') state.activeTab = 'crm';
+    } else if (state.activeTab !== 'target' && state.activeTab !== 'all') {
+      state.activeTab = 'all';
     }
     state.pageIndex = 0;
 
@@ -1831,7 +2106,7 @@
       if (!state.currentUrl.toLowerCase().includes('target/target.html')) {
         state.hasTargetingRules = false;
         state.lists.recommended = [];
-        if (state.activeTab === 'recommended') state.activeTab = 'crm';
+        state.activeTab = 'all';
       }
       loadFallbackListsFromParent();
       renderFooter();

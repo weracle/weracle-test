@@ -2657,9 +2657,15 @@
       if (!e.data || e.data.type !== 'syncData') return;
       state.initialSheetSynced = true;
       let changed = false;
+      const isAuthEmptyOk = Boolean(e.data._authoritative || e.data._authoritativeContacts);
+      if (e.data._authoritative && Array.isArray(e.data.data) && e.data.data.length === 0) {
+        try { localStorage.setItem('weracle_crm_customers_cache', '[]'); } catch (_) {}
+        invalidateCrmLookupCache();
+        changed = true;
+      }
       if (Array.isArray(e.data.blacklist)) {
         const incomingBl = mergeUniqueRows(e.data.blacklist, [], normalizeBlacklistRow);
-        if (incomingBl.length > 0 || state.blacklist.length === 0) {
+        if (incomingBl.length > 0 || state.blacklist.length === 0 || isAuthEmptyOk) {
           state.blacklist = incomingBl;
           try {
             localStorage.setItem(LS_BLACKLIST, JSON.stringify(incomingBl.map(b => ({
@@ -2673,7 +2679,7 @@
         const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
         const incoming = mergeUniqueRows(e.data.crmContacts, [], normalizeContactRow)
           .filter(c => !blPhoneSet.has(normalizePhone(c.phone)));
-        if (incoming.length > 0 || state.contacts.length === 0) {
+        if (incoming.length > 0 || state.contacts.length === 0 || isAuthEmptyOk) {
           state.contacts = incoming;
           try { localStorage.setItem(LS_CONTACTS, JSON.stringify(state.contacts.map(toSheetContactPayload))); } catch (_) {}
           syncInsightMetaFromContacts();
@@ -3049,7 +3055,7 @@
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v12' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v14' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -3222,7 +3228,7 @@
       closeModal('quickRegisterModal');
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v12');
+      params.set('v', '20261217_v14');
       params.set('embed', '1');
       params.set('regMode', regMode);
       iframe.src = '../crm/crm_test.html?' + params.toString();
@@ -3231,7 +3237,7 @@
     function openCrmBridgePopup(mode, contactObj) {
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v12');
+      params.set('v', '20261217_v14');
       params.set('embed', '1');
       if (mode === 'detail') {
         if (contactObj.crmId) params.set('openId', contactObj.crmId);

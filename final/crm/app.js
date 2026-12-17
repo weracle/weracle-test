@@ -1879,7 +1879,15 @@ if (!token) { window.isSubmittingCrm = false; return; }
               console.warn(" [Sheet Isolation] 저장된 시트가 휴지통/삭제/타인 소유입니다. 본인 전용 시트로 재탐색합니다.", verifyErr.message);
               spreadsheetId = null;
               __idbSnap = null;
-              try { localStorage.removeItem("g_sheet_id"); } catch(e) {}
+              try {
+                  localStorage.removeItem("g_sheet_id");
+                  localStorage.removeItem("weracle_crm_customers_cache");
+                  localStorage.removeItem("weracle_crm_cached_data");
+                  localStorage.removeItem("demo_crm_data");
+                  localStorage.removeItem("weracle_unreg_contacts");
+                  localStorage.removeItem("weracle_blacklist");
+                  localStorage.removeItem("weracle_crm_insurance_cache");
+              } catch(e) {}
               if (currentUserId) try { localStorage.removeItem("g_sheet_id_" + currentUserId); } catch(e) {}
               if (window.currentProfile) window.currentProfile.google_sheet_id = null;
           } else {
@@ -1907,6 +1915,7 @@ google_sheet_id: spreadsheetId
 }, '*');
 }
 }
+let __liveSheetLoadSucceeded = false;
 // [Smart Cache Hit] 구글 시트 modifiedTime이 캐시와 100% 동일하면 4개 시트 중복 다운로드 생략!
 const currentMonthStr = new Date().toISOString().substring(0, 7);
 let allClients = [];
@@ -2170,8 +2179,11 @@ initYearFilterOptions();
 initClientDatalist();
 updateQuickFilterCounts();
 renderTable();
+__liveSheetLoadSucceeded = true;
 try {
-    localStorage.setItem('weracle_crm_cached_data', JSON.stringify(globalCustomerData));
+    localStorage.setItem('weracle_crm_cached_data', JSON.stringify(globalCustomerData || []));
+    localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData || []));
+    localStorage.setItem('weracle_unreg_contacts', JSON.stringify(window.crmContactsData || []));
 } catch(e) {}
 if (window.parent && window.parent !== window) {
     try {
@@ -2396,6 +2408,12 @@ contractedCount
 
 window.targetSheetName = "weraclecrm"; //  강제로 일반고객 모드로 초기화
 
+__liveSheetLoadSucceeded = true;
+try {
+    localStorage.setItem('weracle_crm_cached_data', JSON.stringify(globalCustomerData || []));
+    localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData || []));
+    localStorage.setItem('weracle_unreg_contacts', JSON.stringify(window.crmContactsData || []));
+} catch(e) {}
 updateAgentHeaderUI();
 updateQuickFilterCounts();
 renderTable();
@@ -2429,7 +2447,14 @@ updateAgentHeaderUI(); // 권한 없음 등 에러 시에도 헤더 연동 해�
 } finally {
 if (!silent) showLoading(false); if (typeof window.hideCrmInitialLoading === "function") window.hideCrmInitialLoading();
 if(window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: 'syncData', data: globalCustomerData || [], crmContacts: window.crmContactsData || [] }, '*');
+    window.parent.postMessage({
+        type: 'syncData',
+        data: globalCustomerData || [],
+        crmContacts: window.crmContactsData || [],
+        blacklist: window.crmBlacklistData || [],
+        _authoritative: Boolean(typeof __liveSheetLoadSucceeded !== 'undefined' && __liveSheetLoadSucceeded),
+        _authoritativeContacts: Boolean(typeof __liveSheetLoadSucceeded !== 'undefined' && __liveSheetLoadSucceeded)
+    }, '*');
 }
 }
 }

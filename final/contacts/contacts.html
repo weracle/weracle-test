@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>연락처 고객관리 · WERACLE</title>
+  <title>일반 고객관리 · WERACLE</title>
   <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -1135,6 +1135,531 @@
       .split-mgr { grid-template-columns: 1fr; overflow-y: auto; }
       .modal-card.wide { height: 92vh; }
     }
+    /* ===== 터치인사이트 (27종) & 계약고객 연동 스타일 ===== */
+    .contract-seg {
+      display: inline-flex;
+      gap: 4px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 3px;
+      border-radius: 10px;
+    }
+    .cseg-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.14s;
+    }
+    .cseg-btn:hover { background: rgba(255,255,255,0.8); color: #0f172a; }
+    .cseg-btn.on { background: #0284c7; color: #ffffff; box-shadow: 0 2px 6px rgba(2,132,199,0.22); }
+    .contract-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: 1px solid #93c5fd;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .ti-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 9px;
+      margin-bottom: 8px;
+    }
+    .ti-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.14s;
+    }
+    .ti-tab.on { background: #ffffff; color: #0284c7; box-shadow: 0 1px 4px rgba(15,23,42,0.08); }
+    .ti-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+    }
+    .ti-btn {
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #334155;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      transition: 0.14s;
+    }
+    .ti-btn:hover { border-color: #7dd3fc; background: #f0f9ff; color: #0369a1; }
+    .ti-btn.on { border-color: #0284c7; background: #0284c7; color: #ffffff; }
+    .ti-btn .cnt {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .ti-btn.on .cnt { background: rgba(255,255,255,0.24); color: #ffffff; }
+    .cm-contract-box {
+      background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+      border: 1.5px solid #bae6fd;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .cm-contract-box.is-contract {
+      background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
+      border-color: #6ee7b7;
+    }
+    .row-detail-btn {
+      border: 1px solid #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: 0.14s;
+    }
+    .row-detail-btn:hover { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+    .crm-bridge-card {
+      width: min(1360px, 96vw);
+      height: min(880px, 94vh);
+      background: #ffffff;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+    }
+    #crmBridgeIframe {
+      width: 100%;
+      flex: 1;
+      border: none;
+      background: #f8fafc;
+    }
+    .ins-main-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .ins-main-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 7px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: 0.15s;
+    }
+    .ins-main-tab:hover { color: #0f172a; background: rgba(255,255,255,0.55); }
+    .ins-main-tab.on {
+      background: #ffffff;
+      color: #0284c7;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .ins-main-tab .tab-cnt {
+      font-size: 10px;
+      font-weight: 900;
+      background: #dbeafe;
+      color: #1d4ed8;
+      padding: 1px 6px;
+      border-radius: 999px;
+      display: none;
+    }
+    .ins-main-tab .tab-cnt.show { display: inline-block; }
+    .hero-bar { grid-template-columns: 1fr !important; }
+
+    /* ===== V3 + G2: 소프트 아이스블루 좌측 사이드바 ===== */
+    .c-sb {
+      border-radius: 20px !important;
+      padding: 15px !important;
+      border: 1px solid #dbe9f8 !important;
+      gap: 12px !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05) !important;
+    }
+    .v3-hero {
+      width: 100%;
+      background: linear-gradient(135deg, #eff8ff 0%, #dbeafe 100%);
+      border: 1.5px solid #bae6fd;
+      border-radius: 14px;
+      padding: 13px 15px;
+      cursor: pointer;
+      transition: 0.16s;
+      text-align: left;
+      font-family: inherit;
+    }
+    .v3-hero:hover { border-color: #38bdf8; box-shadow: 0 4px 12px rgba(2,132,199,0.12); }
+    .v3-hero.on { border-color: #0284c7; box-shadow: 0 4px 14px rgba(2,132,199,0.16); }
+    .v3-hero-t { display: flex; justify-content: space-between; align-items: center; }
+    .v3-hero-t strong { font-size: 14px; font-weight: 900; color: #0c4a6e; }
+    .v3-hero-t .big { font-size: 18px; font-weight: 900; color: #0284c7; }
+    .v3-hero-sub { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+    .v3-sub-pill {
+      border: 1px solid rgba(186,230,253,0.9);
+      background: rgba(255,255,255,0.82);
+      color: #0369a1;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.14s;
+    }
+    .v3-sub-pill:hover { background: #ffffff; border-color: #0284c7; }
+    .v3-sub-pill.on { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+    .v3-card {
+      background: #f8fbff;
+      border: 1px solid #e6f0fa;
+      border-radius: 14px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .v3-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #0369a1;
+    }
+    .v3-hd small { font-size: 11px; font-weight: 700; color: #64748b; }
+    .c-sb .gender-grid { gap: 7px !important; }
+    .c-sb .g-btn {
+      background: #ffffff !important;
+      border: 1px solid #dbe9f8 !important;
+      border-radius: 11px !important;
+      padding: 8px 10px !important;
+      font-size: 12px !important;
+      font-weight: 800 !important;
+      color: #1e293b !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+    }
+    .c-sb .g-btn:hover { border-color: #7dd3fc !important; background: #f0f9ff !important; }
+    .c-sb .g-btn.on {
+      background: #eff8ff !important;
+      border-color: #0284c7 !important;
+      color: #0369a1 !important;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12) !important;
+    }
+    .c-sb #btnGenderFemale:hover { border-color: #f9a8d4 !important; background: #fdf2f8 !important; }
+    .c-sb #btnGenderFemale.on {
+      background: #fdf2f8 !important;
+      border-color: #ec4899 !important;
+      color: #be185d !important;
+      box-shadow: 0 2px 8px rgba(236, 72, 153, 0.12) !important;
+    }
+    .c-sb .g2-gl { display: inline-flex; align-items: center; gap: 6px; }
+    .c-sb .g2-ico {
+      width: 22px; height: 22px; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; flex-shrink: 0;
+    }
+    .c-sb .g2-ico.male { background: #e0f2fe; color: #0284c7; }
+    .c-sb .g2-ico.female { background: #fce7f3; color: #db2777; }
+    .c-sb #btnGenderMale b { color: #0284c7 !important; font-weight: 900 !important; font-size: 12.5px !important; }
+    .c-sb #btnGenderFemale b { color: #db2777 !important; font-weight: 900 !important; font-size: 12.5px !important; }
+    .c-sb .age-grid { gap: 5px !important; }
+    .c-sb .age-btn {
+      background: #ffffff !important;
+      border: 1px solid #e2eef9 !important;
+      border-radius: 9px !important;
+      padding: 6px 5px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 2px !important;
+      line-height: 1.2 !important;
+    }
+    .c-sb .age-btn .albl { font-size: 11px; font-weight: 800; color: #334155; }
+    .c-sb .age-btn .acnt { font-size: 10.5px; font-weight: 900; color: #0284c7; }
+    .c-sb .age-btn .acnt.zero { color: #cbd5e1; }
+    .c-sb .age-btn:hover { border-color: #7dd3fc !important; background: #f0f9ff !important; }
+    .c-sb .age-btn.on {
+      background: #e0f2fe !important;
+      border-color: #0284c7 !important;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.12) !important;
+    }
+    .c-sb .age-btn.on .albl { color: #0369a1 !important; }
+    .c-sb .ins-main-tabs {
+      background: transparent !important;
+      padding: 0 !important;
+      gap: 6px !important;
+      margin-bottom: 2px !important;
+    }
+    .c-sb .ins-main-tab {
+      background: #ffffff !important;
+      border: 1px solid #dbe9f8 !important;
+      border-radius: 10px !important;
+      padding: 8px 6px !important;
+      color: #64748b !important;
+      font-size: 12px !important;
+    }
+    .c-sb .ins-main-tab:hover { border-color: #7dd3fc !important; color: #0369a1 !important; }
+    .c-sb .ins-main-tab.on {
+      background: #0284c7 !important;
+      border-color: #0284c7 !important;
+      color: #ffffff !important;
+      box-shadow: 0 3px 10px rgba(2,132,199,0.22) !important;
+    }
+    .c-sb .ins-main-tab.on .tab-cnt {
+      background: rgba(255,255,255,0.26) !important;
+      color: #ffffff !important;
+    }
+    .c-sb .ti-tabs {
+      background: #e8f3fd !important;
+      padding: 3px !important;
+      border-radius: 9px !important;
+      margin-bottom: 8px !important;
+    }
+    .c-sb .ti-tab { padding: 5px 2px !important; border-radius: 7px !important; }
+    .c-sb .ti-btn {
+      border-color: #e2eef9 !important;
+      border-radius: 8px !important;
+      padding: 6px 9px !important;
+    }
+    .c-sb .ins-item {
+      background: #ffffff !important;
+      border: 1px solid #e2eef9 !important;
+      border-radius: 9px !important;
+    }
+    .c-sb .ins-item.on {
+      background: #e0f2fe !important;
+      border-color: #0284c7 !important;
+    }
+
+    /* ===== R2: 좌우 스플릿 고객 등록 허브 모달 ===== */
+    .r2-modal-card { max-width: 680px !important; width: 95vw !important; }
+    .r2-split { display: grid; grid-template-columns: 0.88fr 1.12fr; min-height: 390px; }
+    .r2-left {
+      background: linear-gradient(180deg, #eff8ff 0%, #e0f2fe 100%);
+      border-right: 1px solid #cde4f7;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .r2-left-title { font-size: 14.5px; font-weight: 900; color: #0c4a6e; }
+    .r2-left-sub { font-size: 11.5px; font-weight: 700; color: #0369a1; margin-top: 3px; }
+    .r2-right {
+      padding: 18px 18px 20px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .r2-right-hd {
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #0369a1;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .r2-row {
+      width: 100%;
+      border: 1px solid #eef4fb;
+      background: #f8fbff;
+      border-radius: 11px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      font-family: inherit;
+      transition: 0.15s;
+    }
+    .r2-row:hover { border-color: #38bdf8; background: #eff8ff; transform: translateX(2px); }
+    .r2-row.hi { background: #eff8ff; border-color: #bae6fd; }
+    .r2-row.hi:hover { border-color: #0284c7; background: #e0f2fe; }
+    .r2-ico {
+      width: 32px; height: 32px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center; font-size: 13.5px; flex-shrink: 0;
+    }
+    .r2-t { font-size: 13px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+    .r2-s { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px; }
+    @media (max-width: 640px) {
+      .r2-split { grid-template-columns: 1fr; }
+      .r2-left { border-right: none; border-bottom: 1px solid #cde4f7; }
+    }
+
+    /* ===== T3: 아이스블루 히어로 통합 일체형 상단바 ===== */
+    .hero {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #0369a1 100%) !important;
+      border-bottom: none !important;
+      color: #ffffff !important;
+      padding: 16px 28px 18px !important;
+      gap: 12px !important;
+      box-shadow: 0 6px 22px rgba(12, 74, 110, 0.16) !important;
+    }
+    .h-left { gap: 14px !important; }
+    .h-left h1 {
+      font-size: 18px !important;
+      font-weight: 900 !important;
+      color: #ffffff !important;
+      letter-spacing: -0.4px;
+    }
+    .t3c-sw-track {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(8, 47, 73, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+    .t3c-sw {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.86);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .t3c-sw:hover { color: #ffffff; background: rgba(255, 255, 255, 0.14); }
+    .t3c-sw.on {
+      background: #ffffff;
+      color: #0369a1;
+      box-shadow: 0 3px 10px rgba(8, 47, 73, 0.18);
+    }
+    .t3c-sw b {
+      font-size: 11px;
+      font-weight: 900;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+    .t3c-sw.on b { background: #e0f2fe; color: #0284c7; }
+    .t3c-bl-pill {
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .t3c-bl-pill:hover { background: rgba(255, 255, 255, 0.25); }
+    .t3c-bl-pill.bl-on {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: #dc2626;
+      box-shadow: 0 2px 8px rgba(8, 47, 73, 0.18);
+    }
+    .h-btn {
+      height: 36px !important;
+      padding: 0 14px !important;
+      border-radius: 10px !important;
+      background: rgba(255, 255, 255, 0.16) !important;
+      border: 1px solid rgba(255, 255, 255, 0.28) !important;
+      color: #ffffff !important;
+      box-shadow: none !important;
+    }
+    .h-btn:hover {
+      background: rgba(255, 255, 255, 0.26) !important;
+      border-color: rgba(255, 255, 255, 0.4) !important;
+      color: #ffffff !important;
+    }
+    .h-btn.solid {
+      background: #ffffff !important;
+      border-color: #ffffff !important;
+      color: #0284c7 !important;
+      box-shadow: 0 3px 10px rgba(8, 47, 73, 0.18) !important;
+    }
+    .h-btn.solid:hover { background: #f0f9ff !important; color: #0369a1 !important; }
+    .h-search {
+      height: 42px !important;
+      border-radius: 11px !important;
+      background: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: 0 6px 18px rgba(12, 74, 110, 0.16) !important;
+      transition: all 0.16s ease;
+    }
+    .h-search:focus-within {
+      background: #ffffff !important;
+      border-color: #bae6fd !important;
+      box-shadow: 0 8px 22px rgba(12, 74, 110, 0.24) !important;
+    }
+    @media (max-width: 680px) {
+      .hero { padding: 14px 14px 16px !important; }
+      .h-left { gap: 8px !important; width: 100%; }
+      .t3c-sw-track { width: 100%; justify-content: space-between; }
+      .t3c-sw { flex: 1; justify-content: center; padding: 7px 8px; font-size: 12.5px; }
+      .h-acts { width: 100%; justify-content: flex-end; }
+    }
   </style>
 </head>
 <body>
@@ -1143,16 +1668,22 @@
     <header class="hero">
       <div class="hero-top">
         <div class="h-left">
-          <h1><i class="fa-solid fa-address-book"></i>연락처 고객관리</h1>
-          <div class="hero-seg">
-            <button type="button" id="tabActiveBtn" class="on" onclick="switchMode('active')">전체 관리 리스트 <span id="topActiveCnt">0</span></button>
-            <button type="button" id="tabBlackBtn" onclick="switchMode('blacklist')">블랙리스트 <span id="topBlackCnt">0</span></button>
+          <h1>위라클 고객관리</h1>
+          <div class="t3c-sw-track">
+            <button type="button" id="tabActiveBtn" class="t3c-sw on" onclick="switchMode('active')">
+              일반 고객관리 <b id="topActiveCnt">0</b>
+            </button>
+            <button type="button" id="tabContractNavBtn" class="t3c-sw" onclick="goToContractTab()">
+              계약 고객관리 <b id="topContractCnt">0</b>
+            </button>
           </div>
+          <button type="button" id="tabBlackBtn" class="t3c-bl-pill" onclick="switchMode(state.mode === 'blacklist' ? 'active' : 'blacklist')">
+            블랙리스트 <span id="topBlackCnt">0</span>
+          </button>
         </div>
         <div class="h-acts">
-          <button type="button" class="h-btn" onclick="openImportModal()"><i class="fa-solid fa-file-import"></i>파일 가져오기</button>
           <button type="button" class="h-btn" id="btnSheetSync" onclick="syncFromGoogleSheet(true)"><i class="fa-solid fa-rotate" id="syncIcon"></i>시트 동기화</button>
-          <button type="button" class="h-btn solid" onclick="openContactModal(null)"><i class="fa-solid fa-plus"></i>연락처 추가</button>
+          <button type="button" class="h-btn solid" id="btnQuickReg" onclick="openQuickRegisterModal()"><i class="fa-solid fa-user-plus"></i>고객 등록</button>
         </div>
       </div>
 
@@ -1162,50 +1693,67 @@
           <input type="text" id="mainSearchInput" placeholder="이름 · 휴대폰 번호 · 인사이트명 · 메모 빠른 검색..." oninput="onSearchInput(this.value)" />
           <button type="button" class="h-search-clear" id="mainSearchClear" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="h-ins">
-          <span><i class="fa-solid fa-filter" style="margin-right:6px"></i>인사이트별 불러오기</span>
-          <select id="sheetInsightSelect" onchange="selectInsightFromDropdown(this.value)">
-            <option value="">전체 리스트</option>
-          </select>
-        </div>
+
       </div>
     </header>
 
     <!-- Main Content Body -->
     <div class="c-body">
-      <!-- Left Sidebar -->
+      <!-- Left Sidebar: V3 소프트 아이스블루 + G2 기본 분류 + 2탭 인사이트 -->
       <aside class="c-sb" id="leftSidebar">
-        <button type="button" class="all-btn on" id="btnAllList" onclick="resetAllFilters()">
-          <span><i class="fa-solid fa-layer-group" style="margin-right:7px"></i>전체 리스트</span>
-          <span class="num" id="sbAllCnt">0명</span>
-        </button>
-
-        <!-- 성별 리스트 -->
-        <div class="sb-block">
-          <div class="sb-hd"><span>성별 리스트</span><span>중복 필터 가능</span></div>
-          <div class="gender-grid">
-            <button type="button" class="g-btn" id="btnGenderMale" onclick="toggleGender('남성')">
-              <span>남성 리스트</span><b id="cntMale">0</b>
-            </button>
-            <button type="button" class="g-btn" id="btnGenderFemale" onclick="toggleGender('여성')">
-              <span>여성 리스트</span><b id="cntFemale">0</b>
-            </button>
+        <div class="v3-hero on" id="btnAllList" onclick="resetAllFilters()">
+          <div class="v3-hero-t">
+            <strong>전체 고객 리스트</strong>
+            <span class="big" id="sbAllCnt">0명</span>
+          </div>
+          <div class="v3-hero-sub">
+            <button type="button" class="v3-sub-pill" id="sbContractSubPill" onclick="event.stopPropagation();setContractFilter('contract')">계약 <span id="sbContractSubCnt">0</span>명</button>
+            <button type="button" class="v3-sub-pill" id="sbProspectSubPill" onclick="event.stopPropagation();setContractFilter('prospect')">미계약 <span id="sbProspectSubCnt">0</span>명</button>
           </div>
         </div>
 
-        <!-- 연령대 리스트 (6단계) -->
-        <div class="sb-block div">
-          <div class="sb-hd"><span>연령대 리스트</span><span>6단계</span></div>
+        <div class="v3-card">
+          <div class="v3-hd">
+            <span>기본 분류</span>
+            <small>성별 · 연령대</small>
+          </div>
+          <div class="gender-grid">
+            <button type="button" class="g-btn" id="btnGenderMale" onclick="toggleGender('남성')">
+              <span class="g2-gl"><span class="g2-ico male"><i class="fa-solid fa-mars"></i></span>남성</span><b id="cntMale">0명</b>
+            </button>
+            <button type="button" class="g-btn" id="btnGenderFemale" onclick="toggleGender('여성')">
+              <span class="g2-gl"><span class="g2-ico female"><i class="fa-solid fa-venus"></i></span>여성</span><b id="cntFemale">0명</b>
+            </button>
+          </div>
           <div class="age-grid" id="ageGrid"></div>
         </div>
 
-        <!-- 나만의 인사이트 -->
-        <div class="sb-block div">
-          <div class="sb-hd blue">
-            <span><i class="fa-solid fa-sparkles" style="color:#0284c7;margin-right:4px"></i>나만의 인사이트</span>
-            <button type="button" class="sb-add" onclick="openCreateInsightModal()"><i class="fa-solid fa-plus"></i>인사이트 만들기</button>
+        <div class="v3-card">
+          <div class="ins-main-tabs" id="sbInsightMainTabs">
+            <button type="button" class="ins-main-tab on" data-sbmtab="touch" onclick="switchSbInsightMainTab('touch')">
+              터치인사이트<span class="tab-cnt" id="sbTouchSelCnt"></span>
+            </button>
+            <button type="button" class="ins-main-tab" data-sbmtab="custom" onclick="switchSbInsightMainTab('custom')">
+              나만의 인사이트<span class="tab-cnt" id="sbCustomSelCnt"></span>
+            </button>
           </div>
-          <div class="ins-list" id="insightSidebarList"></div>
+
+          <div id="sbTouchPane">
+            <div class="ti-tabs" id="sbTouchTabs">
+              <button type="button" class="ti-tab on" data-titab="health" onclick="switchTouchTab('health')">건강의료 14</button>
+              <button type="button" class="ti-tab" data-titab="life" onclick="switchTouchTab('life')">라이프 6</button>
+              <button type="button" class="ti-tab" data-titab="asset" onclick="switchTouchTab('asset')">노후자산 7</button>
+            </div>
+            <div class="ti-grid" id="sbTouchGrid"></div>
+          </div>
+
+          <div id="sbCustomPane" style="display:none;">
+            <div class="v3-hd" style="margin-bottom:7px;">
+              <span>내 그룹 목록</span>
+              <button type="button" class="sb-add" onclick="openCreateInsightModal()"><i class="fa-solid fa-plus"></i>인사이트 만들기</button>
+            </div>
+            <div class="ins-list" id="insightSidebarList"></div>
+          </div>
         </div>
       </aside>
 
@@ -1262,15 +1810,33 @@
           <div class="seg-row" id="cmAgeRow"></div>
         </div>
 
-        <div class="ins-picker">
-          <div class="ip-hd">
-            <span><i class="fa-solid fa-sparkles" style="margin-right:5px"></i>나만의 인사이트 선택 (중복 가능)</span>
-            <small style="font-size:11px;font-weight:700;color:#64748b">체크 후 저장 시 시트 반영</small>
+        <div class="cm-contract-box" id="cmContractLinkBox"></div>
+
+        <div class="ins-picker" style="border-color:#bae6fd; background:#f8fbff;">
+          <div class="ins-main-tabs" id="cmInsightMainTabs">
+            <button type="button" class="ins-main-tab on" data-cmmtab="touch" onclick="switchCmInsightMainTab('touch')">
+              <i class="fa-solid fa-bullseye"></i>터치인사이트 (27종)<span class="tab-cnt" id="cmTouchSelCnt"></span>
+            </button>
+            <button type="button" class="ins-main-tab" data-cmmtab="custom" onclick="switchCmInsightMainTab('custom')">
+              <i class="fa-solid fa-sparkles"></i>나만의 인사이트<span class="tab-cnt" id="cmCustomSelCnt"></span>
+            </button>
           </div>
-          <div class="ip-grid" id="cmInsightGrid"></div>
-          <div class="inline-add-row">
-            <input type="text" class="inp" id="cmQuickInsightInput" style="height:34px;font-size:12.5px;background:#fff" placeholder="새 인사이트 이름 바로 입력 후 추가..." onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddInsightInContactModal();}" />
-            <button type="button" class="mini-btn pri" style="height:34px" onclick="quickAddInsightInContactModal()"><i class="fa-solid fa-plus"></i>추가</button>
+
+          <div id="cmTouchPane">
+            <div class="ti-tabs" id="cmTouchTabs" style="margin-bottom:8px;">
+              <button type="button" class="ti-tab on" data-cmtitab="health" onclick="switchCmTouchTab('health')">건강의료 (14)</button>
+              <button type="button" class="ti-tab" data-cmtitab="life" onclick="switchCmTouchTab('life')">라이프 (6)</button>
+              <button type="button" class="ti-tab" data-cmtitab="asset" onclick="switchCmTouchTab('asset')">노후자산 (7)</button>
+            </div>
+            <div class="ip-grid" id="cmTouchGrid" style="grid-template-columns:repeat(3,1fr);"></div>
+          </div>
+
+          <div id="cmCustomPane" style="display:none;">
+            <div class="ip-grid" id="cmInsightGrid"></div>
+            <div class="inline-add-row">
+              <input type="text" class="inp" id="cmQuickInsightInput" style="height:34px;font-size:12.5px;background:#fff" placeholder="새 인사이트 이름 바로 입력 후 추가..." onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddInsightInContactModal();}" />
+              <button type="button" class="mini-btn pri" style="height:34px" onclick="quickAddInsightInContactModal()"><i class="fa-solid fa-plus"></i>추가</button>
+            </div>
           </div>
         </div>
 
@@ -1376,7 +1942,20 @@
         <button type="button" class="m-close" onclick="closeModal('bulkAssignModal')"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="m-body">
-        <div style="font-size:13px;font-weight:800;color:#0369a1">선택한 <b id="bulkTargetCount">0명</b>을 넣을 나만의 인사이트를 선택하세요.</div>
+        <div style="font-size:13px;font-weight:800;color:#0369a1">선택한 <b id="bulkTargetCount">0명</b>에게 적용할 인사이트를 선택하세요.</div>
+        <div class="ins-main-tabs" id="bulkInsightMainTabs" style="margin-bottom:4px;">
+          <button type="button" class="ins-main-tab on" data-bulkmtab="touch" onclick="switchBulkInsightMainTab('touch')">
+            <i class="fa-solid fa-bullseye"></i>터치인사이트<span class="tab-cnt" id="bulkTouchSelCnt"></span>
+          </button>
+          <button type="button" class="ins-main-tab" data-bulkmtab="custom" onclick="switchBulkInsightMainTab('custom')">
+            <i class="fa-solid fa-sparkles"></i>나만의 인사이트<span class="tab-cnt" id="bulkCustomSelCnt"></span>
+          </button>
+        </div>
+        <div class="ti-tabs" id="bulkTouchTabs" style="margin-bottom:4px;">
+          <button type="button" class="ti-tab on" data-bulktitab="health" onclick="switchBulkTouchTab('health')">건강의료 14</button>
+          <button type="button" class="ti-tab" data-bulktitab="life" onclick="switchBulkTouchTab('life')">라이프 6</button>
+          <button type="button" class="ti-tab" data-bulktitab="asset" onclick="switchBulkTouchTab('asset')">노후자산 7</button>
+        </div>
         <div class="ip-grid" id="bulkInsightGrid"></div>
       </div>
       <div class="m-ft">
@@ -1423,7 +2002,7 @@
   <div class="modal-backdrop" id="importModal">
     <div class="modal-card" style="max-width:740px">
       <div class="m-hd">
-        <h2><i class="fa-solid fa-file-import"></i>연락처 파일 가져오기 (VCF · CSV · 엑셀)</h2>
+        <h2><i class="fa-solid fa-file-import"></i>휴대폰 주소록 등록 · VCF · CSV · 엑셀</h2>
         <button type="button" class="m-close" onclick="closeModal('importModal')"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="m-body">
@@ -1462,6 +2041,19 @@
 
   <script>
     const AGE_GROUPS = ['20대 미만', '20대', '30대', '40대', '50대', '60대 이상'];
+    const TOUCH_INSIGHT_CATS = {
+      health: ['종합', '진단비', '주요치료비', '수술비', '실손', '입원', '간병', '치매', '장기요양', '어무디', '고당대통', '치아', '후유장해', '기타'],
+      life: ['자동차', '운전자', '바이크', '골프', '펫보험', '태아보험'],
+      asset: ['연금', '재테크', '종신', '정기', '생활비', '주택화재', '재물보험']
+    };
+    const ALL_TOUCH_INSIGHTS = [...TOUCH_INSIGHT_CATS.health, ...TOUCH_INSIGHT_CATS.life, ...TOUCH_INSIGHT_CATS.asset];
+    const TOUCH_INSIGHT_SET = new Set(ALL_TOUCH_INSIGHTS);
+    let activeSbInsightMainTab = 'touch';
+    let activeCmInsightMainTab = 'touch';
+    let activeBulkInsightMainTab = 'touch';
+    let activeSbTouchTab = 'health';
+    let activeCmTouchTab = 'health';
+    let activeBulkTouchTab = 'health';
     const INSIGHT_COLORS = ['#10b981', '#0284c7', '#6366f1', '#f59e0b', '#ec4899', '#0f172a'];
     const PAGE_SIZE = 100;
 
@@ -1478,7 +2070,8 @@
         search: '',
         gender: '', // '' | '남성' | '여성'
         ages: new Set(),
-        insights: new Set()
+        insights: new Set(),
+        contractStatus: 'all' // 'all' | 'contract' | 'prospect'
       },
       selectedKeys: new Set(),
       page: 0,
@@ -1568,6 +2161,9 @@
     }
 
     function getInsightColor(name) {
+      if (TOUCH_INSIGHT_CATS.health.includes(name)) return '#0284c7';
+      if (TOUCH_INSIGHT_CATS.life.includes(name)) return '#10b981';
+      if (TOUCH_INSIGHT_CATS.asset.includes(name)) return '#6366f1';
       const found = state.insightsMeta.find(m => m.name === name);
       if (found && found.color) return found.color;
       let hash = 0;
@@ -1669,6 +2265,7 @@
       const existingNames = new Set(state.insightsMeta.map(m => m.name));
       state.contacts.forEach(c => {
         (c.insights || []).forEach(insName => {
+          if (TOUCH_INSIGHT_SET.has(insName)) return;
           if (insName && !existingNames.has(insName)) {
             existingNames.add(insName);
             state.insightsMeta.push({
@@ -1912,8 +2509,10 @@
       state.mode = mode;
       state.selectedKeys.clear();
       state.page = 0;
-      document.getElementById('tabActiveBtn').className = mode === 'active' ? 'on' : '';
-      document.getElementById('tabBlackBtn').className = mode === 'blacklist' ? 'on bl-on' : '';
+      const _tAct = document.getElementById('tabActiveBtn');
+      const _tBlk = document.getElementById('tabBlackBtn');
+      if (_tAct) _tAct.className = mode === 'active' ? 't3c-sw on' : 't3c-sw';
+      if (_tBlk) _tBlk.className = mode === 'blacklist' ? 't3c-bl-pill bl-on' : 't3c-bl-pill';
       document.getElementById('leftSidebar').style.opacity = mode === 'blacklist' ? '0.55' : '1';
       document.getElementById('leftSidebar').style.pointerEvents = mode === 'blacklist' ? 'none' : 'auto';
       const _stl = document.getElementById('sheetTitleLabel'); if (_stl) _stl.textContent = mode === 'blacklist' ? 'CRM_Blacklist' : 'CRM_Contacts';
@@ -1936,10 +2535,11 @@
       state.filters.gender = '';
       state.filters.ages.clear();
       state.filters.insights.clear();
+      state.filters.contractStatus = 'all';
       state.filters.search = '';
       document.getElementById('mainSearchInput').value = '';
       document.getElementById('mainSearchClear').classList.remove('show');
-      document.getElementById('sheetInsightSelect').value = '';
+      const _sis = document.getElementById('sheetInsightSelect'); if (_sis) _sis.value = '';
       state.page = 0;
       renderAll();
     }
@@ -1986,6 +2586,9 @@
       }
 
       return state.contacts.filter(c => {
+        const isContract = isContractCustomer(c.phone);
+        if (state.filters.contractStatus === 'contract' && !isContract) return false;
+        if (state.filters.contractStatus === 'prospect' && isContract) return false;
         if (state.filters.gender && c.gender !== state.filters.gender) return false;
         if (state.filters.ages.size > 0 && !state.filters.ages.has(c.ageGroup)) return false;
         if (state.filters.insights.size > 0) {
@@ -2008,7 +2611,385 @@
     }
 
     /* ================= Rendering ================= */
+    function getRootWeracleWindow() {
+      try {
+        if (window.parent && window.parent !== window) return window.parent;
+      } catch (_) {}
+      return null;
+    }
+    function extractContractsFromCrmRow(c) {
+      if (!c) return [];
+      const out = [];
+      for (let i = 1; i <= 10; i++) {
+        let d = {};
+        try {
+          const raw = c['보험' + i + '_가입내역'];
+          if (typeof raw === 'string' && raw.trim().startsWith('{')) d = JSON.parse(raw);
+          else if (raw && typeof raw === 'object') d = raw;
+        } catch (_) {}
+        const company = d['보험사명'] || c['보험' + i + '_사명'] || '';
+        const product = d['상품명'] || c['보험' + i + '_상품명'] || '';
+        const premium = d['보험료'] || c['보험' + i + '_보험료'] || '';
+        if (company || product) out.push({ company, product, premium });
+      }
+      if (out.length === 0 && Array.isArray(c['보험가입리스트'])) {
+        c['보험가입리스트'].forEach(item => {
+          if (item && (item['보험사명'] || item['상품명'] || item.company || item.product)) {
+            out.push({ company: item['보험사명'] || item.company || '', product: item['상품명'] || item.product || '', premium: item['보험료'] || item.premium || '' });
+          }
+        });
+      }
+      if (out.length === 0 && Array.isArray(c['가입내역'])) {
+        c['가입내역'].forEach(item => {
+          if (item && (item['보험사명'] || item['상품명'] || item.company || item.product)) {
+            out.push({ company: item['보험사명'] || item.company || '', product: item['상품명'] || item.product || '', premium: item['보험료'] || item.premium || '' });
+          }
+        });
+      }
+      return out;
+    }
+    function getLiveCrmRawList() {
+      const root = getRootWeracleWindow();
+      if (root && Array.isArray(root.globalCustomerData) && root.globalCustomerData.length > 0) {
+        return root.globalCustomerData;
+      }
+      try {
+        const uid = root && root.currentUser && root.currentUser.id;
+        const cacheOwner = localStorage.getItem('weracle_cache_user_id');
+        if (!uid || !cacheOwner || uid === cacheOwner) {
+          const cached = JSON.parse(localStorage.getItem('weracle_crm_customers_cache') || '[]');
+          if (Array.isArray(cached) && cached.length > 0) return cached;
+        }
+      } catch (_) {}
+      return [];
+    }
+    function normalizeLiveCrmRow(c) {
+      if (!c) return null;
+      const name = String(c['고객명'] || c['이름'] || c['대표자명'] || '').trim();
+      const phone = formatPhone(c['폰번호'] || c['연락처'] || c['대표자폰번호'] || c['대표자핸드폰'] || '');
+      if (!name && !phone) return null;
+      const gRaw = String(c['성별'] || '').trim();
+      const gender = gRaw.includes('남') ? '남성' : (gRaw.includes('여') ? '여성' : '');
+      const ageNum = parseInt(String(c['나이'] || '').replace(/[^0-9]/g, ''), 10);
+      let ageGroup = '';
+      if (!isNaN(ageNum) && ageNum > 0) {
+        if (ageNum < 20) ageGroup = '20대 미만';
+        else if (ageNum < 30) ageGroup = '20대';
+        else if (ageNum < 40) ageGroup = '30대';
+        else if (ageNum < 50) ageGroup = '40대';
+        else if (ageNum < 60) ageGroup = '50대';
+        else ageGroup = '60대 이상';
+      }
+      const status = String(c['상태'] || c['고객상태'] || '').trim();
+      const contracts = extractContractsFromCrmRow(c);
+      const isContract = status.includes('체결') || status.includes('유지') || contracts.length > 0;
+      const legacyTouch = parseInsightsField(c['터치인사이트'] || '');
+      return {
+        id: String(c['고객번호'] || c['사업자번호'] || c['ID'] || ''),
+        name,
+        phone,
+        gender,
+        ageGroup,
+        status,
+        isContract,
+        contracts,
+        legacyTouch,
+        memo: String(c['특이사항'] || ''),
+        raw: c
+      };
+    }
+    function getLiveCrmNormalizedList() {
+      return getLiveCrmRawList().map(normalizeLiveCrmRow).filter(Boolean);
+    }
+    function getContractCustomerInfo(phone) {
+      const d = normalizePhone(phone);
+      if (!d) return null;
+      return getLiveCrmNormalizedList().find(c => normalizePhone(c.phone) === d) || null;
+    }
+    function isContractCustomer(phone) {
+      const info = getContractCustomerInfo(phone);
+      return !!(info && info.isContract);
+    }
+    // 안전 메모리 병합 (구글 시트를 자동 덮어쓰지 않음! 기존 weraclecrm 고객 & 기존 터치인사이트 자동 통합 표시)
+    function syncContractedIntoGeneralList() {
+      const crmList = getLiveCrmNormalizedList();
+      if (!crmList.length) return;
+      const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
+      crmList.forEach(cm => {
+        const d = normalizePhone(cm.phone);
+        if (!d || blPhoneSet.has(d)) return;
+        const exist = state.contacts.find(c => normalizePhone(c.phone) === d);
+        if (!exist) {
+          state.contacts.unshift({
+            key: makeKey(cm.name || '고객', cm.phone),
+            name: cm.name || '고객',
+            phone: formatPhone(cm.phone),
+            gender: cm.gender || '',
+            ageGroup: cm.ageGroup || '',
+            insights: [...(cm.legacyTouch || [])],
+            memo: cm.memo || '',
+            source: '계약고객 자동연동',
+            tags: '계약고객',
+            status: '관리중',
+            date: new Date().toLocaleString('ko-KR')
+          });
+        } else {
+          if (!exist.gender && cm.gender) exist.gender = cm.gender;
+          if (!exist.ageGroup && cm.ageGroup) exist.ageGroup = cm.ageGroup;
+          if (cm.legacyTouch && cm.legacyTouch.length > 0) {
+            const mergedSet = new Set([...(exist.insights || []), ...cm.legacyTouch]);
+            exist.insights = Array.from(mergedSet);
+          }
+        }
+      });
+    }
+    function goToContractTab(queryStr) {
+      const root = getRootWeracleWindow();
+      if (root) {
+        root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
+      } else {
+        window.location.href = '../crm/crm_test.html?v=20261217_v2' + (queryStr ? '&' + queryStr : '');
+      }
+    }
+    function setContractFilter(val) {
+      state.filters.contractStatus = val;
+      state.page = 0;
+      if (state.mode !== 'active') switchMode('active');
+      else renderAll();
+    }
+    function openQuickRegisterModal() {
+      document.getElementById('qrName').value = '';
+      document.getElementById('qrPhone').value = '';
+      openModal('quickRegisterModal');
+      setTimeout(() => document.getElementById('qrName')?.focus(), 60);
+    }
+    function saveQuickRegister() {
+      const name = document.getElementById('qrName').value.trim();
+      const rawPhone = document.getElementById('qrPhone').value.trim();
+      const phone = formatPhone(rawPhone);
+      if (!name) { alert('성함을 입력해 주세요.'); document.getElementById('qrName').focus(); return; }
+      if (!phone) { alert('연락처(휴대폰 번호)를 입력해 주세요.'); document.getElementById('qrPhone').focus(); return; }
+      const newKey = makeKey(name, phone);
+      const dup = state.contacts.find(c => c.key === newKey);
+      if (dup) {
+        dup.name = name;
+        showToast(`${name} 님은 이미 등록된 연락처여서 성함을 업데이트했습니다.`);
+      } else {
+        state.contacts.unshift({
+          key: newKey,
+          date: new Date().toLocaleString('ko-KR'),
+          name,
+          phone,
+          source: '일반 고객등록',
+          tags: '연락처',
+          status: '관리중',
+          gender: '',
+          ageGroup: '',
+          insights: [],
+          memo: ''
+        });
+        showToast(`${name} 님이 일반 고객으로 가볍게 등록되었습니다.`);
+      }
+      persistContacts(true);
+      closeModal('quickRegisterModal');
+      renderAll();
+    }
+    function switchSbInsightMainTab(tab) {
+      activeSbInsightMainTab = tab;
+      document.querySelectorAll('#sbInsightMainTabs .ins-main-tab').forEach(b => b.classList.toggle('on', b.dataset.sbmtab === tab));
+      const tPane = document.getElementById('sbTouchPane');
+      const cPane = document.getElementById('sbCustomPane');
+      if (tPane) tPane.style.display = tab === 'touch' ? 'block' : 'none';
+      if (cPane) cPane.style.display = tab === 'custom' ? 'block' : 'none';
+    }
+    function switchCmInsightMainTab(tab) {
+      activeCmInsightMainTab = tab;
+      document.querySelectorAll('#cmInsightMainTabs .ins-main-tab').forEach(b => b.classList.toggle('on', b.dataset.cmmtab === tab));
+      const tPane = document.getElementById('cmTouchPane');
+      const cPane = document.getElementById('cmCustomPane');
+      if (tPane) tPane.style.display = tab === 'touch' ? 'block' : 'none';
+      if (cPane) cPane.style.display = tab === 'custom' ? 'block' : 'none';
+    }
+    function switchBulkInsightMainTab(tab) {
+      activeBulkInsightMainTab = tab;
+      document.querySelectorAll('#bulkInsightMainTabs .ins-main-tab').forEach(b => b.classList.toggle('on', b.dataset.bulkmtab === tab));
+      const tTabs = document.getElementById('bulkTouchTabs');
+      if (tTabs) tTabs.style.display = tab === 'touch' ? 'grid' : 'none';
+      renderBulkInsightGrid();
+    }
+    function switchBulkTouchTab(tab) {
+      activeBulkTouchTab = tab;
+      document.querySelectorAll('#bulkTouchTabs .ti-tab').forEach(b => b.classList.toggle('on', b.dataset.bulktitab === tab));
+      renderBulkInsightGrid();
+    }
+    function updateInsightTabBadges(selectedSet, touchBadgeId, customBadgeId) {
+      let tCnt = 0, cCnt = 0;
+      (selectedSet || []).forEach(n => {
+        if (TOUCH_INSIGHT_SET.has(n)) tCnt++;
+        else cCnt++;
+      });
+      const tEl = document.getElementById(touchBadgeId);
+      const cEl = document.getElementById(customBadgeId);
+      if (tEl) { tEl.textContent = tCnt > 0 ? String(tCnt) : ''; tEl.classList.toggle('show', tCnt > 0); }
+      if (cEl) { cEl.textContent = cCnt > 0 ? String(cCnt) : ''; cEl.classList.toggle('show', cCnt > 0); }
+    }
+    function switchTouchTab(tab) {
+      activeSbTouchTab = tab;
+      document.querySelectorAll('#sbTouchTabs .ti-tab').forEach(b => b.classList.toggle('on', b.dataset.titab === tab));
+      renderSidebarTouchGrid();
+    }
+    function switchCmTouchTab(tab) {
+      activeCmTouchTab = tab;
+      document.querySelectorAll('#cmTouchTabs .ti-tab').forEach(b => b.classList.toggle('on', b.dataset.cmtitab === tab));
+      renderContactModalSelectors();
+    }
+    function renderSidebarTouchGrid() {
+      updateInsightTabBadges(state.filters.insights, 'sbTouchSelCnt', 'sbCustomSelCnt');
+      const grid = document.getElementById('sbTouchGrid');
+      if (!grid) return;
+      const countMap = new Map();
+      state.contacts.forEach(c => (c.insights || []).forEach(n => countMap.set(n, (countMap.get(n) || 0) + 1)));
+      const list = TOUCH_INSIGHT_CATS[activeSbTouchTab] || [];
+      grid.innerHTML = list.map(tag => {
+        const cnt = countMap.get(tag) || 0;
+        const on = state.filters.insights.has(tag);
+        return `<button type="button" class="ti-btn ${on ? 'on' : ''}" onclick="toggleInsightFilter('${tag}')"><span>${tag}</span><span class="cnt">${cnt}</span></button>`;
+      }).join('');
+    }
+    function relaySessionToBridgeIframe() {
+      const iframe = document.getElementById('crmBridgeIframe');
+      const root = getRootWeracleWindow();
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        if (root && root.currentUser) {
+          iframe.contentWindow.postMessage({
+            type: 'SB_SESSION_SYNC',
+            user: root.currentUser,
+            profile: root.currentProfile || {
+              nickname: (root.currentUser.user_metadata && root.currentUser.user_metadata.nickname) || (root.currentUser.email || '').split('@')[0],
+              user_grade: 'normal'
+            }
+          }, '*');
+          const gToken = typeof root.getValidUnifiedGoogleToken === 'function'
+            ? root.getValidUnifiedGoogleToken(root.currentUser.id, root.currentProfile ? root.currentProfile.google_access_token : null)
+            : (localStorage.getItem('g_access_token') || (root.currentProfile ? root.currentProfile.google_access_token : null));
+          if (gToken) {
+            const gTime = parseInt(localStorage.getItem('g_token_time') || '0', 10) || Date.now();
+            iframe.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: gToken, tokenTime: gTime }, '*');
+          }
+        }
+        const liveData = getLiveCrmRawList();
+        iframe.contentWindow.postMessage({
+          type: 'syncData',
+          data: liveData,
+          crmContacts: (root && root.crmContactsData) || [],
+          blacklist: (root && root.crmBlacklistData) || []
+        }, '*');
+      } catch (e) { console.warn('[BridgeRelay] session relay warn:', e); }
+    }
+    function onCrmBridgeIframeLoaded() {
+      const iframe = document.getElementById('crmBridgeIframe');
+      if (!iframe || !iframe.src || iframe.src === 'about:blank') return;
+      relaySessionToBridgeIframe();
+      setTimeout(relaySessionToBridgeIframe, 350);
+    }
+    function launchConvenienceReg(regMode) {
+      closeModal('quickRegisterModal');
+      const iframe = document.getElementById('crmBridgeIframe');
+      const params = new URLSearchParams();
+      params.set('v', '20261217_v2');
+      params.set('embed', '1');
+      params.set('regMode', regMode);
+      iframe.src = '../crm/crm_test.html?' + params.toString();
+      openModal('crmBridgeModal');
+    }
+    function openCrmBridgePopup(mode, contactObj) {
+      const iframe = document.getElementById('crmBridgeIframe');
+      const params = new URLSearchParams();
+      params.set('v', '20261217_v2');
+      params.set('embed', '1');
+      if (mode === 'detail') {
+        params.set('openPhone', contactObj.phone || '');
+        if (contactObj.name) params.set('prefillName', contactObj.name);
+        if (contactObj.gender) params.set('prefillGender', contactObj.gender);
+      } else {
+        params.set('prefillName', contactObj.name || '');
+        params.set('prefillPhone', contactObj.phone || '');
+        params.set('prefillGender', contactObj.gender || '');
+      }
+      iframe.src = '../crm/crm_test.html?' + params.toString();
+      openModal('crmBridgeModal');
+    }
+    function openContractFromEditModal() {
+      const name = document.getElementById('cmName').value.trim();
+      const phone = formatPhone(document.getElementById('cmPhone').value.trim());
+      if (!name || !phone) {
+        alert('먼저 성함과 휴대폰 번호를 입력해 주세요.');
+        return;
+      }
+      saveContactModal();
+      const existingCrm = getContractCustomerInfo(phone);
+      openCrmBridgePopup(existingCrm ? 'detail' : 'register', { name, phone, gender: state.cmGender });
+    }
+    function closeCrmBridgeModal() {
+      closeModal('crmBridgeModal');
+      const iframe = document.getElementById('crmBridgeIframe');
+      if (iframe) iframe.src = 'about:blank';
+      syncContractedIntoGeneralList();
+      renderAll();
+    }
+    // 중첩 팝업(#crmBridgeIframe) <-> 메인 호스트(index.html) 양방향 투명 중계
+    window.addEventListener('message', function(ev) {
+      if (!ev.data) return;
+      const iframe = document.getElementById('crmBridgeIframe');
+      const fromBridge = iframe && iframe.contentWindow && ev.source === iframe.contentWindow;
+      const root = getRootWeracleWindow();
+
+      if (ev.data.type === 'WERACLE_CRM_CLOSE_POPUP') {
+        closeCrmBridgeModal();
+        return;
+      }
+      if (fromBridge) {
+        if (ev.data.type === 'CRM_REQUEST_SESSION' || ev.data.type === 'REQUEST_SESSION') {
+          relaySessionToBridgeIframe();
+          return;
+        }
+        if (ev.data.type === 'requestSyncData') {
+          relaySessionToBridgeIframe();
+          if (root) root.postMessage(ev.data, '*');
+          return;
+        }
+        if (ev.data.type === 'syncData') {
+          if (root) {
+            const safePayload = Object.assign({}, ev.data, {
+              data: (Array.isArray(ev.data.data) && ev.data.data.length > 0) ? ev.data.data : (root.globalCustomerData || []),
+              crmContacts: (Array.isArray(ev.data.crmContacts) && ev.data.crmContacts.length > 0) ? ev.data.crmContacts : (root.crmContactsData || []),
+              blacklist: (Array.isArray(ev.data.blacklist) && ev.data.blacklist.length > 0) ? ev.data.blacklist : (root.crmBlacklistData || []),
+              targetData: (Array.isArray(ev.data.targetData) && ev.data.targetData.length > 0) ? ev.data.targetData : (root.globalTargetData || [])
+            });
+            root.globalCustomerData = safePayload.data;
+            root.postMessage(safePayload, '*');
+          }
+          syncContractedIntoGeneralList();
+          renderAll();
+          return;
+        }
+        if (['SAVE_CONTACTS_SHEET', 'SAVE_BLACKLIST_SHEET', 'UPDATE_CONTACT_STATUS', 'CRM_TOKEN_UPDATED', 'workerScopeError', 'workerAuthFailed', 'WERACLE_SYNC_STATUS'].includes(ev.data.type)) {
+          if (root) root.postMessage(ev.data, '*');
+          return;
+        }
+      } else if (ev.data.type === 'syncData') {
+        // index.html에서 내려온 최신 syncData 반영
+        if (iframe && iframe.contentWindow && iframe.src && iframe.src !== 'about:blank') {
+          try { iframe.contentWindow.postMessage(ev.data, '*'); } catch (_) {}
+        }
+        syncContractedIntoGeneralList();
+        renderAll();
+      }
+    });
+
     function renderAll() {
+      syncContractedIntoGeneralList();
       renderTopCounts();
       renderSidebar();
       renderSheetDropdown();
@@ -2021,20 +3002,36 @@
       document.getElementById('sbAllCnt').textContent = state.contacts.length + '명';
       const maleCnt = state.contacts.filter(c => c.gender === '남성').length;
       const femaleCnt = state.contacts.filter(c => c.gender === '여성').length;
-      document.getElementById('cntMale').textContent = maleCnt;
-      document.getElementById('cntFemale').textContent = femaleCnt;
+      document.getElementById('cntMale').textContent = maleCnt + '명';
+      document.getElementById('cntFemale').textContent = femaleCnt + '명';
+      const cCnt = state.contacts.filter(c => isContractCustomer(c.phone)).length;
+      const pCnt = state.contacts.length - cCnt;
+      const elC = document.getElementById('sbContractSubCnt'); if (elC) elC.textContent = cCnt;
+      const elTopC = document.getElementById('topContractCnt'); if (elTopC) elTopC.textContent = cCnt;
+      const elP = document.getElementById('sbProspectSubCnt'); if (elP) elP.textContent = pCnt;
+      const pillC = document.getElementById('sbContractSubPill'); if (pillC) pillC.classList.toggle('on', state.filters.contractStatus === 'contract');
+      const pillP = document.getElementById('sbProspectSubPill'); if (pillP) pillP.classList.toggle('on', state.filters.contractStatus === 'prospect');
     }
 
     function renderSidebar() {
-      const isAll = !state.filters.gender && state.filters.ages.size === 0 && state.filters.insights.size === 0;
+      renderSidebarTouchGrid();
+      const isAll = !state.filters.gender && state.filters.ages.size === 0 && state.filters.insights.size === 0 && state.filters.contractStatus === 'all';
       document.getElementById('btnAllList').classList.toggle('on', isAll);
       document.getElementById('btnGenderMale').classList.toggle('on', state.filters.gender === '남성');
       document.getElementById('btnGenderFemale').classList.toggle('on', state.filters.gender === '여성');
 
-      // 6 Age Groups
-      document.getElementById('ageGrid').innerHTML = AGE_GROUPS.map(age => `
-        <button type="button" class="age-btn ${state.filters.ages.has(age) ? 'on' : ''}" onclick="toggleAge('${age}')">${age}</button>
-      `).join('');
+      // 6 Age Groups (G2: 컴팩트 라벨 + 실시간 인원수)
+      const ageLabelMap = { '20대 미만': '~10대', '60대 이상': '60대+' };
+      const ageCountMap = new Map();
+      state.contacts.forEach(c => { if (c.ageGroup) ageCountMap.set(c.ageGroup, (ageCountMap.get(c.ageGroup) || 0) + 1); });
+      document.getElementById('ageGrid').innerHTML = AGE_GROUPS.map(age => {
+        const cnt = ageCountMap.get(age) || 0;
+        const shortLbl = ageLabelMap[age] || age;
+        return `<button type="button" class="age-btn ${state.filters.ages.has(age) ? 'on' : ''}" onclick="toggleAge('${age}')">
+          <span class="albl">${shortLbl}</span>
+          <span class="acnt ${cnt === 0 ? 'zero' : ''}">${cnt}명</span>
+        </button>`;
+      }).join('');
 
       // My Insights list
       const insEl = document.getElementById('insightSidebarList');
@@ -2068,6 +3065,7 @@
 
     function renderSheetDropdown() {
       const sel = document.getElementById('sheetInsightSelect');
+      if (!sel) return;
       const curSelected = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
       const countMap = new Map();
       state.contacts.forEach(c => {
@@ -2106,10 +3104,19 @@
           parts.push(`<span class="a-tag" style="${st}">${escapeHtml(ins)}</span>`);
         });
 
+        const contractCnt = state.contacts.filter(c => isContractCustomer(c.phone)).length;
+        const prospectCnt = state.contacts.length - contractCnt;
+        const segHtml = `
+          <div class="contract-seg">
+            <button type="button" class="cseg-btn ${state.filters.contractStatus === 'all' ? 'on' : ''}" onclick="setContractFilter('all')">전체 ${state.contacts.length}</button>
+            <button type="button" class="cseg-btn ${state.filters.contractStatus === 'contract' ? 'on' : ''}" onclick="setContractFilter('contract')">계약고객 ${contractCnt}</button>
+            <button type="button" class="cseg-btn ${state.filters.contractStatus === 'prospect' ? 'on' : ''}" onclick="setContractFilter('prospect')">미계약 ${prospectCnt}</button>
+          </div>
+        `;
         if (parts.length === 0) {
-          chipsEl.innerHTML = `<span>현재 보기:</span><span class="a-tag" style="background:#e0f2fe;color:#0369a1">전체 리스트</span><span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span>`;
+          chipsEl.innerHTML = `${segHtml}<span style="font-size:12px;color:#64748b;font-weight:700">표시 ${filtered.length}명</span>`;
         } else {
-          chipsEl.innerHTML = `<span>현재 보기:</span>${parts.join('<span style="color:#94a3b8">+</span>')}<span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span><button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
+          chipsEl.innerHTML = `${segHtml}${parts.join('<span style="color:#94a3b8">+</span>')}<span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span><button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
         }
 
         const selCnt = state.selectedKeys.size;
@@ -2156,9 +3163,9 @@
           <th>성함</th>
           <th>휴대폰 번호</th>
           <th>성별 · 연령대</th>
-          <th>나만의 인사이트</th>
+          <th>터치 · 나만의 인사이트</th>
           <th>메모</th>
-          <th style="width:94px;text-align:center">수정</th>
+          <th style="width:168px;text-align:center">상세 · 편집</th>
         </tr>`;
       }
 
@@ -2200,15 +3207,24 @@
           const insHtml = (c.insights && c.insights.length > 0)
             ? c.insights.map(ins => `<span class="a-tag" style="${getTagStyleByColor(getInsightColor(ins))}">${escapeHtml(ins)}</span>`).join('')
             : `<span style="font-size:11.5px;color:#cbd5e1">미지정</span>`;
+          const crmInfo = getContractCustomerInfo(c.phone);
+          const safeNameArg = escapeHtml(c.name).replace(/'/g, "\\'");
+          const safePhoneArg = escapeHtml(c.phone).replace(/'/g, "\\'");
+          const safeGenderArg = escapeHtml(c.gender || '').replace(/'/g, "\\'");
+          const contractBadgeHtml = (crmInfo && crmInfo.isContract) ? '<span class="contract-badge"><i class="fa-solid fa-shield-heart"></i>계약고객</span>' : '';
+          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}'})"><i class="fa-solid fa-file-lines"></i>상세보기</button>`;
           return `<tr class="${chk ? 'checked-row' : ''}">
             <td><input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onchange="toggleRowKey('${safeKey}', this.checked)" /></td>
-            <td><strong>${escapeHtml(c.name)}</strong></td>
+            <td style="white-space:nowrap"><strong>${escapeHtml(c.name)}</strong>${contractBadgeHtml}</td>
             <td style="font-weight:700;color:#334155;white-space:nowrap">${escapeHtml(formatPhone(c.phone))}</td>
             <td><span class="a-tag">${escapeHtml(profileText)}</span></td>
             <td>${insHtml}</td>
-            <td style="color:#64748b;font-size:12.5px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(c.memo)}">${escapeHtml(c.memo) || '<span style="color:#cbd5e1">-</span>'}</td>
-            <td style="text-align:center">
-              <button type="button" class="row-edit-btn" onclick="openContactModal('${safeKey}')"><i class="fa-solid fa-pen"></i>수정</button>
+            <td style="color:#64748b;font-size:12.5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(c.memo)}">${escapeHtml(c.memo) || '<span style="color:#cbd5e1">-</span>'}</td>
+            <td style="text-align:center;white-space:nowrap">
+              <div style="display:inline-flex;gap:5px;align-items:center;">
+                ${actionBtnHtml}
+                <button type="button" class="row-edit-btn" onclick="openContactModal('${safeKey}')"><i class="fa-solid fa-pen"></i>편집</button>
+              </div>
             </td>
           </tr>`;
         }).join('');
@@ -2284,6 +3300,50 @@
       document.getElementById('cmAgeRow').innerHTML = ['', ...AGE_GROUPS].map(a => `
         <button type="button" class="seg-b ${state.cmAge === a ? 'on' : ''}" onclick="state.cmAge='${a}';renderContactModalSelectors()">${a || '미지정'}</button>
       `).join('');
+
+      updateInsightTabBadges(state.cmInsights, 'cmTouchSelCnt', 'cmCustomSelCnt');
+      const tGrid = document.getElementById('cmTouchGrid');
+      if (tGrid) {
+        const tList = TOUCH_INSIGHT_CATS[activeCmTouchTab] || [];
+        tGrid.innerHTML = tList.map(tag => {
+          const on = state.cmInsights.has(tag);
+          return `<div class="ip-chk ${on ? 'on' : ''}" onclick="toggleCmInsight('${tag}')">
+            <span class="ip-box">${on ? '<i class="fa-solid fa-check"></i>' : ''}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tag}</span>
+          </div>`;
+        }).join('');
+      }
+
+      const cBox = document.getElementById('cmContractLinkBox');
+      if (cBox) {
+        const curPhone = document.getElementById('cmPhone')?.value || '';
+        const crmInfo = getContractCustomerInfo(curPhone);
+        const isCon = !!(crmInfo && crmInfo.isContract);
+        cBox.classList.toggle('is-contract', isCon);
+        if (crmInfo) {
+          const cnt = (crmInfo.contracts || []).length;
+          const firstProd = cnt > 0 ? `${crmInfo.contracts[0].company} ${crmInfo.contracts[0].product}${cnt > 1 ? ' 외 ' + (cnt - 1) + '건' : ''}` : `상태: ${crmInfo.status || '상세 등록됨'}`;
+          cBox.innerHTML = `
+            <div>
+              <div style="font-size:12.5px;font-weight:900;color:${isCon ? '#065f46' : '#0369a1'};"><i class="fa-solid fa-circle-check" style="margin-right:5px;"></i>${isCon ? '계약고객 상세 연동됨' : '고객 상세 프로필 연동됨'}</div>
+              <div style="font-size:11.5px;color:${isCon ? '#047857' : '#475569'};margin-top:2px;">${escapeHtml(firstProd)}</div>
+            </div>
+            <button type="button" class="btn pri" style="height:34px;font-size:12px;" onclick="openContractFromEditModal()">
+              <i class="fa-solid fa-file-lines"></i>상세보기
+            </button>
+          `;
+        } else {
+          cBox.innerHTML = `
+            <div>
+              <div style="font-size:12.5px;font-weight:900;color:#0369a1;"><i class="fa-solid fa-address-card" style="margin-right:5px;"></i>상세 프로필 미등록</div>
+              <div style="font-size:11.5px;color:#475569;margin-top:2px;">인적사항·가족·보장리포트·보험내역을 상세보기에서 바로 등록할 수 있습니다.</div>
+            </div>
+            <button type="button" class="btn pri" style="height:34px;font-size:12px;" onclick="openContractFromEditModal()">
+              <i class="fa-solid fa-file-lines"></i>상세보기
+            </button>
+          `;
+        }
+      }
 
       const grid = document.getElementById('cmInsightGrid');
       if (state.insightsMeta.length === 0) {
@@ -2623,19 +3683,26 @@
     /* ================= Modal 3: 선택 고객 일괄 인사이트 넣기 ================= */
     function openBulkAssignModal() {
       if (state.selectedKeys.size === 0) { showToast('먼저 인사이트에 추가할 고객을 체크해주세요.', 'fa-circle-info'); return; }
-      if (state.insightsMeta.length === 0) {
-        alert('먼저 좌측에서 [+ 인사이트 만들기]로 인사이트를 만들어주세요.');
-        openCreateInsightModal();
-        return;
-      }
       state.bulkSelectedInsights.clear();
       document.getElementById('bulkTargetCount').textContent = state.selectedKeys.size + '명';
-      renderBulkInsightGrid();
+      switchBulkInsightMainTab('touch');
       openModal('bulkAssignModal');
     }
 
     function renderBulkInsightGrid() {
-      document.getElementById('bulkInsightGrid').innerHTML = state.insightsMeta.map(m => {
+      updateInsightTabBadges(state.bulkSelectedInsights, 'bulkTouchSelCnt', 'bulkCustomSelCnt');
+      const grid = document.getElementById('bulkInsightGrid');
+      let list = [];
+      if (activeBulkInsightMainTab === 'touch') {
+        list = (TOUCH_INSIGHT_CATS[activeBulkTouchTab] || []).map(name => ({ name, color: getInsightColor(name) }));
+      } else {
+        list = state.insightsMeta;
+        if (list.length === 0) {
+          grid.innerHTML = `<div style="grid-column:span 2;text-align:center;padding:18px;font-size:12.5px;color:#94a3b8;font-weight:700">나만의 인사이트가 아직 없습니다. 좌측 [나만의 인사이트] 탭에서 먼저 만들어 주세요.</div>`;
+          return;
+        }
+      }
+      grid.innerHTML = list.map(m => {
         const on = state.bulkSelectedInsights.has(m.name);
         const safe = escapeHtml(m.name).replace(/'/g, "\\'");
         return `<div class="ip-chk ${on ? 'on' : ''}" onclick="toggleBulkInsight('${safe}')">
@@ -3042,5 +4109,104 @@
     // Boot
     loadInitialData();
   </script>
+  <!-- Modal: R2 좌우 스플릿 고객 등록 허브 -->
+  <div class="modal-backdrop" id="quickRegisterModal" onclick="if(event.target===this) closeModal('quickRegisterModal');">
+    <div class="modal-card r2-modal-card">
+      <div class="m-hd">
+        <h2><i class="fa-solid fa-user-plus"></i>고객 등록</h2>
+        <button type="button" class="m-close" onclick="closeModal('quickRegisterModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="r2-split">
+        <div class="r2-left">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div>
+              <div class="r2-left-title">간단 등록</div>
+              <div class="r2-left-sub">성함과 연락처만 1초 등록</div>
+            </div>
+            <div class="fg">
+              <label>성함 *</label>
+              <input type="text" class="inp" id="qrName" style="background:#ffffff;" placeholder="예: 홍길동" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('qrPhone').focus();}" />
+            </div>
+            <div class="fg">
+              <label>연락처 (휴대폰) *</label>
+              <input type="text" class="inp" id="qrPhone" style="background:#ffffff;" placeholder="010-0000-0000" oninput="formatPhoneInput(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();saveQuickRegister();}" />
+            </div>
+          </div>
+          <button type="button" class="btn pri" style="width:100%;height:42px;justify-content:center;font-size:13.5px;" onclick="saveQuickRegister()">
+            <i class="fa-solid fa-check"></i>바로 등록하기
+          </button>
+        </div>
+
+        <div class="r2-right">
+          <div class="r2-right-hd">
+            <span>대량 · 편의 등록</span>
+            <small style="font-size:11px;font-weight:700;color:#94a3b8;">5가지 방식</small>
+          </div>
+
+          <button type="button" class="r2-row hi" id="btnHubPhoneFile" onclick="closeModal('quickRegisterModal');openImportModal();">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="r2-ico" style="background:#0284c7;color:#ffffff;"><i class="fa-solid fa-mobile-screen-button"></i></span>
+              <div>
+                <div class="r2-t" style="color:#0c4a6e;">휴대폰 주소록 등록</div>
+                <div class="r2-s" style="color:#0369a1;">VCF · CSV · 엑셀 파일</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="color:#0284c7;font-size:11.5px;"></i>
+          </button>
+
+          <button type="button" class="r2-row" id="btnHubSmart" onclick="launchConvenienceReg('smart')">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="r2-ico" style="background:#dcfce7;color:#059669;"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+              <div>
+                <div class="r2-t">스마트 간편 등록</div>
+                <div class="r2-s">카톡 내용 복붙 자동입력</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="color:#94a3b8;font-size:11.5px;"></i>
+          </button>
+
+          <button type="button" class="r2-row" id="btnHubFamily" onclick="launchConvenienceReg('family')">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="r2-ico" style="background:#dbeafe;color:#2563eb;"><i class="fa-solid fa-users"></i></span>
+              <div>
+                <div class="r2-t">가족(그룹) 일괄 등록</div>
+                <div class="r2-s">가족 구성원 한 번에 세팅</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="color:#94a3b8;font-size:11.5px;"></i>
+          </button>
+
+          <button type="button" class="r2-row" id="btnHubSingle" onclick="launchConvenienceReg('single')">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="r2-ico" style="background:#e0f2fe;color:#0284c7;"><i class="fa-solid fa-address-card"></i></span>
+              <div>
+                <div class="r2-t">개인(단독) 상세 등록</div>
+                <div class="r2-s">인적사항 · 보험 상세</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="color:#94a3b8;font-size:11.5px;"></i>
+          </button>
+
+          <button type="button" class="r2-row" id="btnHubBulk" onclick="launchConvenienceReg('bulk')">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="r2-ico" style="background:#ede9fe;color:#7c3aed;"><i class="fa-solid fa-file-excel"></i></span>
+              <div>
+                <div class="r2-t">엑셀 대량 등록</div>
+                <div class="r2-s">고객관리 엑셀 양식 업로드</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="color:#94a3b8;font-size:11.5px;"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 계약 고객관리 팝업 연동 (실제 구글시트 세션 투명 중계) -->
+  <div class="modal-backdrop" id="crmBridgeModal" onclick="if(event.target===this) closeCrmBridgeModal();">
+    <div class="crm-bridge-card">
+      <iframe id="crmBridgeIframe" src="about:blank" onload="onCrmBridgeIframeLoaded()"></iframe>
+    </div>
+  </div>
 </body>
 </html>

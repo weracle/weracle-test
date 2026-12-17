@@ -12612,13 +12612,18 @@ window.deleteCustomerFromProfile = async function(custId, custName) {
 
 window.forceSyncInsuranceSheet = async function() {
     // Re-generate the 보험관리 sheet to remove the deleted customer's records safely using standard 29 headers
-    const spreadsheetId = (window.spreadsheetId || localStorage.getItem("g_sheet_id"));
+    // (Preserves family composite UIDs like [계약자UID]_[피보험자UID] and prevents duplicate shared-policy rows)
+    const activeSpreadsheetId = (typeof resolveActiveSpreadsheetId === 'function' ? resolveActiveSpreadsheetId() : null) || window.spreadsheetId || localStorage.getItem("g_sheet_id");
+    if (!activeSpreadsheetId) return;
     const insSheetName = "보험관리";
     const insHeaders = getInsuranceHeaders();
     
     const allInsRows = [];
+    const seenPolicyKeys = new Set();
     globalCustomerData.forEach(c => {
-        let rawIns = c["보험가입내역"] || c["가입내역"] || c["insurance"] || "";
+        let rawIns = (Array.isArray(c["보험가입리스트"]) && c["보험가입리스트"].length > 0)
+            ? c["보험가입리스트"]
+            : (c["보험가입내역"] || c["가입내역"] || c["insurance"] || "");
         let insList = [];
         try {
             if (typeof rawIns === "string" && rawIns.trim().startsWith("[")) {
@@ -12632,22 +12637,41 @@ window.forceSyncInsuranceSheet = async function() {
             let custIdStr = String(c["고객번호"] || c["사업자번호"] || "");
             let custNameStr = c["고객명"] || c["대표자명"] || "";
             let custJuminStr = c["주민번호"] || c["주민등록번호"] || "";
-            let custUidStr = c["UID"] || "";
+            let custUidStr = String(c["UID"] || "").trim();
 
-            let formattedInsRows = insList.map(ins => {
+            insList.forEach(ins => {
+                if (!ins || typeof ins !== 'object') return;
                 let isAuto = (ins.isAuto === true || ins.isAuto === "true" || ins.isCar === true || ins['보험종류'] === '자동차보험' || ins['보험분류'] === '자동차');
-                return insHeaders.map(h => {
-                    if (h === "고객번호") return custIdStr;
-                    if (h === "고객명") return custNameStr;
-                    if (h === "주민번호") return custJuminStr;
-                    if (h === "UID") {
-                        let curUid = ins["UID"] || "";
-                        if (!curUid || curUid.startsWith("UID_1") || !curUid.includes(custUidStr)) {
-                            curUid = `${custUidStr}_${custUidStr}`;
-                            ins["UID"] = curUid;
-                        }
-                        return curUid;
-                    }
+
+                // Preserve valid composite UIDs (e.g. UID_17..._UID_17... or UID_..._2); only backfill when missing/unlinked
+                let curUid = String(ins["UID"] || ins["uid"] || "").trim();
+                const hasCompositeSeparator = curUid.includes("_") && curUid.split("UID_").length >= 3;
+                if (!curUid || (!hasCompositeSeparator && custUidStr && !curUid.includes(custUidStr))) {
+                    curUid = custUidStr ? `${custUidStr}_${custUidStr}` : curUid;
+                    if (curUid) ins["UID"] = curUid;
+                }
+
+                // Deduplicate shared family contracts (attached to both contractor & insured)
+                const dedupComp = String(ins["보험사명"] || ins["차_보험사명"] || ins["company"] || "").trim();
+                const dedupProd = String(ins["상품명"] || ins["차_상품명"] || (isAuto ? "자동차보험" : "")).trim();
+                const dedupContractor = String(ins["계약자"] || ins["차_계약자"] || custNameStr).trim();
+                const dedupInsured = String(ins["피보험자"] || ins["차_피보험자"] || custNameStr).trim();
+                const dedupStart = String(ins["체결일"] || ins["책임개시일"] || "").trim();
+                const dedupPrem = String(ins["보험료"] || ins["총보험료"] || ins["차_보험료"] || ins["premium"] || "").trim();
+                const dedupCar = String(ins["차량번호"] || ins["차_차량번호"] || "").trim();
+                const dedupKey = [curUid, dedupContractor, dedupInsured, dedupComp, dedupProd, dedupStart, dedupPrem, dedupCar].join("|");
+                if (seenPolicyKeys.has(dedupKey)) return;
+                seenPolicyKeys.add(dedupKey);
+
+                const rowCustId = String(ins["고객번호"] || "").trim() || custIdStr;
+                const rowCustName = String(ins["고객명"] || "").trim() || custNameStr;
+                const rowCustJumin = String(ins["주민번호"] || "").trim() || custJuminStr;
+
+                const rowVals = insHeaders.map(h => {
+                    if (h === "고객번호") return rowCustId;
+                    if (h === "고객명") return rowCustName;
+                    if (h === "주민번호") return rowCustJumin;
+                    if (h === "UID") return curUid;
                     let val = "";
                     if (h === "계약자") val = ins["계약자"] || ins["차_계약자"] || custNameStr;
                     else if (h === "피보험자") val = ins["피보험자"] || ins["차_피보험자"] || custNameStr;
@@ -12677,17 +12701,17 @@ window.forceSyncInsuranceSheet = async function() {
                     else val = ins[h] !== undefined ? ins[h] : "";
                     return typeof val === 'object' ? JSON.stringify(val) : val;
                 });
+                allInsRows.push(rowVals);
             });
-            allInsRows.push(...formattedInsRows);
         }
     });
     
-    await gapi.client.sheets.spreadsheets.values.clear({ spreadsheetId, range: insSheetName + "!A2:AC" });
+    await gapi.client.sheets.spreadsheets.values.clear({ spreadsheetId: activeSpreadsheetId, range: insSheetName + "!A2:AC" });
     if (allInsRows.length > 0) {
         await gapi.client.sheets.spreadsheets.values.update({
-            spreadsheetId,
+            spreadsheetId: activeSpreadsheetId,
             range: insSheetName + "!A2",
-            valueInputOption: "USER_ENTERED",
+            valueInputOption: "RAW",
             resource: { values: allInsRows }
         });
     }

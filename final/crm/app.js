@@ -3117,8 +3117,9 @@ async function saveClientToServer(clientObj, insRows) {
                     const rowId = String(row[0] || "").trim();
                     const rowUid = uidColIdxInIns >= 0 ? String(row[uidColIdxInIns] || "").trim() : "";
                     if (targetCustId && rowId && rowId === targetCustId) return false;
-                    // Also remove rows whose UID matches this customer as contractor OR insured (will be cleanly re-inserted from insRows without duplicates)
-                    if (targetCustUid && rowUid && (rowUid === targetCustUid || rowUid.startsWith(targetCustUid + "_") || rowUid.includes("_" + targetCustUid))) return false;
+                    // ONLY remove rows where this customer is the CONTRACTOR (prefix match).
+                    // NEVER delete rows where this customer is only the insured (_UID suffix), because familyTabsLogic renders contractor-owned policies read-only on the insured's tab!
+                    if (targetCustUid && rowUid && (rowUid === targetCustUid || rowUid.startsWith(targetCustUid + "_"))) return false;
                     return true;
                 });
             }

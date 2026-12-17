@@ -2060,12 +2060,14 @@
     const LS_CONTACTS = 'weracle_unreg_contacts';
     const LS_BLACKLIST = 'weracle_blacklist';
     const LS_INSIGHTS = 'weracle_contact_insights_meta';
+    const LS_TOUCH_EDITED = 'weracle_touch_edited_keys';
 
     const state = {
       mode: 'active', // 'active' | 'blacklist'
       contacts: [],
       blacklist: [],
       insightsMeta: [], // [{ name, color }]
+      touchEditedKeys: new Set(),
       filters: {
         search: '',
         gender: '', // '' | '남성' | '여성'
@@ -2277,7 +2279,35 @@
       });
     }
 
+    function saveTouchEditedKeysLocal() {
+      try { localStorage.setItem(LS_TOUCH_EDITED, JSON.stringify(Array.from(state.touchEditedKeys))); } catch (_) {}
+    }
+    function markContactTouchEdited(c) {
+      if (!c) return;
+      if (c.key) state.touchEditedKeys.add(c.key);
+      const d = normalizePhone(c.phone);
+      if (d) state.touchEditedKeys.add('p:' + d);
+      const nm = String(c.name || '').trim().toLowerCase();
+      if (nm && !d) state.touchEditedKeys.add('n:' + nm);
+      saveTouchEditedKeysLocal();
+    }
+    function isContactTouchEdited(c) {
+      if (!c) return false;
+      if (c.key && state.touchEditedKeys.has(c.key)) return true;
+      const d = normalizePhone(c.phone);
+      if (d && state.touchEditedKeys.has('p:' + d)) return true;
+      const nm = String(c.name || '').trim().toLowerCase();
+      if (nm && state.touchEditedKeys.has('n:' + nm)) return true;
+      return false;
+    }
+
     function loadInitialData() {
+      // 0) Load touch-edited keys so unchecked legacy touch insights never bounce back
+      try {
+        const savedEd = JSON.parse(localStorage.getItem(LS_TOUCH_EDITED) || '[]');
+        if (Array.isArray(savedEd)) state.touchEditedKeys = new Set(savedEd.map(String));
+      } catch (_) {}
+
       // 1) Load Insights Meta
       try {
         const savedMeta = JSON.parse(localStorage.getItem(LS_INSIGHTS) || '[]');
@@ -2349,11 +2379,20 @@
             renderAll();
           }
         }
+        const { data: edData } = await sb.from('partners_settings').select('value').eq('key', 'contacts_touch_edited_' + uid).maybeSingle();
+        if (edData && edData.value) {
+          const parsedEd = typeof edData.value === 'string' ? JSON.parse(edData.value) : edData.value;
+          if (Array.isArray(parsedEd) && parsedEd.length > 0) {
+            parsedEd.forEach(k => state.touchEditedKeys.add(String(k)));
+            saveTouchEditedKeysLocal();
+          }
+        }
       } catch (_) {}
     }
 
     async function persistInsightsMetaToSupabase() {
       saveInsightsMetaLocal();
+      saveTouchEditedKeysLocal();
       try {
         if (!window.parent || window.parent === window) return;
         const sb = window.parent.sb;
@@ -2363,6 +2402,12 @@
           key: 'contacts_insights_meta_' + uid,
           value: JSON.stringify(state.insightsMeta)
         }, { onConflict: 'key' });
+        if (state.touchEditedKeys.size > 0) {
+          await sb.from('partners_settings').upsert({
+            key: 'contacts_touch_edited_' + uid,
+            value: JSON.stringify(Array.from(state.touchEditedKeys))
+          }, { onConflict: 'key' });
+        }
       } catch (_) {}
     }
 
@@ -2457,8 +2502,11 @@
         if (window.parent && window.parent !== window) {
           setSyncBadge('saving', '시트 불러오는 중...');
           window.parent.postMessage({ type: 'INIT_TOWER_SHEETS' }, '*');
+          if (showFeedback) {
+            window.parent.postMessage({ type: 'FORCE_RELOAD_CRM_SHEETS' }, '*');
+          }
           window.parent.postMessage({ type: 'requestSyncData' }, '*');
-          if (showFeedback) showToast('구글 시트에서 최신 연락처를 불러오고 있습니다.');
+          if (showFeedback) showToast('구글 시트에서 최신 고객·연락처를 새로 불러오고 있습니다.');
           // Fallback timeout if parent has no Google token connected yet
           setTimeout(() => {
             const b = document.getElementById('syncStatusBadge');
@@ -2474,6 +2522,25 @@
     }
 
     window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'APPLY_FILTER' && e.data.filterType === 'insight' && e.data.value) {
+        const tag = String(e.data.value).trim();
+        if (tag) {
+          state.filters.insights.clear();
+          state.filters.insights.add(tag);
+          state.page = 0;
+          if (TOUCH_INSIGHT_SET.has(tag)) {
+            switchSbInsightMainTab('touch');
+            if (TOUCH_INSIGHT_CATS.life.includes(tag)) switchTouchTab('life');
+            else if (TOUCH_INSIGHT_CATS.asset.includes(tag)) switchTouchTab('asset');
+            else switchTouchTab('health');
+          } else {
+            switchSbInsightMainTab('custom');
+          }
+          if (state.mode !== 'active') switchMode('active');
+          else renderAll();
+        }
+        return;
+      }
       if (!e.data || e.data.type !== 'syncData') return;
       let changed = false;
       if (Array.isArray(e.data.blacklist)) {
@@ -2586,7 +2653,7 @@
       }
 
       return state.contacts.filter(c => {
-        const isContract = isContractCustomer(c.phone);
+        const isContract = isContractCustomer(c.phone, c.name, c._crmId);
         if (state.filters.contractStatus === 'contract' && !isContract) return false;
         if (state.filters.contractStatus === 'prospect' && isContract) return false;
         if (state.filters.gender && c.gender !== state.filters.gender) return false;
@@ -2682,7 +2749,12 @@
       }
       const status = String(c['상태'] || c['고객상태'] || '').trim();
       const contracts = extractContractsFromCrmRow(c);
-      const isContract = status.includes('체결') || status.includes('유지') || contracts.length > 0;
+      const isStatusContract = status.includes('체결') || status.includes('계약') || status.includes('유지') || status.includes('케어') || status.includes('VIP');
+      const rawGain = String(c['가입내역'] || '').trim();
+      const hasRawGain = !!(rawGain && rawGain !== '-' && rawGain !== '[]' && rawGain !== '없음' && rawGain !== '{}' && rawGain.length > 2);
+      const rawIns = String(c['보험사'] || c['보험사명'] || '').trim();
+      const hasRawIns = !!(rawIns && rawIns !== '-' && rawIns !== '없음' && rawIns.length > 1);
+      const isContract = isStatusContract || contracts.length > 0 || hasRawGain || hasRawIns;
       const legacyTouch = parseInsightsField(c['터치인사이트'] || '');
       return {
         id: String(c['고객번호'] || c['사업자번호'] || c['ID'] || ''),
@@ -2701,29 +2773,46 @@
     function getLiveCrmNormalizedList() {
       return getLiveCrmRawList().map(normalizeLiveCrmRow).filter(Boolean);
     }
-    function getContractCustomerInfo(phone) {
+    function getContractCustomerInfo(phone, name, crmId) {
+      const list = getLiveCrmNormalizedList();
       const d = normalizePhone(phone);
-      if (!d) return null;
-      return getLiveCrmNormalizedList().find(c => normalizePhone(c.phone) === d) || null;
+      if (d) {
+        return list.find(c => normalizePhone(c.phone) === d) || null;
+      }
+      if (crmId) {
+        const byId = list.find(c => c.id && c.id === String(crmId));
+        if (byId) return byId;
+      }
+      const nm = String(name || '').trim().toLowerCase();
+      if (nm) {
+        return list.find(c => !normalizePhone(c.phone) && String(c.name || '').trim().toLowerCase() === nm) || null;
+      }
+      return null;
     }
-    function isContractCustomer(phone) {
-      const info = getContractCustomerInfo(phone);
+    function isContractCustomer(phone, name, crmId) {
+      const info = getContractCustomerInfo(phone, name, crmId);
       return !!(info && info.isContract);
     }
-    // 안전 메모리 병합 (구글 시트를 자동 덮어쓰지 않음! 기존 weraclecrm 고객 & 기존 터치인사이트 자동 통합 표시)
+    // 안전 메모리 병합 (구글 시트를 자동 덮어쓰지 않음! 폰없음 고객 포함 + 사용자 편집 후 옛 터치인사이트 재부활 차단)
     function syncContractedIntoGeneralList() {
       const crmList = getLiveCrmNormalizedList();
       if (!crmList.length) return;
       const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
       crmList.forEach(cm => {
         const d = normalizePhone(cm.phone);
-        if (!d || blPhoneSet.has(d)) return;
-        const exist = state.contacts.find(c => normalizePhone(c.phone) === d);
+        if (d && blPhoneSet.has(d)) return;
+        const exist = d
+          ? state.contacts.find(c => normalizePhone(c.phone) === d)
+          : state.contacts.find(c =>
+              (cm.id && c._crmId && c._crmId === cm.id) ||
+              (!normalizePhone(c.phone) && String(c.name || '').trim().toLowerCase() === String(cm.name || '').trim().toLowerCase())
+            );
         if (!exist) {
-          state.contacts.unshift({
-            key: makeKey(cm.name || '고객', cm.phone),
+          const newEntry = {
+            key: d ? makeKey(cm.name || '고객', cm.phone) : (cm.id ? ('id:' + cm.id) : makeKey(cm.name || '고객', '')),
+            _crmId: cm.id || '',
             name: cm.name || '고객',
-            phone: formatPhone(cm.phone),
+            phone: d ? formatPhone(cm.phone) : (cm.phone || '폰없음'),
             gender: cm.gender || '',
             ageGroup: cm.ageGroup || '',
             insights: [...(cm.legacyTouch || [])],
@@ -2732,11 +2821,14 @@
             tags: '계약고객',
             status: '관리중',
             date: new Date().toLocaleString('ko-KR')
-          });
+          };
+          if (isContactTouchEdited(newEntry)) newEntry.insights = [];
+          state.contacts.unshift(newEntry);
         } else {
+          if (cm.id && !exist._crmId) exist._crmId = cm.id;
           if (!exist.gender && cm.gender) exist.gender = cm.gender;
           if (!exist.ageGroup && cm.ageGroup) exist.ageGroup = cm.ageGroup;
-          if (cm.legacyTouch && cm.legacyTouch.length > 0) {
+          if (!isContactTouchEdited(exist) && cm.legacyTouch && cm.legacyTouch.length > 0) {
             const mergedSet = new Set([...(exist.insights || []), ...cm.legacyTouch]);
             exist.insights = Array.from(mergedSet);
           }
@@ -2748,7 +2840,7 @@
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v2' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v3' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -2769,6 +2861,13 @@
       const phone = formatPhone(rawPhone);
       if (!name) { alert('성함을 입력해 주세요.'); document.getElementById('qrName').focus(); return; }
       if (!phone) { alert('연락처(휴대폰 번호)를 입력해 주세요.'); document.getElementById('qrPhone').focus(); return; }
+      const blDigit = normalizePhone(phone);
+      const blHit = blDigit ? state.blacklist.find(b => normalizePhone(b.phone) === blDigit) : null;
+      if (blHit) {
+        if (!confirm(`'${blHit.name || phone}' 번호는 현재 블랙리스트에 등록되어 있습니다.\n블랙리스트에서 해제하고 일반 고객으로 등록할까요?`)) return;
+        state.blacklist = state.blacklist.filter(b => normalizePhone(b.phone) !== blDigit);
+        persistBlacklist(true);
+      }
       const newKey = makeKey(name, phone);
       const dup = state.contacts.find(c => c.key === newKey);
       if (dup) {
@@ -2897,7 +2996,7 @@
       closeModal('quickRegisterModal');
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v2');
+      params.set('v', '20261217_v3');
       params.set('embed', '1');
       params.set('regMode', regMode);
       iframe.src = '../crm/crm_test.html?' + params.toString();
@@ -2906,9 +3005,10 @@
     function openCrmBridgePopup(mode, contactObj) {
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v2');
+      params.set('v', '20261217_v3');
       params.set('embed', '1');
       if (mode === 'detail') {
+        if (contactObj.crmId) params.set('openId', contactObj.crmId);
         params.set('openPhone', contactObj.phone || '');
         if (contactObj.name) params.set('prefillName', contactObj.name);
         if (contactObj.gender) params.set('prefillGender', contactObj.gender);
@@ -2927,9 +3027,11 @@
         alert('먼저 성함과 휴대폰 번호를 입력해 주세요.');
         return;
       }
+      const editingObj = state.editingContactKey ? state.contacts.find(c => c.key === state.editingContactKey) : null;
+      const crmId = editingObj ? (editingObj._crmId || '') : '';
       saveContactModal();
-      const existingCrm = getContractCustomerInfo(phone);
-      openCrmBridgePopup(existingCrm ? 'detail' : 'register', { name, phone, gender: state.cmGender });
+      const existingCrm = getContractCustomerInfo(phone, name, crmId);
+      openCrmBridgePopup(existingCrm ? 'detail' : 'register', { name, phone, gender: state.cmGender, crmId: existingCrm ? existingCrm.id : crmId });
     }
     function closeCrmBridgeModal() {
       closeModal('crmBridgeModal');
@@ -3004,7 +3106,7 @@
       const femaleCnt = state.contacts.filter(c => c.gender === '여성').length;
       document.getElementById('cntMale').textContent = maleCnt + '명';
       document.getElementById('cntFemale').textContent = femaleCnt + '명';
-      const cCnt = state.contacts.filter(c => isContractCustomer(c.phone)).length;
+      const cCnt = state.contacts.filter(c => isContractCustomer(c.phone, c.name, c._crmId)).length;
       const pCnt = state.contacts.length - cCnt;
       const elC = document.getElementById('sbContractSubCnt'); if (elC) elC.textContent = cCnt;
       const elTopC = document.getElementById('topContractCnt'); if (elTopC) elTopC.textContent = cCnt;
@@ -3104,7 +3206,7 @@
           parts.push(`<span class="a-tag" style="${st}">${escapeHtml(ins)}</span>`);
         });
 
-        const contractCnt = state.contacts.filter(c => isContractCustomer(c.phone)).length;
+        const contractCnt = state.contacts.filter(c => isContractCustomer(c.phone, c.name, c._crmId)).length;
         const prospectCnt = state.contacts.length - contractCnt;
         const segHtml = `
           <div class="contract-seg">
@@ -3121,8 +3223,9 @@
 
         const selCnt = state.selectedKeys.size;
         const singleIns = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
+        const isEditableCustomIns = singleIns && !TOUCH_INSIGHT_SET.has(singleIns);
         actsEl.innerHTML = `
-          ${singleIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 수정하기</button>` : ''}
+          ${isEditableCustomIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 수정하기</button>` : ''}
           <button type="button" class="mini-btn" onclick="openBulkGenderModal()">
             <i class="fa-solid fa-venus-mars" style="color:#0284c7"></i>성별 지정${selCnt > 0 ? ` (${selCnt})` : ''}
           </button>
@@ -3175,13 +3278,13 @@
         const msg = state.mode === 'blacklist'
           ? '등록된 블랙리스트 연락처가 없습니다.'
           : (state.contacts.length === 0
-              ? '아직 등록된 연락처가 없습니다. 우측 상단 [+ 연락처 추가] 또는 [파일 가져오기]로 시작해보세요.'
-              : '선택하신 조건에 해당하는 연락처가 없습니다.');
+              ? '아직 등록된 고객이 없습니다. 우측 상단 [고객 등록] 버튼으로 간편하게 시작해보세요.'
+              : '선택하신 조건에 해당하는 고객이 없습니다.');
         tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
           <i class="fa-solid ${state.mode === 'blacklist' ? 'fa-shield-check' : 'fa-address-book'}"></i>
-          <h3>${state.mode === 'blacklist' ? '블랙리스트가 비어 있습니다' : '표시할 연락처가 없습니다'}</h3>
+          <h3>${state.mode === 'blacklist' ? '블랙리스트가 비어 있습니다' : '표시할 고객이 없습니다'}</h3>
           <p>${msg}</p>
-          ${state.mode === 'active' && state.contacts.length === 0 ? `<button type="button" class="btn pri" onclick="openContactModal(null)"><i class="fa-solid fa-plus"></i>첫 연락처 추가하기</button>` : ''}
+          ${state.mode === 'active' && state.contacts.length === 0 ? `<button type="button" class="btn pri" onclick="openQuickRegisterModal()"><i class="fa-solid fa-user-plus"></i>첫 고객 등록하기</button>` : ''}
         </div></td></tr>`;
       } else if (state.mode === 'blacklist') {
         tbody.innerHTML = pageItems.map(b => {
@@ -3207,12 +3310,13 @@
           const insHtml = (c.insights && c.insights.length > 0)
             ? c.insights.map(ins => `<span class="a-tag" style="${getTagStyleByColor(getInsightColor(ins))}">${escapeHtml(ins)}</span>`).join('')
             : `<span style="font-size:11.5px;color:#cbd5e1">미지정</span>`;
-          const crmInfo = getContractCustomerInfo(c.phone);
+          const crmInfo = getContractCustomerInfo(c.phone, c.name, c._crmId);
           const safeNameArg = escapeHtml(c.name).replace(/'/g, "\\'");
           const safePhoneArg = escapeHtml(c.phone).replace(/'/g, "\\'");
           const safeGenderArg = escapeHtml(c.gender || '').replace(/'/g, "\\'");
+          const safeCrmIdArg = escapeHtml((crmInfo && crmInfo.id) || c._crmId || '').replace(/'/g, "\\'");
           const contractBadgeHtml = (crmInfo && crmInfo.isContract) ? '<span class="contract-badge"><i class="fa-solid fa-shield-heart"></i>계약고객</span>' : '';
-          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}'})"><i class="fa-solid fa-file-lines"></i>상세보기</button>`;
+          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}',crmId:'${safeCrmIdArg}'})"><i class="fa-solid fa-file-lines"></i>상세보기</button>`;
           return `<tr class="${chk ? 'checked-row' : ''}">
             <td><input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onchange="toggleRowKey('${safeKey}', this.checked)" /></td>
             <td style="white-space:nowrap"><strong>${escapeHtml(c.name)}</strong>${contractBadgeHtml}</td>
@@ -3317,7 +3421,9 @@
       const cBox = document.getElementById('cmContractLinkBox');
       if (cBox) {
         const curPhone = document.getElementById('cmPhone')?.value || '';
-        const crmInfo = getContractCustomerInfo(curPhone);
+        const curName = document.getElementById('cmName')?.value || '';
+        const edObj = state.editingContactKey ? state.contacts.find(c => c.key === state.editingContactKey) : null;
+        const crmInfo = getContractCustomerInfo(curPhone, curName, edObj ? edObj._crmId : '');
         const isCon = !!(crmInfo && crmInfo.isContract);
         cBox.classList.toggle('is-contract', isCon);
         if (crmInfo) {
@@ -3392,23 +3498,35 @@
       if (!name) { alert('성함을 입력해주세요.'); return; }
       if (!phone) { alert('휴대폰 번호를 입력해주세요.'); return; }
 
-      const newKey = makeKey(name, phone);
+      const blDigit = normalizePhone(phone);
+      const blHit = blDigit ? state.blacklist.find(b => normalizePhone(b.phone) === blDigit) : null;
+      if (blHit) {
+        if (!confirm(`'${blHit.name || phone}' 번호는 현재 블랙리스트에 등록되어 있습니다.\n블랙리스트에서 해제하고 일반 고객으로 저장할까요?`)) return;
+        state.blacklist = state.blacklist.filter(b => normalizePhone(b.phone) !== blDigit);
+        persistBlacklist(true);
+      }
+
+      const existingEditObj = state.editingContactKey ? state.contacts.find(c => c.key === state.editingContactKey) : null;
+      const newKey = blDigit ? makeKey(name, phone) : ((existingEditObj && existingEditObj._crmId) ? ('id:' + existingEditObj._crmId) : makeKey(name, phone));
       const insights = Array.from(state.cmInsights);
 
       if (state.editingContactKey) {
         const idx = state.contacts.findIndex(c => c.key === state.editingContactKey);
         if (idx >= 0) {
+          const prevObj = state.contacts[idx];
           state.contacts[idx] = {
-            ...state.contacts[idx],
+            ...prevObj,
             key: newKey,
             name,
             phone,
             gender: state.cmGender,
             ageGroup: state.cmAge,
             insights,
-            tags: insights.join(', ') || state.contacts[idx].tags || '연락처',
+            tags: insights.join(', ') || prevObj.tags || '연락처',
             memo
           };
+          markContactTouchEdited(prevObj);
+          markContactTouchEdited(state.contacts[idx]);
         }
         showToast(`${name} 고객 정보가 수정되었습니다.`);
       } else {
@@ -3447,7 +3565,7 @@
       if (!state.editingContactKey) return;
       const c = state.contacts.find(x => x.key === state.editingContactKey);
       if (!c) return;
-      if (!confirm(`'${c.name}' 님을 블랙리스트로 이동할까요?\n(관리 리스트에서 제외되며 발송 대상에서도 자동 차단됩니다)`)) return;
+      if (!confirm(`'${c.name}' 님을 블랙리스트로 이동할까요?\n(일반 고객관리 리스트 및 문자·콘텐츠 발송에서 자동 제외됩니다. 계약 고객관리 기록은 보존됩니다)`)) return;
       state.contacts = state.contacts.filter(x => x.key !== c.key);
       state.selectedKeys.delete(c.key);
       if (!state.blacklist.some(b => normalizePhone(b.phone) === normalizePhone(c.phone))) {
@@ -3490,6 +3608,10 @@
     }
 
     function openEditInsightModal(name) {
+      if (TOUCH_INSIGHT_SET.has(name)) {
+        showToast('기본 터치인사이트는 이름을 변경하거나 삭제할 수 없습니다.', 'fa-circle-info');
+        return;
+      }
       const meta = state.insightsMeta.find(m => m.name === name);
       state.editingInsightOriginalName = name;
       state.imColor = (meta && meta.color) || getInsightColor(name);
@@ -3729,6 +3851,7 @@
         addList.forEach(n => set.add(n));
         c.insights = Array.from(set);
         c.tags = c.insights.join(', ') || '연락처';
+        markContactTouchEdited(c);
         updated++;
       });
       state.selectedKeys.clear();
@@ -3785,7 +3908,7 @@
     function blacklistSelectedContacts() {
       const cnt = state.selectedKeys.size;
       if (cnt === 0) { showToast('먼저 블랙 처리할 고객을 체크해주세요.', 'fa-circle-info'); return; }
-      if (!confirm(`선택한 ${cnt}명을 블랙리스트로 이동할까요?`)) return;
+      if (!confirm(`선택한 ${cnt}명을 블랙리스트로 이동할까요?\n(일반 고객관리 및 발송 대상에서 제외되며, 계약 고객관리 기록은 보존됩니다)`)) return;
       const toMove = state.contacts.filter(c => state.selectedKeys.has(c.key));
       state.contacts = state.contacts.filter(c => !state.selectedKeys.has(c.key));
       const blPhones = new Set(state.blacklist.map(b => normalizePhone(b.phone)));
@@ -4108,6 +4231,23 @@
 
     // Boot
     loadInitialData();
+    try {
+      const _bootParams = new URLSearchParams(window.location.search);
+      const _initIns = (_bootParams.get('filterInsight') || '').trim();
+      if (_initIns) {
+        state.filters.insights.clear();
+        state.filters.insights.add(_initIns);
+        if (TOUCH_INSIGHT_SET.has(_initIns)) {
+          switchSbInsightMainTab('touch');
+          if (TOUCH_INSIGHT_CATS.life.includes(_initIns)) switchTouchTab('life');
+          else if (TOUCH_INSIGHT_CATS.asset.includes(_initIns)) switchTouchTab('asset');
+          else switchTouchTab('health');
+        } else {
+          switchSbInsightMainTab('custom');
+        }
+        renderAll();
+      }
+    } catch (_) {}
   </script>
   <!-- Modal: R2 좌우 스플릿 고객 등록 허브 -->
   <div class="modal-backdrop" id="quickRegisterModal" onclick="if(event.target===this) closeModal('quickRegisterModal');">

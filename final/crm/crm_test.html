@@ -2677,6 +2677,18 @@ html.is-desktop-device .container {
         </div>
     </div>
 
+    <!-- Mobile T3 Switcher: 일반 고객관리 <-> 계약 고객관리 -->
+    <div id="mobileT3SwitchBar" style="display:flex; gap:6px; padding:4px; background:#e0f2fe; border:1px solid #bae6fd; border-radius:12px; margin-bottom:10px;">
+        <button type="button" onclick="window.goToGeneralTab()" style="flex:1; border:none; background:transparent; color:#0369a1; font-family:inherit; font-size:12.5px; font-weight:800; padding:8px 6px; border-radius:9px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;">
+            <span>일반 고객관리</span>
+            <span class="m-sync-general" style="background:rgba(2,132,199,0.14); color:#0369a1; font-size:11px; font-weight:900; padding:1px 6px; border-radius:999px;">0</span>
+        </button>
+        <button type="button" style="flex:1; border:none; background:#ffffff; color:#0369a1; font-family:inherit; font-size:12.5px; font-weight:900; padding:8px 6px; border-radius:9px; cursor:default; box-shadow:0 2px 6px rgba(2,132,199,0.15); display:flex; align-items:center; justify-content:center; gap:5px;">
+            <span>계약 고객관리</span>
+            <span class="m-sync-post-total" style="background:#0284c7; color:#ffffff; font-size:11px; font-weight:900; padding:1px 6px; border-radius:999px;">0</span>
+        </button>
+    </div>
+
     <!-- Mobile Speed Action Search Button -->
     <div class="mobile-card" style="padding:12px 14px;">
         <button onclick="window.openQuickEditModal()" style="width:100%; background:#eff6ff; border:2px solid #93c5fd; border-radius:14px; padding:11px 16px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; box-shadow:0 2px 6px rgba(59,130,246,0.08);">
@@ -2817,9 +2829,9 @@ html.is-desktop-device .container {
         <div class="dock-item-icon"><i class="fa-solid fa-building-shield"></i></div>
         <span class="dock-item-label">보험사 조회</span>
     </button>
-    <button class="dock-item dock-tag" onclick="window.openTagFilterModal()" title="터치인사이트 (테마별 고객 조회)">
-        <div class="dock-item-icon"><i class="fa-solid fa-chart-pie"></i></div>
-        <span class="dock-item-label">터치인사이트</span>
+    <button class="dock-item dock-tag" onclick="window.goToGeneralTab()" title="일반 고객관리 (터치·나만의 인사이트)">
+        <div class="dock-item-icon"><i class="fa-solid fa-address-book"></i></div>
+        <span class="dock-item-label">일반 고객</span>
     </button>
 </div>
 
@@ -6004,7 +6016,9 @@ window.loadSampleMockData = function() {
 
 
 
+window._crmInitialSyncCompleted = false;
 window.hideCrmInitialLoading = function() {
+    window._crmInitialSyncCompleted = true;
     const el = document.getElementById('crm-initial-loading-indicator');
     if (el) el.style.display = 'none';
 };
@@ -6013,6 +6027,11 @@ window.addEventListener('message', function(e) {
         window.hideCrmInitialLoading();
     }
 });
+setTimeout(function() {
+    if (!window._crmInitialSyncCompleted) {
+        window.hideCrmInitialLoading();
+    }
+}, 4500);
 
 
 // Synchronize PC and Mobile Total Headers on Google Sheets load
@@ -6052,13 +6071,14 @@ function applyZeroCountsInitially() {
 
     const indicator = document.getElementById('crm-initial-loading-indicator');
     if (total > 0) {
+        window._crmInitialSyncCompleted = true;
         if (indicator) indicator.style.display = 'none';
         if (typeof window.updateQuickFilterCounts === 'function') {
             window.updateQuickFilterCounts();
         }
         return;
     } else {
-        if (indicator) indicator.style.display = 'flex';
+        if (indicator) indicator.style.display = window._crmInitialSyncCompleted ? 'none' : 'flex';
     }
 
     if (total === 0) {
@@ -6560,15 +6580,32 @@ window.addEventListener('resize', function() {
     try { if (window.parent && window.parent !== window && Array.isArray(window.parent.globalCustomerData) && window.parent.globalCustomerData.length > 0) return window.parent.globalCustomerData; } catch (_) {}
     return [];
   }
+  function getLiveBlacklistPhoneSet() {
+    const set = new Set();
+    const collect = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(b => {
+        const raw = (b && typeof b === 'object') ? (b.phone || b['전화번호'] || b['연락처'] || '') : b;
+        const d = _normPh(raw);
+        if (d) set.add(d);
+      });
+    };
+    try { if (window.parent && window.parent !== window) collect(window.parent.crmBlacklistData); } catch (_) {}
+    try { collect(window.crmBlacklistData); } catch (_) {}
+    try { collect(JSON.parse(localStorage.getItem('weracle_blacklist') || '[]')); } catch (_) {}
+    return set;
+  }
   function getLiveGeneralContacts() {
+    const blSet = getLiveBlacklistPhoneSet();
     const map = new Map();
     const addRow = (r) => {
       if (!r) return;
-      const name = String(r.name || r['고객명'] || r['이름'] || '').trim();
-      const phone = String(r.phone || r['전화번호'] || r['폰번호'] || r['연락처'] || '').trim();
+      const name = String(r.name || r['고객명'] || r['이름'] || r['대표자명'] || '').trim();
+      const phone = String(r.phone || r['전화번호'] || r['폰번호'] || r['연락처'] || r['대표자폰번호'] || '').trim();
       const d = _normPh(phone);
       if (!name && !d) return;
-      const k = d ? ('p:' + d) : ('n:' + name);
+      if (d && blSet.has(d)) return;
+      const k = d ? ('p:' + d) : ('n:' + name.toLowerCase());
       if (!map.has(k)) {
         map.set(k, {
           name: name || '고객',
@@ -6611,7 +6648,7 @@ window.addEventListener('resize', function() {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'general' }, '*');
     } else {
-      window.location.href = '../contacts/contacts.html?v=20261217_v2';
+      window.location.href = '../contacts/contacts.html?v=20261217_v3';
     }
   };
 
@@ -6665,7 +6702,9 @@ window.addEventListener('resize', function() {
           </button>
         </div>
       `;
-    }).join('');
+    }).join('') + (filtered.length > 80
+      ? `<div style="text-align:center;padding:10px 12px;font-size:12px;font-weight:700;color:#0369a1;background:#e0f2fe;border-radius:10px;">총 ${filtered.length}명 중 상위 80명만 표시됩니다. 위 검색창에서 이름·번호로 빠르게 찾으세요.</div>`
+      : '');
   };
 
   window.openRealRegWithPrefill = function(name, phone, gender) {
@@ -6746,9 +6785,11 @@ window.addEventListener('resize', function() {
 
   window.updateT3AndTraitCounts = function() {
     const crmList = getLiveCrmList();
+    const genCnt = getLiveGeneralContacts().length;
     const gEl = document.getElementById('t3cGeneralCnt');
     const cEl = document.getElementById('t3cContractCnt');
-    if (gEl) gEl.textContent = getLiveGeneralContacts().length;
+    if (gEl) gEl.textContent = genCnt;
+    document.querySelectorAll('.m-sync-general').forEach(el => { el.textContent = genCnt; });
     if (cEl) cEl.textContent = crmList.filter(isContractRow).length;
     const map = { driver: 'trait-cnt-driver', pet: 'trait-cnt-pet', sole: 'trait-cnt-sole', corp: 'trait-cnt-corp' };
     Object.entries(map).forEach(([k, id]) => {
@@ -6904,10 +6945,11 @@ window.addEventListener('resize', function() {
       let tries = 0;
       const openEmbedTarget = () => {
         tries++;
+        const openId = params.get('openId');
         const openPhone = params.get('openPhone');
         const regMode = params.get('regMode');
         const readyFns = typeof window.openProfile === 'function' && typeof window.openRegModal === 'function';
-        const needDataWait = Boolean(openPhone) && getLiveCrmList().length === 0 && tries < 20;
+        const needDataWait = Boolean(openId || openPhone) && getLiveCrmList().length === 0 && tries < 20;
         if ((!readyFns || needDataWait) && tries < 35) {
           setTimeout(openEmbedTarget, 80);
           return;
@@ -6923,6 +6965,8 @@ window.addEventListener('resize', function() {
           setTimeout(() => { if (typeof window.setWizardMode === 'function') window.setWizardMode('family'); }, 180);
         } else if (regMode === 'single') {
           window.openRealRegWithPrefill('', '', '');
+        } else if (openId && typeof window.openProfile === 'function') {
+          window.openProfile(openId);
         } else if (openPhone) {
           const found = findCrmByPhone(openPhone);
           const foundId = found && (found['고객번호'] || found['사업자번호'] || found['ID']);

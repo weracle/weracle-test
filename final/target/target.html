@@ -2550,7 +2550,16 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
 
             const matchedPhoneSet = new Set();
             const matchedNameSet = new Set();
+            const contactInsightsByPhone = new Map();
+            const contactInsightsByName = new Map();
             let allCustomers = [];
+
+            const extractContactInsightsStr = (c) => {
+                if (!c) return "";
+                const raw = c.insights !== undefined ? c.insights : (c['인사이트'] || c['그룹'] || c.groups || '');
+                if (Array.isArray(raw)) return raw.map(s => String(s || '').trim()).filter(Boolean).join(', ');
+                return String(raw || '').trim();
+            };
 
             // [백그라운드 비동기 처리] 세션 및 로고/청구내역 비차단 처리
             (crmContacts || []).forEach(c => {
@@ -2559,6 +2568,7 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                 
                 const cPhone = String(phone || "").replace(/[\s-]/g, "");
                 const cName = String(name || "").replace(/\s/g, "");
+                const cInsights = extractContactInsightsStr(c);
                 
                 let match = null;
                 if (cPhone !== "") {
@@ -2567,8 +2577,16 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                     match = crmByName.get(cName) || null;
                 }
 
-                if (cPhone !== "") matchedPhoneSet.add(cPhone);
-                if (cName !== "") matchedNameSet.add(cName);
+                if (cPhone !== "") {
+                    matchedPhoneSet.add(cPhone);
+                    if (cInsights) contactInsightsByPhone.set(cPhone, cInsights);
+                    else if (!contactInsightsByPhone.has(cPhone)) contactInsightsByPhone.set(cPhone, "");
+                }
+                if (cName !== "") {
+                    matchedNameSet.add(cName);
+                    if (cInsights) contactInsightsByName.set(cName, cInsights);
+                    else if (!contactInsightsByName.has(cName)) contactInsightsByName.set(cName, "");
+                }
 
                 allCustomers.push({
                     name: name || "(이름 없음)",
@@ -2576,6 +2594,7 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                     phone: phone || (match ? extractCustomerPhone(match) : ""),
                     tag: match ? "CRM매칭" : "단독",
                     color: match ? "#10b981" : "#86868b",
+                    contactInsights: cInsights,
                     crmData: match || null
                 });
             });
@@ -2592,6 +2611,9 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                 
                 const isMatched = (cleanWPhone !== "" && matchedPhoneSet.has(cleanWPhone)) ||
                                   (cleanWPhone === "" && cleanWName !== "" && matchedNameSet.has(cleanWName));
+                const linkedInsights = (cleanWPhone !== "" && contactInsightsByPhone.has(cleanWPhone))
+                    ? contactInsightsByPhone.get(cleanWPhone)
+                    : (cleanWName !== "" && contactInsightsByName.has(cleanWName) ? contactInsightsByName.get(cleanWName) : "");
                 
                 return {
                     name: wName,
@@ -2599,6 +2621,7 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                     phone: wPhone,
                     tag: isMatched ? "CRM매칭" : "단독(CRM)",
                     color: isMatched ? "#10b981" : "#3b82f6",
+                    contactInsights: linkedInsights,
                     crmData: w
                 };
             });
@@ -2670,16 +2693,41 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
             listContainer.innerHTML = ''; 
             let baseData = [];
 
-            const localBlacklist = JSON.parse(localStorage.getItem('weracle_blacklist') || '[]');
+            const _rawBl = JSON.parse(localStorage.getItem('weracle_blacklist') || '[]');
+            const localBlacklist = Array.isArray(_rawBl) ? _rawBl.map(b => {
+                const rawP = (b && typeof b === 'object') ? (b.phone || b['전화번호'] || '') : b;
+                return String(rawP || '').replace(/[^0-9]/g, '');
+            }).filter(Boolean) : [];
             const isContactsTab = (targetType === 'contacts' || targetType === 'all');
 
-            // [핵심 1: 순수 고객관리(CRM) 리스트 - 연락처 명단 100% 완전 배제]
-            // 오직 weraclecrm 기반의 pureCrmList만 사용하며, 외부 연락처/가망고객은 일체 합치지 않습니다.
+            // [핵심 1: 순수 고객관리(CRM) 리스트]
             let crmCustomerList = (window.pureCrmList || []).map(c => ({
                 ...c,
                 tag: '고객관리',
                 color: '#0284c7'
             }));
+
+            // 일반 고객관리에서 터치인사이트가 지정된 일반 고객도 '이달의 추천 상품' 타겟에 자동 포함
+            const isInsightProductMenu = menuTitle && (
+                menuTitle.includes('연금') || menuTitle.includes('간병') || menuTitle.includes('입원') ||
+                menuTitle.includes('치료비') || menuTitle.includes('생활비') || menuTitle.includes('3대') || menuTitle.includes('운전자')
+            );
+            if (isInsightProductMenu && Array.isArray(mergedList) && mergedList.length > 0) {
+                const crmPhones = new Set(crmCustomerList.map(c => String(c.phone || '').replace(/[^0-9]/g, '')).filter(Boolean));
+                const generalWithInsight = mergedList.filter(c => {
+                    if (c.crmData) return false;
+                    const p = String(c.phone || '').replace(/[^0-9]/g, '');
+                    if (p && crmPhones.has(p)) return false;
+                    return Boolean(c.contactInsights && c.contactInsights.trim());
+                }).map(c => ({
+                    ...c,
+                    tag: '일반고객',
+                    color: '#0369a1'
+                }));
+                if (generalWithInsight.length > 0) {
+                    crmCustomerList = [...crmCustomerList, ...generalWithInsight];
+                }
+            }
 
             // [초고속 즉시 렌더링] 상위 프레임 유저 정보 즉시 동기화
             if (menuTitle && menuTitle.includes('보상청구') && window.claimOnlyCustomerList && window.claimOnlyCustomerList.length > 0) {

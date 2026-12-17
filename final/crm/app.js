@@ -11356,6 +11356,34 @@ window.addEventListener('message', async function(e) {
         } 
     }
     
+    if(e.data && e.data.type === 'FORCE_RELOAD_CRM_SHEETS' && isHeadless) {
+        try {
+            window.isCrmContactsFetched = false;
+            window.isBlacklistFetched = false;
+            if (typeof window.forceReloadCRMData === 'function') {
+                await window.forceReloadCRMData();
+            } else {
+                window.__forceFullSheetReload = true;
+                lastLoadCRMDataTime = 0;
+                try { await loadCRMData(); } finally { window.__forceFullSheetReload = false; }
+            }
+            try { window.crmContactsData = await fetchClientsFromSheet('CRM_Contacts'); window.isCrmContactsFetched = true; } catch(_) {}
+            try { window.crmBlacklistData = await fetchClientsFromSheet('CRM_Blacklist'); window.isBlacklistFetched = true; } catch(_) {}
+            window.parent.postMessage({
+                type: 'syncData',
+                data: window.globalCustomerData || [],
+                crmContacts: window.crmContactsData || [],
+                blacklist: window.crmBlacklistData || [],
+                targetData: window.globalTargetData || [],
+                _authoritative: true,
+                _authoritativeContacts: true
+            }, '*');
+        } catch(err) {
+            console.warn('FORCE_RELOAD_CRM_SHEETS worker error:', err);
+        }
+        return;
+    }
+
     if(e.data && e.data.type === 'workerScopeError' && !isHeadless) {
         invalidateCurrentToken();
         showLoading(false);
@@ -11382,6 +11410,7 @@ window.addEventListener('message', async function(e) {
         if (e.data.crmContacts) window.crmContactsData = e.data.crmContacts;
         
         showLoading(false);
+        if (typeof window.hideCrmInitialLoading === 'function') window.hideCrmInitialLoading();
         isLoadingCRMData = false;
         
         if (typeof updateAgentHeaderUI === 'function') updateAgentHeaderUI();

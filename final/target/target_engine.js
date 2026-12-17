@@ -459,9 +459,21 @@ const TargetEngine = (function() {
 
         // ==========================================
         // 2. 이달의 추천 상품 (Product) - 터치인사이트 100% 엄격 매칭
-        // 터치인사이트가 체크 안 된 고객은 절대 나오지 않음
+        // 일반 고객관리(CRM_Contacts) 인사이트 + 기존 weraclecrm 터치인사이트 통합 반영
         // ==========================================
-        const insightStr = String(target['터치인사이트'] || target['관심사'] || '').trim();
+        let _touchEditedSet = null;
+        try {
+            const rawEd = JSON.parse(localStorage.getItem('weracle_touch_edited_keys') || '[]');
+            if (Array.isArray(rawEd) && rawEd.length > 0) _touchEditedSet = new Set(rawEd);
+        } catch (_) {}
+        const _normP = String(client.phone || target['폰번호'] || target['전화번호'] || target['연락처'] || '').replace(/[^0-9]/g, '');
+        const _normN = String(client.name || target['고객명'] || target['이름'] || '').trim().toLowerCase();
+        const _isEditedInGeneral = !!(_touchEditedSet && ((_normP && _touchEditedSet.has('p:' + _normP)) || (_normN && _touchEditedSet.has('n:' + _normN))));
+        const contactIns = String(client.contactInsights || client['인사이트'] || target['인사이트'] || '').trim();
+        const legacyCrmIns = String(target['터치인사이트'] || target['관심사'] || '').trim();
+        const insightStr = _isEditedInGeneral
+            ? contactIns
+            : [contactIns, legacyCrmIns].filter(Boolean).join(', ');
 
         // D-1. 연금: 터치인사이트에 '연금'이 체크된 고객만!
         if (menuTitle.includes('연금')) {

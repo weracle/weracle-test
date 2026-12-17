@@ -317,7 +317,8 @@ window.handleQuickEditSearch = function() {
 
                     // 1. 비운전자 (운전안함)
                     if (target === '운전안함' || target === '비운전') {
-                        return driverVal === '비운전' || driverVal.includes('안함') || driverVal === '무' || driverVal === '없음' || carUsageVal === '-' || carUsageVal === '';
+                        if (driverVal === '운전' || driverVal === '예' || driverVal === '유' || driverVal === 'y') return false;
+                        return driverVal === '비운전' || driverVal.includes('안함') || driverVal === '무' || driverVal === '없음' || (!driverVal && (carUsageVal === '-' || carUsageVal === ''));
                     }
 
                     // 2. 운전자 전체 (운전함) - 비운전이 아니거나 차량용도가 존재하는 모든 고객
@@ -350,9 +351,12 @@ window.handleQuickEditSearch = function() {
                 });
             } else if (f.activeType === 'biz' && f.bizType) {
                 matches = matches.filter(c => {
-                    const isBiz = String(c['사업여부'] || '').toUpperCase() === 'Y';
+                    const bizRaw = String(c['사업여부'] || '').trim().toLowerCase();
+                    const isSoleField = bizRaw.includes('개인') || bizRaw === 'y' || bizRaw === '사업자';
+                    const isCorpField = bizRaw.includes('법인');
+                    const isBiz = isSoleField || isCorpField;
                     const biz = String(c['사업자구분'] || c['상호명'] || c['직업'] || c['상세직무'] || c['상세업무'] || '').toLowerCase();
-                    const isCorp = biz.includes('법인') || (c['상호명'] && (c['상호명'].includes('주식회사') || c['상호명'].includes('(주)')));
+                    const isCorp = isCorpField || biz.includes('법인') || (c['상호명'] && (c['상호명'].includes('주식회사') || c['상호명'].includes('(주)')));
 
                     // 1. 사업자 전체 (개인+법인 모든 사업자)
                     if (f.bizType === '사업자') {
@@ -538,9 +542,9 @@ window.handleQuickEditSearch = function() {
                         let insList = typeof getGlobalInsuranceList === 'function' ? getGlobalInsuranceList(c, true) : [];
                         if (insList.length > 0) {
                             insSummary = insList.map(i => {
-                                const comp = i['회사명'] || i['보험사'] || '';
-                                const prod = i['상품명'] || '';
-                                const pay = i['납입방법'] || i['결제방법'] || '';
+                                const comp = i['보험사명'] || i['차_보험사명'] || i['회사명'] || i['보험사'] || '';
+                                const prod = i['상품명'] || (i['보험종류'] === '자동차보험' ? (i['차종'] || i['차량번호'] || '자동차보험') : '') || '';
+                                const pay = i['결제방식'] || i['차_결제방식'] || i['납입방법'] || i['결제방법'] || '';
                                 return `<span style="display:inline-block; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px 8px; border-radius:4px; margin-right:6px; margin-bottom:4px; font-size:12px;"><b>${comp}</b> ${prod} ${pay ? `(${pay})` : ''}</span>`;
                             }).join('');
                         }
@@ -592,9 +596,9 @@ window.handleQuickEditSearch = function() {
                         let insList = typeof getGlobalInsuranceList === 'function' ? getGlobalInsuranceList(c, true) : [];
                         if (insList.length > 0) {
                             insSummary = insList.map(i => {
-                                const comp = i['회사명'] || i['보험사'] || '';
-                                const prod = i['상품명'] || '';
-                                const pay = i['납입방법'] || i['결제방법'] || '';
+                                const comp = i['보험사명'] || i['차_보험사명'] || i['회사명'] || i['보험사'] || '';
+                                const prod = i['상품명'] || (i['보험종류'] === '자동차보험' ? (i['차종'] || i['차량번호'] || '자동차보험') : '') || '';
+                                const pay = i['결제방식'] || i['차_결제방식'] || i['납입방법'] || i['결제방법'] || '';
                                 return `<span style="display:inline-block; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px 7px; border-radius:4px; margin-right:4px; margin-bottom:4px; font-size:11.5px;"><b>${comp}</b> ${prod} ${pay ? `(${pay})` : ''}</span>`;
                             }).join('');
                         }

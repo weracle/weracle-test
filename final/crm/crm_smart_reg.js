@@ -268,7 +268,7 @@ window.submitSmartReg = async function() {
         const appendResp = await gapi.client.sheets.spreadsheets.values.append({
             spreadsheetId: spreadsheetId,
             range: rangeStr,
-            valueInputOption: 'USER_ENTERED',
+            valueInputOption: 'RAW',
             insertDataOption: 'INSERT_ROWS',
             resource: { values: [safeRowArr] }
         });

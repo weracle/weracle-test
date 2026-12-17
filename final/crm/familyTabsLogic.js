@@ -386,6 +386,8 @@ function saveCurrentFormToState() {
                     if (opt.value === el.value) opt.setAttribute('selected', 'selected');
                     else opt.removeAttribute('selected');
                 });
+            } else if (el.tagName === 'TEXTAREA') {
+                el.textContent = el.value;
             } else {
                 el.setAttribute('value', el.value);
             }
@@ -488,6 +490,18 @@ function loadStateToForm(personId) {
     if (diffAddrCb) {
         diffAddrCb.parentNode.style.background = diffAddrCb.checked ? '#cbd5e1' : '#f1f5f9';
     }
+
+    const drvCb = document.getElementById('is-driving-cb');
+    const drvFields = document.getElementById('driving-fields');
+    if (drvCb && drvFields) {
+        if (drvCb.checked) {
+            drvFields.style.display = 'flex';
+            drvFields.style.opacity = '1';
+        } else {
+            drvFields.style.opacity = '0';
+            drvFields.style.display = 'none';
+        }
+    }
     
     // Restore insurances
     const insListDom = document.getElementById('insurance-area');
@@ -530,11 +544,10 @@ function loadStateToForm(personId) {
             insListDom.innerHTML = '';
             try {
                 let insArr = [];
-                if (target.data["가입내역"]) {
-                    insArr = typeof target.data["가입내역"] === 'string' ? JSON.parse(target.data["가입내역"]) : target.data["가입내역"];
-                }
-                if ((!Array.isArray(insArr) || insArr.length === 0) && Array.isArray(target.data["보험가입리스트"])) {
+                if (Array.isArray(target.data["보험가입리스트"]) && target.data["보험가입리스트"].length > 0) {
                     insArr = target.data["보험가입리스트"];
+                } else if (target.data["가입내역"]) {
+                    insArr = typeof target.data["가입내역"] === 'string' ? JSON.parse(target.data["가입내역"]) : target.data["가입내역"];
                 }
                 if (Array.isArray(insArr) && typeof window.addInsuranceFields === 'function') {
                     window.insCount = 0;
@@ -1221,6 +1234,19 @@ window.submitFamilyForm = async function(e) {
     const activeF = window.familyState.find(x => x.id === window.activeFamilyId);
     if (!activeF) return;
 
+    const preUidBaseTab = Date.now();
+    (window.familyState || []).forEach((f, idx) => {
+        if (!f.data) f.data = {};
+        if (!f.data["UID"] || !String(f.data["UID"]).trim()) {
+            const ex = (Array.isArray(window.globalCustomerData) && f.data["고객번호"])
+                ? window.globalCustomerData.find(c => String(c["고객번호"] || "").trim() === String(f.data["고객번호"]).trim() && c["UID"])
+                : null;
+            f.data["UID"] = (ex && ex["UID"])
+                ? ex["UID"]
+                : ("UID_" + (preUidBaseTab + idx) + "_" + Math.floor(1000 + Math.random() * 9000));
+        }
+    });
+
     window.isFamilySubmitInProgress = true;
     if(typeof showLoading === 'function') showLoading(true);
     
@@ -1389,6 +1415,20 @@ window.submitAllFamilyData = async function(e) {
     let validationAborted = false;
     let scopeAborted = false;
     const failedLabels = [];
+    // Ensure every family member has a stable unique UID BEFORE Tab 0 saves so contractor->insured composite UIDs resolve accurately
+    const preUidBaseAll = Date.now();
+    (window.familyState || []).forEach((f, idx) => {
+        if (!f.data) f.data = {};
+        if (!f.data["UID"] || !String(f.data["UID"]).trim()) {
+            const ex = (Array.isArray(window.globalCustomerData) && f.data["고객번호"])
+                ? window.globalCustomerData.find(c => String(c["고객번호"] || "").trim() === String(f.data["고객번호"]).trim() && c["UID"])
+                : null;
+            f.data["UID"] = (ex && ex["UID"])
+                ? ex["UID"]
+                : ("UID_" + (preUidBaseAll + idx) + "_" + Math.floor(1000 + Math.random() * 9000));
+        }
+    });
+
     try {
         for (let i = 0; i < window.familyState.length; i++) {
             const fam = window.familyState[i];

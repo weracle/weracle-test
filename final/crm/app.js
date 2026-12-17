@@ -3179,8 +3179,18 @@ async function saveClientToServer(clientObj, insRows) {
                     const iName = insObj["피보험자"] || insObj["차_피보험자"] || "";
                     const iId = insObj["피보험자_id"] || insObj["차_피보험자_id"] || "";
 
-                    const cClient = ((typeof window.findCustomerByNameOrId === 'function') ? window.findCustomerByNameOrId(cName, cId) : null) || clientObj;
-                    const iClient = ((typeof window.findCustomerByNameOrId === 'function') ? window.findCustomerByNameOrId(iName, iId) : null) || cClient;
+                    const findInFamilyState = (nm, idv) => {
+                        if (!Array.isArray(window.familyState) || window.familyState.length === 0) return null;
+                        const pNm = cleanCustName(nm);
+                        const f = window.familyState.find(x => {
+                            if (!x || !x.data) return false;
+                            if (idv && (String(x.id) === String(idv) || String(x.data["고객번호"] || "") === String(idv))) return true;
+                            return pNm && cleanCustName(x.data["고객명"]) === pNm;
+                        });
+                        return (f && f.data && f.data["UID"]) ? f.data : null;
+                    };
+                    const cClient = ((typeof window.findCustomerByNameOrId === 'function') ? window.findCustomerByNameOrId(cName, cId) : null) || findInFamilyState(cName, cId) || clientObj;
+                    const iClient = ((typeof window.findCustomerByNameOrId === 'function') ? window.findCustomerByNameOrId(iName, iId) : null) || findInFamilyState(iName, iId) || cClient;
 
                     const cUid = (cClient && cClient["UID"]) || clientObj["UID"] || "";
                     const iUid = (iClient && iClient["UID"]) || (cleanCustName(cName) === cleanCustName(iName) ? cUid : ((cClient && cClient["UID"]) || clientObj["UID"] || ""));
@@ -4393,9 +4403,15 @@ async function submitCrmData(event) {
       ? globalCustomerData.find(c => String(c["고객번호"] || c["사업자번호"] || "").trim() === String(submittingCustId).trim()) 
       : null;
 
+  const activeFamObj = (Array.isArray(window.familyState) && window.activeFamilyId)
+      ? window.familyState.find(f => f.id === window.activeFamilyId)
+      : null;
+  const preAssignedFamUid = (activeFamObj && activeFamObj.data && activeFamObj.data["UID"])
+      ? String(activeFamObj.data["UID"]).trim()
+      : "";
   const currentCustomerUid = (existingClient && existingClient["UID"]) 
       ? existingClient["UID"] 
-      : ("UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000));
+      : (preAssignedFamUid || ("UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000)));
 
 const requiredFields = form.querySelectorAll('input[required]');
   const isSubFamily = window.isFamilySubmit && submittingCustId.includes("-");
@@ -4803,9 +4819,10 @@ if (firstIns.알릴의무사항 && firstIns.알릴의무사항.length > 0) {
   });
 }
 
-const baseAddr = formData.get("기본주소") || "";
-const detailAddr = formData.get("상세주소입력") || "";
-const fullAddress = baseAddr ? (baseAddr + (detailAddr ? " " + detailAddr : "")) : (formData.get("주소") || "");
+const baseAddr = String(formData.get("기본주소") || "").trim();
+const detailAddr = String(formData.get("상세주소입력") || "").trim();
+const hasAddrField = Boolean(form.querySelector('input[name="기본주소"]'));
+const fullAddress = baseAddr ? (baseAddr + (detailAddr ? " " + detailAddr : "")) : (hasAddrField ? "" : String(formData.get("주소") || "").trim());
 
 const isDriveChecked = (form.querySelector('#is-driving-cb') && form.querySelector('#is-driving-cb').checked);
 const carTypesSelected = [];
@@ -4823,9 +4840,12 @@ let normalizedStatus = (typeof window.normalizeCustomerStatus === "function")
     ? window.normalizeCustomerStatus(formData.get("상태") || (existingClient ? existingClient["상태"] : "기본가망"))
     : (formData.get("상태") || "기본가망");
 
+const hasInsAreaDom = Boolean(document.getElementById("insurance-area"));
 let finalGainHistory = "";
 if (insList && insList.length > 0 && (insList[0].보험사명 || insList[0].차_보험사명 || insList[0].상품명 || insList.length > 1)) {
     finalGainHistory = JSON.stringify(insList);
+} else if (hasInsAreaDom) {
+    finalGainHistory = "";
 } else {
     finalGainHistory = formData.get("가입내역") || (existingClient ? (existingClient["가입내역"] || "") : "");
 }
@@ -4909,23 +4929,23 @@ const clientObj = {
     "생일": formData.get("생일") || (existingClient ? existingClient["생일"] : ""),
     "상령일": formData.get("상령일") || (existingClient ? existingClient["상령일"] : ""),
     "폰번호": formatPhone(formData.get("폰번호") || (existingClient ? existingClient["폰번호"] : "")),
-    "직업": formData.get("직업") || (existingClient ? existingClient["직업"] : ""),
-    "상세업무": formData.get("상세업무") || (existingClient ? existingClient["상세업무"] : ""),
-    "주소": fullAddress || (existingClient ? existingClient["주소"] : ""),
+    "직업": formData.has("직업") ? String(formData.get("직업") || "").trim() : (existingClient ? existingClient["직업"] : ""),
+    "상세업무": formData.has("상세업무") ? String(formData.get("상세업무") || "").trim() : (existingClient ? existingClient["상세업무"] : ""),
+    "주소": hasAddrField ? fullAddress : (fullAddress || (existingClient ? existingClient["주소"] : "")),
     "운전여부": isDriveChecked ? "운전" : "비운전",
-    "차량용도": carTypesSelected.length > 0 ? carTypesSelected.join(", ") : (isDriveChecked && existingClient ? (existingClient["차량용도"] || "-") : "-"),
+    "차량용도": carTypesSelected.length > 0 ? carTypesSelected.join(", ") : "-",
     "반려동물": finalPetSpecies,
     "동물이름": finalPetNames,
-    "가족사항": formData.get("가족사항") || (existingClient ? existingClient["가족사항"] : ""),
+    "가족사항": formData.has("가족사항") ? String(formData.get("가족사항") || "").trim() : (existingClient ? existingClient["가족사항"] : ""),
     "코드": finalPetCodes,
     "동물생일": finalPetBirths,
     "동물모색": finalPetColors,
     "동물성별": finalPetGenders,
     "터치인사이트": touchInsightVal,
-    "특이사항": formData.get("특이사항") || (existingClient ? existingClient["특이사항"] : ""),
+    "특이사항": formData.has("특이사항") ? String(formData.get("특이사항") || "").trim() : (existingClient ? existingClient["특이사항"] : ""),
     "가입내역": finalGainHistory,
     "등록일": (existingClient && existingClient["등록일"]) ? existingClient["등록일"] : new Date().toISOString().substring(0, 10),
-    "사업여부": formData.get("사업여부") || (existingClient ? existingClient["사업여부"] : "N"),
+    "사업여부": formData.has("사업여부") ? String(formData.get("사업여부") || "").trim() : (existingClient ? existingClient["사업여부"] : ""),
     "UID": currentCustomerUid,
 
     // 대표 보험 정보 컬럼 호환
@@ -10742,10 +10762,25 @@ window.autoParseSmartReg = function() {
     const juminMatch = txt.match(/\d{2}[01]\d[0-3]\d[- .]?[1-4]\d{6}/);
     if (juminMatch && !document.getElementById('smartRegJumin').value) document.getElementById('smartRegJumin').value = juminMatch[0];
     
-    const nameMatch = txt.match(/^[가-힣]{2,4}\b|\b[가-힣]{2,4}(?=\s*(010|\d{6}))/);
+    const rawLines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let nameMatchedVal = "";
+    const labeledName = txt.match(/(?:성함|이름|고객명)\s*[:：]?\s*([가-힣]{2,4})(?=$|[\s,/\n\r])/);
+    if (labeledName) {
+        nameMatchedVal = labeledName[1].trim();
+    } else {
+        const inlineName = txt.match(/(?:^|[\s,/\n\r])([가-힣]{2,4})(?=\s*(?:010|\d{6}[-.\s]?[1-4]\d{6}))/);
+        if (inlineName) {
+            nameMatchedVal = inlineName[1].trim();
+        } else {
+            const nameStopWords = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|회사원|자영업|주부|학생|무직|남자|여자|남성|여성|개인|법인|계약자|피보험자|주소|직업|메모|연락처|전화번호|주민번호)$/;
+            const firstNameLine = rawLines.find(l => /^[가-힣]{2,4}$/.test(l) && !nameStopWords.test(l));
+            if (firstNameLine) nameMatchedVal = firstNameLine;
+        }
+    }
+    const nameMatch = nameMatchedVal ? [nameMatchedVal] : null;
     if (nameMatch && !document.getElementById('smartRegName').value) document.getElementById('smartRegName').value = nameMatch[0].trim();
     
-    const addrMatch = txt.match(/([가-힣]+(시|도)\s+)?[가-힣]+(구|군)\s+[가-힣]+(동|면|읍|리)\s+[\w~-]+(길|로)?/);
+    const addrMatch = txt.match(/((?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|[가-힣]+(?:특별시|광역시|특별자치시|특별자치도|시|도))[ \t]+)?[가-힣]+(?:시|구|군)[ \t]+[가-힣0-9]+(?:동|면|읍|리|로|길)(?:[ \t]+[가-힣0-9~\-번지동호층]+)*/);
     if (addrMatch && !document.getElementById('smartRegAddr').value) document.getElementById('smartRegAddr').value = addrMatch[0].trim();
 
     if (!container) return;

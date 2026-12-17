@@ -2916,7 +2916,7 @@ html.is-desktop-device .container {
         <div class="modal-header" id="regModalHeader">
             <div class="modal-title" id="regModalTitle"><i class="fa-solid fa-pen-to-square" style="color:var(--primary);"></i> 고객 정보 신규/수정</div>
             <div style="display:flex; align-items:center; gap:10px;">
-                <button type="button" id="regHeaderSaveBtn" onclick="var f=document.getElementById('crmRegForm'); if(f){ if(typeof f.requestSubmit==='function'){ f.requestSubmit(); } else { f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})); } }" style="padding: 7px 18px; font-size: 13px; font-weight: 800; color: #ffffff; background: #10b981; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(16,185,129,0.28); transition: 0.15s;" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'"><i class="fa-solid fa-check"></i> 저장</button>
+                <button type="button" id="regHeaderSaveBtn" onclick="if(window.wizardMode==='family' && Array.isArray(window.familyState) && window.familyState.length>1 && window.familyState.some(function(x){return !x.isSaved;}) && typeof window.submitAllFamilyData==='function'){ window.submitAllFamilyData(event); } else { var f=document.getElementById('crmRegForm'); if(f){ if(typeof f.requestSubmit==='function'){ f.requestSubmit(); } else { f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})); } } }" style="padding: 7px 18px; font-size: 13px; font-weight: 800; color: #ffffff; background: #10b981; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(16,185,129,0.28); transition: 0.15s;" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'"><i class="fa-solid fa-check"></i> 저장</button>
                 <button class="close-btn" onclick="closeRegModal()"><i class="fa-solid fa-xmark"></i></button>
             </div>
         </div>
@@ -3477,10 +3477,10 @@ html.is-desktop-device .container {
 
 
 <script src="sheet_sync_engine.js?v=20261209_v3"></script>
-  <script src="app.js?v=20261217_fix1"></script>
-  <script src="familyTabsLogic.js?v=20261217_fix1"></script>
-  <script src="crm_speed_center.js?v=20261111_status"></script>
-  <script src="crm_smart_reg.js?v=20261209_v3"></script>
+  <script src="app.js?v=20261217_v7"></script>
+  <script src="familyTabsLogic.js?v=20261217_v7"></script>
+  <script src="crm_speed_center.js?v=20261217_v7"></script>
+  <script src="crm_smart_reg.js?v=20261217_v7"></script>
   <script src="crm_enhancements.js?v=20261209_v3"></script>
   
   
@@ -6659,7 +6659,7 @@ window.addEventListener('resize', function() {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'general' }, '*');
     } else {
-      window.location.href = '../contacts/contacts.html?v=20261217_v6';
+      window.location.href = '../contacts/contacts.html?v=20261217_v7';
     }
   };
 
@@ -6764,7 +6764,9 @@ window.addEventListener('resize', function() {
       const pet = String(r['반려동물'] || '').trim();
       const petName = String(r['동물이름'] || '').trim();
       const clean = pet.toLowerCase();
-      return (pet.length > 0 && clean !== '없음' && clean !== '무' && clean !== 'n' && clean !== 'no' && clean !== '-') || petName.length > 0;
+      const cleanName = petName.toLowerCase();
+      const hasPetName = petName.length > 0 && cleanName !== '없음' && cleanName !== '무' && cleanName !== 'n' && cleanName !== 'no' && cleanName !== '-';
+      return (pet.length > 0 && clean !== '없음' && clean !== '무' && clean !== 'n' && clean !== 'no' && clean !== '-') || hasPetName;
     }
     if (trait === 'sole') {
       const biz = String(r['사업여부'] || '').trim();
@@ -6940,8 +6942,20 @@ window.addEventListener('resize', function() {
           setTimeout(() => {
             const rm = document.getElementById('regModal');
             const rmOpen = rm && (rm.classList.contains('active') || rm.style.display === 'flex');
+            const am = document.getElementById('customAlertModal');
+            const amOpen = am && (am.classList.contains('active') || am.style.display === 'flex');
+            if (amOpen) {
+              const okBtn = am.querySelector('button');
+              if (okBtn && !okBtn._embedSmartBound) {
+                okBtn._embedSmartBound = true;
+                okBtn.addEventListener('click', () => {
+                  setTimeout(() => { window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*'); }, 120);
+                }, { once: true });
+              }
+              return;
+            }
             if (!rmOpen) window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*');
-          }, 180);
+          }, 220);
         };
         const origCloseBulk = window.closeBulkRegModal;
         window.closeBulkRegModal = function() {

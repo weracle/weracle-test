@@ -2933,7 +2933,7 @@
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
       } else {
-        window.location.href = '../crm/crm_test.html?v=20261217_v7' + (queryStr ? '&' + queryStr : '');
+        window.location.href = '../crm/crm_test.html?v=20261217_v10' + (queryStr ? '&' + queryStr : '');
       }
     }
     function setContractFilter(val) {
@@ -3103,7 +3103,7 @@
       closeModal('quickRegisterModal');
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v7');
+      params.set('v', '20261217_v10');
       params.set('embed', '1');
       params.set('regMode', regMode);
       iframe.src = '../crm/crm_test.html?' + params.toString();
@@ -3112,7 +3112,7 @@
     function openCrmBridgePopup(mode, contactObj) {
       const iframe = document.getElementById('crmBridgeIframe');
       const params = new URLSearchParams();
-      params.set('v', '20261217_v7');
+      params.set('v', '20261217_v10');
       params.set('embed', '1');
       if (mode === 'detail') {
         if (contactObj.crmId) params.set('openId', contactObj.crmId);
@@ -3172,8 +3172,18 @@
         if (ev.data.type === 'syncData') {
           _bridgeDataRelayGuardUntil = Date.now() + 800;
           if (root) {
+            const existingRootData = Array.isArray(root.globalCustomerData) ? root.globalCustomerData : [];
+            const incomingData = Array.isArray(ev.data.data) ? ev.data.data : [];
+            let mergedBridgeData = incomingData.length > 0 ? incomingData : existingRootData;
+            if (incomingData.length > 0 && existingRootData.length > incomingData.length && !ev.data._isDelete) {
+              const byKey = new Map();
+              const kOf = (r) => String((r && (r.UID || r['고객번호'] || r['사업자번호'] || r.ID)) || '').trim();
+              existingRootData.forEach((r, idx) => { const k = kOf(r) || ('ex_' + idx); byKey.set(k, r); });
+              incomingData.forEach((r, idx) => { const k = kOf(r) || ('in_' + idx); byKey.set(k, r); });
+              mergedBridgeData = Array.from(byKey.values());
+            }
             const safePayload = Object.assign({}, ev.data, {
-              data: (Array.isArray(ev.data.data) && ev.data.data.length > 0) ? ev.data.data : (root.globalCustomerData || []),
+              data: mergedBridgeData,
               crmContacts: (Array.isArray(ev.data.crmContacts) && ev.data.crmContacts.length > 0) ? ev.data.crmContacts : (root.crmContactsData || []),
               blacklist: (Array.isArray(ev.data.blacklist) && ev.data.blacklist.length > 0) ? ev.data.blacklist : (root.crmBlacklistData || []),
               targetData: (Array.isArray(ev.data.targetData) && ev.data.targetData.length > 0) ? ev.data.targetData : (root.globalTargetData || []),
@@ -4237,7 +4247,25 @@
           if (ext === 'vcf' || /BEGIN:VCARD/i.test(text)) {
             prepareImportPreview(parseVcfText(text));
           } else {
-            const lines = text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
+            const parseCsvLine = (line) => {
+              const cells = [];
+              let cur = '', inQ = false;
+              for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                  if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+                  else inQ = !inQ;
+                } else if (ch === ',' && !inQ) {
+                  cells.push(cur.trim());
+                  cur = '';
+                } else {
+                  cur += ch;
+                }
+              }
+              cells.push(cur.trim());
+              return cells;
+            };
+            const lines = text.split(/\r?\n/).filter(l => l.trim()).map(parseCsvLine);
             prepareImportPreview(parseRowsFromArrays(lines));
           }
         };

@@ -10484,11 +10484,31 @@ window.submitBulkData = async function() {
     document.getElementById('bulkSubmitBtn').disabled = true;
 
     try {
-        const targetBulkSheetId = resolveActiveSpreadsheetId();
-        if (!targetBulkSheetId) throw new Error("구글 시트 ID가 설정되지 않았습니다. 우측 상단의 [연동하기]를 확인해 주세요.");
-        const spreadsheetId = targetBulkSheetId;
+        // Hydrate globalCustomerData from parent/top if embed modal opened before syncData
+        if (!Array.isArray(window.globalCustomerData) || window.globalCustomerData.length === 0) {
+            try {
+                const srcList = (window.top && window.top !== window && Array.isArray(window.top.globalCustomerData) && window.top.globalCustomerData.length > 0)
+                    ? window.top.globalCustomerData
+                    : ((window.parent && window.parent !== window && Array.isArray(window.parent.globalCustomerData) && window.parent.globalCustomerData.length > 0)
+                        ? window.parent.globalCustomerData : null);
+                if (srcList) {
+                    globalCustomerData = [...srcList];
+                    window.globalCustomerData = globalCustomerData;
+                }
+            } catch (_) {}
+        }
 
-        const sName = window.targetSheetName || (window.targetSheetName || "weraclecrm");
+        const sName = "weraclecrm"; // 엑셀 대량 등록은 개인고객 시트(weraclecrm) 고정
+        let spreadsheetId = null;
+        if (!isDemoMode) {
+            const targetBulkSheetId = resolveActiveSpreadsheetId();
+            if (!targetBulkSheetId) throw new Error("구글 시트 ID가 설정되지 않았습니다. 우측 상단의 [연동하기]를 확인해 주세요.");
+            spreadsheetId = targetBulkSheetId;
+            if ((!window.sheetActualHeadersMap || !window.sheetActualHeadersMap[sName]) && typeof initSheetMetadata === 'function') {
+                try { await initSheetMetadata(spreadsheetId); } catch (_) {}
+            }
+        }
+
         const headers = (window.sheetActualHeadersMap && window.sheetActualHeadersMap[sName]) ? window.sheetActualHeadersMap[sName] : getCrmHeaders(sName); // 실제 시트 헤더 우선
 
         // 최신 고객번호 순번 재계산 (선택된 데이터 순차 부여)
@@ -10509,20 +10529,21 @@ window.submitBulkData = async function() {
             d.고객번호 = String(nextNum++);
         });
 
+        const baseTs = Date.now();
+        const createdObjs = [];
+
         // selectedData를 2차원 배열(values)로 변환
-        const valuesToAppend = selectedData.map(data => {
-            const rowArr = new Array(headers.length).fill(""); // 기본적으로 모두 빈 문자열로 초기화
-            
-            // 등록일자는 오늘 날짜로 세팅
+        const valuesToAppend = selectedData.map((data, rowIdx) => {
+            const rowArr = new Array(headers.length).fill("");
             const today = new Date();
             const yyyy = today.getFullYear();
             const mm = String(today.getMonth() + 1).padStart(2, '0');
             const dd = String(today.getDate()).padStart(2, '0');
             const todayStr = `${yyyy}-${mm}-${dd}`;
 
-            // 나이/성별/상령일은 주민번호로 자동 계산
             let calculatedAge = '', calculatedGender = '', calculatedSang = '', calculatedBirth = '';
-            const cleanJumin = data.주민번호.replace(/-/g, "");
+            const rawJumin = String(data.주민번호 || '');
+            const cleanJumin = rawJumin.replace(/-/g, "");
             if (cleanJumin && cleanJumin.length >= 6) {
                 const jd = typeof calculateJuminData === 'function' ? calculateJuminData(cleanJumin) : null;
                 if (jd) {
@@ -10533,21 +10554,21 @@ window.submitBulkData = async function() {
                 }
             }
 
-            // 주민번호 하이픈 규격화 (XXXXXX-XXXXXXX)
-            const cleanJuminForFormat = (data.주민번호 || '').replace(/\D/g, '');
-            const normalizedJumin = (typeof formatJumin === 'function') 
-                ? formatJumin(data.주민번호) 
-                : (cleanJuminForFormat.length === 13 ? cleanJuminForFormat.replace(/(\d{6})(\d{7})/, '$1-$2') : data.주민번호);
+            const cleanJuminForFormat = rawJumin.replace(/\D/g, '');
+            const normalizedJumin = (typeof formatJumin === 'function')
+                ? formatJumin(rawJumin)
+                : (cleanJuminForFormat.length === 13 ? cleanJuminForFormat.replace(/(\d{6})(\d{7})/, '$1-$2') : rawJumin);
+            const normalizedPhone = (typeof formatPhone === 'function') ? formatPhone(data.폰번호 || '') : String(data.폰번호 || '');
+            const uniqueUid = "UID_" + baseTs + "_" + rowIdx + "_" + Math.floor(Math.random() * 10000);
 
-            // 헤더 인덱스에 맞춰 데이터 꽂아넣기 (24개 표준 컬럼 일관성 보장)
             headers.forEach((h, i) => {
                 const head = String(h).trim();
                 if (head === "고객번호" || head === "ID") rowArr[i] = data.고객번호;
-                else if (head === "고객명" || head === "대표자명") rowArr[i] = data.고객명;
+                else if (head === "고객명" || head === "대표자명") rowArr[i] = data.고객명 || "";
                 else if (head === "주민번호" || head === "사업자번호") rowArr[i] = normalizedJumin;
-                else if (head === "폰번호" || head === "대표자폰번호") rowArr[i] = data.폰번호;
-                else if (head === "주소" || head === "대표주소") rowArr[i] = data.주소;
-                else if (head === "직업" || head === "업태") rowArr[i] = data.직업;
+                else if (head === "폰번호" || head === "대표자폰번호" || head === "연락처") rowArr[i] = normalizedPhone;
+                else if (head === "주소" || head === "대표주소") rowArr[i] = data.주소 || "";
+                else if (head === "직업" || head === "업태") rowArr[i] = data.직업 || "";
                 else if (head === "상세업무" || head === "상세직무") rowArr[i] = "";
                 else if (head === "운전여부") rowArr[i] = "비운전";
                 else if (head === "차량용도") rowArr[i] = "-";
@@ -10556,7 +10577,7 @@ window.submitBulkData = async function() {
                 else if (head === "가족사항") rowArr[i] = "";
                 else if (head === "코드") rowArr[i] = "";
                 else if (head === "터치인사이트") rowArr[i] = "";
-                else if (head === "특이사항") rowArr[i] = data.특이사항 || "";
+                else if (head === "특이사항" || head === "메모") rowArr[i] = data.특이사항 || "";
                 else if (head === "가입내역") rowArr[i] = "";
                 else if (head === "등록일") rowArr[i] = todayStr;
                 else if (head === "상태") rowArr[i] = "기본가망";
@@ -10570,32 +10591,65 @@ window.submitBulkData = async function() {
                     if (savedAgent) rowArr[i] = savedAgent;
                 }
                 else if (head === "UID") {
-                    rowArr[i] = "UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000) + "_" + (data.고객번호 || i);
+                    rowArr[i] = uniqueUid;
                 }
             });
+
+            const obj = {};
+            headers.forEach((h, i) => { obj[String(h).trim()] = rowArr[i]; });
+            obj.sheetName = sName;
+            createdObjs.push(obj);
 
             return rowArr.map(sanitizeSheetCell);
         });
 
-        // 한 번에 Append (A1 기준 안전 Append로 행 밀림 및 포맷 보호)
-        await gapi.client.sheets.spreadsheets.values.append({
-            spreadsheetId: spreadsheetId,
-            range: `${sName}!A1`,
-            valueInputOption: "USER_ENTERED",
-            resource: { values: valuesToAppend }
-        });
+        let startAppendedRow = null;
+        if (!isDemoMode) {
+            const endCol = (typeof getCrmEndCol === 'function') ? getCrmEndCol(sName) : 'AZ';
+            const appendResp = await gapi.client.sheets.spreadsheets.values.append({
+                spreadsheetId: spreadsheetId,
+                range: `${sName}!A1:${endCol}1`,
+                valueInputOption: "RAW",
+                insertDataOption: "INSERT_ROWS",
+                resource: { values: valuesToAppend }
+            });
+            try {
+                const uRange = appendResp && appendResp.result && appendResp.result.updates && appendResp.result.updates.updatedRange;
+                const mRow = uRange ? String(uRange).match(/![A-Z]+(\d+)/i) : null;
+                if (mRow) startAppendedRow = parseInt(mRow[1], 10);
+            } catch (_) {}
+        }
+
+        // Optimistic UI update + cache update
+        if (Array.isArray(globalCustomerData)) {
+            const sameSheetRows = globalCustomerData.filter(c => (c.sheetName || 'weraclecrm') === sName).map(c => c.rowNumber || 0);
+            let nextRowNum = startAppendedRow || (sameSheetRows.length > 0 ? Math.max(...sameSheetRows) + 1 : 2);
+            createdObjs.forEach(o => {
+                o.rowNumber = nextRowNum++;
+                globalCustomerData.push(o);
+                if (window._masterCustomerData && window._masterCustomerData !== globalCustomerData) {
+                    window._masterCustomerData.push(o);
+                }
+            });
+            try { localStorage.setItem(isDemoMode ? 'demo_crm_data' : 'weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
+        }
 
         const skippedCount = bulkParsedData.length - selectedData.length;
+        const bModalEl = document.getElementById('bulkRegModal');
+        if (bModalEl) bModalEl.style.display = 'none';
         showCustomAlert("일괄 등록 완료", `성공적으로 ${selectedData.length}명의 고객이 등록되었습니다!` + (skippedCount > 0 ? `\n(제외/중복 건수: ${skippedCount}건)` : ''));
-        document.getElementById('bulkRegModal').style.display = 'none';
-        
-        // 데이터 리로드 (캐시 우회 라이브 재조회 + 부모창 동기화)
-        if (typeof window.forceReloadCRMData === 'function') {
-            await window.forceReloadCRMData();
-        } else if (typeof loadCRMData === 'function') {
-            await loadCRMData();
-        } else if (typeof loadData === 'function') {
-            loadData();
+        if (typeof window.closeBulkRegModal === 'function') window.closeBulkRegModal();
+
+        // 데이터 리로드 (데모 모드가 아닐 때만 라이브 재조회) + 부모창 동기화
+        if (!isDemoMode) {
+            if (typeof window.forceReloadCRMData === 'function') {
+                await window.forceReloadCRMData();
+            } else if (typeof loadCRMData === 'function') {
+                await loadCRMData();
+            }
+        } else {
+            if (typeof updateQuickFilterCounts === 'function') updateQuickFilterCounts();
+            if (typeof renderTable === 'function') renderTable();
         }
         if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');

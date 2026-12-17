@@ -367,7 +367,7 @@ function openConnectedSheet() {
   } else {
     if (confirm('현재 연결된 구글 시트 ID를 찾을 수 없습니다.\n고객관리(CRM) 페이지로 이동하여 시트를 연동하시겠습니까?')) {
       if (window.parent && typeof window.parent.loadSubPage === 'function') {
-        window.parent.loadSubPage('고객관리', '고객관리', 'contacts/contacts.html?v=20261217_v7');
+        window.parent.loadSubPage('고객관리', '고객관리', 'contacts/contacts.html?v=20261217_v10');
       } else {
         window.open('https://docs.google.com/spreadsheets/', '_blank');
       }
@@ -3847,8 +3847,8 @@ const HOME_MAX_TODOS = 10;
 const HOME_TODO_DONE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 완료(체크)된 업무 7일 보관 후 자동 삭제
 
 const HOME_MENU_CATALOG = [
-  { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리', tab: '고객관리', sub: '고객관리', url: 'contacts/contacts.html?v=20261217_v7' },
-  { id: 'contacts', icon: '📋', bg: '#ecfdf5', label: '계약 고객관리', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261217_v7' },
+  { id: 'crm', icon: '👥', bg: '#e0f2fe', label: '고객관리', tab: '고객관리', sub: '고객관리', url: 'contacts/contacts.html?v=20261217_v10' },
+  { id: 'contacts', icon: '📋', bg: '#ecfdf5', label: '계약 고객관리', tab: '고객관리', sub: '고객관리', url: 'crm/crm_test.html?v=20261217_v10' },
   { id: 'bojang', icon: '📋', bg: '#ede9fe', label: '보장 리포트', tab: '고객관리', sub: '보장리포트', url: 'bojang/bojang.html?v=20261212_canon1' },
   { id: 'claim', icon: '🧾', bg: '#dcfce7', label: '보험금 청구', tab: '고객관리', sub: '보험금 청구', url: 'claim/claim.html?v=20261124_storage_direct_v2' },
   { id: 'target', icon: '🎯', bg: '#ffe4e6', label: '타겟 관리', tab: '고객관리', sub: '타겟 관리', url: 'target/target.html?v=20261210_noup1' },

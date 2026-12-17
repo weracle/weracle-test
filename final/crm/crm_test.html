@@ -3481,10 +3481,10 @@ html.is-desktop-device .container {
 
 
 <script src="sheet_sync_engine.js?v=20261209_v3"></script>
-  <script src="app.js?v=20261217_v9"></script>
+  <script src="app.js?v=20261217_v10"></script>
   <script src="familyTabsLogic.js?v=20261217_v7"></script>
   <script src="crm_speed_center.js?v=20261217_v7"></script>
-  <script src="crm_smart_reg.js?v=20261217_v7"></script>
+  <script src="crm_smart_reg.js?v=20261217_v10"></script>
   <script src="crm_enhancements.js?v=20261209_v3"></script>
   
   
@@ -6584,6 +6584,7 @@ window.addEventListener('resize', function() {
     if (Array.isArray(window.globalCustomerData) && window.globalCustomerData.length > 0) return window.globalCustomerData;
     try { if (typeof globalCustomerData !== 'undefined' && Array.isArray(globalCustomerData) && globalCustomerData.length > 0) return globalCustomerData; } catch (_) {}
     try { if (window.parent && window.parent !== window && Array.isArray(window.parent.globalCustomerData) && window.parent.globalCustomerData.length > 0) return window.parent.globalCustomerData; } catch (_) {}
+    try { if (window.top && window.top !== window && Array.isArray(window.top.globalCustomerData) && window.top.globalCustomerData.length > 0) return window.top.globalCustomerData; } catch (_) {}
     return [];
   }
   function getLiveBlacklistPhoneSet() {
@@ -6663,7 +6664,7 @@ window.addEventListener('resize', function() {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'general' }, '*');
     } else {
-      window.location.href = '../contacts/contacts.html?v=20261217_v7';
+      window.location.href = '../contacts/contacts.html?v=20261217_v10';
     }
   };
 
@@ -6964,7 +6965,21 @@ window.addEventListener('resize', function() {
         const origCloseBulk = window.closeBulkRegModal;
         window.closeBulkRegModal = function() {
           if (typeof origCloseBulk === 'function') origCloseBulk();
-          setTimeout(() => { window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*'); }, 150);
+          setTimeout(() => {
+            const am = document.getElementById('customAlertModal');
+            const amOpen = am && (am.classList.contains('active') || am.style.display === 'flex');
+            if (amOpen) {
+              const okBtn = am.querySelector('button');
+              if (okBtn && !okBtn._embedBulkBound) {
+                okBtn._embedBulkBound = true;
+                okBtn.addEventListener('click', () => {
+                  setTimeout(() => { window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*'); }, 120);
+                }, { once: true });
+              }
+              return;
+            }
+            window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*');
+          }, 180);
         };
         document.querySelectorAll('#bulkRegModal button').forEach(btn => {
           if (!btn._embedCloseBound && (btn.innerHTML.includes('fa-xmark') || btn.textContent.trim() === '취소' || btn.textContent.trim() === '닫기')) {
@@ -6992,10 +7007,24 @@ window.addEventListener('resize', function() {
         const openPhone = params.get('openPhone');
         const regMode = params.get('regMode');
         const readyFns = typeof window.openProfile === 'function' && typeof window.openRegModal === 'function';
-        const needDataWait = Boolean(openId || openPhone) && getLiveCrmList().length === 0 && tries < 20;
+        const liveList = getLiveCrmList();
+        const parentHasCrm = (() => {
+          try {
+            if (window.top && window.top !== window && Array.isArray(window.top.globalCustomerData) && window.top.globalCustomerData.length > 0) return true;
+            const cached = JSON.parse(localStorage.getItem('weracle_crm_customers_cache') || '[]');
+            return Array.isArray(cached) && cached.length > 0;
+          } catch (_) { return false; }
+        })();
+        const needDataWait = (Boolean(openId || openPhone) || parentHasCrm) && liveList.length === 0 && tries < 20;
         if ((!readyFns || needDataWait) && tries < 35) {
           setTimeout(openEmbedTarget, 80);
           return;
+        }
+        if (liveList.length > 0 && (!Array.isArray(window.globalCustomerData) || window.globalCustomerData.length === 0)) {
+          try {
+            if (typeof globalCustomerData !== 'undefined') globalCustomerData = [...liveList];
+            window.globalCustomerData = (typeof globalCustomerData !== 'undefined') ? globalCustomerData : [...liveList];
+          } catch (_) {}
         }
         bindEmbedCloseHooks();
         const prefillPhone = params.get('prefillPhone');

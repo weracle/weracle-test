@@ -149,6 +149,20 @@ window.submitSmartReg = async function() {
     }
     const cleanJumin = jumin.replace(/\D/g, "");
     
+    // Hydrate globalCustomerData from parent/top if embed modal opened before syncData
+    if (!Array.isArray(window.globalCustomerData) || window.globalCustomerData.length === 0) {
+        try {
+            const srcList = (window.top && window.top !== window && Array.isArray(window.top.globalCustomerData) && window.top.globalCustomerData.length > 0)
+                ? window.top.globalCustomerData
+                : ((window.parent && window.parent !== window && Array.isArray(window.parent.globalCustomerData) && window.parent.globalCustomerData.length > 0)
+                    ? window.parent.globalCustomerData : null);
+            if (srcList) {
+                if (typeof globalCustomerData !== 'undefined') globalCustomerData = [...srcList];
+                window.globalCustomerData = (typeof globalCustomerData !== 'undefined') ? globalCustomerData : [...srcList];
+            }
+        } catch (_) {}
+    }
+
     // 중복 고객 감지 검사 (Item 12)
     const duplicate = window.findDuplicateCustomer(phone, cleanJumin);
     if (duplicate) {
@@ -181,25 +195,31 @@ window.submitSmartReg = async function() {
         newId = maxId > 0 ? (maxId + 1).toString() : "1";
     }
     
-    // 구글 토큰 및 API 연동 사전 확인
-    if (typeof ensureValidToken === 'function' && !(typeof isDemoMode !== 'undefined' && isDemoMode)) {
-        const validTok = await ensureValidToken();
-        if (!validTok) return;
-    }
-    if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) {
-        notifyModal("연동 오류", "구글 시트 연동이 준비되지 않았습니다.\n우측 상단의 [연동하기] 상태를 확인해주세요.");
-        return;
-    }
-    
-    const spreadsheetId = (typeof window.resolveActiveSpreadsheetId === 'function')
-        ? window.resolveActiveSpreadsheetId()
-        : (window.spreadsheetId || localStorage.getItem('g_sheet_id'));
-    if (!spreadsheetId) {
-        notifyModal("연동 오류", "연동된 구글 시트 ID가 없습니다.\n우측 상단의 [연동하기]를 눌러 연동해 주세요.");
-        return;
-    }
-    
+    const _inDemo = (typeof isDemoMode !== 'undefined' && isDemoMode);
+    let spreadsheetId = null;
     const sName = "weraclecrm"; // 일반고객 시트 고정
+
+    // 구글 토큰 및 API 연동 사전 확인 (데모 모드 제외)
+    if (!_inDemo) {
+        if (typeof ensureValidToken === 'function') {
+            const validTok = await ensureValidToken();
+            if (!validTok) return;
+        }
+        if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.sheets) {
+            notifyModal("연동 오류", "구글 시트 연동이 준비되지 않았습니다.\n우측 상단의 [연동하기] 상태를 확인해주세요.");
+            return;
+        }
+        spreadsheetId = (typeof window.resolveActiveSpreadsheetId === 'function')
+            ? window.resolveActiveSpreadsheetId()
+            : (window.spreadsheetId || localStorage.getItem('g_sheet_id'));
+        if (!spreadsheetId) {
+            notifyModal("연동 오류", "연동된 구글 시트 ID가 없습니다.\n우측 상단의 [연동하기]를 눌러 연동해 주세요.");
+            return;
+        }
+        if ((!window.sheetActualHeadersMap || !window.sheetActualHeadersMap[sName]) && typeof initSheetMetadata === 'function') {
+            try { await initSheetMetadata(spreadsheetId); } catch (_) {}
+        }
+    }
     window._isSubmittingSmartReg = true;
     const submitBtnEl = document.querySelector('#smartRegModal button[onclick*="submitSmartReg"]');
     const origBtnHtml = submitBtnEl ? submitBtnEl.innerHTML : null;
@@ -258,26 +278,31 @@ window.submitSmartReg = async function() {
             else if (head === "상령일") rowArr[i] = calculatedSang;
             else if (head === "등록일") rowArr[i] = todayStr;
             else if (head === "사업여부") rowArr[i] = "N";
+            else if (head === "담당자") {
+                const savedAgent = localStorage.getItem("googleUserName");
+                if (savedAgent) rowArr[i] = savedAgent;
+            }
             else if (head === "UID") rowArr[i] = newUid;
         });
         
-        const endCol = (typeof getCrmEndCol === 'function') ? getCrmEndCol(sName) : (window.getCrmEndCol ? window.getCrmEndCol(sName) : 'AZ');
-        const rangeStr = sName + "!A1:" + endCol + "1";
-        
-        const safeRowArr = (typeof window.sanitizeSheetCell === 'function') ? rowArr.map(window.sanitizeSheetCell) : rowArr;
-        const appendResp = await gapi.client.sheets.spreadsheets.values.append({
-            spreadsheetId: spreadsheetId,
-            range: rangeStr,
-            valueInputOption: 'RAW',
-            insertDataOption: 'INSERT_ROWS',
-            resource: { values: [safeRowArr] }
-        });
         let actualAppendedRow = null;
-        try {
-            const uRange = appendResp && appendResp.result && appendResp.result.updates && appendResp.result.updates.updatedRange;
-            const mRow = uRange ? String(uRange).match(/![A-Z]+(\d+)/i) : null;
-            if (mRow) actualAppendedRow = parseInt(mRow[1], 10);
-        } catch(e) {}
+        if (!_inDemo) {
+            const endCol = (typeof getCrmEndCol === 'function') ? getCrmEndCol(sName) : (window.getCrmEndCol ? window.getCrmEndCol(sName) : 'AZ');
+            const rangeStr = sName + "!A1:" + endCol + "1";
+            const safeRowArr = (typeof window.sanitizeSheetCell === 'function') ? rowArr.map(window.sanitizeSheetCell) : rowArr;
+            const appendResp = await gapi.client.sheets.spreadsheets.values.append({
+                spreadsheetId: spreadsheetId,
+                range: rangeStr,
+                valueInputOption: 'RAW',
+                insertDataOption: 'INSERT_ROWS',
+                resource: { values: [safeRowArr] }
+            });
+            try {
+                const uRange = appendResp && appendResp.result && appendResp.result.updates && appendResp.result.updates.updatedRange;
+                const mRow = uRange ? String(uRange).match(/![A-Z]+(\d+)/i) : null;
+                if (mRow) actualAppendedRow = parseInt(mRow[1], 10);
+            } catch(e) {}
+        }
         
         if (typeof window.closeSmartRegModal === 'function') window.closeSmartRegModal();
         notifyModal("등록 완료", `고객 [${name}]님이 성공적으로 등록되었습니다.\n(연락처: ${phone || '없음'})`);
@@ -290,11 +315,11 @@ window.submitSmartReg = async function() {
             newObj.rowNumber = actualAppendedRow || (sameSheetRows.length > 0 ? Math.max(...sameSheetRows) + 1 : 2);
             newObj.sheetName = "weraclecrm";
             globalCustomerData.push(newObj);
-            if (window._masterCustomerData) {
+            if (window._masterCustomerData && window._masterCustomerData !== globalCustomerData) {
                 window._masterCustomerData.push(newObj);
             }
             
-            try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
+            try { localStorage.setItem(_inDemo ? 'demo_crm_data' : 'weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
             if (typeof updateQuickFilterCounts === 'function') updateQuickFilterCounts();
             if (typeof renderTable === 'function') renderTable();
             if (window.parent && window.parent !== window) {

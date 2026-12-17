@@ -3108,21 +3108,28 @@ async function saveClientToServer(clientObj, insRows) {
             
             const cleanCustName = (n) => String(n || '').replace(/\s*\([^)]*\)/g, '').trim();
 
-            // 1. Strictly isolate insurance removal: ONLY replace previous rows for this specific customer when editing
+            // 1. Strictly isolate insurance removal by BOTH 고객번호 AND UID (prevents duplicate shared family policies!)
             const targetCustId = String(clientObj["고객번호"] || "").trim();
-            if (curEditMode && targetCustId) {
+            const targetCustUid = String(clientObj["UID"] || "").trim();
+            const uidColIdxInIns = insHeaders.indexOf("UID");
+            if (curEditMode && (targetCustId || targetCustUid)) {
                 allInsRows = allInsRows.filter(row => {
                     const rowId = String(row[0] || "").trim();
-                    if (!rowId) return true;
-                    return rowId !== targetCustId;
+                    const rowUid = uidColIdxInIns >= 0 ? String(row[uidColIdxInIns] || "").trim() : "";
+                    if (targetCustId && rowId && rowId === targetCustId) return false;
+                    // Also remove rows whose UID matches this customer as contractor OR insured (will be cleanly re-inserted from insRows without duplicates)
+                    if (targetCustUid && rowUid && (rowUid === targetCustUid || rowUid.startsWith(targetCustUid + "_") || rowUid.includes("_" + targetCustUid))) return false;
+                    return true;
                 });
             }
             const removedAnyIns = allInsRows.length !== prevInsRowCount;
             
             // 2. Properly route and format each insurance contract based on its actual policyholder (계약자)
+            //    Preserve composite UIDs & numbered suffixes (_1, _2) and deduplicate against existing allInsRows
             let formattedInsRows = [];
             if (insRows && insRows.length > 0) {
-                formattedInsRows = insRows.map(insObj => {
+                const pairCounts = {};
+                const preBuilt = insRows.map(insObj => {
                     const cName = insObj["계약자"] || insObj["차_계약자"] || "";
                     const cId = insObj["계약자_id"] || insObj["차_계약자_id"] || "";
                     const iName = insObj["피보험자"] || insObj["차_피보험자"] || "";
@@ -3131,21 +3138,46 @@ async function saveClientToServer(clientObj, insRows) {
                     const cClient = ((typeof window.findCustomerByNameOrId === 'function') ? window.findCustomerByNameOrId(cName, cId) : null) || clientObj;
                     const iClient = ((typeof window.findCustomerByNameOrId === 'function') ? window.findCustomerByNameOrId(iName, iId) : null) || cClient;
 
-                    // Calculate accurate composite UID: [계약자UID]_[피보험자UID]
-                    const cleanCustName = (n) => String(n || '').replace(/\s*\([^)]*\)/g, '').trim();
                     const cUid = (cClient && cClient["UID"]) || clientObj["UID"] || "";
                     const iUid = (iClient && iClient["UID"]) || (cleanCustName(cName) === cleanCustName(iName) ? cUid : ((cClient && cClient["UID"]) || clientObj["UID"] || ""));
                     const bp = `${cUid}_${iUid}`;
+                    pairCounts[bp] = (pairCounts[bp] || 0) + 1;
+                    return { insObj, cName, iName, cClient, iClient, cUid, iUid, bp };
+                });
 
+                const pairRunning = {};
+                const seenExistingKeys = new Set(allInsRows.map(r => {
+                    const rUid = uidColIdxInIns >= 0 ? String(r[uidColIdxInIns] || "").trim() : "";
+                    const rComp = String(r[insHeaders.indexOf("보험사명")] || "").trim();
+                    const rProd = String(r[insHeaders.indexOf("상품명")] || "").trim();
+                    const rStart = String(r[insHeaders.indexOf("체결일")] || "").trim();
+                    const rPrem = String(r[insHeaders.indexOf("보험료")] || "").trim();
+                    return [rUid, rComp, rProd, rStart, rPrem].join("|");
+                }));
+
+                preBuilt.forEach(({ insObj, cName, iName, cClient, iClient, cUid, bp }) => {
+                    pairRunning[bp] = (pairRunning[bp] || 0) + 1;
+                    const existingInsUid = String(insObj["UID"] || "").trim();
+                    const hasValidComposite = existingInsUid && cUid && existingInsUid.startsWith(bp);
                     let finalUid = "";
-                    if (insObj["UID"] && !insObj["UID"].startsWith("UID_1") && insObj["UID"].includes(cUid)) {
-                        finalUid = insObj["UID"];
+                    if (hasValidComposite) {
+                        finalUid = existingInsUid;
+                    } else if (pairCounts[bp] > 1) {
+                        finalUid = `${bp}_${pairRunning[bp]}`;
                     } else {
                         finalUid = bp;
                     }
                     insObj["UID"] = finalUid;
 
-                    return insHeaders.map(h => {
+                    const compVal = String(insObj["보험사명"] || insObj["차_보험사명"] || "").trim();
+                    const prodVal = String(insObj["상품명"] || insObj["차_상품명"] || "").trim();
+                    const startVal = String(insObj["체결일"] || insObj["책임개시일"] || "").trim();
+                    const premVal = String(insObj["보험료"] || insObj["총보험료"] || insObj["차_보험료"] || "").trim();
+                    const dedupKey = [finalUid, compVal, prodVal, startVal, premVal].join("|");
+                    if (seenExistingKeys.has(dedupKey)) return;
+                    seenExistingKeys.add(dedupKey);
+
+                    formattedInsRows.push(insHeaders.map(h => {
                         if (h === "고객번호") return cClient["고객번호"] || clientObj["고객번호"];
                         if (h === "UID") return finalUid;
                         if (h === "고객명" || h === "이름") return cClient["고객명"] || cClient["이름"] || cClient["대표자명"] || clientObj["고객명"] || "";
@@ -3161,7 +3193,7 @@ async function saveClientToServer(clientObj, insRows) {
                         else if (h === "결제정보") val = insObj["결제정보"] || insObj["차_결제정보"] || "";
                         else val = insObj[h] !== undefined ? insObj[h] : "";
                         return typeof val === 'object' ? JSON.stringify(val) : val;
-                    });
+                    }));
                 });
                 allInsRows.push(...formattedInsRows);
             }
@@ -3342,8 +3374,18 @@ endIndex: rowIndex + 1
 ]
 }
 });
+if (targetDelClient) {
+    globalCustomerData = globalCustomerData.filter(c => c !== targetDelClient);
+    window.globalCustomerData = globalCustomerData;
+    if (typeof window.forceSyncInsuranceSheet === 'function') {
+        try { await window.forceSyncInsuranceSheet(); } catch (_) {}
+    }
+}
 showCustomAlert(" 삭제 완료", `고객 [${name}] 님의 정보가 구글 시트에서 안전하게 영구 삭제되었습니다.`);
 await window.forceReloadCRMData();
+if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+}
 } catch (err) {
 console.error("Delete Error:", err);
 if (isGoogleScopeError(err)) {
@@ -3397,9 +3439,21 @@ range: `'${targetIdSheet}'!A${targetClient.rowNumber}`,
 valueInputOption: "RAW",
 resource: { values: [[newId]] }
 });
+targetClient["고객번호"] = newId;
+if (Array.isArray(targetClient["보험가입리스트"])) {
+    targetClient["보험가입리스트"].forEach(ins => {
+        if (!ins["고객번호"] || String(ins["고객번호"]).trim() === oldId) ins["고객번호"] = newId;
+    });
+}
+if (typeof window.forceSyncInsuranceSheet === 'function') {
+    try { await window.forceSyncInsuranceSheet(); } catch (_) {}
+}
 document.getElementById("changeIdModal").style.display = "none";
 showCustomAlert(" 변경 완료", `고객번호가 [${oldId}] 에서 [${newId}] 로 일괄 변경되었습니다.`);
-await loadCRMData();
+await window.forceReloadCRMData();
+if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+}
 } catch (err) {
 console.error("ID Change Error:", err);
 alert("고객번호 변경 실패: " + (err.message || err.result?.error?.message));
@@ -10438,13 +10492,16 @@ window.submitBulkData = async function() {
         showCustomAlert("일괄 등록 완료", `성공적으로 ${selectedData.length}명의 고객이 등록되었습니다!` + (skippedCount > 0 ? `\n(제외/중복 건수: ${skippedCount}건)` : ''));
         document.getElementById('bulkRegModal').style.display = 'none';
         
-        // 데이터 리로드
-        if (typeof loadCRMData === 'function') {
+        // 데이터 리로드 (캐시 우회 라이브 재조회 + 부모창 동기화)
+        if (typeof window.forceReloadCRMData === 'function') {
+            await window.forceReloadCRMData();
+        } else if (typeof loadCRMData === 'function') {
             await loadCRMData();
         } else if (typeof loadData === 'function') {
             loadData();
-        } else if (typeof window.location.reload === 'function') {
-            window.location.reload();
+        }
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
         }
 
     } catch (error) {
@@ -12460,11 +12517,11 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
             // 1. 구글 시트 반영
             if (canUpdateSheets && rNum) {
                 try {
-                    // A열(고객번호) 업데이트
+                    // A열(고객번호) 업데이트 (RAW 사용으로 "10-2"가 날짜로 자동 변환되는 현상 원천 차단!)
                     await gapi.client.sheets.spreadsheets.values.update({
                         spreadsheetId,
-                        range: `${sName}!A${rNum}`,
-                        valueInputOption: "USER_ENTERED",
+                        range: `'${sName}'!A${rNum}`,
+                        valueInputOption: "RAW",
                         resource: { values: [[item.newId]] }
                     });
 
@@ -12518,7 +12575,9 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
 
             if (Array.isArray(targetClient["보험가입리스트"])) {
                 targetClient["보험가입리스트"].forEach(ins => {
-                    ins["고객번호"] = item.newId;
+                    if (!ins["고객번호"] || String(ins["고객번호"]).trim() === cleanOldId) {
+                        ins["고객번호"] = item.newId;
+                    }
                 });
             }
 
@@ -12549,10 +12608,13 @@ async function updateMultipleCustomerIdsInSheet(updates, successMsg) {
             p2.style.display = 'none'; 
         }
 
-        // 전체 화면 뷰 즉시 갱신
+        // 전체 화면 뷰 즉시 갱신 + 부모창 동기화
         if (typeof renderTable === 'function') renderTable();
         if (typeof updateQuickFilterCounts === 'function') updateQuickFilterCounts();
         if (typeof updateAgentHeaderUI === 'function') updateAgentHeaderUI();
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData || [], crmContacts: window.crmContactsData || [] }, '*');
+        }
 
     } catch(err) {
         console.error("ID Update Error", err);

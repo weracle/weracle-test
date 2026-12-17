@@ -1113,7 +1113,7 @@ console.log("[CRM Modular] crm_enhancements.js 로드 완료 (구글알림정리
             await gapi.client.sheets.spreadsheets.values.batchUpdate({
                 spreadsheetId: spreadsheetId,
                 resource: {
-                    valueInputOption: "USER_ENTERED",
+                    valueInputOption: "RAW",
                     data: batchData
                 }
             });
@@ -1134,9 +1134,13 @@ console.log("[CRM Modular] crm_enhancements.js 로드 완료 (구글알림정리
                 }
             });
 
-            // 화면 리렌더링
+            // 화면 리렌더링 + 캐시 및 부모창 동기화
+            try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(window.globalCustomerData || [])); } catch (_) {}
             if (typeof renderTable === 'function') renderTable();
             if (typeof updateQuickFilterCounts === 'function') updateQuickFilterCounts();
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'syncData', data: window.globalCustomerData || [], crmContacts: window.crmContactsData || [] }, '*');
+            }
 
             if (typeof showLoading === 'function') showLoading(false);
             window.closeDataCleanerModal();

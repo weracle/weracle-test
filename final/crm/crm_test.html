@@ -6659,7 +6659,7 @@ window.addEventListener('resize', function() {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'general' }, '*');
     } else {
-      window.location.href = '../contacts/contacts.html?v=20261217_v5';
+      window.location.href = '../contacts/contacts.html?v=20261217_v6';
     }
   };
 
@@ -6753,8 +6753,12 @@ window.addEventListener('resize', function() {
     if (!r) return false;
     if (trait === 'driver') {
       const drv = String(r['운전여부'] || '').trim().toUpperCase();
-      const car = [r['차량용도'], r['차량용도_개인용'], r['차량용도_업무용'], r['차량용도_영업용'], r['차종류']].map(v => String(v || '').trim()).join('');
-      return drv === '예' || drv === '운전' || drv === '유' || drv === 'Y' || drv.includes('운전') || car.length > 0;
+      const isNonDriver = drv === '비운전' || drv === '아니오' || drv === '안함' || drv === '무' || drv === 'N' || drv === 'NO' || drv === '미운전' || drv === '-';
+      const cleanCar = (v) => { const s = String(v || '').trim(); return (s === '-' || s === '없음' || s === '무' || s === '해당없음') ? '' : s; };
+      const car = [r['차량용도'], r['차량용도_개인용'], r['차량용도_업무용'], r['차량용도_영업용'], r['차종류']].map(cleanCar).join('');
+      if (car.length > 0) return true;
+      if (isNonDriver) return false;
+      return drv === '예' || drv === '운전' || drv === '유' || drv === 'Y' || drv.includes('운전');
     }
     if (trait === 'pet') {
       const pet = String(r['반려동물'] || '').trim();

@@ -294,8 +294,12 @@ window.submitSmartReg = async function() {
                 window._masterCustomerData.push(newObj);
             }
             
+            try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
             if (typeof updateQuickFilterCounts === 'function') updateQuickFilterCounts();
             if (typeof renderTable === 'function') renderTable();
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+            }
         }
     } catch (e) {
         console.error("Smart reg error:", e);

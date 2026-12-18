@@ -35,7 +35,7 @@
     .theme-driver { --t-main:#4338ca; --t-soft:#eef2ff; --t-bdr:#c7d2fe; --t-txt:#e0e7ff; }
     .theme-fire   { --t-main:#c2410c; --t-soft:#fff7ed; --t-bdr:#fed7aa; --t-txt:#ffedd5; }
 
-    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
+   * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
 
     .top-brand-bar {
@@ -4129,20 +4129,20 @@
                   <th style="width:32%;">세부 내용</th>
                 </tr>
               </thead>
-              <tbody>
-                ${(sec.items || []).map(it => `
-                  <tr>
-                    <td class="td-cov-name" contenteditable="true">${it.coverageName || ''}</td>
-                    <td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td>
-                    <td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td>
-                    <td class="td-cov-note row-actions-wrap">
-                      <span contenteditable="true">${it.note || ''}</span>
-                      <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button>
-                      <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
+             <tbody>
+               ${(sec.items || []).map(it => `
+                 <tr>
+                   <td class="td-cov-name" contenteditable="true">${it.coverageName || ''}</td>
+                   <td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td>
+                   <td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td>
+                   <td class="td-cov-note row-actions-wrap">
+                     <span contenteditable="true">${it.note || ''}</span>
+                     <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'proposal_detail')">+</button>
+                     <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
+                   </td>
+                 </tr>
+               `).join('')}
+             </tbody>
             </table>
           </div>
           <div class="p-disclaimer" contenteditable="true">※ 신규 가입제안서 내역은 해당 상품 설명서 및 약관을 따릅니다.</div>
@@ -4352,24 +4352,23 @@
       });
     }
 
-    function insertAfterRow(btn, kind, pCols = 1) {
+function insertAfterRow(btn, kind, pCols = 1) {
       const curTr = btn.closest('tr');
       if (!curTr) return;
       saveUndoSnapshot();
       const tbody = curTr.parentElement;
-      const catName = decodeURIComponent(curTr.getAttribute('data-cat') || '').trim() || '기타';
       const newTr = document.createElement('tr');
-      newTr.setAttribute('data-cat', encodeURIComponent(catName));
 
       if (kind === 'analysis') {
+        const catName = decodeURIComponent(curTr.getAttribute('data-cat') || '').trim() || '기타';
+        newTr.setAttribute('data-cat', encodeURIComponent(catName));
         const colsCount = Math.max(1, Number(pCols) || 1);
         newTr.innerHTML = `
           <td class="cov-name-cell" contenteditable="true">추가 담보/특약명 입력</td>
           <td contenteditable="true">-</td>
           <td class="best-col-0" contenteditable="true">-</td>
           <td contenteditable="true">-</td>
-          <td>${renderMarkBadge('O')}</td>
-          ${Array.from({ length: colsCount }).map((_, pi) => `
+          <td>${renderMarkBadge('O')}</td>${Array.from({ length: colsCount }).map((_, pi) => `
             <td class="${pi === colsCount - 1 ? 'row-actions-wrap' : ''}" contenteditable="true">
               -
               ${pi === colsCount - 1 ? `<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'analysis', ${colsCount})">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}
@@ -4379,6 +4378,8 @@
         curTr.after(newTr);
         rebuildMergedTableGroup(tbody);
       } else if (kind === 'ba') {
+        const catName = decodeURIComponent(curTr.getAttribute('data-cat') || '').trim() || '기타';
+        newTr.setAttribute('data-cat', encodeURIComponent(catName));
         newTr.innerHTML = `
           <td class="cov-name-cell" contenteditable="true">추가 담보/특약명 입력</td>
           <td contenteditable="true">0원</td>
@@ -4392,6 +4393,30 @@
         `;
         curTr.after(newTr);
         rebuildMergedTableGroup(tbody);
+      } else if (kind === 'proposal_detail') {
+        newTr.innerHTML = `
+          <td class="td-cov-name" contenteditable="true">추가 특약(담보)명 입력</td>
+          <td class="td-cov-amt" contenteditable="true">-</td>
+          <td class="td-cov-mat" contenteditable="true">20년/100세</td>
+          <td class="td-cov-note row-actions-wrap">
+            <span contenteditable="true">세부 조건 입력</span>
+            <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'proposal_detail')">+</button>
+            <button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>
+          </td>
+        `;
+        curTr.after(newTr);
+      } else if (kind === 'compare') {
+        const colsCount = Math.max(2, Number(pCols) || 2);
+        newTr.innerHTML = `
+          <td contenteditable="true">추가 비교 담보명 입력</td>
+          ${Array.from({ length: colsCount }).map((_, ci) => `
+            <td class="${ci === colsCount - 1 ? 'row-actions-wrap' : ''}">
+              <span contenteditable="true">-</span>
+              ${ci === colsCount - 1 ? `<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'compare', ${colsCount})">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}
+            </td>
+          `).join('')}
+        `;
+        curTr.after(newTr);
       } else {
         newTr.innerHTML = `
           <td contenteditable="true">정액</td>
@@ -4412,17 +4437,18 @@
       if (!tr) return;
       saveUndoSnapshot();
       const tbody = tr.parentElement;
-      const hasMergedCat = tr.hasAttribute('data-cat');
+      const isMergedCategoryTable = Boolean(tbody && tbody.querySelector('td.cat-merged-cell'));
       tr.remove();
       if (tbody) {
-        if (hasMergedCat) rebuildMergedTableGroup(tbody);
+        if (isMergedCategoryTable && tbody.children.length > 0) {
+          rebuildMergedTableGroup(tbody);
+        }
         if (!tbody.children.length) {
           const blk = tbody.closest('.subgroup-block');
           if (blk) blk.remove();
         }
       }
     }
-
     function appendPageToStack() {
       saveUndoSnapshot();
       const stack = document.getElementById('pages-stack');
@@ -4573,14 +4599,14 @@
               gHtml = `<div class="st-card"><div class="st-head"><span class="st-title" contenteditable="true">${gb.boxTitle || '세부 보장 지급 기준'}</span><span class="st-badge" contenteditable="true">${gb.boxBadge || ''}</span></div><div class="bd-grid">${gb.breakdownItems.map(r => `<div class="bd-row"><div class="bd-label" contenteditable="true">${r.item || ''}${r.detail ? `<span class="bd-sub">${r.detail}</span>` : ''}</div><div class="bd-val" contenteditable="true">${r.amount || ''}</div></div>`).join('')}</div></div>`;
             }
           }
-          const sgHtml = cGroups.map((sg, gIdx) => {
+         const sgHtml = cGroups.map((sg, gIdx) => {
             const tblId = `combTbl_${sIdx}_${cIdx}_${gIdx}`;
             return `
             <div class="subgroup-block">
               <div class="subgroup-bar"><span class="subgroup-name" contenteditable="true">${sg.groupTitle}</span><span class="subgroup-desc" contenteditable="true">${sg.groupDesc}</span></div>
               <table class="detail-table" id="${tblId}">
                 <thead><tr><th style="width:36%;">특약(담보)명</th><th style="width:18%;">가입·합산금액</th><th style="width:13%;">납기/만기</th><th style="width:33%;">핵심 조건 및 세부 구성</th></tr></thead>
-                <tbody>${sg.items.map(it => `<tr><td class="td-cov-name" contenteditable="true">${isMulti && it.isMerged ? '<span class="tag-merged">합산</span>' : ''}${it.isRenewal ? '<span class="tag-renew">갱신</span>' : ''}${it.is80Maturity ? '<span class="tag-80">80세만기</span>' : ''}${it.coverageName || ''}</td><td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td><td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td><td class="td-cov-note row-actions-wrap"><span contenteditable="true">${it.note || ''}</span><button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'detail')">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button></td></tr>`).join('')}</tbody>
+                <tbody>${sg.items.map(it => `<tr><td class="td-cov-name" contenteditable="true">${isMulti && it.isMerged ? '<span class="tag-merged">합산</span>' : ''}${it.isRenewal ? '<span class="tag-renew">갱신</span>' : ''}${it.is80Maturity ? '<span class="tag-80">80세만기</span>' : ''}${it.coverageName || ''}</td><td class="td-cov-amt" contenteditable="true">${it.coverageAmount || ''}</td><td class="td-cov-mat" contenteditable="true">${it.maturity || ''}</td><td class="td-cov-note row-actions-wrap"><span contenteditable="true">${it.note || ''}</span><button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'proposal_detail')">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button></td></tr>`).join('')}</tbody>
               </table>
             </div>
           `;
@@ -4637,12 +4663,12 @@
           <tr><td>완납 시 예상 환급금</td>${plans.map((p, i) => `<td class="${data.bestSurrenderColIndex === i ? `best-col-${i}` : ''}" contenteditable="true">${p.surrender20yr || '-'}</td>`).join('')}</tr>
           <tr><td>납입면제 조건</td>${plans.map(p => `<td contenteditable="true" style="font-size:10.2px;">${p.waiverShort || '-'}</td>`).join('')}</tr>` : '';
 
-        const rowsHtml = cCats.map(cat => `
+   const rowsHtml = cCats.map(cat => `
           <tr class="comp-cat-row"><td colspan="${cols + 1}" contenteditable="true">${cat.categoryName}</td></tr>
           ${cat.rows.map(r => `<tr><td contenteditable="true">${r.itemName || ''}</td>${plans.map((_, ci) => {
             const v = (r.values || [])[ci] || { amount: '-', subNote: '' };
             const none = !v.amount || v.amount === '-';
-            return `<td class="${r.bestColIndex === ci && !none ? `best-col-${ci}` : ''} ${none ? 'none-cell' : ''} ${ci === cols - 1 ? 'row-actions-wrap' : ''}"><span contenteditable="true">${v.amount || '-'}</span>${v.subNote ? `<span class="comp-sub-note" contenteditable="true">${v.subNote}</span>` : ''}${ci === cols - 1 ? '<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, \'detail\')">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>' : ''}</td>`;
+            return `<td class="${r.bestColIndex === ci && !none ? `best-col-${ci}` : ''} ${none ? 'none-cell' : ''} ${ci === cols - 1 ? 'row-actions-wrap' : ''}"><span contenteditable="true">${v.amount || '-'}</span>${v.subNote ? `<span class="comp-sub-note" contenteditable="true">${v.subNote}</span>` : ''}${ci === cols - 1 ? `<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'compare', ${cols})">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}</td>`;
           }).join('')}</tr>`).join('')}`).join('');
 
         pEl.innerHTML = `

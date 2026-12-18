@@ -717,12 +717,12 @@
     return state.serverGeminiReady;
   }
 
-  function updateGeminiKeyBoxVisibility() {
+  function updateGeminiKeyBoxVisibility(forceShowManual) {
     const badge = document.getElementById('aiReadyBadge');
     const fallbackWrap = document.getElementById('manualApiKeyWrap');
     const isFile = window.location.protocol === 'file:';
     if (fallbackWrap) {
-      fallbackWrap.style.display = isFile ? 'block' : 'none';
+      fallbackWrap.style.display = (isFile || forceShowManual) ? 'block' : 'none';
     }
     if (badge) {
       if (isFile) {
@@ -748,9 +748,10 @@
     const j = await r.json().catch(() => ({}));
     if (r.status === 503 && j.error === 'GEMINI_API_KEY_NOT_CONFIGURED') {
       state.serverGeminiReady = false;
-      updateGeminiKeyBoxVisibility();
+      updateGeminiKeyBoxVisibility(true);
       const err = new Error('GEMINI_API_KEY_NOT_CONFIGURED');
       err.code = 'GEMINI_API_KEY_NOT_CONFIGURED';
+      err.status = 503;
       throw err;
     }
     if (!r.ok || !j.success) {

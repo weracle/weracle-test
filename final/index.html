@@ -1390,7 +1390,8 @@ position: relative;
 #homeBottomSection {
     margin-top: auto !important;
 }
-#mainFrame {
+#mainFrame,
+#bojangFrame {
     width: 100%;
     min-height: 600px;
     border: none;
@@ -1405,7 +1406,8 @@ position: relative;
     overflow: hidden !important;
     padding: 0 !important;
 }
-.subpage-viewing #mainFrame {
+.subpage-viewing #mainFrame,
+.subpage-viewing #bojangFrame {
     width: 100% !important;
     height: 100% !important;
     min-height: 100% !important;
@@ -1414,11 +1416,18 @@ position: relative;
     border: none !important;
     box-sizing: border-box !important;
 }
-.subpage-viewing.preview-banner-active #mainFrame {
+.subpage-viewing.preview-banner-active #mainFrame,
+.subpage-viewing.preview-banner-active #bojangFrame {
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
     flex: 1 1 auto !important;
+}
+#mainFrame.bojang-hidden-frame,
+#bojangFrame.bojang-hidden-frame,
+html.is-mobile-device .subpage-viewing #mainFrame.bojang-hidden-frame,
+html.is-mobile-device .subpage-viewing #bojangFrame.bojang-hidden-frame {
+    display: none !important;
 }
 
 #w-sidebar-profile-box { margin: 0 !important; }
@@ -1658,7 +1667,8 @@ color: #065f46;
         max-height: calc(100dvh - 74px) !important;
         overflow: hidden !important;
     }
-    .iframe-active #mainFrame {
+    .iframe-active #mainFrame,
+    .iframe-active #bojangFrame {
         height: 100% !important;
         min-height: 100% !important;
     }
@@ -1753,7 +1763,8 @@ html.is-mobile-device .main-workspace.subpage-viewing {
     display: flex !important;
     flex-direction: column !important;
 }
-html.is-mobile-device .subpage-viewing #mainFrame {
+html.is-mobile-device .subpage-viewing #mainFrame,
+html.is-mobile-device .subpage-viewing #bojangFrame {
     height: 100% !important;
     min-height: 100% !important;
     max-height: 100% !important;
@@ -4020,7 +4031,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
     </span>
   </a>
                                 
-  <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('고객관리', '보장리포트', 'bojang/bojang.html?v=20261212_canon1')">
+  <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('고객관리', '보장리포트', 'bojang/bojang.html?v=20261219_v2')">
     <span class="w8c-dd-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
     <span class="w8c-dd-txt">
       <span class="w8c-dd-name">보장 리포트</span>
@@ -4318,6 +4329,7 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
   </div>
 </div>
 <iframe id="mainFrame" name="mainFrame" src="dashboard/dashboard.html?v=20261217_v1" scrolling="auto" style="display: block; border-top: 1px solid #e2e8f0; background: #ffffff;"></iframe>
+<iframe id="bojangFrame" name="bojangFrame" src="about:blank" scrolling="auto" class="bojang-hidden-frame" style="display: none; border-top: 1px solid #e2e8f0; background: #ffffff;"></iframe>
 <iframe id="workerFrame" name="workerFrame" src="crm/crm_test.html?mode=headless&v=20261217_v14" style="display: none;"></iframe>
 
 
@@ -5373,6 +5385,7 @@ const dbHome = document.getElementById('dashboardHome');
 if (dbHome) dbHome.style.display = 'none';
 
 const frame = document.getElementById('mainFrame');
+if (typeof window.hideBojangKeepAliveFrame === 'function') window.hideBojangKeepAliveFrame(false);
 if (frame) {
 frame.style.display = 'block';    
 frame.src = 'dashboard/dashboard.html?v=' + new Date().getTime();
@@ -5406,6 +5419,7 @@ const insSidebar = document.getElementById('ins-sidebar');
 if (insSidebar) insSidebar.style.display = 'none';
 
 const frame = document.getElementById('mainFrame');
+if (typeof window.hideBojangKeepAliveFrame === 'function') window.hideBojangKeepAliveFrame(false);
 if(frame) {
 frame.style.display = 'block';    
 const href = element.getAttribute('href');
@@ -5910,6 +5924,10 @@ async function checkSession() {
                 if (wf && wf.contentWindow) {
                     wf.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken, tokenTime: _existingTime }, '*');
                 }
+                const bfTok = document.getElementById('bojangFrame');
+                if (bfTok && bfTok.dataset && bfTok.dataset.loaded === '1' && bfTok.contentWindow) {
+                    bfTok.contentWindow.postMessage({ type: 'GOOGLE_TOKEN', token: latestGToken, tokenTime: _existingTime }, '*');
+                }
             } else if (profile) {
                 profile.google_access_token = null;
             }
@@ -5932,6 +5950,10 @@ async function checkSession() {
             if (mainFrame && mainFrame.contentWindow) mainFrame.contentWindow.postMessage(sessionMsg, '*');
             const workerFrame = document.getElementById('workerFrame');
             if (workerFrame && workerFrame.contentWindow) workerFrame.contentWindow.postMessage(sessionMsg, '*');
+            const bojangFrameSync = document.getElementById('bojangFrame');
+            if (bojangFrameSync && bojangFrameSync.dataset && bojangFrameSync.dataset.loaded === '1' && bojangFrameSync.contentWindow) {
+                bojangFrameSync.contentWindow.postMessage(sessionMsg, '*');
+            }
             
             const wAuth = document.getElementById('w-auth-workspace-container');
             if (wAuth && wAuth.style.display !== 'none') {
@@ -6084,6 +6106,7 @@ safeAlert("소셜 로그인 에러: " + err.message);
 
 function openAuthModal(type) {
     if (typeof window.clearWeraclePreviewMode === 'function') window.clearWeraclePreviewMode();
+    if (typeof window.hideBojangKeepAliveFrame === 'function') window.hideBojangKeepAliveFrame(false);
     const iframe = document.getElementById('mainFrame');
     if (iframe) {
         const targetSrc = 'login/intro.html?v=' + Date.now() + '#' + (typeof type !== 'undefined' && type ? type : 'login');
@@ -6239,7 +6262,7 @@ function updateProfileUI(user, profile) {
                 </a>
 
                 <!-- 2. 내가 쓴 글 -->
-                <a href="javascript:void(0)" onclick="document.getElementById('pbLoginInfo')?.classList.remove('open'); const mf = document.getElementById('mainFrame'); mf.src='login/myposts.html'; mf.style.display='block'; document.getElementById('dashboardHome').style.display='none'; document.querySelector('.main-workspace').classList.add('iframe-active');" class="pb-dropdown-item">
+                <a href="javascript:void(0)" onclick="document.getElementById('pbLoginInfo')?.classList.remove('open'); if(typeof window.hideBojangKeepAliveFrame==='function') window.hideBojangKeepAliveFrame(false); const mf = document.getElementById('mainFrame'); mf.src='login/myposts.html'; mf.style.display='block'; document.getElementById('dashboardHome').style.display='none'; document.querySelector('.main-workspace').classList.add('iframe-active');" class="pb-dropdown-item">
                     <div class="dd-item-left">
                         <span class="dd-icon-box"><svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg></span>
                         <span class="dd-item-text">내가 쓴 글</span>
@@ -6297,7 +6320,7 @@ function updateProfileUI(user, profile) {
                 </a>
 
                 <!-- 2. 내가 쓴 글 -->
-                <a href="javascript:void(0)" onclick="document.getElementById('pbLoginInfo')?.classList.remove('open'); const mf = document.getElementById('mainFrame'); mf.src='login/myposts.html'; mf.style.display='block'; document.getElementById('dashboardHome').style.display='none'; document.querySelector('.main-workspace').classList.add('iframe-active');" class="pb-dropdown-item">
+                <a href="javascript:void(0)" onclick="document.getElementById('pbLoginInfo')?.classList.remove('open'); if(typeof window.hideBojangKeepAliveFrame==='function') window.hideBojangKeepAliveFrame(false); const mf = document.getElementById('mainFrame'); mf.src='login/myposts.html'; mf.style.display='block'; document.getElementById('dashboardHome').style.display='none'; document.querySelector('.main-workspace').classList.add('iframe-active');" class="pb-dropdown-item">
                     <div class="dd-item-left">
                         <span class="dd-icon-box"><svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg></span>
                         <span class="dd-item-text">내가 쓴 글</span>
@@ -6446,6 +6469,11 @@ window.addEventListener('beforeunload', function(e) {
     e.returnValue = '아직 구글 시트에 저장 중인 고객 데이터가 있습니다. 잠시 후 나가시겠습니까?';
     return e.returnValue;
   }
+  if (window.__weracleBojangRunning) {
+    e.preventDefault();
+    e.returnValue = '보장리포트 AI 분석이 진행 중입니다. 페이지를 새로고침하거나 닫으면 분석이 취소됩니다.';
+    return e.returnValue;
+  }
 });
 
 async function handleLogout() {
@@ -6521,6 +6549,13 @@ async function handleLogout() {
     const mf = document.getElementById('mainFrame');
     if (mf && mf.contentWindow) {
       mf.contentWindow.postMessage({ type: 'WERACLE_LOGOUT' }, '*');
+    }
+    const bfOut = document.getElementById('bojangFrame');
+    if (bfOut && bfOut.contentWindow) {
+      bfOut.contentWindow.postMessage({ type: 'WERACLE_LOGOUT' }, '*');
+    }
+    if (typeof window.hideBojangKeepAliveFrame === 'function') {
+      window.hideBojangKeepAliveFrame(true);
     }
   } catch(e) {}
   updateProfileUI(null, null);
@@ -9233,11 +9268,17 @@ window.openDynamicList = function(type, val) {
         }
 
         const frame = document.getElementById('mainFrame');
-        if (frame) {
-            frame.style.display = 'block';
-            frame.style.height = ''; // Clear legacy inline height
-            const bust = (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
-            frame.src = (url.startsWith('http') || url.startsWith('data:')) ? url : (url + bust);
+        const _useBojangKeepAlive = (typeof window.isBojangKeepAliveUrl === 'function' && window.isBojangKeepAliveUrl(url) && accessMode === 'allow');
+        if (_useBojangKeepAlive && typeof window.showBojangKeepAliveFrame === 'function') {
+            window.showBojangKeepAliveFrame(url);
+        } else {
+            if (typeof window.hideBojangKeepAliveFrame === 'function') window.hideBojangKeepAliveFrame(false);
+            if (frame) {
+                frame.style.display = 'block';
+                frame.style.height = ''; // Clear legacy inline height
+                const bust = (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+                frame.src = (url.startsWith('http') || url.startsWith('data:')) ? url : (url + bust);
+            }
         }
         if (window.WeracleListSender) {
             window.WeracleListSender.closeGuideModal();
@@ -9324,6 +9365,7 @@ window.openDynamicList = function(type, val) {
         }
 
         const frame = document.getElementById('mainFrame');
+        if (typeof window.hideBojangKeepAliveFrame === 'function') window.hideBojangKeepAliveFrame(false);
         if (frame) {
             frame.style.display = 'block';
             if (!frame.src || !frame.src.includes('dashboard/dashboard.html')) {
@@ -9421,7 +9463,7 @@ window.openDynamicList = function(type, val) {
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '고객관리', 'contacts/contacts.html?v=20261217_v14');">
                         <span>고객관리 (일반 · 계약)</span><span style="color:#94a3b8;">→</span>
                     </a>
-                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '보장리포트', 'bojang/bojang.html?v=20261212_canon1');">
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '보장리포트', 'bojang/bojang.html?v=20261219_v2');">
                         <span>보장 리포트</span><span style="color:#94a3b8;">→</span>
                     </a>
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('고객관리', '타겟 관리', 'target/target.html?v=20261210_noup1');">
@@ -10793,7 +10835,7 @@ html body #topGlobalNav.top-global-nav.open {
   const M1_CAT_ITEMS = {
     '고객관리': [
       { label: '고객관리', desc: '일반 · 계약 고객 · 터치인사이트 통합', tab: '고객관리', sub: '고객관리', url: 'contacts/contacts.html?v=20261217_v14' },
-      { label: '보장 리포트', desc: '보장분석, 가입제안서', tab: '고객관리', sub: '보장리포트', url: 'bojang/bojang.html?v=20261212_canon1' },
+      { label: '보장 리포트', desc: '보장분석, 가입제안서', tab: '고객관리', sub: '보장리포트', url: 'bojang/bojang.html?v=20261219_v2' },
       { label: '타겟 관리', desc: '맞춤 타겟 카드 · 전송', tab: '고객관리', sub: '타겟 관리', url: 'target/target.html?v=20261210_noup1' },
       { label: '전략 플랜', desc: '시기별 영업 전략 · 발송', tab: '고객관리', sub: '전략 플랜', url: 'strategy/strategy_plan.html?v=20261210_noup1' }
     ],
@@ -10864,6 +10906,317 @@ html body #topGlobalNav.top-global-nav.open {
 })();
 </script>
 <script src="strategy/floating_sender.js?v=20261217_v2"></script>
+<!-- ===================================================================== -->
+<!-- [START] 보장리포트 전용 Keep-Alive 프레임 & 포털 전역 백그라운드 알림 모듈 -->
+<!-- ===================================================================== -->
+<style id="weracle-bojang-keepalive-style">
+#weracleBojangBgBanner {
+  position: fixed;
+  top: 84px;
+  right: 20px;
+  z-index: 9800;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  max-width: 380px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.95);
+  color: #ffffff;
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#weracleBojangBgBanner.open {
+  display: flex;
+  animation: wbjFadeIn 0.2s ease-out;
+}
+#weracleBojangBgBanner.is-done {
+  background: #064e3b;
+  border-color: #34d399;
+}
+#weracleBojangBgBanner.is-error {
+  background: #7f1d1d;
+  border-color: #fca5a5;
+}
+@keyframes wbjFadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wbj-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #38bdf8;
+  flex-shrink: 0;
+  animation: wbjPulse 1.3s infinite;
+}
+#weracleBojangBgBanner.is-done .wbj-dot {
+  background: #34d399;
+  animation: none;
+}
+#weracleBojangBgBanner.is-error .wbj-dot {
+  background: #f87171;
+  animation: none;
+}
+@keyframes wbjPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.75); }
+}
+.wbj-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.wbj-title {
+  font-size: 12.2px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wbj-sub {
+  font-size: 10.6px;
+  font-weight: 600;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wbj-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 11px !important;
+  font-size: 11.4px !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  flex-shrink: 0;
+}
+#weracleBojangBgBanner.is-done .wbj-btn {
+  background: #10b981 !important;
+}
+#weracleBojangBgBanner.is-error .wbj-btn {
+  background: #ef4444 !important;
+}
+.wbj-close {
+  border: none;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #e2e8f0 !important;
+  width: 22px;
+  height: 22px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+@media (max-width: 900px) {
+  #weracleBojangBgBanner {
+    top: 66px;
+    right: 12px;
+    left: 12px;
+    max-width: none;
+  }
+}
+</style>
+<div id="weracleBojangBgBanner" role="status" aria-live="polite">
+  <span class="wbj-dot"></span>
+  <div class="wbj-info">
+    <div class="wbj-title" id="wbjBgTitle">보장리포트 분석 중...</div>
+    <div class="wbj-sub" id="wbjBgSub">다른 메뉴에서 작업하셔도 분석이 계속 진행됩니다</div>
+  </div>
+  <button type="button" class="wbj-btn" id="wbjBgGoBtn" onclick="window.returnToBojangKeepAlive()">보장리포트로</button>
+  <button type="button" class="wbj-close" id="wbjBgCloseBtn" title="알림 닫기" onclick="window.dismissBojangBgBanner()">×</button>
+</div>
+<script id="weracle-bojang-keepalive-script">
+(function () {
+  var _bojangActive = false;
+  var _bojangLastUrl = 'bojang/bojang.html?v=20261219_v2';
+  var _bgState = { status: 'idle', stepText: '', percent: 0, customerName: '', pageCount: 0 };
+
+  window.__weracleBojangRunning = false;
+
+  function isBojangKeepAliveUrl(url) {
+    var u = String(url || '').toLowerCase();
+    return u.indexOf('bojang/bojang.html') !== -1;
+  }
+
+  function syncPortalBojangBgBanner() {
+    var box = document.getElementById('weracleBojangBgBanner');
+    if (!box) return;
+    // 보장리포트 화면을 현재 직접 보고 있거나 idle 상태면 포털 배너 숨김
+    if (_bojangActive || _bgState.status === 'idle') {
+      box.classList.remove('open', 'is-done', 'is-error');
+      return;
+    }
+    var titleEl = document.getElementById('wbjBgTitle');
+    var subEl = document.getElementById('wbjBgSub');
+    var goBtn = document.getElementById('wbjBgGoBtn');
+    var closeBtn = document.getElementById('wbjBgCloseBtn');
+
+    box.classList.remove('is-done', 'is-error');
+    if (_bgState.status === 'done') {
+      box.classList.add('is-done');
+      if (titleEl) {
+        var nm = _bgState.customerName ? (_bgState.customerName + ' 고객님 ') : '';
+        var pg = _bgState.pageCount ? (' (' + _bgState.pageCount + 'p)') : '';
+        titleEl.textContent = '✅ ' + nm + '브리핑 완성!' + pg;
+      }
+      if (subEl) subEl.textContent = _bgState.stepText || '클릭하면 완성된 리포트를 바로 엽니다';
+      if (goBtn) goBtn.textContent = '결과 바로 보기';
+      if (closeBtn) closeBtn.style.display = 'inline-flex';
+    } else if (_bgState.status === 'error') {
+      box.classList.add('is-error');
+      if (titleEl) titleEl.textContent = '⚠️ 보장리포트 생성 오류';
+      if (subEl) subEl.textContent = _bgState.stepText || '보장리포트 화면에서 오류 내용을 확인하세요';
+      if (goBtn) goBtn.textContent = '확인하기';
+      if (closeBtn) closeBtn.style.display = 'inline-flex';
+    } else {
+      var pct = Math.max(0, Math.min(100, Math.round(Number(_bgState.percent) || 0)));
+      if (titleEl) titleEl.textContent = '보장리포트 AI 분석 중 · ' + pct + '%';
+      if (subEl) subEl.textContent = _bgState.stepText || '다른 메뉴에서 작업하셔도 분석이 계속 진행됩니다';
+      if (goBtn) goBtn.textContent = '보장리포트로';
+      if (closeBtn) closeBtn.style.display = 'none';
+    }
+    box.classList.add('open');
+  }
+
+  function showBojangKeepAliveFrame(url) {
+    var mf = document.getElementById('mainFrame');
+    var bf = document.getElementById('bojangFrame');
+    if (!bf) return;
+
+    if (url) _bojangLastUrl = url;
+    _bojangActive = true;
+    if (_bgState.status === 'done' || _bgState.status === 'error') {
+      _bgState.status = 'idle';
+    }
+
+    if (mf) {
+      mf.style.display = 'none';
+      mf.classList.add('bojang-hidden-frame');
+    }
+    bf.classList.remove('bojang-hidden-frame');
+    bf.style.display = 'block';
+    bf.style.height = '';
+
+    if (bf.dataset.loaded !== '1') {
+      bf.dataset.loaded = '1';
+      var baseUrl = url || _bojangLastUrl;
+      var bust = (baseUrl.indexOf('?') !== -1 ? '&' : '?') + 't=' + Date.now();
+      bf.src = (baseUrl.indexOf('http') === 0 || baseUrl.indexOf('data:') === 0) ? baseUrl : (baseUrl + bust);
+    } else {
+      // 이미 로드된 프레임 복귀 시 새로고침 없이 표지/로고 보관함만 조용히 동기화
+      try {
+        if (bf.contentWindow) {
+          bf.contentWindow.postMessage({ type: 'BOJANG_FRAME_ACTIVATED' }, '*');
+        }
+      } catch (e) {}
+    }
+    syncPortalBojangBgBanner();
+  }
+
+  function hideBojangKeepAliveFrame(resetSrc) {
+    var mf = document.getElementById('mainFrame');
+    var bf = document.getElementById('bojangFrame');
+    _bojangActive = false;
+
+    if (bf) {
+      bf.style.display = 'none';
+      bf.classList.add('bojang-hidden-frame');
+      if (resetSrc) {
+        bf.dataset.loaded = '';
+        bf.src = 'about:blank';
+        window.__weracleBojangRunning = false;
+        _bgState = { status: 'idle', stepText: '', percent: 0, customerName: '', pageCount: 0 };
+      }
+    }
+    if (mf) {
+      mf.classList.remove('bojang-hidden-frame');
+    }
+    syncPortalBojangBgBanner();
+  }
+
+  function returnToBojangKeepAlive() {
+    var shouldOpenResult = (_bgState.status === 'done');
+    if (typeof window.loadSubPage === 'function') {
+      window.loadSubPage('고객관리', '보장리포트', _bojangLastUrl);
+    } else {
+      showBojangKeepAliveFrame(_bojangLastUrl);
+    }
+    if (shouldOpenResult) {
+      _bgState.status = 'idle';
+      syncPortalBojangBgBanner();
+      try {
+        var bf = document.getElementById('bojangFrame');
+        if (bf && bf.contentWindow) {
+          bf.contentWindow.postMessage({ type: 'BOJANG_OPEN_RESULT_MODAL' }, '*');
+        }
+      } catch (e) {}
+    }
+  }
+
+  function dismissBojangBgBanner() {
+    _bgState.status = 'idle';
+    syncPortalBojangBgBanner();
+  }
+
+  // bojangFrame 최초 로드 시 현재 Supabase 세션 자동 동기화
+  document.addEventListener('DOMContentLoaded', function () {
+    var bf = document.getElementById('bojangFrame');
+    if (bf && !bf._wbjLoadBound) {
+      bf._wbjLoadBound = true;
+      bf.addEventListener('load', function () {
+        if (bf.dataset.loaded !== '1') return;
+        try {
+          if (window.currentUser && window.currentProfile && bf.contentWindow) {
+            bf.contentWindow.postMessage({
+              type: 'SB_SESSION_SYNC',
+              user: window.currentUser,
+              profile: window.currentProfile
+            }, '*');
+          }
+        } catch (e) {}
+      });
+    }
+  });
+
+  // bojang.html로부터 실시간 백그라운드 진행률/완료/오류 메시지 수신
+  window.addEventListener('message', function (ev) {
+    if (!ev || !ev.data || ev.data.type !== 'BOJANG_BG_STATUS') return;
+    var d = ev.data;
+    _bgState.status = d.status || 'idle';
+    _bgState.stepText = d.stepText || '';
+    _bgState.percent = Number(d.percent) || 0;
+    _bgState.customerName = d.customerName || '';
+    _bgState.pageCount = Number(d.pageCount) || 0;
+    window.__weracleBojangRunning = (_bgState.status === 'running');
+    syncPortalBojangBgBanner();
+  });
+
+  window.isBojangKeepAliveUrl = isBojangKeepAliveUrl;
+  window.showBojangKeepAliveFrame = showBojangKeepAliveFrame;
+  window.hideBojangKeepAliveFrame = hideBojangKeepAliveFrame;
+  window.returnToBojangKeepAlive = returnToBojangKeepAlive;
+  window.dismissBojangBgBanner = dismissBojangBgBanner;
+})();
+</script>
+<!-- ===================================================================== -->
+<!-- [END] 보장리포트 전용 Keep-Alive 프레임 & 포털 전역 백그라운드 알림 모듈   -->
+<!-- ===================================================================== -->
 </body>
 </html>
     
+

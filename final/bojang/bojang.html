@@ -3375,7 +3375,9 @@
 1. plans 배열에는 각 안의 planLabel("${labels[0]} · 보험사" 등), conceptTag(동일 회사 플랜 비교 시 "진단비 포함형"/"치료비 실속형" 등 8자 이내 컨셉 태그 필수!), productName, noticeType, refundStructure, period, monthlyPremium, monthlyPremiumWon(숫자), totalPremium, renewalRatio(예: 갱신보험료 0원이면 반드시 "100% 비갱신형"! 절대 "비갱신형(0%)" 금지!), surrender20yr, waiverShort(동일 조건이면 문구도 완전히 동일하게 통일!).
 2. customSpecRows: 업로드된 상품군(연금·종신·펫·화재·암·주요치료비·간병·운전자 등)에 맞는 핵심 비교 변수 행을 3~6개 생성하세요.
 3. [주요치료비·통합치료비 세부 분해 비교]: 암 통합치료비·주요치료비·순환계치료비는 총 한도 행 아래에 수술/방사선/약물/표적/면역 등 세부 행(isSubRow: true)으로 분해해 공정하게 대조하세요.
-4. [특약별 월 보험료 & 최저가 판별]: 각 담보 셀 values[]에 amount(가입금액), monthlyPremiumWon(개별 월보험료 숫자), condTags(갱신/80세만기/1년50%감액/상급종합 등), subNote(원문 특약명 차이 또는 세부조건), sourceRiderIds를 채우세요.
+4. [특약별 월 보험료 · 최저가 · 동일조건 태그 통일]:
+   - 각 담보 셀 values[]에 amount(가입금액), monthlyPremiumWon(개별 월보험료 숫자), condTags(최대 2개), subNote(원문 특약명 차이 또는 세부조건), sourceRiderIds를 채우세요.
+   - **[중요! 동일 특약 태그 통일 원칙]**: 금액·월보험료·지급조건이 동일한 특약인데 A안에는 ["연1회","최대10년"], B안에는 ["90일면책","1년50%감액"]처럼 서로 다른 태그나 문구를 붙여 마치 한쪽에만 감액/제한이 있는 것처럼 오해하게 만들지 마세요! 동일 조건의 특약은 condTags와 subNote를 좌우 완전히 똑같이 통일하고, condTags에는 안별로 실제 차이가 있는 조건(예: 한쪽만 갱신, 한쪽만 80세만기, 한쪽만 상급종합병원)을 우선 표시하세요.
 5. 각 담보 행에 isDiff(안별로 금액·가입여부·조건 차이가 있으면 true), bestColIndex(보장이 가장 유리한 열 0~${extractedList.length - 1}, 동일 시 -1), cheapestColIndex(동일·유사 보장 중 특약 월보험료가 가장 저렴한 열, 해당 없으면 -1)를 판별하세요.
 6. categorySubPremiums: 각 category마다 안별 해당 영역 월 보험료 소계 배열(["월 80,894원", "월 50,094원"])을 계산해 넣으세요.
 7. keyDifferences: 안별 핵심 차이점 3~4가지를 한눈에 보이게 1줄씩 요약하세요.
@@ -4351,7 +4353,65 @@ ${JSON.stringify(indexedPlans)}`;
         });
       });
 
-      // 4) 카테고리별 월 보험료 소계 보정
+      // 4) 동일 특약(동일 가입금액 + 동일 월보험료)의 좌우 태그·문구 불일치 자동 통일 (오해 원천 차단!)
+      compData.categories.forEach(cat => {
+        (cat.rows || []).forEach(r => {
+          if (r.isSubRow || !Array.isArray(r.values) || r.values.length < 2) return;
+          const groups = new Map();
+          r.values.forEach((v, ci) => {
+            if (ci >= cols || !v) return;
+            const w = parseWonAmount(v.amount);
+            const p = Number(v.monthlyPremiumWon || 0);
+            if (w <= 0 || p <= 0) return;
+            const k = `${w}|${p}`;
+            if (!groups.has(k)) groups.set(k, []);
+            groups.get(k).push(ci);
+          });
+
+          groups.forEach(indices => {
+            if (indices.length < 2) return;
+            // 실제 조건 상충(한쪽만 갱신 / 한쪽만 80세 / 한쪽만 감액없음)이 없는 완전 동일 특약만 통일
+            const texts = indices.map(ci => {
+              const v = r.values[ci];
+              return ((v.condTags || []).join(' ') + ' ' + (v.subNote || '')).trim();
+            });
+            const hasRenewConflict = texts.some(t => /갱신/.test(t)) && texts.some(t => /비갱신/.test(t));
+            const hasMatConflict = texts.some(t => /80세/.test(t)) && texts.some(t => /90세|100세/.test(t));
+            const hasNoReductConflict = texts.some(t => /감액없음|면책없음/.test(t));
+            if (hasRenewConflict || hasMatConflict || hasNoReductConflict) return;
+
+            // 좌측(첫 번째) 기준 또는 공통 구조 태그(상급종합/연1회/최대10년 등) 우선으로 태그·문구 통일
+            const allTags = [];
+            indices.forEach(ci => {
+              (r.values[ci].condTags || []).forEach(t => {
+                const ct = String(t || '').trim();
+                if (ct && !allTags.includes(ct)) allTags.push(ct);
+              });
+            });
+            // 구조 태그(상급종합/연1회/최대10년/갱신/80세)를 일반 공통 면책·감액 태그보다 우선 배치
+            const priorityTagScore = (t) => (/상급|연1회|10년|갱신|80세|비급여/.test(t) ? 0 : 1);
+            const unifiedTags = [...allTags].sort((a, b) => priorityTagScore(a) - priorityTagScore(b)).slice(0, 2);
+
+            const notes = indices.map(ci => String(r.values[ci].subNote || '').trim()).filter(Boolean);
+            const unifiedNote = notes.length ? notes[0] : '';
+
+            indices.forEach(ci => {
+              r.values[ci].condTags = unifiedTags.slice();
+              if (unifiedNote) r.values[ci].subNote = unifiedNote;
+            });
+          });
+
+          // 전체 열이 금액·월보험료·태그 모두 동일하면 isDiff를 false로 정정
+          const amtSet = new Set(r.values.slice(0, cols).map(v => parseWonAmount(v?.amount)));
+          const premSet = new Set(r.values.slice(0, cols).map(v => Number(v?.monthlyPremiumWon || 0)));
+          const tagSet = new Set(r.values.slice(0, cols).map(v => (v?.condTags || []).join('|')));
+          if (amtSet.size === 1 && premSet.size === 1 && tagSet.size === 1) {
+            r.isDiff = false;
+          }
+        });
+      });
+
+      // 5) 카테고리별 월 보험료 소계 보정
       compData.categories.forEach(cat => {
         const sums = Array(cols).fill(0);
         (cat.rows || []).forEach(r => {

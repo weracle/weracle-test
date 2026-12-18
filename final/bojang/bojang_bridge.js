@@ -1,8 +1,9 @@
 /**
- * 위라클랩 보장분석·가입제안서 통합 브릿지 (bojang_bridge.js)
+ * 위라클랩 보장분석·가입제안서 통합 브릿지 v2 (bojang_bridge_v2.js)
  * 1) 마이페이지 로고 연동 + 미등록 시 마이프로필 사진 로고 자동 대체 (모든 A4 페이지 상단 우측 헤더)
- * 2) 디자인 스튜디오 & 표지 보관함 연동 (제안서/보장분석 표지 선택 · 실시간 프리뷰 · PDF 1페이지 결합)
+ * 2) 디자인 스튜디오 & 표지 보관함 연동 (제안서/보장분석 표지 선택 · 실시간 프리뷰 · PDF 1페이지 결합 · 페이지 번호 정합성)
  * 3) 서버 공용 Gemini API (/api/gemini) 자동 연동
+ * 4) IndexedDB 기반 계정별 「최근 작업 리포트 보관함」(최대 15건 · 30일 보관 · 재편집 복원)
  */
 (function (window) {
   'use strict';
@@ -54,7 +55,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function hasActiveSupabaseToken() {
@@ -115,7 +117,6 @@
   async function syncBrandFromMyPage() {
     const p = readLocalProfile();
 
-    // Supabase 실시간 프로필 + 본인 표지 보관함(vault_covers_<uid>) 동기화
     try {
       const tok = hasActiveSupabaseToken();
       const activeUid = resolveActiveBojangUserId(tok, p);
@@ -139,7 +140,7 @@
           }
         }
 
-        // 실제 클라우드 표지 보관함 (partners_settings: vault_covers_<uid>) 직접 동기화
+        // 클라우드 표지 보관함 (partners_settings: vault_covers_<uid>) 직접 동기화
         try {
           const vKey = 'vault_covers_' + activeUid;
           const vResp = await fetch(
@@ -196,6 +197,9 @@
     updateBrandStatusUI();
     applyHeaderBrandToAllPages();
     syncProfileToPreviewIframe();
+    if (typeof window.onBojangBridgeIdentityReady === 'function') {
+      try { window.onBojangBridgeIdentityReady(getActiveOwnerKey()); } catch (e) {}
+    }
   }
 
   function updateBrandStatusUI() {
@@ -247,9 +251,18 @@
     `;
   }
 
-  function applyHeaderBrandToAllPages() {
+  function willIncludeCoverPage() {
+    if (!state.includeCover) return false;
+    return !!(getSelectedCover() || state.previewFrameReady);
+  }
+
+  function applyHeaderBrandToAllPages(explicitCoverOffset) {
     const pages = document.querySelectorAll('.a4-page');
     const brandHtml = buildHeaderBrandHtml();
+    const coverOffset = typeof explicitCoverOffset === 'number'
+      ? explicitCoverOffset
+      : (willIncludeCoverPage() ? 1 : 0);
+
     pages.forEach((p, i) => {
       const header = p.querySelector('.p-header');
       if (!header) return;
@@ -258,13 +271,12 @@
       if (!rightWrap) {
         rightWrap = document.createElement('div');
         rightWrap.className = 'p-header-right';
-        // 기존 단독 p-page-num 이동
         const oldNum = header.querySelector(':scope > .p-page-num');
         header.appendChild(rightWrap);
         if (oldNum) rightWrap.appendChild(oldNum);
       }
 
-      let brandSlot = rightWrap.querySelector('.p-brand-slot');
+      const brandSlot = rightWrap.querySelector('.p-brand-slot');
       if (brandSlot) {
         brandSlot.outerHTML = brandHtml;
       } else {
@@ -277,7 +289,6 @@
         numEl.className = 'p-page-num';
         rightWrap.appendChild(numEl);
       }
-      const coverOffset = (state.includeCover && getSelectedCover()) ? 1 : 0;
       const totalWithCover = pages.length + coverOffset;
       numEl.innerText = `Page ${i + 1 + coverOffset} / ${totalWithCover}`;
     });
@@ -316,6 +327,10 @@
     if (t && t.user && t.user.id) return String(t.user.id);
     if (prof && prof.id) return String(prof.id);
     return '';
+  }
+
+  function getActiveOwnerKey() {
+    return resolveActiveBojangUserId(null, state.profile) || 'local_default';
   }
 
   function ensureBojangVaultOwnerIsolation(uid) {
@@ -389,6 +404,7 @@
 
     renderVaultSelectorUI();
     applySelectedCoverToPreview();
+    applyHeaderBrandToAllPages();
   }
 
   function getFilteredVaultItems() {
@@ -448,6 +464,7 @@
     }
     renderVaultSelectorUI();
     applySelectedCoverToPreview();
+    applyHeaderBrandToAllPages();
   }
 
   function updateCoverClientName(name) {
@@ -550,7 +567,6 @@
       }
       if (state.profile) {
         const profPayload = Object.assign({}, state.profile);
-        // 로고 미등록 시 스튜디오 표지에서도 프로필 사진 로고로 자동 대체
         if (state.brandMode === 'avatar' && effectiveLogo) {
           profPayload.logo_url = effectiveLogo;
           profPayload._logoIsAvatarFallback = true;
@@ -597,7 +613,6 @@
     const sel = getSelectedCover();
     const frame = document.getElementById('bojangCoverPreviewFrame');
 
-    // 1) 스튜디오 프리뷰 iframe에서 고해상도(1240x1754) PNG 캡처 요청
     if (frame && frame.contentWindow) {
       applySelectedCoverToPreview();
       const dataUrl = await new Promise((resolve) => {
@@ -639,7 +654,6 @@
       if (dataUrl && dataUrl.startsWith('data:image/')) return dataUrl;
     }
 
-    // 2) Fallback: 보관함 썸네일 직접 사용
     if (sel) {
       const thumb = resolveThumbUrl(sel);
       if (thumb) return await imageToDataUrl(thumb);
@@ -706,12 +720,22 @@
   function updateGeminiKeyBoxVisibility() {
     const badge = document.getElementById('aiReadyBadge');
     const fallbackWrap = document.getElementById('manualApiKeyWrap');
-    if (fallbackWrap) fallbackWrap.style.display = 'none';
+    const isFile = window.location.protocol === 'file:';
+    if (fallbackWrap) {
+      fallbackWrap.style.display = isFile ? 'block' : 'none';
+    }
     if (badge) {
-      badge.innerText = '⚡ 위라클 AI 연동됨';
-      badge.style.background = '#ecfdf5';
-      badge.style.color = '#166534';
-      badge.style.borderColor = '#86efac';
+      if (isFile) {
+        badge.innerText = '🔑 로컬 테스트 모드';
+        badge.style.background = '#fffbeb';
+        badge.style.color = '#92400e';
+        badge.style.borderColor = '#fde68a';
+      } else {
+        badge.innerText = '⚡ 위라클 AI 연동됨';
+        badge.style.background = '#ecfdf5';
+        badge.style.color = '#166534';
+        badge.style.borderColor = '#86efac';
+      }
     }
   }
 
@@ -730,13 +754,175 @@
       throw err;
     }
     if (!r.ok || !j.success) {
-      throw new Error((j.details && j.details.join(' / ')) || j.error || ('HTTP ' + r.status));
+      const err = new Error((j.details && j.details.join(' / ')) || j.error || ('HTTP ' + r.status));
+      err.status = r.status;
+      throw err;
     }
     return j;
   }
 
   // =========================================================================
-  // 4. 초기화 & 부모/iframe 메시지 리스너
+  // 4. IndexedDB 계정별 최근 리포트 보관함 (최대 15건 · 30일 유지)
+  // =========================================================================
+  const REPORT_DB_NAME = 'weracle_bojang_reports_v2';
+  const REPORT_STORE_NAME = 'reports';
+  const REPORT_MAX_ITEMS = 15;
+  const REPORT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30일
+
+  function openReportDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
+      const req = indexedDB.open(REPORT_DB_NAME, 1);
+      req.onupgradeneeded = (ev) => {
+        const db = ev.target.result;
+        if (!db.objectStoreNames.contains(REPORT_STORE_NAME)) {
+          const store = db.createObjectStore(REPORT_STORE_NAME, { keyPath: 'id' });
+          store.createIndex('ownerUid', 'ownerUid', { unique: false });
+          store.createIndex('updatedAt', 'updatedAt', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+    });
+  }
+
+  async function saveReportRecord(record) {
+    try {
+      const db = await openReportDb();
+      const ownerUid = getActiveOwnerKey();
+      const now = Date.now();
+      const item = Object.assign({}, record, {
+        id: record.id || ('rep_' + now + '_' + Math.random().toString(36).slice(2, 7)),
+        ownerUid,
+        createdAt: record.createdAt || now,
+        updatedAt: now
+      });
+
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readwrite');
+        tx.objectStore(REPORT_STORE_NAME).put(item);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+
+      await pruneOldReports(db, ownerUid);
+      return item;
+    } catch (e) {
+      console.warn('[ReportVault save fallback]', e);
+      return null;
+    }
+  }
+
+  async function pruneOldReports(db, ownerUid) {
+    try {
+      const all = await new Promise((resolve, reject) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readonly');
+        const idx = tx.objectStore(REPORT_STORE_NAME).index('ownerUid');
+        const req = idx.getAll(ownerUid);
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+
+      const now = Date.now();
+      const sorted = all.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      const toDelete = [];
+      sorted.forEach((it, i) => {
+        const expired = (now - (it.updatedAt || 0)) > REPORT_TTL_MS;
+        if (expired || i >= REPORT_MAX_ITEMS) toDelete.push(it.id);
+      });
+      if (!toDelete.length) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(REPORT_STORE_NAME);
+        toDelete.forEach(id => store.delete(id));
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch (e) {}
+  }
+
+  async function listReportRecords() {
+    try {
+      const db = await openReportDb();
+      const ownerUid = getActiveOwnerKey();
+      await pruneOldReports(db, ownerUid);
+      const rows = await new Promise((resolve, reject) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readonly');
+        const idx = tx.objectStore(REPORT_STORE_NAME).index('ownerUid');
+        const req = idx.getAll(ownerUid);
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      return rows
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+        .map(r => ({
+          id: r.id,
+          customerName: r.customerName || '고객',
+          reportTypeLabel: r.reportTypeLabel || '브리핑',
+          mainCategory: r.mainCategory || 'proposal',
+          subMode: r.subMode || 'combined',
+          title: r.title || '',
+          metaSummary: r.metaSummary || '',
+          pageCount: r.pageCount || 0,
+          updatedAt: r.updatedAt || 0
+        }));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function getReportRecord(id) {
+    try {
+      const db = await openReportDb();
+      const ownerUid = getActiveOwnerKey();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readonly');
+        const req = tx.objectStore(REPORT_STORE_NAME).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      if (!rec || rec.ownerUid !== ownerUid) return null;
+      return rec;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function deleteReportRecord(id) {
+    try {
+      const db = await openReportDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readwrite');
+        tx.objectStore(REPORT_STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function clearOwnerReports() {
+    try {
+      const db = await openReportDb();
+      const ownerUid = getActiveOwnerKey();
+      const rows = await listReportRecords();
+      await new Promise((resolve) => {
+        const tx = db.transaction(REPORT_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(REPORT_STORE_NAME);
+        rows.forEach(r => store.delete(r.id));
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // =========================================================================
+  // 5. 초기화 & 부모/iframe 메시지 리스너
   // =========================================================================
   function init() {
     loadVaultLibrary();
@@ -748,6 +934,7 @@
       frame.addEventListener('load', () => {
         state.previewFrameReady = true;
         applySelectedCoverToPreview();
+        applyHeaderBrandToAllPages();
       });
     }
 
@@ -786,6 +973,7 @@
     init,
     syncBrandFromMyPage,
     applyHeaderBrandToAllPages,
+    willIncludeCoverPage,
     loadVaultLibrary,
     selectVaultCover,
     setVaultFilter,
@@ -798,6 +986,15 @@
     openMyPage,
     checkServerGeminiStatus,
     callGeminiViaProxy,
-    getSelectedCover
+    getSelectedCover,
+    getActiveOwnerKey,
+    reportVault: {
+      save: saveReportRecord,
+      list: listReportRecords,
+      get: getReportRecord,
+      remove: deleteReportRecord,
+      clear: clearOwnerReports
+    }
   };
 })(window);
+

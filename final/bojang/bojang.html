@@ -9,7 +9,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="bojang_bridge.js?v=20261218_v2"></script>
+  <script src="bojang_bridge.js?v=20261218_v2" onerror="var s=document.createElement('script');s.src='bojang_bridge_v2.js?v=20261218_v2';s.onload=function(){if(window.WeracleBojangBridge)window.WeracleBojangBridge.init();};document.head.appendChild(s);"></script>
   <style>
     /* =====================================================================
        1. 워크스페이스 & 프리미엄 PB 리포트 디자인 시스템 (A안 + 전략적 강조색)
@@ -1329,7 +1329,12 @@
       const kEl = document.getElementById('apiKey');
       if (k && kEl) kEl.value = k;
       syncCategoryUI();
-      if (window.WeracleBojangBridge) window.WeracleBojangBridge.init();
+      if (window.WeracleBojangBridge) {
+        window.WeracleBojangBridge.init();
+      } else if (window.location.protocol === 'file:') {
+        const fw = document.getElementById('manualApiKeyWrap');
+        if (fw) fw.style.display = 'block';
+      }
       refreshRecentReportsUI();
 
       // 편집 내용 변경 시 자동 보관(디바운스)
@@ -1721,14 +1726,16 @@
     // 정밀 한글 금액 파서 (1백만원, 1백50만원, 1천만원, 2억 5천만 등 100% 정확)
     // =========================================================================
     function parseKoreanSubUnit(seg) {
-      const s = String(seg || '').replace(/,/g, '').replace(/\s+/g, '');
+      const s = String(seg || '').replace(/,/g, '').trim();
       if (!s) return 0;
       if (!/[천백십]/.test(s)) {
-        const v = parseFloat(s.replace(/[^0-9.]/g, ''));
+        const m = s.match(/\d+(?:\.\d+)?/);
+        if (!m) return 0;
+        const v = parseFloat(m[0]);
         return isNaN(v) ? 0 : v;
       }
       let sum = 0;
-      let rest = s;
+      let rest = s.replace(/\s+/g, '');
       const take = (unitChar, mult) => {
         const re = new RegExp(`([\\d.]*)${unitChar}`);
         const m = rest.match(re);
@@ -1741,8 +1748,11 @@
       take('천', 1000);
       take('백', 100);
       take('십', 10);
-      const tail = parseFloat(rest.replace(/[^0-9.]/g, ''));
-      if (!isNaN(tail)) sum += tail;
+      const tailMatch = rest.match(/\d+(?:\.\d+)?/);
+      if (tailMatch) {
+        const tail = parseFloat(tailMatch[0]);
+        if (!isNaN(tail)) sum += tail;
+      }
       return sum;
     }
 
@@ -1751,7 +1761,17 @@
       let str = String(val || '').replace(/,/g, '').replace(/원/g, '').trim();
       if (!str || str === '-' || str === '0' || /^미가입|없음|해당없음|미제공/.test(str)) return 0;
 
-      // 범위 표기(예: "20만원 ~ 1,000만원")나 슬래시 표기 시 첫 번째 대표값 또는 합산 혼동 방지
+      // 슬래시('/')로 여러 금액이 잘못 묶인 경우(예: "3,500만/2.1억/5,000만") 숫자 이어붙이기 원천 차단
+      if (str.includes('/')) {
+        const slashParts = str.split('/').map(p => p.trim()).filter(Boolean);
+        for (const sp of slashParts) {
+          const v = parseWonAmount(sp);
+          if (v !== 0) return v;
+        }
+        return 0;
+      }
+
+      // 범위 표기(예: "20만원 ~ 1,000만원") 시 최대 대표값 추출
       if (str.includes('~')) {
         const parts = str.split('~').map(p => p.trim()).filter(Boolean);
         str = parts[parts.length - 1] || parts[0] || '';
@@ -1760,10 +1780,16 @@
       const isNeg = str.startsWith('-') || str.startsWith('▲');
       str = str.replace(/^[-+▲△\s]+/, '').replace(/^(월|연|총|약|최대|각)\s*/g, '');
 
-      // 억 / 만 / 천원 단위 순차 파싱
+      // 억 / 만 / 천원 단위 순차 파싱 ('만'이 '억'보다 앞에 오면 2개 금액이 붙은 것이므로 첫 금액만 채택)
       if (/[억만천백십]/.test(str)) {
         let total = 0;
         let remain = str;
+
+        const firstUk = remain.indexOf('억');
+        const firstMan = remain.indexOf('만');
+        if (firstMan !== -1 && firstUk !== -1 && firstMan < firstUk) {
+          remain = remain.slice(0, firstMan + 1);
+        }
 
         const ukIdx = remain.indexOf('억');
         if (ukIdx !== -1) {
@@ -1780,14 +1806,16 @@
         }
 
         if (remain.trim()) {
-          const tailCleaned = remain.replace(/[^0-9.천백십]/g, '');
+          const tailCleaned = remain.replace(/[^0-9.천백십\s]/g, '').trim();
           if (tailCleaned) total += parseKoreanSubUnit(tailCleaned);
         }
 
         return Math.round(isNeg ? -total : total);
       }
 
-      const num = parseFloat(str.replace(/[^0-9.]/g, ''));
+      const numMatch = str.match(/\d+(?:\.\d+)?/);
+      if (!numMatch) return 0;
+      const num = parseFloat(numMatch[0]);
       if (isNaN(num)) return 0;
       return Math.round(isNeg ? -num : num);
     }
@@ -2237,6 +2265,35 @@
 
     function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+    async function postGeminiProxyFallback(parts, preferredModels, generationConfig) {
+      if (window.WeracleBojangBridge && typeof window.WeracleBojangBridge.callGeminiViaProxy === 'function') {
+        return await window.WeracleBojangBridge.callGeminiViaProxy(parts, preferredModels, generationConfig);
+      }
+      const r = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parts, preferredModels, generationConfig })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 503 && j.error === 'GEMINI_API_KEY_NOT_CONFIGURED') {
+        const err = new Error('GEMINI_API_KEY_NOT_CONFIGURED');
+        err.code = 'GEMINI_API_KEY_NOT_CONFIGURED';
+        err.status = 503;
+        throw err;
+      }
+      if (!r.ok || !j.success) {
+        const err = new Error((j.details && j.details.join(' / ')) || j.error || ('HTTP ' + r.status));
+        err.status = r.status;
+        throw err;
+      }
+      return j;
+    }
+
+    function revealManualApiKeyInput() {
+      const fw = document.getElementById('manualApiKeyWrap');
+      if (fw) fw.style.display = 'block';
+    }
+
     let cachedWorkingModel = null;
     async function callGeminiStandard(apiKey, parts, statusEl, stepPrefix, progressStart, progressEnd, overrideModels = null) {
       const defaultModels = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
@@ -2244,8 +2301,8 @@
         ? overrideModels
         : (cachedWorkingModel ? [cachedWorkingModel, ...defaultModels] : defaultModels);
 
-      // 1) 위라클 서버 공용 AI 프록시 (/api/gemini) + 자동 재시도(429/502/504)
-      if (window.location.protocol !== 'file:' && window.WeracleBojangBridge && window.WeracleBojangBridge.state.serverGeminiReady !== false) {
+      // 1) 웹 서버 환경(Vercel 등)에서는 브릿지 상태와 무관하게 항상 /api/gemini 프록시 직접 시도
+      if (window.location.protocol !== 'file:') {
         let lastErr = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -2255,7 +2312,7 @@
             statusEl.innerText = msg;
             updateProgressModal(msg, progressStart + (progressEnd - progressStart) * (attempt === 0 ? 0.45 : 0.72));
             const modelsToTry = attempt === 0 ? preferred : ['gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
-            const proxyRes = await window.WeracleBojangBridge.callGeminiViaProxy(
+            const proxyRes = await postGeminiProxyFallback(
               parts,
               modelsToTry,
               { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 32768 }
@@ -2267,8 +2324,16 @@
           } catch (proxyErr) {
             lastErr = proxyErr;
             if (proxyErr && proxyErr.code === 'GEMINI_API_KEY_NOT_CONFIGURED') {
+              revealManualApiKeyInput();
               if (!apiKey) {
-                throw new Error('서버에 공용 GEMINI_API_KEY가 설정되지 않았습니다.\nVercel 환경변수(GEMINI_API_KEY)를 등록해 주세요.');
+                throw new Error('서버에 공용 GEMINI_API_KEY가 설정되지 않았습니다.\nVercel 환경변수(GEMINI_API_KEY)를 등록하거나 상단 키 입력칸에 임시 키를 입력해 주세요.');
+              }
+              break;
+            }
+            if (proxyErr && (proxyErr.status === 404 || proxyErr.status === 405)) {
+              revealManualApiKeyInput();
+              if (!apiKey) {
+                throw new Error('현재 주소에는 /api/gemini 서버 엔드포인트가 없습니다.\nVercel에 배포해 실행하거나, 상단에 열린 키 입력칸에 Gemini API 키를 입력해 주세요.');
               }
               break;
             }
@@ -2285,7 +2350,8 @@
       }
 
       if (!apiKey) {
-        throw new Error('AI 연결을 위해 Vercel 환경변수(GEMINI_API_KEY)를 설정하거나 로컬 테스트용 키를 입력해 주세요.');
+        revealManualApiKeyInput();
+        throw new Error('로컬 파일(file://)에서 직접 실행 중입니다.\n상단에 표시된 노란색 입력칸에 Gemini API 키를 입력하거나, Vercel 서버에 올려 실행해 주세요.');
       }
 
       // 2) Fallback: 로컬 테스트 시 수동 키 직접 호출
@@ -2431,9 +2497,11 @@
 3. [권장금액·과부족·진단상태(mark) 100% 보존]:
    - 문서 내에 '전체 담보 진단 현황' / '상품별 진단현황' 표가 있으면 권장금액(recommended), 가입금액(currentAmount), 과부족(gapAmount), 준비상태(충분→"O", 부족→"TRI", 미가입→"X", 적정/주의→"SQ")를 **원본 그대로** 정확히 옮기세요!
    - 절대로 '부족' 항목을 "O"로 바꾸거나 권장금액을 "-"로 비우지 마세요.
-4. [운전자·통원실손 분리 엄수]:
+4. [운전자·통원실손 분리 및 슬래시 합산 절대 금지]:
    - 상해입원의료비, 상해통원의료비, 질병입원의료비, 질병통원의료비는 절대 "5,000만/30만"처럼 한 행에 합치지 말고 반드시 4개 행으로 정확히 분리하세요!
    - 벌금(대인/스쿨존/대물), 교통사고처리지원금, 변호사선임비용, 자동차사고부상도 절대 한 셀에 합치지 말고 각각 독립 행으로 분리하세요!
+   - 특히 '벌금(대인/스쿨존/대물)'은 행 이름에만 '/'가 있을 뿐이므로, currentAmount와 byPolicyAmounts 셀에는 오직 벌금 금액 1개(예: "3,500만")만 적으세요! 절대로 "3,500만/2.1억/5,000만"처럼 교통사고처리지원금·변호사선임비용 금액을 슬래시('/')로 묶어 적지 마세요!
+   - 원본 보장분석표에 없는 임의의 담보명(예: 입원수술비 등)을 만들어내지 말고 원본 표에 적힌 표준 담보명 그대로 추출하세요!
 5. [동일 담보명 통합]: 일반암=통합암진단비=주계약암진단비=암진단, 유사암=소액암진단, 뇌혈관=뇌혈관질환진단비, 허혈성=허혈성심장질환진단비 등은 하나의 표준 행으로 통합하세요.
 6. paidTotalText / remainTotalText는 원본 문서에 실제 기납입/납입예정 금액이 명시된 경우에만 적고, 문서에 없으면 빈 문자열("")로 두세요("0원"으로 지어내지 마세요!).
 7. 이 단계에서는 개별 상품의 상세 특약(coverages)은 비워두고 계약 기본정보와 전체 담보진단표(coverageList), 실효/해지계약(lapsedPolicies)을 정확히 추출하세요.
@@ -2788,17 +2856,47 @@
         masterData.activeCount = masterData.policies.length;
       }
 
-      // coverageList의 byPolicyAmounts 길이를 전체 policies 수에 맞추고 누락 금액만 정밀 보강
+      // 슬래시('/') 오염 셀 정화기: AI가 다른 담보 금액을 '/'로 합쳐 적은 경우 Pass 2 실제 특약 기준으로 정확히 복원
+      const sanitizeCellAmount = (rawCell, rowName, pl, expectedRowWon) => {
+        const str = String(rawCell == null ? '' : rawCell).trim();
+        if (!str || !str.includes('/')) return str;
+        // 1) Pass 2 상품별 가입담보 상세에서 해당 표준 담보와 일치하는 특약만 정밀 합산
+        if (pl && Array.isArray(pl.coverages) && pl.coverages.length) {
+          let sumWon = 0;
+          pl.coverages.forEach(cv => {
+            if (!isDeductibleItem(cv.name, cv.note) && matchCoverageRowToRider(rowName, cv.name, cv.stdName)) {
+              sumWon += parseWonAmount(cv.amount);
+            }
+          });
+          if (sumWon > 0) return formatAmountFromNumber(sumWon);
+        }
+        // 2) Pass 2가 없으면 슬래시 토큰 중 행 가입금액(expectedRowWon)과 일치하는 항목 우선, 아니면 첫 번째 유효 금액
+        const parts = str.split('/').map(p => p.trim()).filter(Boolean);
+        if (expectedRowWon > 0) {
+          const exact = parts.find(p => parseWonAmount(p) === expectedRowWon);
+          if (exact) return exact;
+        }
+        const firstValid = parts.find(p => parseWonAmount(p) > 0);
+        return firstValid || '0';
+      };
+
+      // coverageList의 byPolicyAmounts 길이를 전체 policies 수에 맞추고 누락·슬래시 오염 셀을 정밀 보정
       const pCount = masterData.policies.length;
       masterData.coverageList.forEach(row => {
+        const cleanCurWon = (row.currentAmount && !String(row.currentAmount).includes('/'))
+          ? parseWonAmount(row.currentAmount)
+          : 0;
         const arr = Array.isArray(row.byPolicyAmounts) ? row.byPolicyAmounts.slice(0, pCount) : [];
         while (arr.length < pCount) arr.push('0');
         masterData.policies.forEach((pl, pIdx) => {
+          if (String(arr[pIdx] || '').includes('/')) {
+            arr[pIdx] = sanitizeCellAmount(arr[pIdx], row.coverageName, pl, cleanCurWon);
+          }
           if (!arr[pIdx] || arr[pIdx] === '0' || arr[pIdx] === '-') {
             let sumWon = 0;
             let firstTxt = '';
             (pl.coverages || []).forEach(cv => {
-              if (matchCoverageRowToRider(row.coverageName, cv.name, cv.stdName)) {
+              if (!isDeductibleItem(cv.name, cv.note) && matchCoverageRowToRider(row.coverageName, cv.name, cv.stdName)) {
                 const w = parseWonAmount(cv.amount);
                 sumWon += w;
                 if (!firstTxt && cv.amount) firstTxt = cv.amount;
@@ -2809,6 +2907,14 @@
           }
         });
         row.byPolicyAmounts = arr;
+        if (String(row.currentAmount || '').includes('/')) {
+          const sumFromPols = isProportionalCoverage(row.coverageName)
+            ? Math.max(0, ...arr.map(v => parseWonAmount(v)))
+            : arr.reduce((a, v) => a + parseWonAmount(v), 0);
+          row.currentAmount = sumFromPols > 0
+            ? formatAmountFromNumber(sumFromPols)
+            : sanitizeCellAmount(row.currentAmount, row.coverageName, null, 0);
+        }
       });
     }
 
@@ -2873,8 +2979,23 @@
         }
 
         const existing = map.get(matchedKey);
-        const pAmts = Array.isArray(row.byPolicyAmounts) ? row.byPolicyAmounts.slice(0, policyCount) : Array(policyCount).fill('0');
+        const cleanRowCurWon = (row.currentAmount && !String(row.currentAmount).includes('/'))
+          ? parseWonAmount(row.currentAmount)
+          : 0;
+        const pAmts = (Array.isArray(row.byPolicyAmounts) ? row.byPolicyAmounts.slice(0, policyCount) : Array(policyCount).fill('0')).map(v => {
+          const s = String(v == null ? '' : v).trim();
+          if (!s.includes('/')) return s || '0';
+          const parts = s.split('/').map(p => p.trim()).filter(Boolean);
+          if (cleanRowCurWon > 0) {
+            const exact = parts.find(p => parseWonAmount(p) === cleanRowCurWon);
+            if (exact) return exact;
+          }
+          return parts.find(p => parseWonAmount(p) > 0) || '0';
+        });
         while (pAmts.length < policyCount) pAmts.push('0');
+        const cleanCurrentAmount = String(row.currentAmount || '').includes('/')
+          ? (String(row.currentAmount).split('/').map(p => p.trim()).find(p => parseWonAmount(p) > 0) || '0원')
+          : (row.currentAmount || '0원');
 
         if (existing) {
           if (row.recommended && row.recommended !== '-' && !existing.recommended) existing.recommended = row.recommended;
@@ -2889,7 +3010,7 @@
           existing.byPolicyAmounts = mergedAmts;
 
           const existingWon = parseWonAmount(existing.currentAmount);
-          const incomingWon = parseWonAmount(row.currentAmount);
+          const incomingWon = parseWonAmount(cleanCurrentAmount);
           const byPolicySumWon = mergedAmts.reduce((acc, v) => acc + parseWonAmount(v), 0);
           // 실손 등 비례보상 담보는 합산하지 않고 최대값 사용
           const targetWon = isProportionalCoverage(existing.coverageName)
@@ -2897,11 +3018,11 @@
             : Math.max(existingWon, incomingWon, byPolicySumWon);
 
           if (targetWon > 0) {
-            existing.currentAmount = (incomingWon === targetWon && row.currentAmount && !/\//.test(row.currentAmount))
-              ? row.currentAmount
+            existing.currentAmount = (incomingWon === targetWon && cleanCurrentAmount && !/\//.test(cleanCurrentAmount))
+              ? cleanCurrentAmount
               : formatAmountFromNumber(targetWon);
-          } else if (existingWon === 0 && row.currentAmount && row.currentAmount !== '0원') {
-            existing.currentAmount = row.currentAmount;
+          } else if (existingWon === 0 && cleanCurrentAmount && cleanCurrentAmount !== '0원') {
+            existing.currentAmount = cleanCurrentAmount;
           }
           if (row.gapAmount && row.gapAmount !== '-' && !existing.gapAmount) existing.gapAmount = row.gapAmount;
           if (row.mark && row.mark !== '-') existing.mark = row.mark;
@@ -2911,9 +3032,9 @@
             coverageName: name,
             recommended: row.recommended && row.recommended !== '-' ? row.recommended : '',
             defaultRec: '',
-            currentAmount: row.currentAmount || '0원',
+            currentAmount: cleanCurrentAmount,
             gapAmount: row.gapAmount && row.gapAmount !== '-' ? row.gapAmount : '',
-            mark: row.mark || (parseWonAmount(row.currentAmount) > 0 ? 'O' : 'X'),
+            mark: row.mark || (parseWonAmount(cleanCurrentAmount) > 0 ? 'O' : 'X'),
             isBase: false,
             byPolicyAmounts: pAmts
           });

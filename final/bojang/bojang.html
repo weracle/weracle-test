@@ -976,17 +976,22 @@
     .adj-status-pill.part { background: #fef3c7; color: #b45309; }
     .adj-status-pill.add  { background: #0284c7; color: #ffffff; }
 
-    .ba-radar-legend { display: flex; justify-content: center; gap: 12px; margin-top: 2px; font-size: 8.4px; font-weight: 800; color: #475569; }
-    .ba-legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
-    .ba-legend-dot.before { background: rgba(100,116,139,0.45); border: 1px solid #64748b; }
-    .ba-legend-dot.after  { background: rgba(5,150,105,0.45); border: 1px solid #059669; }
+    .ba-radar-legend { display: flex; justify-content: center; gap: 10px; margin-top: 3px; font-size: 8.2px; font-weight: 800; color: #475569; }
+    .ba-legend-dot { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+    .ba-legend-dot.before { background: rgba(148,163,184,0.18); border: 1.5px dashed #64748b; }
+    .ba-legend-dot.after  { background: rgba(5,150,105,0.32); border: 1.5px solid #059669; }
 
-    .ba-gauge-row { display: grid; grid-template-columns: 72px 1fr 94px; align-items: center; gap: 7px; }
-    .ba-gauge-track { width: 100%; height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; position: relative; }
-    .ba-gauge-before { position: absolute; left: 0; top: 0; height: 100%; background: #94a3b8; border-radius: 999px; opacity: 0.55; }
-    .ba-gauge-after  { position: absolute; left: 0; top: 0; height: 100%; background: linear-gradient(90deg, #0284c7, #059669); border-radius: 999px; transition: width 0.25s; }
-    .ba-gauge-after.down { background: linear-gradient(90deg, #dc2626, #f87171); }
-    .ba-gauge-num { font-size: 8.8px; font-weight: 800; text-align: right; color: var(--pb-navy); white-space: nowrap; }
+    .ba-gauge-legend-row { display: flex; justify-content: flex-end; gap: 10px; font-size: 7.8px; font-weight: 800; color: #64748b; margin-bottom: 1px; }
+    .ba-gauge-legend-row i { display: inline-block; width: 9px; height: 5px; border-radius: 999px; margin-right: 3px; vertical-align: middle; }
+    .ba-gauge-row { display: grid; grid-template-columns: 70px 1fr 98px; align-items: center; gap: 7px; }
+    .ba-gauge-pair { display: flex; flex-direction: column; gap: 2.5px; }
+    .ba-gauge-track-sm { width: 100%; height: 4px; background: #eef2f6; border-radius: 999px; overflow: hidden; }
+    .ba-gauge-track-lg { width: 100%; height: 6.5px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .ba-gauge-before-bar { height: 100%; background: #94a3b8; border-radius: 999px; }
+    .ba-gauge-after-bar  { height: 100%; background: linear-gradient(90deg, #0284c7, #059669); border-radius: 999px; transition: width 0.25s; }
+    .ba-gauge-after-bar.down { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .ba-gauge-after-bar.same { background: #0284c7; }
+    .ba-gauge-num { font-size: 8.6px; font-weight: 800; text-align: right; color: var(--pb-navy); white-space: nowrap; }
     .ba-delta-up { color: #047857; font-weight: 900; }
     .ba-delta-down { color: #be123c; font-weight: 900; }
 
@@ -5605,10 +5610,12 @@ ${JSON.stringify(indexedPlans)}`;
         return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="0.8" />`;
       }).join('');
 
-      const poly1Pts = scores.map((s, i) => pt(i, Math.max(0.06, s.pct / 100)).map(v => v.toFixed(1)).join(',')).join(' ');
+      const poly1Pts = scores.map((s, i) => pt(i, Math.max(0.05, s.pct / 100)).map(v => v.toFixed(1)).join(',')).join(' ');
       const poly2 = compareAfterScores ? (() => {
-        const p2 = compareAfterScores.map((s, i) => pt(i, Math.max(0.06, s.pct / 100)).map(v => v.toFixed(1)).join(',')).join(' ');
-        return `<polygon points="${p2}" fill="rgba(5,150,105,0.22)" stroke="#059669" stroke-width="2" />`;
+        const p2Coords = compareAfterScores.map((s, i) => pt(i, Math.max(0.05, s.pct / 100)));
+        const p2 = p2Coords.map(c => c.map(v => v.toFixed(1)).join(',')).join(' ');
+        const dots = p2Coords.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.4" fill="#059669" stroke="#ffffff" stroke-width="0.9" />`).join('');
+        return `<polygon points="${p2}" fill="rgba(5,150,105,0.24)" stroke="#059669" stroke-width="2.2" />${dots}`;
       })() : '';
 
       const labels = scores.map((s, i) => {
@@ -5620,7 +5627,7 @@ ${JSON.stringify(indexedPlans)}`;
       return `
         <svg viewBox="0 0 228 184" width="210" height="168" xmlns="http://www.w3.org/2000/svg">
           ${rings}${axes}
-          <polygon points="${poly1Pts}" fill="${compareAfterScores ? 'rgba(100,116,139,0.20)' : 'rgba(2,132,199,0.22)'}" stroke="${compareAfterScores ? '#64748b' : '#0284c7'}" stroke-width="2" />
+          <polygon points="${poly1Pts}" fill="${compareAfterScores ? 'rgba(148,163,184,0.13)' : 'rgba(2,132,199,0.22)'}" stroke="${compareAfterScores ? '#64748b' : '#0284c7'}" stroke-width="${compareAfterScores ? '1.4' : '2'}" ${compareAfterScores ? 'stroke-dasharray="3.5,2.5"' : ''} />
           ${poly2}
           ${labels}
         </svg>
@@ -6468,13 +6475,16 @@ ${JSON.stringify(indexedPlans)}`;
         }
       }
 
+      const allSurrendered = existCount > 0 && surrenderedPolicyIndices.size >= existCount;
       const existOrigSum = row.isProp
         ? Math.max(row.origBeforeWon, ...row.existByPlan)
         : Math.max(row.origBeforeWon, row.existByPlan.reduce((a, b) => a + b, 0));
       const totalDeducted = row.existByPlan.reduce((acc, orig, pIdx) => acc + Math.max(0, orig - effectiveExistByPlan[pIdx]), 0);
-      const remainBeforeWon = row.isProp
-        ? Math.max(0, ...effectiveExistByPlan)
-        : Math.max(0, existOrigSum - totalDeducted);
+      const remainBeforeWon = allSurrendered
+        ? 0
+        : (row.isProp
+          ? Math.max(0, ...effectiveExistByPlan)
+          : Math.max(0, existOrigSum - totalDeducted));
 
       const addedWon = row.isProp
         ? Math.max(0, ...row.newByPlan)
@@ -6563,23 +6573,32 @@ ${JSON.stringify(indexedPlans)}`;
     }
 
     function buildBaGaugeBarsHtml(beforeScores, afterScores) {
-      return beforeScores.map((bs, idx) => {
+      const legend = `
+        <div class="ba-gauge-legend-row">
+          <span><i style="background:#94a3b8;"></i>위: 리모델링 전</span>
+          <span><i style="background:#059669;"></i>아래: 후(개선)</span>
+          <span><i style="background:#dc2626;"></i>아래: 후(감소)</span>
+        </div>
+      `;
+      const rowsHtml = beforeScores.map((bs, idx) => {
         const as = afterScores[idx] || bs;
         const diff = as.pct - bs.pct;
+        const afterCls = diff < 0 ? 'down' : (diff === 0 ? 'same' : '');
         const deltaHtml = diff > 0
           ? ` <span class="ba-delta-up">+${diff}%p</span>`
           : (diff < 0 ? ` <span class="ba-delta-down">${diff}%p</span>` : '');
         return `
           <div class="ba-gauge-row">
             <span class="gauge-label">${esc(bs.domain)}</span>
-            <div class="ba-gauge-track">
-              <div class="ba-gauge-before" style="width:${bs.pct}%;"></div>
-              <div class="ba-gauge-after${diff < 0 ? ' down' : ''}" style="width:${as.pct}%; opacity:${diff < 0 ? '0.9' : '0.88'};"></div>
+            <div class="ba-gauge-pair">
+              <div class="ba-gauge-track-sm"><div class="ba-gauge-before-bar" style="width:${bs.pct}%;"></div></div>
+              <div class="ba-gauge-track-lg"><div class="ba-gauge-after-bar ${afterCls}" style="width:${as.pct}%;"></div></div>
             </div>
             <span class="ba-gauge-num">${bs.pct}% → ${as.pct}%${deltaHtml}</span>
           </div>
         `;
       }).join('');
+      return legend + rowsHtml;
     }
 
     function buildBaSevenStageGridHtml(beforeStages, afterStages) {
@@ -6801,8 +6820,8 @@ ${JSON.stringify(indexedPlans)}`;
           <div class="dash-radar-card">
             <div id="baRadarSlot">${buildRadarSvg(baMetrics.beforeScores, baMetrics.afterScores)}</div>
             <div class="ba-radar-legend">
-              <span><i class="ba-legend-dot before"></i>기존 보장</span>
-              <span><i class="ba-legend-dot after"></i>리모델링 후</span>
+              <span><i class="ba-legend-dot before"></i>리모델링 전(기존)</span>
+              <span><i class="ba-legend-dot after"></i>리모델링 후(최종)</span>
             </div>
           </div>
           <div class="dash-bar-card" id="baGaugeSlot">${buildBaGaugeBarsHtml(baMetrics.beforeScores, baMetrics.afterScores)}</div>

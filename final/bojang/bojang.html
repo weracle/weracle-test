@@ -495,6 +495,9 @@
     .capturing .no-print,
     .capturing .edit-only-note { display: none !important; }
     .capturing .ba-print-summary { display: block !important; }
+    .capturing [contenteditable="true"],
+    .capturing [contenteditable="true"]:hover,
+    .capturing [contenteditable="true"]:focus { background: transparent !important; outline: none !important; box-shadow: none !important; }
 
     /* 리포트 페이지 헤더 */
     .p-header {
@@ -1961,6 +1964,28 @@
       return `${sign}${absN.toLocaleString()}원`;
     }
 
+    function cleanPeriodDisplay(str) {
+      return String(str || '')
+        .replace(/9999\s*세\s*만기?/g, '종신')
+        .replace(/999\s*세\s*만기?/g, '종신')
+        .replace(/\/\s*종신\s*만기/g, '/종신')
+        .trim();
+    }
+
+    function formatDisplayAmountClean(rawStr) {
+      const s = String(rawStr == null ? '' : rawStr).trim();
+      if (!s || s === '-' || s === '0' || s === '0원' || s === '미가입') return s || '-';
+      // 순수 단일 금액 표기(예: "3,000만", "2.1억", "1백50만원", "1천만")만 표준 포맷("3,000만원", "2억 1,000만원")으로 통일
+      const pureMoneyRe = /^[+-]?\s*(?:약\s*)?[0-9.,\s억만천백십원]+$/;
+      if (pureMoneyRe.test(s) && !s.includes('/') && !s.includes('~')) {
+        const w = parseWonAmount(s);
+        if (w >= 1000) return formatAmountFromNumber(w);
+        if (w > 0 && w < 1000) return '-'; // 1원~999원 표 번호/더미 노이즈 제거
+        if (w === 0) return '0원';
+      }
+      return s;
+    }
+
     function formatDiffAmount(diffVal) {
       const n = Number(diffVal);
       if (isNaN(n) || n === 0) return '-';
@@ -3259,25 +3284,48 @@
         });
       });
 
-      // 4) 원본에 권장금액이 없는 양식이면 표준 권장금액 보완 + 과부족/진단 자동 정합성 맞추기
-      const result = Array.from(map.values()).map(r => {
-        const rec = r.recommended || r.defaultRec || '-';
-        const curWon = parseWonAmount(r.currentAmount);
-        // 원본 mark가 O인데 실제로는 미가입(0원)이거나, 권장금액보다 부족한데 O로 잘못 찍힌 경우 정밀 보정
-        let cleanMark = r.mark;
-        if (curWon === 0 && !/[1-9]/.test(String(r.currentAmount || ''))) cleanMark = 'X';
-        else if (rec && rec !== '-' && parseWonAmount(rec) > 0 && curWon > 0 && curWon < parseWonAmount(rec) && cleanMark === 'O') {
-          cleanMark = 'TRI';
-        }
-        const calc = computeAutoMarkAndGap(rec, r.currentAmount, cleanMark, r.gapAmount);
-        return {
-          ...r,
-          recommended: rec,
-          currentAmount: r.currentAmount || '0원',
-          gapAmount: calc.gap,
-          mark: calc.mark
-        };
-      });
+      // 4) 유령 행(AI가 임의로 만든 0원 비표준 행) 제거 + 금액 표기 통일 + 과부족/진단 100% 수학 정합성 강제
+      const result = Array.from(map.values())
+        .filter(r => {
+          if (r.isBase) return true;
+          const anyPolAmt = (r.byPolicyAmounts || []).some(v => parseWonAmount(v) >= 1000);
+          return anyPolAmt;
+        })
+        .map(r => {
+          const recRaw = r.recommended || r.defaultRec || '-';
+          const rec = recRaw !== '-' ? formatDisplayAmountClean(recRaw) : '-';
+          const cleanByPol = (r.byPolicyAmounts || []).map(v => {
+            const w = parseWonAmount(v);
+            if (w >= 1000) return formatAmountFromNumber(w);
+            if (w > 0 && w < 1000) return '0';
+            return (!v || v === '-' || v === '0원') ? '0' : v;
+          });
+          const curWonRaw = parseWonAmount(r.currentAmount);
+          const curWon = curWonRaw >= 1000 ? curWonRaw : 0;
+          const cleanCur = curWon > 0 ? formatAmountFromNumber(curWon) : '0원';
+          const recWon = parseWonAmount(rec);
+
+          let finalGap = '-';
+          let finalMark = curWon > 0 ? 'O' : 'X';
+          if (recWon > 0) {
+            const diff = curWon - recWon;
+            finalGap = diff === 0 ? '0원' : formatDiffAmount(diff);
+            if (curWon <= 0) finalMark = 'X';
+            else if (curWon >= recWon) finalMark = 'O';
+            else finalMark = 'TRI';
+          } else if (r.mark && ['O', 'TRI', 'SQ', 'X'].includes(String(r.mark).toUpperCase()) && curWon > 0) {
+            finalMark = String(r.mark).toUpperCase();
+          }
+
+          return {
+            ...r,
+            recommended: rec,
+            currentAmount: cleanCur,
+            gapAmount: finalGap,
+            mark: finalMark,
+            byPolicyAmounts: cleanByPol
+          };
+        });
 
       // 대분류 순서 안정 정렬
       result.forEach((r, i) => { r._i = i; });
@@ -3715,8 +3763,9 @@ ${JSON.stringify(indexedPlans)}`;
     // =========================================================================
     function singleToCombinedFormat(d) {
       const m = Number(d.monthlyPremiumWon || 0);
-      const nr = Number(d.nonRenewalWon || 0);
+      let nr = Number(d.nonRenewalWon || 0);
       const r = Number(d.renewalWon || 0);
+      if (nr === 0 && r === 0 && m > 0) nr = m;
       const sumR = nr + r > 0 ? Math.round((nr / (nr + r)) * 1000) / 10 : 100;
       const ym = String(d.period || '').match(/(\d{1,2})\s*년\s*납/);
       const yrs = ym ? parseInt(ym[1], 10) : 20;
@@ -4120,7 +4169,27 @@ ${JSON.stringify(indexedPlans)}`;
     function recomputeCompareRowBadges(row, cols) {
       const vals = Array.isArray(row.values) ? row.values : [];
       while (vals.length < cols) vals.push({ amount: '-', monthlyPremiumWon: 0, condTags: [], subNote: '' });
-      row.values = vals.slice(0, cols);
+      row.values = vals.slice(0, cols).map(v => {
+        const obj = v ? { ...v } : { amount: '-', monthlyPremiumWon: 0, condTags: [], subNote: '' };
+        obj.amount = formatDisplayAmountClean(obj.amount || '-');
+        if (!Array.isArray(obj.condTags)) obj.condTags = [];
+        return obj;
+      });
+
+      // 공통 기본 법적 조건(90일면책, 1년50%감액)이 한쪽에만 편향 표기되어 오해를 유발하지 않도록 정리
+      // (단, 다른 셀에 '감액없음/면책없음/즉시보장'이 명시된 실제 차별점일 때만 유지!)
+      const activeCells = row.values.filter(v => v.amount && v.amount !== '-' && v.amount !== '미가입' && v.amount !== '0원');
+      const hasExplicitNoWait = activeCells.some(v => /면책없음|감액없음|즉시보장|무감액/.test((v.condTags || []).join(' ') + ' ' + (v.subNote || '')));
+      if (!hasExplicitNoWait && activeCells.length >= 2) {
+        const genericRe = /^(90일\s*면책|1년\s*50%\s*감액|1년\s*미만\s*50%\s*감액|면책\s*90일)$/;
+        const taggedCnt = activeCells.filter(v => (v.condTags || []).some(t => genericRe.test(String(t || '').trim()))).length;
+        // 일부 셀에만 일반 면책/감액 태그가 붙어있으면 편향 오해 방지를 위해 제거 (하단 공통유의사항에 안내됨)
+        if (taggedCnt > 0 && taggedCnt < activeCells.length) {
+          activeCells.forEach(v => {
+            v.condTags = (v.condTags || []).filter(t => !genericRe.test(String(t || '').trim()));
+          });
+        }
+      }
 
       const wons = row.values.map(v => parseWonAmount(v?.amount));
       const prems = row.values.map(v => Number(v?.monthlyPremiumWon || 0));
@@ -4129,7 +4198,8 @@ ${JSON.stringify(indexedPlans)}`;
 
       row.isDiff = new Set(amts).size > 1 || (prems.some(p => p > 0) && new Set(prems).size > 1);
 
-      if (nonZeroWons.length >= 1) {
+      // BEST는 2개 이상 안이 비교되어 실제로 보장이 더 클 때만 깔끔하게 표시 (단독 가입 남발 방지)
+      if (nonZeroWons.length >= 2) {
         const maxW = Math.max(...nonZeroWons);
         const maxCnt = wons.filter(w => w === maxW).length;
         row.bestColIndex = maxCnt === 1 ? wons.indexOf(maxW) : -1;
@@ -4541,9 +4611,9 @@ ${JSON.stringify(indexedPlans)}`;
           const mainRow = `
             <tr class="${it.isKey ? 'row-key' : ''}">
               <td class="td-cov-name" contenteditable="true">${tagsHtml}${esc(it.coverageName || '')}</td>
-              <td class="td-cov-amt" contenteditable="true">${esc(it.coverageAmount || '')}</td>
+              <td class="td-cov-amt" contenteditable="true">${esc(formatDisplayAmountClean(it.coverageAmount || ''))}</td>
               <td style="text-align:right; font-weight:800; color:#0369a1; white-space:nowrap; font-size:9.6px;" contenteditable="true">${esc(premCellTxt)}</td>
-              <td class="td-cov-mat" contenteditable="true">${esc(it.maturity || '')}</td>
+              <td class="td-cov-mat" contenteditable="true">${esc(cleanPeriodDisplay(it.maturity || ''))}</td>
               <td class="td-cov-note row-actions-wrap">
                 <span contenteditable="true">${esc(it.note || '')}</span>
                 <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'proposal_detail')">+</button>
@@ -4555,7 +4625,7 @@ ${JSON.stringify(indexedPlans)}`;
           const subRows = (Array.isArray(it.subItems) ? it.subItems : []).map(sub => `
             <tr class="row-sub">
               <td class="td-cov-name" contenteditable="true">└ ${esc(sub.name || '')}</td>
-              <td class="td-cov-amt" contenteditable="true">${esc(sub.amount || '')}</td>
+              <td class="td-cov-amt" contenteditable="true">${esc(formatDisplayAmountClean(sub.amount || ''))}</td>
               <td style="text-align:right; color:#94a3b8;">-</td>
               <td class="td-cov-mat">-</td>
               <td class="td-cov-note row-actions-wrap">
@@ -4843,16 +4913,14 @@ ${JSON.stringify(indexedPlans)}`;
       const w1 = isLandscape ? (cols === 5 ? '22%' : '24%') : (cols === 3 ? '25%' : '30%');
       const wP = ((100 - parseFloat(w1)) / cols).toFixed(2) + '%';
 
-      // 카테고리별 행 준비 (차이 항목 우선 정렬 옵션 유지하되, 하위 세부행(isSubRow)은 부모 행 바로 아래 유지)
+      // 카테고리별 행 준비 (전 행에 대해 금액 포맷 통일 · 편향 태그 제거 · BEST/최저가/차이 수학 재검증!)
       const categories = (data.categories || []).map(cat => ({
         categoryName: cat.categoryName || '기타 보장',
         categorySubPremiums: Array.isArray(cat.categorySubPremiums) ? cat.categorySubPremiums : [],
         rows: (cat.rows || []).map(r => {
-          // isDiff 자동 보강 검증
-          const amts = plans.map((_, ci) => String((r.values || [])[ci]?.amount || '-').trim());
-          const prems = plans.map((_, ci) => Number((r.values || [])[ci]?.monthlyPremiumWon || 0));
-          const computedDiff = new Set(amts).size > 1 || (prems.some(v => v > 0) && new Set(prems).size > 1);
-          return { ...r, isDiff: r.isDiff !== undefined ? Boolean(r.isDiff || computedDiff) : computedDiff };
+          const cloned = { ...r, values: Array.isArray(r.values) ? r.values.map(v => v ? { ...v } : { amount: '-', monthlyPremiumWon: 0, condTags: [], subNote: '' }) : [] };
+          recomputeCompareRowBadges(cloned, cols);
+          return cloned;
         })
       }));
 
@@ -4918,8 +4986,11 @@ ${JSON.stringify(indexedPlans)}`;
           ` : ''}
         ` : '';
 
-        // 1페이지 기본 조건 + 상품군 특화 비교 변수 행
-        const customRows = Array.isArray(data.customSpecRows) ? data.customSpecRows : [];
+        // 1페이지 기본 조건 + 상품군 특화 비교 변수 행 (동일 텍스트 행은 차이 뱃지 자동 해제)
+        const customRows = (Array.isArray(data.customSpecRows) ? data.customSpecRows : []).map(cr => {
+          const normVals = plans.map((_, i) => String((cr.values || [])[i] || '-').replace(/\s+/g, '').trim());
+          return { ...cr, isDiff: new Set(normVals).size > 1 };
+        });
         const specHtml = pIdx === 0 ? `
           <tr class="comp-cat-row"><td colspan="${cols + 1}">기본 계약 조건 및 상품군 핵심 비교 변수</td></tr>
           <tr class="comp-premium-row">
@@ -5411,8 +5482,11 @@ ${JSON.stringify(indexedPlans)}`;
       const risks = [];
       const renewPols = (policies || []).filter(p => /갱신/.test(String(p.productName || '') + String(p.period || '')));
       const shortMatPols = (policies || []).filter(p => {
-        const m = String(p.period || '').match(/(\d{2})세/);
-        return m && parseInt(m[1], 10) < 65;
+        const cleanP = cleanPeriodDisplay(p.period);
+        if (/종신/.test(cleanP)) return false;
+        const m = cleanP.match(/(\d{2,4})세/);
+        const age = m ? parseInt(m[1], 10) : 999;
+        return age >= 20 && age < 65;
       });
       if (renewPols.length || shortMatPols.length) {
         risks.push({
@@ -5527,7 +5601,11 @@ ${JSON.stringify(indexedPlans)}`;
       stack.innerHTML = '';
 
       setCustomerNameState(data.customerName || '고객');
-      const policies = data.policies || [];
+      const policies = (data.policies || []).map(p => ({ ...p, period: cleanPeriodDisplay(p.period) }));
+      const sumPolPrem = policies.reduce((s, p) => s + (Number(p.monthlyPremiumWon || 0) || parseWonAmount(p.monthlyPremium)), 0);
+      if (!data.monthlyPremiumText || parseWonAmount(data.monthlyPremiumText) === 0) {
+        if (sumPolPrem > 0) data.monthlyPremiumText = formatMonthlyWon(sumPolPrem);
+      }
       const lapsedPolicies = Array.isArray(data.lapsedPolicies) ? data.lapsedPolicies : [];
       const covList = mergeAnalysisRowsWithBase(data.coverageList || [], policies);
       covList.forEach((r, idx) => { r._rowKey = `an_row_${idx}`; });
@@ -5670,8 +5748,10 @@ ${JSON.stringify(indexedPlans)}`;
               const paySt = paySummary.perPolicy[globalIdx] || computePolicyPaymentStats(pl, refDate);
               const isRenew = paySt.isRenew;
               const silGen = detectSilsonGen(pl.contractDate, pl.productName, pl.coverages);
-              const matMatch = String(pl.period || '').match(/(\d{2})세/);
-              const isEarlyMat = matMatch && parseInt(matMatch[1], 10) < 65;
+              const cleanPer = cleanPeriodDisplay(pl.period);
+              const matMatch = cleanPer.match(/(\d{2,4})세/);
+              const matAge = matMatch ? parseInt(matMatch[1], 10) : 999;
+              const isEarlyMat = !/종신/.test(cleanPer) && matAge >= 20 && matAge < 65;
               const isUnpricedPol = /미제공/.test(String(pl.monthlyPremium || ''));
               const isPaidDone = paySt.isCompleted && !isUnpricedPol;
               const badges = [
@@ -5964,8 +6044,9 @@ ${JSON.stringify(indexedPlans)}`;
             if (it.isDeductible || isDeductibleItem(it.coverageName, it.note)) return;
             items.push({
               coverageName: it.coverageName,
-              coverageAmount: it.coverageAmount || '-',
-              maturity: it.maturity || np.period || '-',
+              coverageAmount: formatDisplayAmountClean(it.coverageAmount || '-'),
+              monthlyPremiumWon: Number(it.monthlyPremiumWon || 0) || 0,
+              maturity: cleanPeriodDisplay(it.maturity || np.period || '-'),
               note: it.note || '',
               subItems: Array.isArray(it.subItems) ? it.subItems : []
             });
@@ -6025,13 +6106,15 @@ ${JSON.stringify(indexedPlans)}`;
           const secCat = catMap[rd.themeKey] || '기타 특약';
           const dispName = String(rd.coverageName || rd.originalName || '').trim();
           if (!dispName) return;
+          const rawWon = rd.amountWon || parseWonAmount(rd.amount);
+          const cleanWon = rawWon >= 1000 ? rawWon : 0;
           flatNewItems.push({
             j: flatNewItems.length,
             npIdx,
             cat: normalizeCategoryLabel(secCat, dispName),
             name: dispName,
-            amt: rd.amount || '0원',
-            won: rd.amountWon || parseWonAmount(rd.amount),
+            amt: cleanWon > 0 ? formatAmountFromNumber(cleanWon) : formatDisplayAmountClean(rd.amount || '0원'),
+            won: cleanWon,
             isProp: Boolean(rd.isProportional || isProportionalCoverage(dispName)),
             note: rd.note || ''
           });
@@ -6405,9 +6488,10 @@ ${JSON.stringify(indexedPlans)}`;
       const refDate = parseAnalysisRefDate(analysisData?.customerSummary);
 
       const policies = (analysisData?.policies || []).map((pl, idx) => {
+        const cleanPer = cleanPeriodDisplay(pl.period);
         const pWon = pl.monthlyPremiumWon != null ? Number(pl.monthlyPremiumWon) : parseWonAmount(pl.monthlyPremium);
-        const paySt = computePolicyPaymentStats(pl, refDate);
-        let payShortLabel = pl.period || '-';
+        const paySt = computePolicyPaymentStats({ ...pl, period: cleanPer }, refDate);
+        let payShortLabel = cleanPer || '-';
         if (paySt.hasProgress) {
           payShortLabel = paySt.isRenew
             ? `갱신 ${paySt.paidMonths}/${paySt.totalMonths}회 (${paySt.pct}%)`
@@ -6419,7 +6503,7 @@ ${JSON.stringify(indexedPlans)}`;
           idx,
           insurer: pl.insurer || '보험사',
           productName: pl.productName || `기존 계약 ${idx + 1}`,
-          period: pl.period || '',
+          period: cleanPer,
           payShortLabel,
           label: `(${pl.no || idx + 1}) ${pl.insurer || ''} ${pl.productName || ''}`.trim(),
           monthlyPremiumWon: pWon,
@@ -6730,18 +6814,20 @@ ${JSON.stringify(indexedPlans)}`;
               <table class="detail-table">
                 <thead>
                   <tr>
-                    <th style="width:36%;">신규 특약(담보)명</th>
-                    <th class="col-num" style="width:18%;">보장금액</th>
-                    <th style="width:14%; text-align:center;">납기/만기</th>
-                    <th style="width:32%;">세부 조건</th>
+                    <th style="width:33%;">신규 특약(담보)명</th>
+                    <th class="col-num" style="width:16%;">보장금액</th>
+                    <th class="col-num" style="width:11%;">월 보험료</th>
+                    <th style="width:12%; text-align:center;">납기/만기</th>
+                    <th style="width:28%;">세부 조건</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${(sec.items || []).map(it => `
                     <tr>
                       <td class="td-cov-name" contenteditable="true">${esc(it.coverageName || '')}</td>
-                      <td class="td-cov-amt" contenteditable="true">${esc(it.coverageAmount || '')}</td>
-                      <td class="td-cov-mat" contenteditable="true">${esc(it.maturity || '')}</td>
+                      <td class="td-cov-amt" contenteditable="true">${esc(formatDisplayAmountClean(it.coverageAmount || ''))}</td>
+                      <td style="text-align:right; font-weight:800; color:#0369a1; white-space:nowrap; font-size:9.6px;" contenteditable="true">${Number(it.monthlyPremiumWon || 0) > 0 ? `${Number(it.monthlyPremiumWon).toLocaleString()}원` : '-'}</td>
+                      <td class="td-cov-mat" contenteditable="true">${esc(cleanPeriodDisplay(it.maturity || ''))}</td>
                       <td class="td-cov-note row-actions-wrap">
                         <span contenteditable="true">${esc(it.note || '')}</span>
                         <button type="button" class="row-insert-btn" onclick="insertAfterRow(this, 'proposal_detail')">+</button>
@@ -6751,7 +6837,8 @@ ${JSON.stringify(indexedPlans)}`;
                     ${(it.subItems || []).map(sub => `
                       <tr class="row-sub">
                         <td class="td-cov-name" contenteditable="true">└ ${esc(sub.name || '')}</td>
-                        <td class="td-cov-amt" contenteditable="true">${esc(sub.amount || '')}</td>
+                        <td class="td-cov-amt" contenteditable="true">${esc(formatDisplayAmountClean(sub.amount || ''))}</td>
+                        <td style="text-align:right; color:#94a3b8;">-</td>
                         <td class="td-cov-mat">-</td>
                         <td class="td-cov-note"><span contenteditable="true">${esc(sub.note || '')}</span></td>
                       </tr>
@@ -6846,7 +6933,9 @@ ${JSON.stringify(indexedPlans)}`;
       const hasRiderExclusion = Object.values(excludedRidersByPolicy).some(set => set && set.size > 0);
       const surCount = surrenderedPolicyIndices.size;
       const keepCount = policies.length - surCount;
-      const remainBeforeWon = Math.max(0, baseBeforeWon - surrenderedPremWon);
+      const remainBeforeWon = (policies.length > 0 && surCount >= policies.length)
+        ? 0
+        : Math.max(0, baseBeforeWon - surrenderedPremWon);
       const finalAfterWon = remainBeforeWon + newAddedWon;
       const netDiffWon = finalAfterWon - baseBeforeWon;
 

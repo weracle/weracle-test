@@ -1923,10 +1923,45 @@
       } catch (_) {}
     }
 
+    function notifyParentBojangBgStatus(status, stepText, percent, pageCount = 0) {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'BOJANG_BG_STATUS',
+            status: status || 'idle',
+            stepText: stepText || '',
+            percent: Math.max(0, Math.min(100, Math.round(Number(percent) || 0))),
+            customerName: currentCustomerName || '',
+            pageCount: Number(pageCount) || 0
+          }, '*');
+        }
+      } catch (_) {}
+    }
+
+    // 부모 포털(index.html) Keep-Alive 프레임 복귀 / 결과 바로 열기 메시지 수신
+    window.addEventListener('message', (ev) => {
+      if (!ev || !ev.data) return;
+      if (ev.data.type === 'BOJANG_FRAME_ACTIVATED') {
+        try {
+          if (window.WeracleBojangBridge && typeof window.WeracleBojangBridge.loadVaultLibrary === 'function') {
+            window.WeracleBojangBridge.loadVaultLibrary();
+          }
+          if (typeof refreshRecentReportsUI === 'function') refreshRecentReportsUI();
+        } catch (_) {}
+      } else if (ev.data.type === 'BOJANG_OPEN_RESULT_MODAL') {
+        try {
+          hideBgProgressPill();
+          closeProgressModal();
+          openResultModal();
+        } catch (_) {}
+      }
+    });
+
     function syncBgPillState(stepText, percent, mode = 'running') {
       const pill = document.getElementById('bgProgressPill');
-      if (!pill) return;
       const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      notifyParentBojangBgStatus(mode, stepText, clamped, mode === 'done' ? document.querySelectorAll('#pages-stack .a4-page').length : 0);
+      if (!pill) return;
       pill.classList.toggle('is-done', mode === 'done');
       pill.classList.toggle('is-err', mode === 'error');
       const tEl = document.getElementById('bgPillTitle');
@@ -3769,6 +3804,7 @@ ${JSON.stringify(indexedPlans)}`;
         if (isProgressMinimized) {
           syncBgPillState(`${currentCustomerName} 고객님 브리핑 완성 (총 ${cnt}페이지)`, 100, 'done');
         } else {
+          notifyParentBojangBgStatus('done', `${currentCustomerName} 고객님 브리핑 완성 (총 ${cnt}페이지)`, 100, cnt);
           setTimeout(() => {
             closeProgressModal();
             openResultModal();
@@ -8059,6 +8095,7 @@ ${JSON.stringify(indexedPlans)}`;
         renumber();
       }
       closeProgressModal();
+      notifyParentBojangBgStatus('idle', '', 0, 0);
     }
   </script>
 </body>

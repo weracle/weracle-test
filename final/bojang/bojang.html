@@ -411,6 +411,46 @@
     .progress-bar-bg { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
     .progress-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #0f2942 0%, #0284c7 100%); transition: width 0.25s ease; border-radius: 999px; }
     .modal-close-btn { display: none; width: 100%; margin-top: 12px; background: #f1f5f9; color: var(--text); border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .modal-min-btn {
+      width: 100%; margin-top: 10px; background: #f0f9ff; color: #0369a1;
+      border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 10px;
+      font-size: 11.8px; font-weight: 800; cursor: pointer; transition: background 0.15s;
+    }
+    .modal-min-btn:hover { background: #e0f2fe; }
+
+    /* 백그라운드 최소화 플로팅 진행 위젯 */
+    .bg-progress-pill {
+      display: none; position: fixed; right: 20px; bottom: 20px; z-index: 9997;
+      width: 320px; background: #ffffff; border: 1.5px solid #cbd5e1; border-left: 5px solid var(--pb-navy);
+      border-radius: 12px; padding: 11px 13px; box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+      flex-direction: column; gap: 7px;
+    }
+    .bg-progress-pill.open { display: flex; }
+    .bg-progress-pill.is-done { border-left-color: #059669; border-color: #6ee7b7; background: #f0fdf4; }
+    .bg-progress-pill.is-err  { border-left-color: #dc2626; border-color: #fca5a5; background: #fff5f5; }
+    .bg-pill-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .bg-pill-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 900; color: var(--pb-navy); }
+    .bg-pill-spinner {
+      width: 13px; height: 13px; border: 2px solid #bae6fd; border-top-color: #0284c7;
+      border-radius: 50%; animation: bgSpin 0.8s linear infinite; flex-shrink: 0;
+    }
+    .bg-progress-pill.is-done .bg-pill-spinner,
+    .bg-progress-pill.is-err .bg-pill-spinner { display: none; }
+    @keyframes bgSpin { to { transform: rotate(360deg); } }
+    .bg-pill-pct { font-size: 11.5px; font-weight: 900; color: #0284c7; }
+    .bg-progress-pill.is-done .bg-pill-pct { color: #047857; }
+    .bg-pill-step { font-size: 11px; color: #475569; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bg-pill-bar { width: 100%; height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bg-pill-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #0f2942, #0284c7); transition: width 0.25s ease; }
+    .bg-progress-pill.is-done .bg-pill-fill { background: #059669; }
+    .bg-pill-actions { display: flex; gap: 6px; justify-content: flex-end; }
+    .bg-pill-btn {
+      border: 1px solid #cbd5e1; background: #f8fafc; color: #334155;
+      border-radius: 7px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .bg-pill-btn.primary { background: #059669; color: #fff; border-color: #059669; }
+    .bg-pill-btn.primary:hover { background: #047857; }
+    .capturing .bg-progress-pill { display: none !important; }
 
     .result-modal-backdrop {
       display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.68);
@@ -1280,7 +1320,26 @@
           <div class="progress-bar-fill" id="modalProgressFill"></div>
         </div>
       </div>
+      <button type="button" class="modal-min-btn" id="modalMinBtn" onclick="minimizeProgressModal()">🗕 작게 접어두기 (다른 탭·보관함 작업 계속)</button>
       <button type="button" class="modal-close-btn" id="modalCloseBtn" onclick="closeProgressModal()">닫기</button>
+    </div>
+  </div>
+
+  <!-- 백그라운드 진행 플로팅 위젯 -->
+  <div class="bg-progress-pill" id="bgProgressPill">
+    <div class="bg-pill-top">
+      <div class="bg-pill-title">
+        <span class="bg-pill-spinner"></span>
+        <span id="bgPillTitle">위라클 AI 분석 중...</span>
+      </div>
+      <span class="bg-pill-pct" id="bgPillPct">0%</span>
+    </div>
+    <div class="bg-pill-step" id="bgPillStep">데이터를 분석하고 있습니다...</div>
+    <div class="bg-pill-bar"><div class="bg-pill-fill" id="bgPillFill"></div></div>
+    <div class="bg-pill-actions">
+      <button type="button" class="bg-pill-btn" id="bgPillRestoreBtn" onclick="restoreProgressModal()">크게 보기</button>
+      <button type="button" class="bg-pill-btn primary" id="bgPillOpenResultBtn" style="display:none;" onclick="openCompletedFromBgPill()">결과 바로 열기</button>
+      <button type="button" class="bg-pill-btn" id="bgPillDismissBtn" style="display:none;" onclick="hideBgProgressPill()">닫기</button>
     </div>
   </div>
 
@@ -1813,27 +1872,123 @@
       refreshAnalysisQueueUI();
     });
 
+    const ORIGINAL_DOC_TITLE = document.title || '위라클랩 | 가입제안서 요약 & 비교 · 보장분석';
+    let isProgressMinimized = false;
+    let titleResetTimer = null;
+
+    function playCompleteChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [587.33, 880]; // D5 -> A5 부드러운 완료 알림음
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.13);
+          gain.gain.setValueAtTime(0.001, now + i * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.13 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.13 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.13);
+          osc.stop(now + i * 0.13 + 0.30);
+        });
+        setTimeout(() => { try { ctx.close(); } catch (_) {} }, 700);
+      } catch (_) {}
+    }
+
+    function syncBgPillState(stepText, percent, mode = 'running') {
+      const pill = document.getElementById('bgProgressPill');
+      if (!pill) return;
+      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      pill.classList.toggle('is-done', mode === 'done');
+      pill.classList.toggle('is-err', mode === 'error');
+      const tEl = document.getElementById('bgPillTitle');
+      const pEl = document.getElementById('bgPillPct');
+      const sEl = document.getElementById('bgPillStep');
+      const fEl = document.getElementById('bgPillFill');
+      const rBtn = document.getElementById('bgPillRestoreBtn');
+      const oBtn = document.getElementById('bgPillOpenResultBtn');
+      const dBtn = document.getElementById('bgPillDismissBtn');
+      if (tEl) tEl.innerText = mode === 'done' ? '✅ 브리핑 생성 완료!' : (mode === 'error' ? '❌ 브리핑 생성 오류' : '위라클 AI 분석 중...');
+      if (pEl) pEl.innerText = mode === 'done' ? '완료' : `${clamped}%`;
+      if (sEl) sEl.innerText = stepText || '';
+      if (fEl) fEl.style.width = `${clamped}%`;
+      if (rBtn) rBtn.style.display = mode === 'done' ? 'none' : 'inline-block';
+      if (oBtn) oBtn.style.display = mode === 'done' ? 'inline-block' : 'none';
+      if (dBtn) dBtn.style.display = mode === 'running' ? 'none' : 'inline-block';
+    }
+
+    function minimizeProgressModal() {
+      isProgressMinimized = true;
+      document.getElementById('progressModal').classList.remove('open');
+      const pill = document.getElementById('bgProgressPill');
+      if (pill) pill.classList.add('open');
+    }
+
+    function restoreProgressModal() {
+      isProgressMinimized = false;
+      const pill = document.getElementById('bgProgressPill');
+      if (pill) pill.classList.remove('open');
+      document.getElementById('progressModal').classList.add('open');
+    }
+
+    function hideBgProgressPill() {
+      isProgressMinimized = false;
+      const pill = document.getElementById('bgProgressPill');
+      if (pill) pill.classList.remove('open', 'is-done', 'is-err');
+      document.title = ORIGINAL_DOC_TITLE;
+    }
+
+    function openCompletedFromBgPill() {
+      hideBgProgressPill();
+      openResultModal();
+    }
+
     function openProgressModal(stepText, percent, isError = false) {
+      if (titleResetTimer) { clearTimeout(titleResetTimer); titleResetTimer = null; }
       const modal = document.getElementById('progressModal');
-      modal.classList.add('open');
+      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
       document.getElementById('modalTitle').innerText = isError ? '브리핑 생성 오류' : '요약 브리핑 준비 중';
       document.getElementById('modalStepText').innerText = stepText;
-      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
       document.getElementById('modalPercentText').innerText = `${clamped}%`;
       document.getElementById('modalProgressFill').style.width = `${clamped}%`;
       document.getElementById('modalCloseBtn').style.display = isError ? 'block' : 'none';
+      const minBtn = document.getElementById('modalMinBtn');
+      if (minBtn) minBtn.style.display = isError ? 'none' : 'block';
+
+      if (!isError) {
+        isProgressMinimized = false;
+        hideBgProgressPill();
+        modal.classList.add('open');
+        document.title = `⏳ ${clamped}% · ${ORIGINAL_DOC_TITLE}`;
+      } else {
+        document.title = `❌ 오류 · ${ORIGINAL_DOC_TITLE}`;
+        if (isProgressMinimized) {
+          syncBgPillState(stepText, 100, 'error');
+        } else {
+          modal.classList.add('open');
+        }
+      }
+      syncBgPillState(stepText, clamped, isError ? 'error' : 'running');
     }
 
     function updateProgressModal(stepText, percent) {
-      document.getElementById('modalStepText').innerText = stepText;
       const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      document.getElementById('modalStepText').innerText = stepText;
       document.getElementById('modalPercentText').innerText = `${clamped}%`;
       document.getElementById('modalProgressFill').style.width = `${clamped}%`;
+      document.title = `⏳ ${clamped}% · ${ORIGINAL_DOC_TITLE}`;
+      syncBgPillState(stepText, clamped, 'running');
     }
 
     function closeProgressModal() {
       document.getElementById('progressModal').classList.remove('open');
       document.getElementById('modalCloseBtn').style.display = 'none';
+      if (!isProgressMinimized) document.title = ORIGINAL_DOC_TITLE;
     }
 
     function openResultModal() {
@@ -2870,7 +3025,7 @@
 
         let doneChunks = 0;
         let failedChunks = 0;
-        const chunkResults = await runWithConcurrency(chunks, 3, async (cPages, cIdx) => {
+        const chunkResults = await runWithConcurrency(chunks, 4, async (cPages, cIdx) => {
           const pgRange = `Page ${cPages[0].pageNum}~${cPages[cPages.length - 1].pageNum}`;
           const chunkText = `[${labelText} : ${unit.fileName} - 구간 ${cIdx + 1}/${chunks.length} (${pgRange})]\n`
             + `[전체 보유계약 목록 (총 ${masterData.policies.length}건)]\n${masterListLines || '(목록 없음)'}\n`
@@ -3379,7 +3534,7 @@
 
           let doneCnt = 0;
           const span = targetFiles.length === 1 ? 82 : 68;
-          const extractedList = await runWithConcurrency(targetFiles, 2, async (file, idx) => {
+          const extractedList = await runWithConcurrency(targetFiles, 5, async (file, idx) => {
             const msg = `(${idx + 1}/${targetFiles.length}) [${file.name}] 해독 중...`;
             statusEl.innerText = msg;
             const parts = await fileToAiParts(file, `제안서 ${idx + 1}`);
@@ -3538,7 +3693,7 @@ ${JSON.stringify(indexedPlans)}`;
             statusEl.innerText = startMsg;
             updateProgressModal(startMsg, 14);
 
-            await runWithConcurrency(jobs, 2, async (job, idx) => {
+            await runWithConcurrency(jobs, 4, async (job, idx) => {
               if (job.type === 'analysis') {
                 analysisData = await extractFullAnalysisWithChunking(apiKey, job.file, job.label, statusEl, 14, 78, fastBaModels);
               } else {
@@ -3584,11 +3739,18 @@ ${JSON.stringify(indexedPlans)}`;
         updateProgressModal(`브리핑 준비 완료! (총 ${cnt}페이지)`, 100);
         statusEl.innerText = `✅ 완료! 총 ${cnt}장의 장표가 생성되었으며 보관함에 자동 저장되었습니다.`;
         document.getElementById('reopenResultBtn').style.display = 'inline-block';
+        playCompleteChime();
+        document.title = `✅ 완료! (${cnt}p) · ${ORIGINAL_DOC_TITLE}`;
+        titleResetTimer = setTimeout(() => { document.title = ORIGINAL_DOC_TITLE; }, 8000);
 
-        setTimeout(() => {
-          closeProgressModal();
-          openResultModal();
-        }, 280);
+        if (isProgressMinimized) {
+          syncBgPillState(`${currentCustomerName} 고객님 브리핑 완성 (총 ${cnt}페이지)`, 100, 'done');
+        } else {
+          setTimeout(() => {
+            closeProgressModal();
+            openResultModal();
+          }, 280);
+        }
       } catch (err) {
         console.error(err);
         const errMsg = err?.message || String(err);

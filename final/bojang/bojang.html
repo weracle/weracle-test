@@ -787,28 +787,113 @@
     .key-diff-title { font-size: 10.6px; font-weight: 900; color: #0369a1; margin-bottom: 4px; }
     .key-diff-list { margin: 0; padding-left: 16px; font-size: 10px; color: #1e293b; line-height: 1.48; }
 
-    /* 보장분석 대시보드 (SVG 레이더 + 가로 게이지 + 리스크 진단) */
-    .dash-viz-grid { display: grid; grid-template-columns: 270px 1fr; gap: 14px; margin-bottom: 11px; align-items: center; }
+    /* 보장분석 리포트 1p (SVG 레이더 + 가로 게이지 + 리스크 진단 + 7단계/보험료 공식) */
+    .dash-viz-grid { display: grid; grid-template-columns: 236px 1fr; gap: 11px; margin-bottom: 8px; align-items: center; }
     .dash-radar-card {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; padding: 6px 8px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    .dash-bar-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 7px; }
-    .gauge-row { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 8px; }
-    .gauge-label { font-size: 10.2px; font-weight: 800; color: #1e293b; }
-    .gauge-track { width: 100%; height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; position: relative; }
+    .dash-bar-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 11px; display: flex; flex-direction: column; gap: 5px; }
+    .gauge-row { display: grid; grid-template-columns: 74px 1fr 40px; align-items: center; gap: 7px; }
+    .gauge-label { font-size: 9.8px; font-weight: 800; color: #1e293b; }
+    .gauge-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; position: relative; }
     .gauge-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
     .gauge-fill.good { background: linear-gradient(90deg, #0284c7, #059669); }
     .gauge-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
     .gauge-fill.low  { background: linear-gradient(90deg, #dc2626, #f87171); }
-    .gauge-pct { font-size: 10px; font-weight: 900; text-align: right; color: var(--pb-navy); }
+    .gauge-pct { font-size: 9.6px; font-weight: 900; text-align: right; color: var(--pb-navy); }
 
-    .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 11px; }
-    .risk-item { background: #fff; border: 1px solid #e2e8f0; border-left: 3.5px solid #b45309; border-radius: 8px; padding: 8px 10px; }
+    .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .risk-item { background: #fff; border: 1px solid #e2e8f0; border-left: 3.5px solid #b45309; border-radius: 7px; padding: 6px 9px; }
     .risk-item.high { border-left-color: #be123c; background: #fffafb; }
     .risk-item.info { border-left-color: #0284c7; background: #f8fbff; }
-    .risk-item-title { font-size: 10.5px; font-weight: 900; color: #0f172a; margin-bottom: 2px; }
-    .risk-item-desc { font-size: 9.6px; color: #475569; line-height: 1.38; }
+    .risk-item-title { font-size: 9.8px; font-weight: 900; color: #0f172a; margin-bottom: 1.5px; }
+    .risk-item-desc { font-size: 8.8px; color: #475569; line-height: 1.32; }
+
+    /* 상담 가이드 통합 블록 (1페이지 하단: 위험의 7단계 + 보험료 조절 5대 공식) */
+    .consult-guide-block {
+      margin-top: 8px; padding: 8px 10px; background: #f8fafc;
+      border: 1px solid #cbd5e1; border-top: 3px solid var(--pb-navy); border-radius: 9px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .consult-guide-block.is-hidden { display: none !important; }
+    .cg-top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .cg-title { font-size: 10.6px; font-weight: 900; color: var(--pb-navy); letter-spacing: -0.01em; }
+    .cg-sub { font-size: 8.6px; font-weight: 700; color: #64748b; }
+
+    .seven-bracket-row { display: grid; grid-template-columns: 6fr 1fr; gap: 6px; margin-bottom: 4px; align-items: center; }
+    .seven-bracket-live {
+      background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 999px;
+      text-align: center; font-size: 8.4px; font-weight: 900; padding: 2px 6px; letter-spacing: 0.01em;
+    }
+    .seven-bracket-death {
+      background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; border-radius: 999px;
+      text-align: center; font-size: 8.4px; font-weight: 900; padding: 2px 4px; white-space: nowrap;
+    }
+    .seven-stage-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+    .stage-card {
+      background: #ffffff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 5.5px 5px 5px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 3px;
+      position: relative; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .stage-card:hover { border-color: #0284c7; box-shadow: 0 2px 6px rgba(2,132,199,0.12); }
+    .stage-card.is-death { background: #fffafb; border-color: #fecdd3; }
+    .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+    .stage-name { font-size: 9.6px; font-weight: 900; color: var(--pb-navy); white-space: nowrap; }
+    .stage-card.is-death .stage-name { color: #9f1239; }
+    .stage-prio {
+      font-size: 7.4px; font-weight: 900; padding: 1px 4px; border-radius: 4px;
+      white-space: nowrap; display: none;
+    }
+    .stage-prio.p1 { display: inline-block; background: #be123c; color: #fff; }
+    .stage-prio.p2 { display: inline-block; background: #0284c7; color: #fff; }
+    .stage-prio.keep { display: inline-block; background: #e2e8f0; color: #334155; }
+    .stage-items { font-size: 7.8px; color: #475569; line-height: 1.26; font-weight: 600; word-break: keep-all; min-height: 20px; }
+    .stage-status {
+      font-size: 7.8px; font-weight: 900; padding: 1.5px 4px; border-radius: 4px;
+      text-align: center; white-space: nowrap;
+    }
+    .stage-status.good { background: #dcfce7; color: #15803d; }
+    .stage-status.warn { background: #fef3c7; color: #b45309; }
+    .stage-status.low  { background: #fee2e2; color: #b91c1c; }
+
+    .prem-lever-grid { display: grid; grid-template-columns: 236px 1fr; gap: 10px; align-items: stretch; border-top: 1px dashed #cbd5e1; padding-top: 7px; }
+    .prem-chart-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 5px 6px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .prem-chart-cap { font-size: 8.6px; font-weight: 900; color: var(--pb-navy); margin-bottom: 2px; width: 100%; display: flex; justify-content: space-between; }
+    .prem-lever-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 9px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 3px;
+    }
+    .prem-lever-head { font-size: 9.2px; font-weight: 900; color: var(--pb-navy); border-bottom: 1px solid #f1f5f9; padding-bottom: 3px; margin-bottom: 1px; display: flex; justify-content: space-between; align-items: center; }
+    .prem-lever-row { display: flex; align-items: baseline; gap: 6px; font-size: 8.6px; line-height: 1.32; color: #334155; }
+    .prem-lever-num {
+      flex-shrink: 0; font-size: 7.8px; font-weight: 900; color: #0369a1;
+      background: #e0f2fe; border-radius: 4px; padding: 0.5px 4.5px;
+    }
+    .prem-lever-row b { color: #0f2942; }
+
+    /* 보유계약 납입횟수 · 진행률 바 · 추정 기납입/잔여 */
+    .pay-prog-row { display: flex; align-items: center; gap: 7px; margin-top: 3px; flex-wrap: wrap; }
+    .pay-prog-track { width: 76px; height: 5.5px; background: #e2e8f0; border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+    .pay-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0284c7, #059669); }
+    .pay-prog-fill.renew { background: linear-gradient(90deg, #f59e0b, #fb7185); }
+    .pay-prog-fill.done  { background: #64748b; }
+    .pay-prog-txt { font-size: 8.8px; font-weight: 800; color: #334155; }
+    .pay-prog-txt.renew { color: #b45309; }
+    .pay-meta-est { font-size: 8.5px; font-weight: 700; color: #64748b; margin-top: 2px; line-height: 1.3; }
+    .pay-meta-est b { color: #0f2942; }
+    .pay-summary-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin-top: 8px; margin-bottom: 10px; padding: 8px 11px;
+      background: #f8fbff; border: 1px solid #bae6fd; border-left: 4px solid var(--pb-navy); border-radius: 8px;
+    }
+    .pay-sum-cell { display: flex; flex-direction: column; gap: 1px; }
+    .pay-sum-lbl { font-size: 8.6px; font-weight: 800; color: #64748b; }
+    .pay-sum-val { font-size: 11.8px; font-weight: 900; color: var(--pb-navy); }
+    .pay-sum-sub { font-size: 8.2px; font-weight: 600; color: #64748b; }
 
     /* 전·후 비교 시뮬레이션 패널 (편집용) & PDF 인쇄용 계약 조정 요약표 */
     .ba-sim-panel {
@@ -1088,7 +1173,7 @@
                   <span>위라클랩 보장분석지</span>
                   <span class="limit-chip">파일 1개</span>
                 </div>
-                <div class="mode-card-desc">건강검진 대시보드(차트·리스크) + 37개 표준진단 + 상품별 매트릭스</div>
+                <div class="mode-card-desc">보장분석 리포트(차트·7단계·납입진행률) + 37개 표준진단 + 상품별 매트릭스</div>
               </div>
               <div class="mode-card" id="modeCardBeforeAfter" onclick="selectAnalysisMode('before_after')">
                 <div class="mode-card-title">
@@ -1178,6 +1263,7 @@
           <div class="result-modal-tip">문구·금액 클릭 수정 · 기호 클릭(○/△/□/×) · 대분류 드래그 이동 · [+] 삽입 / [×] 삭제 · Ctrl+Z 되돌리기</div>
         </div>
         <div class="result-modal-actions">
+          <button type="button" class="btn-modal-filter" id="guideToggleBtn" onclick="toggleConsultGuideBlock()" style="display:none;">설계 가이드 표시 ✓</button>
           <button type="button" class="btn-modal-filter" id="filterToggleBtn" onclick="toggleDiffOnlyFilter()">차이 항목만 보기</button>
           <button type="button" class="btn-modal-undo" id="undoBtn" onclick="undoStackAction()" disabled>되돌리기</button>
           <button type="button" class="btn-modal-add" onclick="appendPageToStack()">+ 페이지</button>
@@ -1411,6 +1497,7 @@
         }
         bindCategoryDragAndDrop();
         renumber();
+        syncGuideToggleBtn();
         scheduleAutoSaveReport();
       }
       syncUndoBtn();
@@ -1528,10 +1615,10 @@
           title: '위라클랩 시그니처 보장분석지',
           items: [
             '원수사(KB·메리츠·한화·삼성 등) 흔적 제거, 개인 로고 일원화',
-            '1p 건강검진 대시보드: 7대 영역 SVG 레이더 + 가로 충족률 게이지',
-            '조기만기·갱신형·실손세대(1~4세대)·좁은보장범위 자동 진단',
+            '1p 보장분석 리포트: 7대 영역 차트 + 위험의 7단계 우선순위 + 보험료 5대 공식',
+            '계약별 납입횟수·진행률·추정 기납입/잔여 예정액 자동 계산',
             '37개 표준 담보(0원 미가입 포함) + 4건 이상 가로 A4(6상품/장)',
-            '권장금액·가입금액 팝업 수정 시 과부족·차트 실시간 재계산'
+            '권장금액·가입금액 팝업 수정 시 과부족·차트·7단계 신호등 실시간 재계산'
           ]
         },
         before_after: {
@@ -3152,6 +3239,8 @@
       auditEl.classList.remove('has-warn');
       diffFilterActive = false;
       syncFilterToggleBtn(false, '');
+      const gb = document.getElementById('guideToggleBtn');
+      if (gb) gb.style.display = 'none';
 
       if (apiKey) localStorage.setItem('weracle_gemini_key', apiKey);
       const isServerReady = window.WeracleBojangBridge && window.WeracleBojangBridge.state.serverGeminiReady === true;
@@ -4239,8 +4328,317 @@
       });
     }
 
+    // =========================================================================
+    // 계약별 납입횟수 · 진행률 · 추정 기납입/잔여 납입예정액 계산 엔진
+    // =========================================================================
+    function parseAnalysisRefDate(summaryText) {
+      const m = String(summaryText || '').match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+      if (m) return { y: parseInt(m[1], 10), m: parseInt(m[2], 10), label: `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` };
+      const now = new Date();
+      return { y: now.getFullYear(), m: now.getMonth() + 1, label: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` };
+    }
+
+    function computePolicyPaymentStats(pl, refDate) {
+      const prodStr = String(pl?.productName || '');
+      const periodStr = String(pl?.period || '');
+      const statusStr = String(pl?.status || '');
+      const premStr = String(pl?.monthlyPremium || '');
+      const monthlyWon = Number(pl?.monthlyPremiumWon || 0) || parseWonAmount(premStr);
+      const isRenew = /갱신/.test(prodStr + periodStr);
+      const isUnpriced = /미제공/.test(premStr) || monthlyWon <= 0;
+      const isLump = /일시납/.test(periodStr);
+
+      const dm = String(pl?.contractDate || '').match(/(19\d{2}|20\d{2})[-./](\d{1,2})/);
+      const startY = dm ? parseInt(dm[1], 10) : 0;
+      const startM = dm ? parseInt(dm[2], 10) : 0;
+
+      // 납입기간(년) 추출: "20년납/55세만기", "23년/종신", "월납/15년/46세" 등 대응
+      let payYears = null;
+      const ym1 = periodStr.match(/(\d+)\s*년\s*납/);
+      const ym2 = periodStr.match(/(?:^|\/|\s)(\d+)\s*년(?=\s*\/|\s*$)/);
+      if (ym1) payYears = parseInt(ym1[1], 10);
+      else if (ym2) payYears = parseInt(ym2[1], 10);
+
+      const ref = refDate || parseAnalysisRefDate('');
+      let rawElapsed = 0;
+      if (startY > 0 && startM > 0) {
+        rawElapsed = (ref.y - startY) * 12 + (ref.m - startM) + 1;
+        if (rawElapsed < 0) rawElapsed = 0;
+      }
+
+      if (isLump || payYears === 0 || (/납입완료/.test(statusStr + periodStr) && !isRenew)) {
+        return {
+          hasProgress: false,
+          isRenew,
+          isCompleted: !isUnpriced,
+          isUnpriced,
+          paidMonths: 0,
+          totalMonths: 0,
+          remainMonths: 0,
+          pct: isUnpriced ? 0 : 100,
+          estPaidWon: 0,
+          estRemainWon: 0,
+          countLabel: isUnpriced ? '납입정보 미제공' : (isLump ? '일시납 완료' : '납입완료'),
+          estMoneyLabel: ''
+        };
+      }
+
+      if (payYears && payYears > 0 && startY > 0) {
+        const totalMonths = payYears * 12;
+        const paidMonths = Math.max(0, Math.min(totalMonths, rawElapsed));
+        const remainMonths = Math.max(0, totalMonths - paidMonths);
+        const pct = Math.round((paidMonths / totalMonths) * 100);
+        const isCompleted = !isRenew && remainMonths === 0;
+        const estPaidWon = !isUnpriced ? paidMonths * monthlyWon : 0;
+        const estRemainWon = !isUnpriced ? remainMonths * monthlyWon : 0;
+
+        let countLabel = '';
+        let estMoneyLabel = '';
+        if (isRenew) {
+          countLabel = `현 주기 ${paidMonths}/${totalMonths}회 (${pct}%) · 갱신 시 지속납`;
+          if (!isUnpriced) {
+            estMoneyLabel = `현 주기 기납입 약 ${formatAmountFromNumber(estPaidWon)} · 잔여 약 ${formatAmountFromNumber(estRemainWon)}`;
+          }
+        } else if (isCompleted) {
+          countLabel = `납입완료 (${totalMonths}/${totalMonths}회 · 100%)`;
+          if (!isUnpriced) estMoneyLabel = `추정 기납입 약 ${formatAmountFromNumber(estPaidWon)} · 잔여 0원`;
+        } else {
+          countLabel = `${paidMonths}/${totalMonths}회 납입 (${pct}%) · 잔여 ${remainMonths}회`;
+          if (!isUnpriced) {
+            estMoneyLabel = `기납입 약 ${formatAmountFromNumber(estPaidWon)} · 잔여 예정 약 ${formatAmountFromNumber(estRemainWon)}`;
+          }
+        }
+
+        return {
+          hasProgress: true,
+          isRenew,
+          isCompleted,
+          isUnpriced,
+          paidMonths,
+          totalMonths,
+          remainMonths,
+          pct,
+          estPaidWon,
+          estRemainWon,
+          countLabel,
+          estMoneyLabel
+        };
+      }
+
+      if (startY > 0 && rawElapsed > 0) {
+        const estPaidWon = !isUnpriced ? rawElapsed * monthlyWon : 0;
+        return {
+          hasProgress: false,
+          isRenew,
+          isCompleted: false,
+          isUnpriced,
+          paidMonths: rawElapsed,
+          totalMonths: 0,
+          remainMonths: 0,
+          pct: 0,
+          estPaidWon,
+          estRemainWon: 0,
+          countLabel: `경과 ${rawElapsed}회차${isRenew ? ' (갱신형)' : ''}`,
+          estMoneyLabel: estPaidWon > 0 ? `추정 기납입 약 ${formatAmountFromNumber(estPaidWon)}` : ''
+        };
+      }
+
+      return {
+        hasProgress: false, isRenew, isCompleted: false, isUnpriced,
+        paidMonths: 0, totalMonths: 0, remainMonths: 0, pct: 0,
+        estPaidWon: 0, estRemainWon: 0, countLabel: '', estMoneyLabel: ''
+      };
+    }
+
+    function computePortfolioPaymentSummary(policies, refDate) {
+      let totalEstPaid = 0;
+      let totalEstRemain = 0;
+      let renewCnt = 0;
+      let unpricedCnt = 0;
+      const perPolicy = (policies || []).map(pl => {
+        const st = computePolicyPaymentStats(pl, refDate);
+        totalEstPaid += st.estPaidWon;
+        totalEstRemain += st.estRemainWon;
+        if (st.isRenew) renewCnt++;
+        if (st.isUnpriced) unpricedCnt++;
+        return st;
+      });
+      return { totalEstPaid, totalEstRemain, renewCnt, unpricedCnt, perPolicy };
+    }
+
+    // =========================================================================
+    // 위험의 7단계 보장 우선순위 + 보험료 조절 5대 공식 (1페이지 PB 컨설팅 섹션)
+    // =========================================================================
+    const SEVEN_STAGE_DEFS = [
+      { key: 'treat', name: '1. 치료', items: '실손 · 암/순환 주요치료', isDeath: false },
+      { key: 'hosp',  name: '2. 입원', items: '상해/질병 · 1인실 입원', isDeath: false },
+      { key: 'diag',  name: '3. 진단', items: '암·유사암 · 뇌/심장',     isDeath: false },
+      { key: 'surg',  name: '4. 수술', items: '종수술 · N대 · 암수술',   isDeath: false },
+      { key: 'disab', name: '5. 장해', items: '후유장해 3%~80%',         isDeath: false },
+      { key: 'care',  name: '6. 간병', items: '간병인 · 치매 · 요양',    isDeath: false },
+      { key: 'death', name: '7. 사망', items: '일반·질병·상해 사망',     isDeath: true  }
+    ];
+
+    function computeSevenStageStatuses(covList) {
+      const list = covList || [];
+      const evalSubset = (rows) => {
+        if (!rows.length) return { cls: 'low', label: '미가입' };
+        let sumScore = 0;
+        let hasAny = false;
+        rows.forEach(r => {
+          const recW = parseWonAmount(r.recommended);
+          const curW = parseWonAmount(r.currentAmount);
+          const m = String(r.mark || '').toUpperCase();
+          if (curW > 0 || m === 'O' || m === '○') hasAny = true;
+          if (recW > 0) sumScore += Math.min(1, curW / recW);
+          else if (m === 'O' || m === '○') sumScore += 1;
+          else if (m === 'SQ' || m === '□') sumScore += 0.7;
+          else if (m === 'TRI' || m === '△') sumScore += 0.45;
+          else sumScore += curW > 0 ? 0.8 : 0;
+        });
+        if (!hasAny) return { cls: 'low', label: '미가입' };
+        const pct = Math.round((sumScore / rows.length) * 100);
+        if (pct >= 75) return { cls: 'good', label: `충분 ${pct}%` };
+        if (pct >= 1) return { cls: 'warn', label: `부족 ${pct}%` };
+        return { cls: 'low', label: '미가입' };
+      };
+
+      const byCanon = (canons) => list.filter(r => canons.includes(getCanonicalCoverageId(r.coverageName)));
+      return {
+        treat: evalSubset(list.filter(r => r.category === '실손의료비' || /치료비|주요치료|통합치료|항암/.test(r.coverageName))),
+        hosp:  evalSubset(byCanon(['CANON_INJURY_HOSP', 'CANON_DISEASE_HOSP'])),
+        diag:  evalSubset(list.filter(r => (r.category === '암 진단' && !/치료비|항암/.test(r.coverageName)) || r.category === '뇌/심장진단')),
+        surg:  evalSubset(list.filter(r => /수술/.test(r.coverageName))),
+        disab: evalSubset(byCanon(['CANON_INJURY_DISAB_UNDER80', 'CANON_DISEASE_DISAB_UNDER80'])),
+        care:  evalSubset(list.filter(r => r.category === '치매/간병')),
+        death: evalSubset(byCanon(['CANON_INJURY_DEATH', 'CANON_DISEASE_DEATH', 'CANON_GENERAL_DEATH']))
+      };
+    }
+
+    function buildSevenStageGridInnerHtml(covList, prevPrios) {
+      const stMap = computeSevenStageStatuses(covList);
+      return SEVEN_STAGE_DEFS.map(d => {
+        const st = stMap[d.key] || { cls: 'low', label: '미가입' };
+        const pr = (prevPrios && prevPrios[d.key]) || '';
+        const prText = pr === 'p1' ? '①최우선' : (pr === 'p2' ? '②차순위' : (pr === 'keep' ? '유지' : ''));
+        return `
+          <div class="stage-card${d.isDeath ? ' is-death' : ''}" data-stage-key="${d.key}" data-prio="${pr}" onclick="cycleSevenStagePriority(this)" title="클릭하여 상담 우선순위(①최우선/②차순위/유지) 표시">
+            <div class="stage-head">
+              <span class="stage-name">${d.name}</span>
+              <span class="stage-prio ${pr}">${prText}</span>
+            </div>
+            <div class="stage-items">${d.items}</div>
+            <div class="stage-status ${st.cls}">${st.label}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cycleSevenStagePriority(cardEl) {
+      if (!cardEl) return;
+      const order = ['', 'p1', 'p2', 'keep'];
+      const cur = cardEl.getAttribute('data-prio') || '';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      cardEl.setAttribute('data-prio', next);
+      const badge = cardEl.querySelector('.stage-prio');
+      if (badge) {
+        badge.className = `stage-prio ${next}`;
+        badge.innerText = next === 'p1' ? '①최우선' : (next === 'p2' ? '②차순위' : (next === 'keep' ? '유지' : ''));
+      }
+      scheduleAutoSaveReport();
+    }
+
+    function buildPremiumLeverSvg() {
+      return `
+        <svg viewBox="0 0 228 124" width="222" height="120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrBlue" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#0f2942"/></marker>
+            <marker id="arrGreen" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#059669"/></marker>
+            <marker id="arrRed" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#dc2626"/></marker>
+          </defs>
+          <!-- 최대보장 × 100세 (보라 면적) -->
+          <rect x="34" y="24" width="142" height="78" fill="rgba(99,102,241,0.06)" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="4,3"/>
+          <!-- 보장↑ × 기간집중 (앰버 실선) -->
+          <rect x="34" y="24" width="96" height="78" fill="rgba(245,158,11,0.11)" stroke="#d97706" stroke-width="1.8"/>
+          <!-- 적정 × 100세 (에메랄드 점선) -->
+          <rect x="34" y="56" width="142" height="46" fill="rgba(5,150,105,0.10)" stroke="#059669" stroke-width="1.5" stroke-dasharray="4,2.5"/>
+          <!-- 축 -->
+          <line x1="34" y1="102" x2="34" y2="12" stroke="#0f2942" stroke-width="1.8" marker-end="url(#arrBlue)"/>
+          <line x1="34" y1="102" x2="196" y2="102" stroke="#059669" stroke-width="1.8" marker-end="url(#arrGreen)"/>
+          <!-- 대각선: 보험료 -->
+          <line x1="34" y1="102" x2="188" y2="18" stroke="#dc2626" stroke-width="1.9" marker-end="url(#arrRed)"/>
+          <!-- 라벨 -->
+          <text x="34" y="9" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f2942">보장 크기</text>
+          <text x="29" y="28" text-anchor="end" font-size="8" font-weight="800" fill="#334155">1억</text>
+          <text x="29" y="60" text-anchor="end" font-size="7.5" font-weight="700" fill="#059669">적정</text>
+          <text x="200" y="105" font-size="8.5" font-weight="800" fill="#059669">만기</text>
+          <text x="130" y="114" text-anchor="middle" font-size="7.6" font-weight="800" fill="#b45309">80세 집중</text>
+          <text x="176" y="114" text-anchor="middle" font-size="7.6" font-weight="800" fill="#4f46e5">100세</text>
+          <text x="190" y="15" font-size="8.5" font-weight="900" fill="#dc2626">보험료↑</text>
+          <!-- 내부 영역 태그 -->
+          <text x="82" y="42" text-anchor="middle" font-size="7.4" font-weight="800" fill="#b45309">보장↑·기간집중</text>
+          <text x="108" y="83" text-anchor="middle" font-size="7.4" font-weight="800" fill="#047857">적정·장기베이스</text>
+        </svg>
+      `;
+    }
+
+    function buildConsultGuideBlockHtml(covList) {
+      return `
+        <div class="consult-guide-block" id="analysisConsultGuideBlock">
+          <div class="cg-top-row">
+            <span class="cg-title" contenteditable="true">과정 없는 사망은 없습니다 — 위험의 7단계 보장 우선순위</span>
+            <span class="cg-sub">노후 <b>연금/저축</b> 병행 · 단계 클릭 시 우선순위(①·②) 지정</span>
+          </div>
+          <div>
+            <div class="seven-bracket-row">
+              <div class="seven-bracket-live">◀ ──── 생존에 필요한 보장 (내가 살기 위한 보험) ──── ▶</div>
+              <div class="seven-bracket-death">유족 대비 · 종신</div>
+            </div>
+            <div class="seven-stage-grid" id="analysisSevenStageSlot">${buildSevenStageGridInnerHtml(covList)}</div>
+          </div>
+          <div class="prem-lever-grid">
+            <div class="prem-chart-card">
+              <div class="prem-chart-cap"><span>보장 × 만기 = 월 보험료</span><span style="color:#64748b; font-weight:700;">면적=보험료</span></div>
+              ${buildPremiumLeverSvg()}
+            </div>
+            <div class="prem-lever-card">
+              <div class="prem-lever-head"><span>내 여력에 맞는 보험료 조절 5가지 공식</span><span style="font-size:8px; color:#0284c7;">설계사 맞춤 조율 포인트</span></div>
+              <div class="prem-lever-row"><span class="prem-lever-num">1</span><span contenteditable="true"><b>만기 조절</b> : 기존 베이스가 있다면 70~80세 집중 보강, 첫 설계는 90~100세 안정화</span></div>
+              <div class="prem-lever-row"><span class="prem-lever-num">2</span><span contenteditable="true"><b>우선순위 선택</b> : 모든 담보 대신 생존 핵심(치료·진단·수술)부터 단계별 준비</span></div>
+              <div class="prem-lever-row"><span class="prem-lever-num">3</span><span contenteditable="true"><b>해지환급금 미지급형</b> : 중도 해지 환급을 낮추는 대신 동일 보장 보험료 20~30% 절감</span></div>
+              <div class="prem-lever-row"><span class="prem-lever-num">4</span><span contenteditable="true"><b>납입기간(20→30년) · 납입면제</b> : 30년납은 월 부담↓ · 납면 사유 시 잔여 면제 혜택 극대화</span></div>
+              <div class="prem-lever-row"><span class="prem-lever-num">5</span><span contenteditable="true"><b>갱신형 vs 비갱신형</b> : 베이스는 비갱신으로 고정, 단기 보강·예산 절감은 갱신형 활용</span></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function syncGuideToggleBtn() {
+      const btn = document.getElementById('guideToggleBtn');
+      if (!btn) return;
+      const blk = document.getElementById('analysisConsultGuideBlock');
+      if (!blk) {
+        btn.style.display = 'none';
+        return;
+      }
+      btn.style.display = 'inline-block';
+      const hidden = blk.classList.contains('is-hidden');
+      btn.classList.toggle('active', !hidden);
+      btn.innerText = hidden ? '설계 가이드 숨김' : '설계 가이드 표시 ✓';
+    }
+
+    function toggleConsultGuideBlock() {
+      const blk = document.getElementById('analysisConsultGuideBlock');
+      if (!blk) return;
+      saveUndoSnapshot();
+      blk.classList.toggle('is-hidden');
+      syncGuideToggleBtn();
+      scheduleAutoSaveReport();
+    }
+
     function buildRadarSvg(scores, compareAfterScores) {
-      const cx = 122, cy = 108, R = 74;
+      const cx = 114, cy = 92, R = 64;
       const n = scores.length;
       const pt = (idx, ratio) => {
         const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / n;
@@ -4262,13 +4660,13 @@
       })() : '';
 
       const labels = scores.map((s, i) => {
-        const [lx, ly] = pt(i, 1.24);
+        const [lx, ly] = pt(i, 1.25);
         const shortName = s.domain.replace('진단', '').replace('의료비', '');
-        return `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="#0f2942">${esc(shortName)}</text>`;
+        return `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f2942">${esc(shortName)}</text>`;
       }).join('');
 
       return `
-        <svg viewBox="0 0 244 216" width="244" height="216" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 228 184" width="210" height="168" xmlns="http://www.w3.org/2000/svg">
           ${rings}${axes}
           <polygon points="${poly1Pts}" fill="${compareAfterScores ? 'rgba(100,116,139,0.20)' : 'rgba(2,132,199,0.22)'}" stroke="${compareAfterScores ? '#64748b' : '#0284c7'}" stroke-width="2" />
           ${poly2}
@@ -4350,6 +4748,15 @@
       if (radarWrap) radarWrap.innerHTML = buildRadarSvg(scores);
       if (barWrap) barWrap.innerHTML = buildGaugeBarsHtml(scores);
 
+      const stageWrap = document.getElementById('analysisSevenStageSlot');
+      if (stageWrap) {
+        const prevPrios = {};
+        stageWrap.querySelectorAll('.stage-card[data-stage-key]').forEach(el => {
+          prevPrios[el.getAttribute('data-stage-key')] = el.getAttribute('data-prio') || '';
+        });
+        stageWrap.innerHTML = buildSevenStageGridInnerHtml(covList, prevPrios);
+      }
+
       const cntO = covList.filter(r => ['O', '○'].includes(String(r.mark || '').toUpperCase())).length;
       const cntTri = covList.filter(r => ['TRI', '△', 'SQ', '□'].includes(String(r.mark || '').toUpperCase())).length;
       const cntX = covList.filter(r => ['X', '×'].includes(String(r.mark || '').toUpperCase())).length;
@@ -4429,61 +4836,69 @@
         <span>월 보험료: <b>${esc(data.monthlyPremiumText || '-')}</b></span>
       `;
 
-      // [1페이지] 보장 건강검진 대시보드 (SVG 레이더 + 가로 게이지 + 숨은 리스크 + 종합 의견)
+      // [1페이지] 보장분석 리포트 (요약 KPI + 7대 영역 차트 + 리스크 + 종합 의견 + 7단계 우선순위 & 보험료 5대 공식)
+      const refDate = parseAnalysisRefDate(data.customerSummary);
+      const paySummary = computePortfolioPaymentSummary(policies, refDate);
       const scores = computeSevenDomainScores(covList);
       const risks = detectAnalysisRisks(policies, covList);
       const cntO = covList.filter(r => ['O', '○'].includes(String(r.mark || '').toUpperCase())).length;
       const cntTri = covList.filter(r => ['TRI', '△', 'SQ', '□'].includes(String(r.mark || '').toUpperCase())).length;
       const cntX = covList.filter(r => ['X', '×'].includes(String(r.mark || '').toUpperCase())).length;
-      const hasPaidInfo = data.paidTotalText && parseWonAmount(data.paidTotalText) > 0;
+      const hasOrigPaid = data.paidTotalText && parseWonAmount(data.paidTotalText) > 0;
+      const kpiPaidLine1 = hasOrigPaid
+        ? data.paidTotalText
+        : (paySummary.totalEstPaid > 0 ? `약 ${formatAmountFromNumber(paySummary.totalEstPaid)}` : '-');
+      const kpiPaidLine2 = hasOrigPaid
+        ? (data.remainTotalText ? `잔여 예정 ${data.remainTotalText}` : '원본 자료 기준')
+        : (paySummary.totalEstRemain > 0
+            ? `잔여 약 ${formatAmountFromNumber(paySummary.totalEstRemain)}${paySummary.renewCnt ? ' (갱신주기 포함)' : ''}`
+            : '가입일·납기 기준 추정');
       const hasUnpriced = policies.some(p => /미제공|납입완료/.test(String(p.monthlyPremium || '')) || Number(p.monthlyPremiumWon || 0) === 0);
 
       const dashPage = document.createElement('div');
       dashPage.className = 'a4-page theme-navy';
       dashPage.innerHTML = `
-        <div class="p-header">
+        <div class="p-header" style="margin-bottom:9px; padding-bottom:7px;">
           <div>
-            <div class="p-step-tag">01 · COVERAGE HEALTH DASHBOARD</div>
-            <h2 class="p-title" contenteditable="true"><span class="js-client-name">${esc(currentCustomerName)}</span> 고객님 보장 건강검진 대시보드</h2>
+            <div class="p-step-tag">01 · COVERAGE ANALYSIS REPORT</div>
+            <h2 class="p-title" contenteditable="true"><span class="js-client-name">${esc(currentCustomerName)}</span> 고객님 보장분석 리포트</h2>
             <div class="p-sub" contenteditable="true">${esc(data.customerSummary || '')}</div>
           </div>
         </div>
 
-        <div class="${hasPaidInfo ? 'spec-grid-4' : 'spec-grid-6'}">
-          <div class="spec-box">
+        <div class="spec-grid-4" style="margin-bottom:8px;">
+          <div class="spec-box" style="padding:7px 9px;">
             <div class="spec-label">유지 계약 현황</div>
             <div class="spec-line1" contenteditable="true">${data.activeCount || policies.length}건</div>
-            <div class="spec-line2" contenteditable="true">${esc(data.sectorSummary || '')}${data.lapsedCount ? ` · 실효/해지 ${data.lapsedCount}건` : ''}</div>
+            <div class="spec-line2" contenteditable="true">${esc(data.sectorSummary || '')}${data.lapsedCount ? ` · 해지 ${data.lapsedCount}건` : ''}</div>
           </div>
-          <div class="spec-box highlight-box">
+          <div class="spec-box highlight-box" style="padding:7px 9px;">
             <div class="spec-label">월 납입보험료 합계</div>
             <div class="spec-line1" contenteditable="true">${esc(data.monthlyPremiumText || '-')}</div>
-            <div class="spec-line2" contenteditable="true">${hasUnpriced ? '납입완료·보험료미제공 계약 제외' : '정상 유지 계약 기준'}</div>
+            <div class="spec-line2" contenteditable="true">${hasUnpriced ? '납입완료·미제공 계약 제외' : '정상 유지 계약 기준'}</div>
           </div>
-          <div class="spec-box">
-            <div class="spec-label">핵심 담보 진단 요약 (총 ${covList.length}개)</div>
-            <div class="spec-line1" id="analysisDiagStatLine1" style="font-size:12.8px;">
+          <div class="spec-box" style="padding:7px 9px;">
+            <div class="spec-label">핵심 담보 진단 (총 ${covList.length}개)</div>
+            <div class="spec-line1" id="analysisDiagStatLine1" style="font-size:12px;">
               <span style="color:#15803d;">충분 ${cntO}</span> · <span style="color:#b45309;">부족 ${cntTri}</span> · <span style="color:#dc2626;">미가입 ${cntX}</span>
             </div>
-            <div class="spec-line2">권장기준 대비 현재 준비 상태</div>
+            <div class="spec-line2">권장기준 대비 준비 상태</div>
           </div>
-          ${hasPaidInfo ? `
-            <div class="spec-box">
-              <div class="spec-label">기납입 / 납입예정</div>
-              <div class="spec-line1" contenteditable="true">${esc(data.paidTotalText)}</div>
-              <div class="spec-line2" contenteditable="true">${data.remainTotalText ? `예정 ${esc(data.remainTotalText)}` : ''}</div>
-            </div>
-          ` : ''}
+          <div class="spec-box" style="padding:7px 9px;">
+            <div class="spec-label">${hasOrigPaid ? '기납입 / 납입예정' : '추정 기납입 / 잔여 예정'}</div>
+            <div class="spec-line1" style="font-size:12.4px;" contenteditable="true">${esc(kpiPaidLine1)}</div>
+            <div class="spec-line2" contenteditable="true">${esc(kpiPaidLine2)}</div>
+          </div>
         </div>
 
-        <div class="sec-caption"><span class="sec-caption-left">7대 핵심 영역 보장 균형도 &amp; 충족률</span><span class="sec-caption-sub">권장금액 대비 가입 비율</span></div>
+        <div class="sec-caption" style="margin-bottom:5px;"><span class="sec-caption-left">7대 핵심 영역 보장 균형도 &amp; 충족률</span><span class="sec-caption-sub">권장금액 대비 가입 비율</span></div>
         <div class="dash-viz-grid">
           <div class="dash-radar-card" id="analysisRadarSlot">${buildRadarSvg(scores)}</div>
           <div class="dash-bar-card" id="analysisGaugeSlot">${buildGaugeBarsHtml(scores)}</div>
         </div>
 
         ${risks.length ? `
-          <div class="sec-caption"><span class="sec-caption-left">보유 계약 핵심 체크 &amp; 리스크 진단</span></div>
+          <div class="sec-caption" style="margin-bottom:5px;"><span class="sec-caption-left">보유 계약 핵심 체크 &amp; 리스크 진단</span></div>
           <div class="risk-grid">
             ${risks.map(rk => `
               <div class="risk-item ${rk.level}">
@@ -4494,19 +4909,24 @@
           </div>
         ` : ''}
 
-        <div class="point-summary-box">
-          <div class="point-summary-title">보장분석 종합 의견</div>
-          <div class="point-summary-desc" contenteditable="true">${esc(data.overallOpinion || '현재 보유 중인 계약의 핵심 보장과 공백 영역을 한눈에 정리한 진단 결과입니다.')}</div>
+        <div class="point-summary-box" style="margin-top:0; padding:7px 11px;">
+          <div class="point-summary-title" style="font-size:10.4px; margin-bottom:2px;">보장분석 종합 의견</div>
+          <div class="point-summary-desc" style="font-size:9.8px; line-height:1.42;" contenteditable="true">${esc(data.overallOpinion || '현재 보유 중인 계약의 핵심 보장과 공백 영역을 한눈에 정리한 진단 결과입니다.')}</div>
         </div>
-        <div class="p-disclaimer" contenteditable="true">※ 본 자료는 제공된 보장분석 데이터를 바탕으로 정리되었으며, 정확한 보장 내용은 보험증권 및 약관을 확인하시기 바랍니다.</div>
+
+        ${buildConsultGuideBlockHtml(covList)}
+
+        <div class="p-disclaimer" style="margin-top:6px;" contenteditable="true">※ 본 자료는 제공된 보장분석 데이터를 바탕으로 정리되었으며, 추정 기납입·잔여 예정액은 가입일·납기·월납 기준 단순 계산치(갱신·배서·납입면제 미반영)입니다.</div>
       `;
       stack.appendChild(dashPage);
+      syncGuideToggleBtn();
 
-      // [2페이지~] 전체 보유계약 리스트 (+ 실효/해지 참고 요약)
+      // [2페이지~] 전체 보유계약 리스트 (계약별 납입횟수·진행률·추정 기납입/잔여 예정액 + 실효/해지 참고 요약)
+      const POLS_PER_LIST_PAGE = 10;
       const polPageChunks = [];
       if (!policies.length) polPageChunks.push([]);
       else {
-        for (let i = 0; i < policies.length; i += 14) polPageChunks.push(policies.slice(i, i + 14));
+        for (let i = 0; i < policies.length; i += POLS_PER_LIST_PAGE) polPageChunks.push(policies.slice(i, i + POLS_PER_LIST_PAGE));
       }
 
       polPageChunks.forEach((chunkPols, cIdx) => {
@@ -4519,19 +4939,21 @@
             <div>
               <div class="p-step-tag">02 · POLICY PORTFOLIO${polPageChunks.length > 1 ? ` (${cIdx + 1}/${polPageChunks.length})` : ''}</div>
               <h2 class="p-title" contenteditable="true"><span class="js-client-name">${esc(currentCustomerName)}</span> 고객님 전체 보유계약 리스트</h2>
-              <div class="p-sub" contenteditable="true">유지 계약 총 ${policies.length}건 · 갱신형·조기만기·실손 세대 자동 분류</div>
+              <div class="p-sub" contenteditable="true">유지 계약 총 ${policies.length}건 · 기준일(${esc(refDate.label)}) 납입횟수 · 추정 기납입/잔여 예정액 자동 산출</div>
             </div>
           </div>
 
           <div class="plan-list-box">
             ${chunkPols.map((pl, localIdx) => {
-              const seqNo = pl.no || (cIdx * 14 + localIdx + 1);
-              const isRenew = /갱신/.test(String(pl.productName || '') + String(pl.period || ''));
+              const globalIdx = cIdx * POLS_PER_LIST_PAGE + localIdx;
+              const seqNo = pl.no || (globalIdx + 1);
+              const paySt = paySummary.perPolicy[globalIdx] || computePolicyPaymentStats(pl, refDate);
+              const isRenew = paySt.isRenew;
               const silGen = detectSilsonGen(pl.contractDate, pl.productName, pl.coverages);
               const matMatch = String(pl.period || '').match(/(\d{2})세/);
               const isEarlyMat = matMatch && parseInt(matMatch[1], 10) < 65;
               const isUnpricedPol = /미제공/.test(String(pl.monthlyPremium || ''));
-              const isPaidDone = /납입완료|0년/.test(String(pl.period || '') + String(pl.status || '')) && !isUnpricedPol;
+              const isPaidDone = paySt.isCompleted && !isUnpricedPol;
               const badges = [
                 silGen ? `<span class="tag-mini tag-silson">${esc(silGen)}</span>` : '',
                 isRenew ? '<span class="tag-mini tag-renew">갱신형</span>' : '',
@@ -4539,20 +4961,48 @@
                 isPaidDone ? '<span class="tag-mini tag-done">납입완료</span>' : '',
                 isUnpricedPol ? '<span class="tag-mini tag-done">보험료미확인</span>' : ''
               ].join('');
+              const progFillCls = isRenew ? 'renew' : (isPaidDone ? 'done' : '');
               return `
                 <div class="plan-list-row">
                   <div class="plan-insurer-badge" contenteditable="true">${esc(pl.insurer || '보험사')}</div>
                   <div>
                     <div class="plan-prod-name" contenteditable="true"><span>${seqNo}. ${esc(pl.productName || '')}</span>${badges}</div>
                     <div class="plan-prod-sub" contenteditable="true">${pl.contractDate ? `계약일 ${esc(pl.contractDate)} · ` : ''}${esc(pl.status || '정상')} · ${esc(pl.period || '')} · 특약 ${(pl.coverages || []).length}개</div>
+                    ${paySt.countLabel ? `
+                      <div class="pay-prog-row">
+                        ${paySt.hasProgress ? `<div class="pay-prog-track"><div class="pay-prog-fill ${progFillCls}" style="width:${paySt.pct}%;"></div></div>` : ''}
+                        <span class="pay-prog-txt${isRenew ? ' renew' : ''}" contenteditable="true">${esc(paySt.countLabel)}</span>
+                      </div>
+                    ` : ''}
                   </div>
                   <div class="plan-prod-meta">
                     <div class="plan-meta-prem" contenteditable="true">${esc(pl.monthlyPremium || '-')}</div>
+                    ${paySt.estMoneyLabel ? `<div class="pay-meta-est" contenteditable="true">${esc(paySt.estMoneyLabel)}</div>` : ''}
                   </div>
                 </div>
               `;
             }).join('')}
           </div>
+
+          ${isLast && (paySummary.totalEstPaid > 0 || paySummary.totalEstRemain > 0) ? `
+            <div class="pay-summary-bar">
+              <div class="pay-sum-cell">
+                <span class="pay-sum-lbl">전체 계약 추정 기납입 합계</span>
+                <span class="pay-sum-val" contenteditable="true">약 ${esc(formatAmountFromNumber(paySummary.totalEstPaid))}</span>
+                <span class="pay-sum-sub">가입일~분석일 경과 회차 × 월 보험료</span>
+              </div>
+              <div class="pay-sum-cell">
+                <span class="pay-sum-lbl">잔여 납입예정 합계 (추정)</span>
+                <span class="pay-sum-val" contenteditable="true">약 ${esc(formatAmountFromNumber(paySummary.totalEstRemain))}</span>
+                <span class="pay-sum-sub">${paySummary.renewCnt ? `갱신형 ${paySummary.renewCnt}건은 현 갱신주기 기준` : '잔여 납입회차 × 월 보험료'}</span>
+              </div>
+              <div class="pay-sum-cell">
+                <span class="pay-sum-lbl">추정 산출 참고사항</span>
+                <span class="pay-sum-val" style="font-size:10.5px;">${paySummary.unpricedCnt ? `미제공/완료 ${paySummary.unpricedCnt}건 제외` : `전체 ${policies.length}건 반영`}</span>
+                <span class="pay-sum-sub">갱신 인상·중도 배서·납입면제 미반영</span>
+              </div>
+            </div>
+          ` : ''}
 
           ${isLast && lapsedPolicies.length ? `
             <div class="sec-caption"><span class="sec-caption-left">참고 · 실효/해지 계약 이력 (${lapsedPolicies.length}건)</span></div>
@@ -4570,7 +5020,7 @@
             </div>
           ` : ''}
 
-          <div class="p-disclaimer" contenteditable="true">※ 본 계약 리스트는 분석일자 기준 조회된 계약 정보를 바탕으로 작성되었습니다.</div>
+          <div class="p-disclaimer" contenteditable="true">※ 본 계약 리스트는 분석일자(${esc(refDate.label)}) 기준 조회된 계약 정보이며, 납입횟수 및 기납입·잔여 예정액은 가입일·납기·월납 기준 단순 추정치입니다.</div>
         `;
         stack.appendChild(pEl);
       });
@@ -5930,6 +6380,7 @@
       diffFilterActive = false;
       const showFilter = rec.subMode === 'compare' || rec.subMode === 'before_after';
       syncFilterToggleBtn(showFilter, rec.subMode === 'compare' ? '차이 항목만 보기' : '변동 항목만 보기');
+      syncGuideToggleBtn();
 
       document.getElementById('reopenResultBtn').style.display = 'inline-block';
       bindCategoryDragAndDrop();

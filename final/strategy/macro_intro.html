@@ -824,12 +824,17 @@
             window.parent.postMessage({
                 type: 'SAVE_CONTACTS_SHEET',
                 payload: unreg.map(c => ({
-                    name: c.name,
-                    phone: c.phone,
-                    source: c.source || '미등록 연락처',
-                    tags: c.tags || c.tag || '신규 가망고객',
-                    status: c.status || '미등록',
-                    date: c.date || new Date().toLocaleString('ko-KR')
+                    name: c.name || c['고객명'] || '미등록 고객',
+                    phone: c.phone || c['전화번호'] || '',
+                    source: c.source || c['출처'] || '미등록 연락처',
+                    tags: c.tags || c.tag || c['태그'] || '연락처',
+                    status: c.status || c['상태'] || '관리중',
+                    gender: c.gender || c['성별'] || '',
+                    ageGroup: c.ageGroup || c['연령대'] || '',
+                    insights: c.insights !== undefined ? c.insights : (c['인사이트'] || ''),
+                    memo: c.memo || c['메모'] || '',
+                    uid: c.uid || c['UID'] || '',
+                    date: c.date || c['등록일시'] || new Date().toLocaleString('ko-KR')
                 }))
             }, '*');
             alert(` 구글 시트(CRM_Contacts)로 ${unreg.length}명의 연락처 저장을 전송했습니다!\n잠시 후 구글 시트를 확인해 보세요.`);
@@ -945,12 +950,17 @@
             window.parent.postMessage({
                 type: 'SAVE_CONTACTS_SHEET',
                 payload: targetList.map(c => ({
-                    name: c.name || '미등록 고객',
-                    phone: normalizePhone(c.phone),
-                    source: c.source || '미등록 연락처',
-                    tags: c.tags || c.tag || '신규 가망고객',
-                    status: '미등록',
-                    date: c.date || new Date().toLocaleString('ko-KR')
+                    name: c.name || c['고객명'] || '미등록 고객',
+                    phone: normalizePhone(c.phone || c['전화번호']),
+                    source: c.source || c['출처'] || '미등록 연락처',
+                    tags: c.tags || c.tag || c['태그'] || '연락처',
+                    status: c.status || c['상태'] || '관리중',
+                    gender: c.gender || c['성별'] || '',
+                    ageGroup: c.ageGroup || c['연령대'] || '',
+                    insights: c.insights !== undefined ? c.insights : (c['인사이트'] || ''),
+                    memo: c.memo || c['메모'] || '',
+                    uid: c.uid || c['UID'] || '',
+                    date: c.date || c['등록일시'] || new Date().toLocaleString('ko-KR')
                 }))
             }, '*');
         }

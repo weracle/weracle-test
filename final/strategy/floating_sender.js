@@ -263,6 +263,22 @@
     return set;
   }
 
+  const CONTACTS_SYSTEM_TRAIT_SET = new Set([
+    '핵심지인(VIP)','가끔연락','오랜연락없음','얼굴만아는사이','동창(초/중/고/대)','전·현직장','모임/동호회','이웃/학부모','거래처','카톡선호','전화선호','만남선호','읽씹/소극적','마당발(인맥넓음)','모임총무/회장','결정은배우자가','부모님과상의',
+    '미혼','결혼예정','신혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','임신/출산예정','영유아','초등','중·고등','성인/취업','건강하심','편찮으심/간병이슈','부모님부양중','함께거주','강아지','고양이','기타반려동물',
+    '자가','전세','월세','부모님집','아파트','빌라/다세대','단독주택','오피스텔','이사예정','신규입주','내집마련','대출있음','저축/예적금관심','연금/노후관심','주식/부동산관심','절세/비과세관심','목돈마련중',
+    '직장인(사무)','공무원/교사','프리랜서','아르바이트','자영업','법인대표','식당/고기집','카페/베이커리','술집/포차','배달전문','미용실/네일/피부','편의점/소매점','학원/과외','헬스/필라테스','병원/약국','세무/법무','부동산','차량정비/세차','인테리어/설비','건설/현장직','화물/택시/버스','배달/라이더','영업직(외근)',
+    '자가용운전','영업용운전','초보운전','장롱면허/비운전','오토바이(출퇴근/배달)','전동킥보드/자전거','해외여행자주','해외출장잦음','해외거주/유학',
+    '등산','캠핑','낚시','스키/보드','테니스/배드민턴','러닝/헬스','수영','애주가(자주)','가끔음주','비음주','흡연','비흡연','맛집/카페','여행','육아/교육','패션/뷰티','건강관리/영양제',
+    '암가족력','심장/뇌혈관가족력','고혈압/당뇨가족력','치매가족력','혈압/당뇨약복용','갑상선','디스크/관절','수술이력있음','병원자주감','건강함/운동맨','치과자주감/치주질환','임플란트고민/예정','치아건강',
+    '보험있음','보험없음','모름(확인필요)','실손있음','실손없음','모름','담당설계사있음','관리못받음(방치)','가족이들어줌','다이렉트/홈쇼핑','관심많음','무관심/귀찮음','거부감있음(보험싫어함)',
+    '보장분석완료','보장분석예정'
+  ]);
+  function isContactsSystemMetaToken(t) {
+    const s = String(t || '').trim();
+    return !s || s.startsWith('영업온도:') || CONTACTS_SYSTEM_TRAIT_SET.has(s);
+  }
+
   function getSavedCustomInsightMetaNames() {
     const out = [];
     const ingestMeta = (lsKey) => {
@@ -271,7 +287,7 @@
         if (Array.isArray(raw)) {
           raw.forEach(item => {
             const nm = typeof item === 'string' ? item.trim() : String((item && (item.name || item.label)) || '').trim();
-            if (nm && !TOUCH_INSIGHT_SET.has(nm) && !out.includes(nm)) out.push(nm);
+            if (nm && !TOUCH_INSIGHT_SET.has(nm) && !isContactsSystemMetaToken(nm) && !out.includes(nm)) out.push(nm);
           });
         }
       } catch (_) {}
@@ -370,7 +386,7 @@
       const key = phone ? ('p:' + phone) : ('n:' + name.toLowerCase());
       const tokens = parseInsightsTokens(item.insights !== undefined ? item.insights : (item['인사이트'] || item['그룹'] || item.groups || ''));
       const touchInsights = tokens.filter(t => TOUCH_INSIGHT_SET.has(t));
-      const customInsights = tokens.filter(t => !TOUCH_INSIGHT_SET.has(t));
+      const customInsights = tokens.filter(t => !TOUCH_INSIGHT_SET.has(t) && !isContactsSystemMetaToken(t));
       mergeInto({
         key,
         name: name || '고객',
@@ -383,7 +399,7 @@
         insights: [...customInsights, ...touchInsights],
         isContract: false,
         rawCrm: null,
-        badge: customInsights[0] || touchInsights[0] || (item.tag || item.tags || item['태그'] || '일반고객'),
+        badge: customInsights[0] || touchInsights[0] || '일반고객',
         badgeBg: '#ffffff',
         badgeCol: '#0369a1'
       });

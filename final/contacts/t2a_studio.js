@@ -918,25 +918,25 @@
     };
 
     const items = [
-      { id: 'all', ico: NAV_SVG.all, c: '#2563eb', bg: '#eff6ff', title: '전체 고객 보기', sub: '전체 · 계약 · 보장분석', pill: `${contacts.length}명`, activeFilter: false },
-      { id: 'gender', ico: NAV_SVG.gender, c: '#0284c7', bg: '#eff8ff', title: '성별', sub: '남성 · 여성 · 미지정', pill: genderSel || '선택', activeFilter: Boolean(genderSel) },
-      { id: 'age', ico: NAV_SVG.age, c: '#4f46e5', bg: '#eef2ff', title: '연령대', sub: '~10대 ~ 60대+', pill: ageSelCnt > 0 ? `${ageSelCnt}개 선택` : '6구간', activeFilter: ageSelCnt > 0 },
-      { id: 'prob', ico: NAV_SVG.prob, c: '#e11d48', bg: '#fff1f2', title: '영업 온도', sub: '상품제안 ~ 거절주의', pill: selProb ? (PROB_FILTER_LABELS[selProb] || '선택').replace(/\s+/g, '').slice(0, 4) : '4단계', activeFilter: Boolean(selProb) },
-      { id: 'traits', ico: NAV_SVG.traits, c: '#0d9488', bg: '#f0fdfa', title: '고객 유형', sub: '반려인·자영업·법인·운전', pill: selSmartCnt > 0 ? `${selSmartCnt}개 선택` : `${SMART_TRAIT_BUTTONS.length}개`, activeFilter: selSmartCnt > 0 },
-      { id: 'life', ico: NAV_SVG.life, c: '#059669', bg: '#ecfdf5', title: '생활 유형', sub: '결혼·직업·취미·해외·인연', pill: selLifeCnt > 0 ? `${selLifeCnt}개 선택` : `${LIFE_TRAIT_BUTTONS.length}개`, activeFilter: selLifeCnt > 0 },
-      { id: 'insight', ico: NAV_SVG.insight, c: '#e11d48', bg: '#fff1f2', title: '나만의 인사이트', sub: '내가 직접 만든 그룹', pill: selCustomCnt > 0 ? `${selCustomCnt}개 선택` : `${myGroupCnt}개`, activeFilter: selCustomCnt > 0 },
-      { id: 'touch', ico: NAV_SVG.touch, c: '#0284c7', bg: '#eff8ff', title: '터치인사이트', sub: '건강 · 라이프 · 자산', pill: selTouchCnt > 0 ? `${selTouchCnt}개 선택` : '27개', activeFilter: selTouchCnt > 0 }
+      { id: 'all', ico: NAV_SVG.all, c: '#2563eb', bg: '#eff6ff', title: '전체 고객 보기', pill: `${contacts.length}명`, activeFilter: false },
+      { id: 'gender', ico: NAV_SVG.gender, c: '#0284c7', bg: '#eff8ff', title: '성별', pill: genderSel || '', activeFilter: Boolean(genderSel) },
+      { id: 'age', ico: NAV_SVG.age, c: '#4f46e5', bg: '#eef2ff', title: '연령대', pill: ageSelCnt > 0 ? `${ageSelCnt}개 선택` : '', activeFilter: ageSelCnt > 0 },
+      { id: 'prob', ico: NAV_SVG.prob, c: '#e11d48', bg: '#fff1f2', title: '영업 온도', pill: selProb ? (PROB_FILTER_LABELS[selProb] || '선택').replace(/\s+/g, '').slice(0, 4) : '', activeFilter: Boolean(selProb) },
+      { id: 'traits', ico: NAV_SVG.traits, c: '#0d9488', bg: '#f0fdfa', title: '고객 유형', pill: selSmartCnt > 0 ? `${selSmartCnt}개 선택` : '', activeFilter: selSmartCnt > 0 },
+      { id: 'life', ico: NAV_SVG.life, c: '#059669', bg: '#ecfdf5', title: '생활 유형', pill: selLifeCnt > 0 ? `${selLifeCnt}개 선택` : '', activeFilter: selLifeCnt > 0 },
+      { id: 'insight', ico: NAV_SVG.insight, c: '#e11d48', bg: '#fff1f2', title: '나만의 인사이트', pill: selCustomCnt > 0 ? `${selCustomCnt}개 선택` : '', activeFilter: selCustomCnt > 0 },
+      { id: 'touch', ico: NAV_SVG.touch, c: '#0284c7', bg: '#eff8ff', title: '터치인사이트', pill: selTouchCnt > 0 ? `${selTouchCnt}개 선택` : '', activeFilter: selTouchCnt > 0 }
     ];
 
     navEl.innerHTML = `
-      <div class="t2a-lnav-hd"><span>조회 메뉴</span><span>클릭 시 오른쪽 표시</span></div>
+      <div class="t2a-lnav-hd"><span>조회 메뉴</span></div>
       ${items.map(it => `
         <button type="button" class="t2a-lnav-btn ${t2aState.lookupMenu === it.id ? 'active' : ''}" data-lmenu="${it.id}" onclick="selectT2ALookupMenu('${it.id}')">
           <span class="t2a-lnav-l">
             <span class="t2a-lnav-ico" style="color:${it.c};background:${t2aState.lookupMenu === it.id ? '#ffffff' : it.bg};">${it.ico}</span>
             <span class="t2a-lnav-t">${it.title}</span>
           </span>
-          <span class="t2a-lnav-pill ${it.activeFilter ? 'has-filter' : ''}">${escapeHtml(it.pill)}</span>
+          ${it.pill ? `<span class="t2a-lnav-pill ${it.activeFilter ? 'has-filter' : ''}">${escapeHtml(it.pill)}</span>` : ''}
         </button>
       `).join('')}
       ${hasAnyFilter ? `<button type="button" class="t2a-lnav-reset" onclick="resetAllFilters()">↺ 선택 필터 모두 초기화</button>` : ''}
@@ -961,7 +961,6 @@
       shelf.innerHTML = `
         <div class="t2a-shelf-top">
           <div class="t2a-shelf-title">전체 고객 보기</div>
-          <span class="t2a-shelf-sub">고객 이름을 클릭하면 1:1 상세 프로필을 바로 확인할 수 있습니다</span>
         </div>
         <div class="t2a-all-strip cols-3">
           <button type="button" class="t2a-stat-card ${state.filters.contractStatus === 'all' ? 'on' : ''}" onclick="resetAllFilters()">
@@ -987,7 +986,6 @@
       shelf.innerHTML = `
         <div class="t2a-shelf-top">
           <div class="t2a-shelf-title">성별별 조회</div>
-          <span class="t2a-shelf-sub">원하는 성별을 선택하면 아래 고객 목록이 바로 필터링됩니다</span>
         </div>
         <div class="t2a-all-strip cols-3">
           <button type="button" class="t2a-stat-card ${mCnt === 0 ? 'is-zero' : ''} ${cur === '남성' ? 'on' : ''}" onclick="toggleGender('남성')">
@@ -1011,7 +1009,6 @@
       shelf.innerHTML = `
         <div class="t2a-shelf-top">
           <div class="t2a-shelf-title">연령대별 조회</div>
-          <span class="t2a-shelf-sub">원하는 연령대를 하나 또는 여러 개 선택해 모아볼 수 있습니다</span>
         </div>
         <div class="t2a-age-cards">
           ${agesWithUnset.map(a => {
@@ -1046,7 +1043,6 @@
       shelf.innerHTML = `
         <div class="t2a-shelf-top">
           <div class="t2a-shelf-title">영업 온도별 조회</div>
-          <span class="t2a-shelf-sub">4단계 영업 온도로 고객을 바로 모아볼 수 있습니다</span>
         </div>
         <div class="t2a-all-strip">
           ${gradeCards.map(g => {

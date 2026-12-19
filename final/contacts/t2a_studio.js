@@ -497,8 +497,7 @@
 
         <div>
           <div class="t2a-p2-act-hd">
-            <span>⚡ 지금 바로 하면 좋은 정리</span>
-            <span style="color:#0284c7;font-size:11px;">클릭 시 이동</span>
+            <span>지금 바로 하면 좋은 정리</span>
           </div>
           <div class="t2a-p2-act-list">
             <button type="button" class="t2a-p2-act hot" id="t2aActGradeA" onclick="t2aJumpToProbGrade('grade:A')">
@@ -517,7 +516,7 @@
             </button>
             <button type="button" class="t2a-p2-act" id="t2aActAnalysis" onclick="openT2AQuickAssign('analysis')">
               <div>
-                <div class="t2a-p2-act-t">📋 보장분석 미진행 ${anNone}명</div>
+                <div class="t2a-p2-act-t">보장분석 미진행 ${anNone}명</div>
                 <div class="t2a-p2-act-s">진행 ${anDone + anPlan}명 · 바로 보장분석 연결</div>
               </div>
               <span class="t2a-p2-act-go">지정 →</span>

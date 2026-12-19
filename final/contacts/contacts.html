@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>일반 고객관리 · WERACLE</title>
+  <title>위라클 연락부 복사본 (바탕화면 작업용)</title>
   <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -584,7 +584,11 @@
     .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .tbl-wrap {
-      width: 100%;
+      width: auto;
+      margin: 0 22px 20px;
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      background: #ffffff;
       overflow-x: auto;
     }
 
@@ -596,23 +600,24 @@
 
     .c-tbl th {
       text-align: left;
-      padding: 11px 14px;
+      padding: 11px 16px;
       font-size: 11.5px;
       font-weight: 800;
-      color: var(--light);
-      background: #f8fbff;
-      border-bottom: 1px solid #e6eff8;
+      color: #64748b;
+      background: #f5f9ff;
+      border-bottom: 1px solid #dbeafe;
       white-space: nowrap;
     }
 
     .c-tbl td {
-      padding: 11px 14px;
+      padding: 14px 16px;
       font-size: 13px;
       border-bottom: 1px solid #f1f5f9;
       vertical-align: middle;
     }
 
-    .c-tbl tbody tr:hover { background: #f9fcff; }
+    .c-tbl tbody tr:last-child td { border-bottom: none; }
+    .c-tbl tbody tr:hover { background: #f6faff; }
     .c-tbl tbody tr.checked-row { background: #eff8ff; }
 
     .chk-box {
@@ -1660,6 +1665,1520 @@
       .t3c-sw { flex: 1; justify-content: center; padding: 7px 8px; font-size: 12.5px; }
       .h-acts { width: 100%; justify-content: flex-end; }
     }
+
+    /* ===== T2-A SOFT PASTEL MODE BAR & CLASSIFICATION CONTROL HUB ===== */
+    .t2a-mode-bar {
+      max-width: 1480px;
+      width: 100%;
+      margin: 18px auto 0;
+      padding: 0 28px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 780px) { .t2a-mode-bar { grid-template-columns: 1fr; padding: 0 14px; } }
+    .t2a-mcard {
+      border-radius: 17px;
+      padding: 15px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #ffffff;
+      border: 1.5px solid #e2edf8;
+      color: #475569;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all 0.18s ease;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+    .t2a-mcard:hover { border-color: #93c5fd; transform: translateY(-1px); }
+    .t2a-mcard.on-view {
+      background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%);
+      border: 2px solid #38bdf8;
+      color: #0c4a6e;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.16);
+    }
+    .t2a-mcard.on-ctrl {
+      background: linear-gradient(135deg, #e0f7f4 0%, #f0fdf9 100%);
+      border: 2px solid #34d399;
+      color: #065f46;
+      box-shadow: 0 8px 20px rgba(52, 211, 153, 0.16);
+    }
+    .t2a-m-title { font-size: 16px; font-weight: 900; letter-spacing: -0.3px; }
+    .t2a-m-sub { font-size: 12px; font-weight: 600; opacity: 0.8; margin-top: 3px; }
+    .t2a-m-pill {
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 900;
+      background: #eaf6ff; color: #0369a1; white-space: nowrap;
+    }
+    .t2a-mcard.on-view .t2a-m-pill { background: rgba(255,255,255,0.85); color: #0369a1; }
+    .t2a-mcard.on-ctrl .t2a-m-pill { background: rgba(255,255,255,0.88); color: #047857; }
+    .t2a-mcard:not(.on-ctrl) .t2a-m-pill.amber { background: #fef7e0; color: #b45309; }
+
+    /* T2-A Control Hub */
+    .t2a-ctrl-hub {
+      max-width: 1480px;
+      width: 100%;
+      margin: 16px auto 28px;
+      padding: 0 28px;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    @media (max-width: 780px) { .t2a-ctrl-hub { padding: 0 14px; } }
+    .t2a-hub-split {
+      display: grid;
+      grid-template-columns: 0.92fr 1.28fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) { .t2a-hub-split { grid-template-columns: 1fr; } }
+
+    .t2a-coach-card {
+      background: linear-gradient(180deg, #f5fbff 0%, #e6f4ff 100%);
+      border: 1.5px solid #93d5fa;
+      border-radius: 22px;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      gap: 18px;
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.12);
+    }
+    .t2a-q-circle {
+      width: 122px; height: 122px; border-radius: 50%; background: #ffffff;
+      border: 5px solid #ffffff;
+      box-shadow: 0 12px 26px rgba(56, 189, 248, 0.18);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 52px; font-weight: 900; color: #38bdf8;
+    }
+    .t2a-cta-btn {
+      width: 100%; border: none; border-radius: 13px; padding: 14px 18px;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #ffffff; font-size: 14.5px; font-weight: 900; cursor: pointer;
+      font-family: inherit; box-shadow: 0 8px 18px rgba(14, 165, 233, 0.24);
+      transition: all 0.16s;
+    }
+    .t2a-cta-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(14, 165, 233, 0.32); }
+
+    .t2a-2x2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .t2a-8grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+    @media (max-width: 1120px) { .t2a-8grid { grid-template-columns: repeat(2, 1fr); } .t2a-2x2 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .t2a-2x2, .t2a-8grid { grid-template-columns: 1fr; } }
+    .t2a-cbtn {
+      background: #ffffff;
+      border: 1.5px solid #e2edf8;
+      border-radius: 16px;
+      padding: 14px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all 0.16s ease;
+      box-shadow: 0 5px 14px rgba(15, 23, 42, 0.035);
+      min-height: 124px;
+    }
+    .t2a-cbtn.basic-lg {
+      flex-direction: row; align-items: center; min-height: 76px; padding: 14px 16px;
+    }
+    .t2a-cbtn:hover { border-color: #7dd3fc; transform: translateY(-2px); box-shadow: 0 10px 22px rgba(14, 165, 233, 0.10); }
+    .t2a-cbtn-top { display: flex; align-items: center; justify-content: space-between; }
+    .t2a-ico { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .t2a-badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .t2a-b-amber { background: #fef7e0; color: #b45309; }
+    .t2a-b-mint { background: #e9fbf2; color: #047857; }
+    .t2a-b-rose { background: #fff0f3; color: #be123c; }
+    .t2a-b-sky { background: #eaf6ff; color: #0369a1; }
+
+    .t2a-bottom-3 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 780px) { .t2a-bottom-3 { grid-template-columns: 1fr; } }
+    .t2a-b3-card {
+      background: #ffffff;
+      border: 1.5px solid #e2edf8;
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all 0.16s ease;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+    .t2a-b3-card:hover { border-color: #7dd3fc; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(14, 165, 233, 0.09); }
+
+    /* L3 Blue Double-Rim + Squircle Design System (Page 1: P2-A Control Hub) */
+    .t2a-p2-split {
+      display: grid;
+      grid-template-columns: 336px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    @media (max-width: 1080px) { .t2a-p2-split { grid-template-columns: 1fr; } }
+
+    .t2a-p2-side {
+      background: #ffffff;
+      border: 1px solid #cfe2f6;
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 15px;
+      box-shadow: inset 0 0 0 3px #f6faff, 0 6px 20px rgba(2, 132, 199, 0.05);
+    }
+    .t2a-p2-gauge {
+      background: #f7fbff;
+      border: 1px solid #d5e6f8;
+      border-radius: 15px;
+      padding: 15px 14px 14px;
+      text-align: center;
+      box-shadow: inset 0 0 0 2px #ffffff;
+    }
+    .t2a-p2-gauge-t { font-size: 12px; font-weight: 900; color: #0369a1; margin-bottom: 4px; }
+    .t2a-p2-gauge-svg { width: 210px; height: 112px; margin: 0 auto; }
+    .t2a-p2-grade-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      gap: 2px;
+      margin: 11px 0 8px;
+      background: #e2e8f0;
+    }
+    .t2a-p2-grade-leg {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .t2a-p2-gleg-btn {
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.14s;
+    }
+    .t2a-p2-gleg-btn:hover { background: #e8f3ff; }
+
+    .t2a-p2-act-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 900;
+      color: #334155;
+      margin-bottom: 9px;
+    }
+    .t2a-p2-act-list { display: flex; flex-direction: column; gap: 8px; }
+    .t2a-p2-act {
+      width: 100%;
+      background: #f8fbff;
+      border: 1px dashed #93c5fd;
+      border-radius: 13px;
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .t2a-p2-act:hover {
+      border-style: solid;
+      border-color: #3b82f6;
+      background: #eef6ff;
+      transform: translateY(-1px);
+    }
+    .t2a-p2-act.hot {
+      background: #fff5f6;
+      border: 1px solid #fda4af;
+    }
+    .t2a-p2-act.hot:hover {
+      border-color: #f43f5e;
+      background: #ffedf0;
+    }
+    .t2a-p2-act-t { font-size: 12.5px; font-weight: 900; color: #0f172a; }
+    .t2a-p2-act-s { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px; }
+    .t2a-p2-act-go {
+      font-size: 11px;
+      font-weight: 900;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #93c5fd;
+      color: #0284c7;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .t2a-p2-act.hot .t2a-p2-act-go {
+      background: #e11d48;
+      border-color: #e11d48;
+      color: #ffffff;
+    }
+
+    .t2a-sq-sheet {
+      background: #ffffff;
+      border: 1px solid #cfe2f6;
+      border-radius: 20px;
+      padding: 20px 22px 22px;
+      box-shadow: inset 0 0 0 3px #f6faff, 0 6px 20px rgba(2, 132, 199, 0.05);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .t2a-sq-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .t2a-sq-hd-t { font-size: 14px; font-weight: 900; color: #1e293b; }
+    .t2a-sq-hd-s { font-size: 11.5px; font-weight: 700; color: #94a3b8; }
+    .t2a-sq-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1240px) { .t2a-sq-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (max-width: 820px) { .t2a-sq-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 560px) { .t2a-sq-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+    .t2a-sq-tile {
+      position: relative;
+      min-height: 152px;
+      background: #f8fbff;
+      border: 1.5px solid #cce2f7;
+      border-radius: 16px;
+      padding: 16px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      font-family: inherit;
+      color: #0f172a;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      box-shadow: inset 0 0 0 2.5px #ffffff;
+    }
+    .t2a-sq-tile:hover {
+      background: #f0f7ff;
+      border-color: #60a5fa;
+      transform: translateY(-3px);
+      box-shadow: inset 0 0 0 2.5px #ffffff, 0 4px 0 #93c5fd, 0 12px 20px rgba(37, 99, 235, 0.09);
+    }
+    .t2a-sq-tile:hover .t2a-sq-ico {
+      transform: scale(1.06);
+      border-color: #93c5fd;
+    }
+    .t2a-sq-tile:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 0 0 2.5px #ffffff, 0 1px 0 #93c5fd, 0 3px 6px rgba(37, 99, 235, 0.08);
+    }
+    .t2a-sq-tile.primary {
+      background: linear-gradient(155deg, #2563eb 0%, #0ea5e9 100%);
+      border: 1.5px solid #0284c7;
+      color: #ffffff;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 6px 16px rgba(37, 99, 235, 0.20);
+    }
+    .t2a-sq-tile.primary:hover {
+      background: linear-gradient(155deg, #1d4ed8 0%, #0284c7 100%);
+      border-color: #0369a1;
+      transform: translateY(-3px);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.34), 0 4px 0 #1e40af, 0 14px 24px rgba(37, 99, 235, 0.28);
+    }
+    .t2a-sq-tile.primary:hover .t2a-sq-ico {
+      transform: scale(1.06);
+    }
+    .t2a-sq-tile.primary:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 1px 0 #1e40af, 0 4px 8px rgba(37, 99, 235, 0.22);
+    }
+    .t2a-sq-badge {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      padding: 2.5px 7.5px;
+      border-radius: 7px;
+      font-size: 10px;
+      font-weight: 900;
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #dbeafe;
+      white-space: nowrap;
+    }
+    .t2a-sq-badge.amber { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+    .t2a-sq-badge.sky { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .t2a-sq-badge.mint { background: #e9fbf2; color: #047857; border-color: #a7f3d0; }
+    .t2a-sq-badge.rose { background: #ffe4e6; color: #be123c; border-color: #fecdd3; }
+    .t2a-sq-tile.primary .t2a-sq-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .t2a-sq-ico {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid #dbeafe;
+      color: #2563eb;
+      padding: 10px;
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .t2a-sq-ico svg { width: 100%; height: 100%; display: block; }
+    .t2a-sq-tile.primary .t2a-sq-ico {
+      background: rgba(255, 255, 255, 0.20);
+      border-color: rgba(255, 255, 255, 0.30);
+      color: #ffffff !important;
+    }
+    .t2a-sq-t {
+      font-size: 13.5px;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+      line-height: 1.25;
+    }
+    .t2a-sq-s {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+    .t2a-sq-tile.primary .t2a-sq-s { color: rgba(255, 255, 255, 0.88); }
+
+    /* Control Hub Landing: 3 Big Centered Choice Cards */
+    .t2a-ctrl-home {
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      flex: 1; min-height: 460px; padding: 24px 14px 28px; gap: 24px;
+    }
+    .t2a-ctrl-home.open { display: flex; }
+    .t2a-ch-head { text-align: center; }
+    .t2a-ch-title { font-size: 20px; font-weight: 900; color: #0f172a; letter-spacing: -0.45px; }
+    .t2a-ch-sub { font-size: 13px; font-weight: 600; color: #64748b; margin-top: 6px; }
+    .t2a-ch-grid {
+      width: 100%; max-width: 880px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+    }
+    @media (max-width: 960px) { .t2a-ch-grid { grid-template-columns: 1fr; } }
+    .t2a-ch-card {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff 0%, #f5faff 100%);
+      border: 1.5px solid #cfe2f6;
+      border-radius: 22px;
+      padding: 28px 22px 24px;
+      min-height: 268px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      text-align: center; cursor: pointer; font-family: inherit;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+    .t2a-ch-card:hover {
+      transform: translateY(-4px);
+      border-color: #38bdf8;
+      background: linear-gradient(180deg, #ffffff 0%, #eaf5ff 100%);
+      box-shadow: 0 4px 0 #bae0fb, 0 14px 28px rgba(14, 165, 233, 0.16);
+    }
+    .t2a-ch-card.featured {
+      background: linear-gradient(180deg, #f0f9ff 0%, #dff1fe 100%);
+      border-color: #7dd3fc;
+    }
+    .t2a-ch-card.featured:hover {
+      border-color: #0284c7;
+      box-shadow: 0 4px 0 #7dd3fc, 0 16px 32px rgba(2, 132, 199, 0.22);
+    }
+    .t2a-ch-badge {
+      position: absolute; top: 15px; right: 15px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 900;
+      background: #ffffff; color: #0284c7; border: 1px solid #cfe2f6;
+    }
+    .t2a-ch-badge.amber { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .t2a-ch-ico {
+      width: 58px; height: 58px; border-radius: 18px;
+      background: #ffffff; border: 1px solid #d5e8fa;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08);
+      display: flex; align-items: center; justify-content: center;
+      padding: 14px; margin-top: 8px;
+    }
+    .t2a-ch-ico svg { width: 100%; height: 100%; display: block; }
+    .t2a-ch-ct { font-size: 18px; font-weight: 900; color: #0f172a; letter-spacing: -0.35px; margin-top: 14px; }
+    .t2a-ch-cs { font-size: 12.5px; font-weight: 600; color: #64748b; line-height: 1.5; margin-top: 6px; word-break: keep-all; }
+    .t2a-ch-go {
+      margin-top: 18px; width: 100%;
+      padding: 10px 14px; border-radius: 11px;
+      background: #ffffff; border: 1px solid #bae0fb;
+      color: #0284c7; font-size: 13px; font-weight: 900;
+      transition: all 0.14s ease;
+    }
+    .t2a-ch-card:hover .t2a-ch-go {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border-color: #0284c7; color: #ffffff;
+    }
+
+    .t2a-ctrl-back {
+      border: 1px solid #bae0fb; background: #f2f9ff; color: #0369a1;
+      padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 900;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.14s ease; white-space: nowrap;
+    }
+    .t2a-ctrl-back:hover { background: #e0f2fe; border-color: #38bdf8; }
+
+    /* Control Hub 3-Tab Mode Bar (미지정 고객만 | 전체 고객 | 1명씩 분류) & Inline 1:1 Coach */
+    .t2a-ctrl-tabbar {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #eaf4fe; border: 1px solid #bae0fb; border-radius: 12px; padding: 4px;
+      flex-wrap: wrap;
+    }
+    .t2a-ctrl-tab {
+      border: none; background: transparent; color: #475569;
+      padding: 7px 14px; border-radius: 9px; font-size: 13px; font-weight: 800;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .t2a-ctrl-tab:hover { color: #0284c7; }
+    .t2a-ctrl-tab.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      color: #ffffff; box-shadow: 0 2px 8px rgba(14, 165, 233, 0.28);
+      font-weight: 900;
+    }
+    .t2a-ctrl-tab-cnt {
+      padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 900;
+      background: #ffffff; color: #0284c7;
+    }
+    .t2a-ctrl-tab.on .t2a-ctrl-tab-cnt {
+      background: rgba(255, 255, 255, 0.25); color: #ffffff;
+    }
+    .t2a-inline-coach {
+      display: none; flex-direction: column;
+      background: transparent; border: none; overflow: visible;
+    }
+    .t2a-inline-coach.open { display: flex; }
+
+    /* S4 Left Customer Queue + S3 4-Tab Fast Classifier */
+    .t2a-s43-grid {
+      display: grid; grid-template-columns: 230px 1fr; gap: 14px; align-items: stretch;
+    }
+    @media (max-width: 1080px) { .t2a-s43-grid { grid-template-columns: 1fr; } }
+
+    .t2a-s4-queue {
+      background: #f6fbff; border: 1px solid #cfe2f6; border-radius: 16px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      max-height: 620px;
+    }
+    .t2a-s4-qhd {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 900; color: #334155; padding: 0 2px;
+    }
+    .t2a-s4-qsearch {
+      width: 100%; border: 1px solid #cfe2f6; background: #ffffff;
+      border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 700;
+      color: #0f172a; font-family: inherit; outline: none;
+    }
+    .t2a-s4-qsearch:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14); }
+    .t2a-s4-qlist {
+      display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; padding-right: 2px;
+    }
+    .t2a-s4-qitem {
+      width: 100%; text-align: left; font-family: inherit; cursor: pointer;
+      background: #ffffff; border: 1px solid #e2edf8; border-radius: 11px;
+      padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      transition: all 0.14s ease;
+    }
+    .t2a-s4-qitem:hover { border-color: #7dd3fc; background: #f2f9ff; }
+    .t2a-s4-qitem.on {
+      background: linear-gradient(180deg, #eff8ff 0%, #dff0fe 100%);
+      border: 1.5px solid #38bdf8;
+      box-shadow: 0 2px 8px rgba(14, 165, 233, 0.14);
+    }
+    .t2a-s4-qname { font-size: 13px; font-weight: 900; color: #0f172a; display: block; }
+    .t2a-s4-qsub { font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-top: 2px; }
+    .t2a-s4-qbadge {
+      padding: 2px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 900;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .t2a-s4-qbadge.amb { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .t2a-s4-qbadge.ok { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+
+    .t2a-s3-work {
+      background: #ffffff; border: 1px solid #cfe2f6; border-radius: 16px;
+      padding: 16px 18px; display: flex; flex-direction: column; gap: 13px;
+      min-width: 0;
+    }
+    .t2a-s3-whd {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid #e6f0fa; flex-wrap: wrap;
+    }
+    .t2a-s3-cust { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .t2a-s3-av {
+      width: 52px; height: 52px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+      border: 2.5px solid #ffffff; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.16);
+      background: #eff8ff;
+    }
+    .t2a-s3-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      background: #ebf5fe; border: 1px solid #c9e3fa; border-radius: 11px; padding: 4px;
+    }
+    @media (max-width: 780px) { .t2a-s3-tabs { grid-template-columns: repeat(2, 1fr); } }
+    .t2a-s3-tab {
+      border: none; background: transparent; color: #475569;
+      padding: 8px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 800;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+      white-space: nowrap; text-align: center;
+    }
+    .t2a-s3-tab:hover { color: #0284c7; }
+    .t2a-s3-tab.on {
+      background: #ffffff; color: #0284c7; font-weight: 900;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.13);
+    }
+    .t2a-s3-stage {
+      display: flex; flex-direction: column; gap: 11px;
+      max-height: 410px; overflow-y: auto; padding-right: 4px; flex: 1;
+    }
+    .t2a-s3-sec {
+      background: #fafdff; border: 1px solid #e2edf8; border-radius: 13px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .t2a-s3-st {
+      font-size: 12.5px; font-weight: 900; color: #0c4a6e;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .t2a-s3-st small { font-size: 11px; font-weight: 700; color: #94a3b8; }
+    .t2a-ice-opt {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9; border-radius: 10px;
+      box-shadow: 0 1.5px 3px rgba(2, 132, 199, 0.08), inset 0 1px 0 #ffffff;
+      padding: 9px 12px; font-size: 13px; font-weight: 800; color: #0c4a6e;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      white-space: nowrap;
+    }
+    .t2a-ice-opt:hover {
+      background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%);
+      border-color: #38bdf8; transform: translateY(-1px);
+    }
+    .t2a-ice-opt.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border-color: #0284c7; color: #ffffff; font-weight: 900;
+      box-shadow: 0 3px 10px rgba(14, 165, 233, 0.25);
+    }
+    .t2a-ice-opt.on .t2a-tm-bar.on { background: #ffffff !important; }
+    .t2a-ice-opt.on .t2a-tm-bar.off { background: rgba(255, 255, 255, 0.34) !important; }
+    .t2a-ice-opt.sm { padding: 7px 11px; font-size: 12.5px; border-radius: 9px; }
+    .t2a-s3-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 10px; border-top: 1px solid #e6f0fa; flex-wrap: wrap;
+    }
+    .t2a-s3-sumchips {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px;
+    }
+    .t2a-s3-chip {
+      padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800;
+      background: #eff8ff; border: 1px solid #bae0fb; color: #0369a1;
+    }
+
+    /* ===== ALL CUSTOMERS INLINE BATCH ASSIGN (A3-4: 3그룹 스위치 + 우측 블랙 + 대형 플러스 액션 버튼) ===== */
+    .t2a-all-batch { display: none; flex-direction: column; gap: 12px; }
+    .t2a-all-batch.open { display: flex; }
+
+    .t2a-ab-panel {
+      background: #ffffff; border: 1.5px solid #cfe2f6; border-radius: 16px;
+      padding: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .t2a-ab-cats {
+      display: flex; align-items: center; gap: 10px;
+      background: #f8fbff; border-bottom: 1px solid #dcebf9;
+      padding: 0 12px; flex-wrap: nowrap;
+    }
+    @media (max-width: 1080px) { .t2a-ab-cats { flex-wrap: wrap; padding: 8px 12px; } }
+
+    .t2a-ab-gsw {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: #e3f1fd; border: 1px solid #c0dff9; border-radius: 9px;
+      padding: 3px; flex-shrink: 0; margin: 7px 0;
+    }
+    .t2a-ab-gbtn {
+      border: none; background: transparent; padding: 5px 10px; border-radius: 6px;
+      font-size: 11.5px; font-weight: 800; color: #475569; cursor: pointer;
+      font-family: inherit; white-space: nowrap; transition: all 0.13s ease;
+    }
+    .t2a-ab-gbtn:hover { color: #0284c7; }
+    .t2a-ab-gbtn.on {
+      background: #ffffff; color: #0284c7; font-weight: 900;
+      box-shadow: 0 1.5px 4px rgba(2, 132, 199, 0.16);
+    }
+
+    .t2a-ab-gtabs {
+      display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto;
+    }
+    .t2a-ab-cat {
+      background: transparent; border: none; border-bottom: 2.5px solid transparent;
+      border-radius: 0; padding: 12px 10px 10px; font-size: 12.5px; font-weight: 800;
+      color: #64748b; cursor: pointer; font-family: inherit;
+      transition: all 0.13s ease; white-space: nowrap; flex-shrink: 0;
+    }
+    .t2a-ab-cat:hover { color: #0284c7; }
+    .t2a-ab-cat.on {
+      color: #0284c7; font-weight: 900; border-bottom-color: #0284c7;
+      background: linear-gradient(180deg, rgba(224,242,254,0) 0%, rgba(224,242,254,0.6) 100%);
+    }
+
+    .t2a-ab-bl-pin {
+      margin-left: auto; flex-shrink: 0;
+      background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px;
+      padding: 6px 11px; font-size: 12px; font-weight: 900; color: #dc2626;
+      cursor: pointer; font-family: inherit; transition: all 0.13s ease; white-space: nowrap;
+    }
+    .t2a-ab-bl-pin:hover { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
+    .t2a-ab-bl-pin.on {
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+      border-color: #b91c1c; color: #ffffff;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.26);
+    }
+
+    .t2a-ab-valbox {
+      background: #ffffff; border: none; border-radius: 0;
+      padding: 13px 16px 15px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .t2a-ab-vtop {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .t2a-ab-subtabs { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .t2a-ab-subtab {
+      background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 7px;
+      padding: 4.5px 10px; font-size: 11.5px; font-weight: 800; color: #475569;
+      cursor: pointer; font-family: inherit; transition: all 0.13s ease;
+    }
+    .t2a-ab-subtab:hover { color: #0284c7; border-color: #bae0fb; background: #f0f9ff; }
+    .t2a-ab-subtab.on { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; font-weight: 900; }
+
+    .t2a-ab-act-seg {
+      display: inline-flex; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .t2a-ab-act-btn {
+      border: none; background: transparent; padding: 3.5px 9px; border-radius: 6px;
+      font-size: 11.5px; font-weight: 800; color: #64748b; cursor: pointer; font-family: inherit;
+    }
+    .t2a-ab-act-btn.on { background: #ffffff; color: #0284c7; font-weight: 900; box-shadow: 0 1px 3px rgba(15,23,42,0.08); }
+    .t2a-ab-act-btn.on-rm { background: #fff1f2; color: #e11d48; font-weight: 900; }
+
+    /* A3 Big Tactile Plus Action Buttons */
+    .t2a-ab-vbtns {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 9px; align-items: stretch;
+    }
+    .t2a-ab-vbtns.is-prob {
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    }
+    .t2a-ab-vbtns.is-flex {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+    }
+    .t2a-ab-plus {
+      width: 100%; height: 45px; padding: 0 12px 0 14px; border-radius: 12px;
+      background: linear-gradient(180deg, #f4faff 0%, #dff0fe 100%);
+      border: 1.5px solid #86cbfb; color: #0c4a6e;
+      font-size: 13px; font-weight: 900; font-family: inherit; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+      box-shadow: 0 2.5px 0 #9bd0f9, 0 4px 10px rgba(2, 132, 199, 0.1), inset 0 1px 0 #ffffff;
+      transition: all 0.12s ease; white-space: nowrap;
+    }
+    .t2a-ab-plus:hover {
+      background: linear-gradient(180deg, #e7f4ff 0%, #cce7fe 100%);
+      border-color: #38bdf8; color: #0369a1; transform: translateY(-1px);
+      box-shadow: 0 3.5px 0 #7cc4fa, 0 6px 14px rgba(2, 132, 199, 0.16), inset 0 1px 0 #ffffff;
+    }
+    .t2a-ab-plus:active {
+      transform: translateY(1.5px);
+      box-shadow: 0 1px 0 #7cc4fa, 0 2px 4px rgba(2, 132, 199, 0.12);
+    }
+    .t2a-ab-plus .ab-p-ico {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.9); color: #0284c7;
+      font-size: 14px; font-weight: 900; border: 1px solid #bae0fb;
+      line-height: 1;
+    }
+    .t2a-ab-plus:hover .ab-p-ico { background: #0ea5e9; color: #ffffff; border-color: #0284c7; }
+
+    .t2a-ab-plus.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border-color: #0284c7; color: #ffffff;
+      box-shadow: 0 2.5px 0 #0369a1, 0 5px 12px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-ab-plus.on:hover {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      border-color: #0369a1; color: #ffffff;
+    }
+    .t2a-ab-plus.on .ab-p-ico {
+      background: rgba(255, 255, 255, 0.24); color: #ffffff; border-color: rgba(255, 255, 255, 0.45);
+      font-size: 12.5px;
+    }
+    .t2a-ab-plus.on .t2a-tm-bar.on { background: #ffffff !important; }
+    .t2a-ab-plus.on .t2a-tm-bar.off { background: rgba(255, 255, 255, 0.34) !important; }
+
+    .t2a-ab-clear {
+      height: 45px; padding: 0 14px; border-radius: 12px;
+      background: #f8fafc; border: 1.5px solid #cbd5e1; color: #64748b;
+      font-size: 12.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+      transition: all 0.12s ease; white-space: nowrap;
+      box-shadow: 0 2px 0 #cbd5e1;
+    }
+    .t2a-ab-clear:hover { background: #f1f5f9; color: #334155; border-color: #94a3b8; }
+    .t2a-ab-clear:active { transform: translateY(1px); box-shadow: 0 1px 0 #cbd5e1; }
+    .t2a-ab-clear.sm { height: auto; padding: 4px 9px; font-size: 11.5px; border-radius: 8px; border-width: 1px; box-shadow: none; }
+
+    .t2a-ab-danger {
+      height: 44px; padding: 0 18px; border-radius: 12px;
+      background: linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%);
+      border: 1.5px solid #fda4af; color: #be123c;
+      font-size: 13px; font-weight: 900; cursor: pointer; font-family: inherit;
+      transition: all 0.12s ease; box-shadow: 0 2.5px 0 #fda4af;
+    }
+    .t2a-ab-danger:hover { background: #fecdd3; border-color: #fb7185; transform: translateY(-1px); }
+    .t2a-ab-danger:active { transform: translateY(1px); box-shadow: 0 1px 0 #fda4af; }
+    .t2a-ab-mint {
+      height: 44px; padding: 0 18px; border-radius: 12px;
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+      border: 1.5px solid #6ee7b7; color: #047857;
+      font-size: 13px; font-weight: 900; cursor: pointer; font-family: inherit;
+      transition: all 0.12s ease; box-shadow: 0 2.5px 0 #6ee7b7;
+    }
+    .t2a-ab-mint:hover { background: #a7f3d0; border-color: #34d399; transform: translateY(-1px); }
+    .t2a-ab-mint:active { transform: translateY(1px); box-shadow: 0 1px 0 #6ee7b7; }
+
+    .t2a-ab-selpill {
+      padding: 4px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 900;
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      color: #ffffff; border: none; white-space: nowrap;
+      box-shadow: 0 2px 7px rgba(14, 165, 233, 0.24);
+    }
+    .t2a-ab-selpill.empty {
+      background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;
+      font-weight: 700; box-shadow: none;
+    }
+
+    .t2a-ab-list-card {
+      background: #ffffff; border: 1px solid #cfe2f6; border-radius: 15px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .t2a-ab-lbar {
+      padding: 9px 14px; background: #f6fbff; border-bottom: 1px solid #e2edf8;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .t2a-ab-lleft { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .t2a-ab-lright { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .t2a-ab-search {
+      width: 210px; border: 1px solid #cfe2f6; background: #ffffff; border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; font-weight: 700; color: #0f172a; font-family: inherit; outline: none;
+    }
+    .t2a-ab-search:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14); }
+    .t2a-ab-unset-btn {
+      background: #ffffff; border: 1px solid #cfe2f6; border-radius: 8px;
+      padding: 5.5px 10px; font-size: 11.5px; font-weight: 800; color: #475569;
+      cursor: pointer; font-family: inherit; transition: all 0.13s ease; white-space: nowrap;
+    }
+    .t2a-ab-unset-btn.on { background: #fffbeb; border-color: #fbbf24; color: #b45309; font-weight: 900; }
+
+    .t2a-ab-tbl-wrap { max-height: 410px; overflow-y: auto; }
+    .t2a-ab-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .t2a-ab-tbl thead th {
+      position: sticky; top: 0; z-index: 2; background: #f8fbff;
+      padding: 9px 11px; text-align: left; font-size: 11.5px; font-weight: 900;
+      color: #475569; border-bottom: 1px solid #dcebf9; white-space: nowrap;
+    }
+    .t2a-ab-tbl tbody tr {
+      border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.1s ease;
+    }
+    .t2a-ab-tbl tbody tr:hover { background: #f8fbff; }
+    .t2a-ab-tbl tbody tr.chk { background: #eff8ff; }
+    .t2a-ab-tbl tbody td { padding: 9px 11px; vertical-align: middle; color: #334155; }
+    .t2a-ab-chk { width: 16px; height: 16px; accent-color: #0ea5e9; cursor: pointer; vertical-align: middle; }
+    .t2a-ab-tag {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 6px;
+      font-size: 11px; font-weight: 800; background: #eff8ff; border: 1px solid #bae0fb; color: #0369a1;
+      margin: 1px 3px 1px 0; white-space: nowrap;
+    }
+    .t2a-ab-muted { font-size: 11.5px; color: #94a3b8; font-weight: 600; }
+
+    /* ===== T2-A MODALS (Quick Batch Assign + 1:1 Profile) ===== */
+    .t2a-modal-bg {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; z-index: 950; padding: 16px;
+    }
+    .t2a-modal-bg.open { display: flex; }
+
+    .t2a-char-card {
+      width: 100%; max-width: 1080px; max-height: 92vh;
+      background: #f4f9fe; border-radius: 26px; overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 26px 64px rgba(15, 23, 42, 0.26);
+    }
+    .t2a-mhd {
+      background: #ffffff; border-bottom: 1.5px solid #dbeafe;
+      padding: 13px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .t2a-mhd .m-close,
+    .t2a-prof-hero .m-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 16px;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .t2a-mhd .m-close:hover,
+    .t2a-prof-hero .m-close:hover {
+      background: #e0f2fe;
+      border-color: #3b82f6;
+      color: #1d4ed8;
+    }
+    .t2a-char-grid {
+      display: grid; grid-template-columns: 345px 1fr; gap: 16px;
+      padding: 16px 18px 18px; overflow-y: auto; flex: 1;
+    }
+    @media (max-width: 900px) { .t2a-char-grid { grid-template-columns: 1fr; } }
+    .t2a-col {
+      background: #ffffff; border: 1.5px solid #dbeafe; border-radius: 20px;
+      overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+    }
+    .t2a-pedestal {
+      width: 118px; height: 118px; border-radius: 50%; background: #fff; border: 4px solid #fff;
+      box-shadow: 0 12px 24px rgba(56, 189, 248, 0.16), 0 0 0 5px rgba(186, 230, 253, 0.45);
+      overflow: hidden; margin: 0 auto;
+    }
+    /* Clean Under-Character Summary (replaces old cluttered right dashboard!) */
+    .t2a-under-org {
+      padding: 13px 15px 15px; background: #ffffff;
+      border-top: 1px solid #e2edf8; flex: 1;
+      display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto; max-height: 270px;
+    }
+    .t2a-uo-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 900; color: #64748b;
+    }
+    .t2a-uo-rows { display: flex; flex-direction: column; gap: 7px; }
+    .t2a-uo-row {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 6px 8px; border-radius: 10px; background: #f8fbff;
+    }
+    .t2a-uo-cat {
+      font-size: 11px; font-weight: 900; color: var(--cc, #0284c7);
+      white-space: nowrap; padding-top: 2px; min-width: 64px;
+    }
+    .t2a-uo-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+    .t2a-uo-chip {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #ffffff; border: 1px solid #dbeafe; border-radius: 7px;
+      padding: 2px 7px; font-size: 11.5px; font-weight: 800; color: #1e293b;
+    }
+    .t2a-uo-chip button {
+      border: none; background: transparent; color: #94a3b8;
+      font-size: 10px; cursor: pointer; padding: 0 0 0 2px; line-height: 1;
+    }
+    .t2a-uo-chip button:hover { color: #e11d48; }
+    .t2a-uo-empty {
+      text-align: center; padding: 18px 10px; font-size: 12px; font-weight: 700;
+      color: #94a3b8; background: #f8fbff; border-radius: 12px; border: 1px dashed #cbd5e1;
+    }
+    .t2a-pedestal.is-mystery { box-shadow: 0 10px 20px rgba(148, 163, 184, 0.16), 0 0 0 5px rgba(203, 213, 225, 0.4); }
+    .t2a-pedestal.is-female { box-shadow: 0 12px 24px rgba(236, 72, 153, 0.16), 0 0 0 5px rgba(251, 207, 232, 0.5); }
+    .t2a-pedestal.pop { animation: t2aPop 0.34s ease; }
+    @keyframes t2aPop { 0%{transform:scale(0.86);opacity:0.6;} 70%{transform:scale(1.04);opacity:1;} 100%{transform:scale(1);} }
+
+    /* Fun Step-by-Step Wizard inside #t2aCharModal */
+    .t2a-stepper {
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+      padding: 10px 16px; background: #f8fbff; border-bottom: 1px solid #dbeafe;
+    }
+    .t2a-step-dot {
+      border: 1.5px solid #dbeafe; background: #ffffff; color: #64748b;
+      border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 4px;
+      transition: all 0.16s ease;
+    }
+    .t2a-step-dot:hover { border-color: #7dd3fc; color: #0284c7; }
+    .t2a-step-dot.active {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      border-color: #0ea5e9; color: #ffffff;
+      box-shadow: 0 4px 10px rgba(14, 165, 233, 0.25); transform: translateY(-1px);
+    }
+    .t2a-step-dot.filled:not(.active) {
+      background: #e9fbf2; border-color: #6ee7b7; color: #047857;
+    }
+    .t2a-speech {
+      position: relative; background: #ffffff; border: 1.5px solid #93d5fa;
+      color: #0c4a6e; border-radius: 14px; padding: 9px 13px;
+      font-size: 12px; font-weight: 800; line-height: 1.45;
+      margin-bottom: 12px; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.12);
+    }
+    .t2a-speech::after {
+      content: ''; position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+      border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 7px solid #93d5fa;
+    }
+    .t2a-wiz-stage {
+      padding: 18px 20px; flex: 1; overflow-y: auto; max-height: 465px;
+      animation: wizSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes wizSlide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+    .t2a-wiz-q { font-size: 18px; font-weight: 900; color: #0f172a; letter-spacing: -0.4px; }
+    .t2a-wiz-sub { font-size: 12.5px; font-weight: 600; color: #64748b; margin-top: 4px; margin-bottom: 15px; }
+    .t2a-wiz-foot {
+      padding: 12px 16px; border-top: 1px solid #e2edf8; background: #fafdff;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .t2a-big-choice {
+      border: 2px solid #dbeafe; background: #ffffff; border-radius: 15px;
+      padding: 16px 14px; font-size: 15px; font-weight: 900; color: #334155;
+      cursor: pointer; font-family: inherit; transition: all 0.16s ease;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .t2a-big-choice:hover { border-color: #7dd3fc; background: #f0f9ff; transform: translateY(-1px); }
+    .t2a-big-choice.on-m { background: #e0f2fe; border-color: #0ea5e9; color: #0369a1; box-shadow: 0 6px 14px rgba(14,165,233,0.16); }
+    .t2a-big-choice.on-f { background: #fff1f2; border-color: #ec4899; color: #be185d; box-shadow: 0 6px 14px rgba(236,72,153,0.16); }
+    .t2a-big-choice.on-sky { background: #0ea5e9; border-color: #0ea5e9; color: #ffffff; box-shadow: 0 6px 14px rgba(14,165,233,0.22); }
+    .t2a-comp-bar { width: 100%; height: 8px; border-radius: 999px; background: #e2edf8; overflow: hidden; margin-top: 6px; }
+    .t2a-comp-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #10b981); transition: width 0.28s ease; }
+
+    .t2a-g-btn, .t2a-a-btn, .t2a-an-btn {
+      border: 1.5px solid #e2e8f0; background: #f8fafc; border-radius: 10px;
+      padding: 7px 6px; font-size: 12px; font-weight: 800; color: #334155; cursor: pointer; font-family: inherit;
+    }
+    .t2a-g-btn.on-m { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .t2a-g-btn.on-f { background: #fff1f2; border-color: #f472b6; color: #be185d; }
+    .t2a-a-btn.on { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+    .t2a-an-btn.on-none { background: #f1f5f9; border-color: #64748b; color: #0f172a; }
+    .t2a-an-btn.on-plan { background: #fef7e0; border-color: #f59e0b; color: #b45309; }
+    .t2a-an-btn.on-done { background: #e9fbf2; border-color: #10b981; color: #047857; }
+
+    .t2a-cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .t2a-cat-tab {
+      border: 1.5px solid #e2e8f0; background: #fff; border-radius: 9px; padding: 6px 7px;
+      font-size: 11.5px; font-weight: 800; color: #334155; cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; justify-content: space-between; gap: 3px;
+    }
+    .t2a-cat-tab.on { background: var(--cc, #0ea5e9); border-color: var(--cc, #0ea5e9); color: #fff; }
+    .t2a-cat-cnt { font-size: 10px; padding: 1px 5px; border-radius: 999px; background: rgba(14,165,233,0.14); color: #0369a1; }
+    .t2a-cat-tab.on .t2a-cat-cnt { background: rgba(255,255,255,0.28); color: #fff; }
+
+    .t2a-sg { background: #fafcff; border: 1px solid #e6effa; border-radius: 12px; padding: 9px 11px; margin-bottom: 9px; }
+    .t2a-sg-t { font-size: 11.5px; font-weight: 900; color: #475569; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+    .t2a-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cc, #0ea5e9); }
+    .t2a-tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .t2a-tag-btn {
+      border: 1.5px solid #e2e8f0; background: #fff; border-radius: 9px; padding: 5px 10px;
+      font-size: 12px; font-weight: 800; color: #334155; cursor: pointer; font-family: inherit;
+    }
+    .t2a-tag-btn.on { background: var(--cc, #0ea5e9); border-color: var(--cc, #0ea5e9); color: #fff; }
+
+    .t2a-org-card {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid var(--cc, #0ea5e9);
+      border-radius: 11px; padding: 8px 10px; margin-bottom: 8px;
+    }
+    .t2a-org-ch { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 900; color: #334155; margin-bottom: 6px; }
+    .t2a-org-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .t2a-oc {
+      display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #cbd5e1;
+      border-radius: 7px; padding: 3px 7px; font-size: 11.5px; font-weight: 800;
+    }
+    .t2a-oc small { font-size: 10px; color: #94a3b8; }
+    .t2a-oc button { border: none; background: #e2e8f0; border-radius: 50%; width: 15px; height: 15px; font-size: 9px; cursor: pointer; }
+    .t2a-org-empty { border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 28px 14px; text-align: center; font-size: 12px; font-weight: 700; color: #94a3b8; }
+    .t2a-auto-pill { display: inline-block; padding: 3px 8px; border-radius: 999px; background: #fff; border: 1px solid #93c5fd; color: #0369a1; font-size: 11px; font-weight: 900; margin: 2px; }
+
+    /* Quick Batch Modal */
+    .t2a-quick-card {
+      width: 100%; max-width: 940px; max-height: 88vh; background: #fff;
+      border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.26);
+    }
+    .t2a-tp-bar {
+      padding: 10px 18px; background: #f8fbff; border-bottom: 1px solid #e2edf8;
+      display: none; flex-wrap: wrap; gap: 6px; max-height: 112px; overflow-y: auto;
+    }
+    .t2a-tp-btn {
+      border: 1.5px solid #dbeafe; background: #fff; border-radius: 999px; padding: 5px 11px;
+      font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; font-family: inherit;
+    }
+    .t2a-tp-btn.on { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+    .t2a-q-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 11px 14px; border: 1.5px solid #e6effa; border-radius: 13px; background: #fafdff;
+    }
+    .t2a-q-acts { display: flex; gap: 5px; flex-wrap: wrap; }
+    .t2a-q-pill {
+      border: 1.5px solid #cbd5e1; background: #fff; border-radius: 9px; padding: 6px 11px;
+      font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; font-family: inherit;
+    }
+    .t2a-q-pill.on-m { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .t2a-q-pill.on-f { background: #fff1f2; border-color: #f472b6; color: #be185d; }
+    .t2a-q-pill.on-sky { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+    .t2a-q-pill.on-mint { background: #e9fbf2; border-color: #10b981; color: #047857; }
+    .t2a-q-pill.on-amber { background: #fef7e0; border-color: #f59e0b; color: #b45309; }
+    .t2a-q-pill.on-gray { background: #f1f5f9; border-color: #64748b; color: #0f172a; }
+    .t2a-fbtn { border: 1.5px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 800; color: #64748b; cursor: pointer; font-family: inherit; }
+    .t2a-fbtn.on { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+
+    /* ===== L3 UNIFIED BLUE LEFT LOOKUP NAV + RIGHT DYNAMIC SHELF ===== */
+    .t2a-lnav-card {
+      background: #ffffff;
+      border: 1px solid #cfe2f6;
+      border-radius: 20px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: inset 0 0 0 3px #f6faff, 0 6px 20px rgba(2, 132, 199, 0.05);
+    }
+    .c-main {
+      background: #ffffff !important;
+      border: 1px solid #cfe2f6 !important;
+      border-radius: 20px !important;
+      box-shadow: inset 0 0 0 3px #f6faff, 0 6px 20px rgba(2, 132, 199, 0.05) !important;
+      overflow: hidden;
+    }
+    .t2a-lnav-hd {
+      font-size: 11.5px; font-weight: 900; color: #64748b;
+      padding: 4px 8px 6px; letter-spacing: -0.2px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .t2a-lnav-btn {
+      width: 100%; border: 1px solid #e6eff9; background: #fafdff;
+      border-radius: 13px; padding: 12px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left; font-family: inherit;
+      transition: all 0.16s ease; color: #334155;
+    }
+    .t2a-lnav-btn:hover { background: #eff6ff; border-color: #93c5fd; }
+    .t2a-lnav-btn.active {
+      background: #eef6ff;
+      border: 1.5px solid #3b82f6;
+      color: #0c4a6e;
+      box-shadow: inset 0 0 0 2px #ffffff, 0 4px 12px rgba(59, 130, 246, 0.12);
+    }
+    .t2a-lnav-l { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .t2a-lnav-ico {
+      width: 34px; height: 34px; border-radius: 10px; background: #eff7ff;
+      border: 1px solid #dbeafe; color: #2563eb; padding: 7px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .t2a-lnav-ico svg { width: 100%; height: 100%; display: block; }
+    .t2a-lnav-btn.active .t2a-lnav-ico { background: #ffffff; border-color: #93c5fd; color: #1d4ed8; }
+    .t2a-lnav-t { font-size: 15px; font-weight: 900; letter-spacing: -0.35px; line-height: 1.2; white-space: nowrap; }
+    .t2a-lnav-sub { display: none; }
+    .t2a-lnav-pill {
+      padding: 2.5px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 900;
+      background: #ffffff; border: 1px solid #dbeafe; color: #475569; white-space: nowrap; flex-shrink: 0;
+    }
+    .t2a-lnav-btn.active .t2a-lnav-pill,
+    .t2a-lnav-pill.has-filter { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+    .t2a-lnav-reset {
+      margin-top: 4px; width: 100%; border: 1px dashed #93c5fd; background: #f8fbff;
+      color: #0284c7; border-radius: 10px; padding: 9px; font-size: 12px; font-weight: 800;
+      cursor: pointer; font-family: inherit;
+    }
+    .t2a-lnav-reset:hover { border-style: solid; border-color: #2563eb; background: #eef6ff; }
+
+    /* Right Dynamic Selector Shelf (M5 Compact Slim Chips + Existing Weracle Blue Palette) */
+    .t2a-shelf {
+      background: #ffffff;
+      border-bottom: 1px solid #e2edf8;
+      padding: 15px 22px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .t2a-shelf-top {
+      min-height: 32px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .t2a-shelf-title {
+      font-size: 15.5px; font-weight: 900; color: #0f172a; letter-spacing: -0.35px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .t2a-shelf-sub { font-size: 12px; font-weight: 600; color: #64748b; }
+
+    /* Shared M5 Slim + Ice-Blue Glossy Button Foundation (all 8 tabs unified) */
+    .t2a-m5-cnt {
+      padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 900;
+      background: #ffffff; color: #0284c7;
+      box-shadow: 0 1px 2px rgba(2, 132, 199, 0.1);
+      white-space: nowrap; flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+    .is-zero .t2a-m5-cnt { background: transparent; box-shadow: none; color: #b8cbe0; }
+    .on .t2a-m5-cnt { background: rgba(255, 255, 255, 0.26) !important; color: #ffffff !important; box-shadow: none; }
+    .on-f .t2a-m5-cnt { background: rgba(255, 255, 255, 0.26) !important; color: #ffffff !important; box-shadow: none; }
+
+    /* Age Slim Horizontal Chips (7-col Ice-Blue) */
+    .t2a-age-cards { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+    @media (max-width: 960px) { .t2a-age-cards { grid-template-columns: repeat(4, 1fr); } }
+    .t2a-acard {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9; border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      padding: 8px 11px; min-height: 40px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+    }
+    .t2a-acard.is-zero { background: #f6fbff; border-color: #dcebf9; box-shadow: none; }
+    .t2a-acard:hover {
+      background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%);
+      border-color: #38bdf8; transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15), inset 0 1px 0 #ffffff;
+    }
+    .t2a-acard.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border: 1px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-acard-lbl { font-size: 13px; font-weight: 800; color: #0c4a6e; letter-spacing: -0.2px; white-space: nowrap; }
+    .t2a-acard.is-zero .t2a-acard-lbl { color: #94a3b8; font-weight: 700; }
+    .t2a-acard.on .t2a-acard-lbl { color: #ffffff; font-weight: 900; }
+
+    /* Insight & Touch Slim Chip Grids (Ice-Blue) */
+    .t2a-shelf-tabs {
+      display: inline-flex; background: #e8f4fe; border: 1px solid #bae0fb;
+      padding: 3px; border-radius: 10px; gap: 3px; flex-wrap: wrap;
+    }
+    .t2a-stab {
+      border: none; background: transparent; padding: 4.5px 11px; border-radius: 7px;
+      font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; font-family: inherit;
+      transition: all 0.14s ease;
+    }
+    .t2a-stab:hover { color: #0284c7; }
+    .t2a-stab.on { background: #ffffff; color: #0284c7; box-shadow: 0 1.5px 4px rgba(2,132,199,0.12); }
+
+    .t2a-shelf-add-btn {
+      border: 1px solid #7dd3fc;
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      color: #0369a1;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1);
+      border-radius: 9px; padding: 5.5px 12px; font-size: 12.5px; font-weight: 900;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.14s ease;
+    }
+    .t2a-shelf-add-btn:hover { background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%); border-color: #0284c7; color: #ffffff; }
+
+    .t2a-touch-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+    .t2a-touch-grid.cols-6 { grid-template-columns: repeat(6, 1fr); }
+    @media (max-width: 960px) { .t2a-touch-grid, .t2a-touch-grid.cols-6 { grid-template-columns: repeat(4, 1fr); } }
+    .t2a-tcard {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9; border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      padding: 8px 10px; min-height: 40px;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+    }
+    .t2a-tcard.is-zero { background: #f6fbff; border-color: #dcebf9; box-shadow: none; }
+    .t2a-tcard:hover {
+      background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%);
+      border-color: #38bdf8; transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15), inset 0 1px 0 #ffffff;
+    }
+    .t2a-tcard.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border: 1px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-tcard-lbl { font-size: 13px; font-weight: 800; color: #0c4a6e; letter-spacing: -0.25px; white-space: nowrap; }
+    .t2a-tcard.is-zero .t2a-tcard-lbl { color: #94a3b8; font-weight: 700; }
+    .t2a-tcard.on .t2a-tcard-lbl { color: #ffffff; font-weight: 900; }
+
+    .t2a-my-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .t2a-my-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    @media (max-width: 780px) { .t2a-my-grid, .t2a-my-grid.cols-3 { grid-template-columns: repeat(2, 1fr); } }
+    .t2a-my-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .t2a-my-l { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+
+    .t2a-prob-subgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 780px) { .t2a-prob-subgrid { grid-template-columns: repeat(2, 1fr); } }
+    .t2a-psub-btn {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9; border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      padding: 8px 12px; min-height: 40px; font-size: 13px; font-weight: 800; color: #0c4a6e;
+      cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      transition: all 0.14s ease;
+    }
+    .t2a-psub-btn.is-zero { background: #f6fbff; border-color: #dcebf9; color: #94a3b8; font-weight: 700; box-shadow: none; }
+    .t2a-psub-btn:hover { background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%); border-color: #38bdf8; }
+    .t2a-psub-btn.on { background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%); border: 1px solid #0284c7; color: #ffffff; }
+
+    .t2a-pill-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .t2a-spill {
+      border: 1px solid #9bd0f9;
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 800; color: #0c4a6e;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 7px;
+      transition: all 0.14s ease;
+    }
+    .t2a-spill:hover { border-color: #38bdf8; background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%); }
+    .t2a-spill.on { background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%); border: 1px solid #0284c7; color: #ffffff; }
+    .t2a-spill b { font-size: 12px; font-weight: 900; color: #0284c7; }
+    .t2a-spill.on b { color: #ffffff; }
+    .t2a-spill-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .t2a-empty-box {
+      width: 100%; min-height: 42px;
+      background: #f5faff; border: 1px dashed #9bd0f9; border-radius: 10px;
+      padding: 10px 14px; display: flex; align-items: center;
+      font-size: 12.5px; font-weight: 700; color: #64748b;
+    }
+
+    /* All Customers & Gender Slim Strip (Ice-Blue) */
+    .t2a-all-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .t2a-all-strip.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    @media (max-width: 780px) { .t2a-all-strip, .t2a-all-strip.cols-3 { grid-template-columns: repeat(2, 1fr); } }
+    .t2a-stat-card {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9; border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      padding: 9px 14px; min-height: 42px;
+      cursor: pointer; text-align: left; font-family: inherit; transition: all 0.14s ease;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .t2a-stat-card.is-zero { background: #f6fbff; border-color: #dcebf9; box-shadow: none; }
+    .t2a-stat-card:hover {
+      background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%);
+      border-color: #38bdf8; transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15), inset 0 1px 0 #ffffff;
+    }
+    .t2a-stat-card.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border: 1px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-stat-card.on-f {
+      background: linear-gradient(180deg, #f472b6 0%, #ec4899 100%);
+      border: 1px solid #db2777;
+      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-stat-k { font-size: 13.5px; font-weight: 800; color: #0c4a6e; letter-spacing: -0.25px; white-space: nowrap; }
+    .t2a-stat-card.is-zero .t2a-stat-k { color: #94a3b8; font-weight: 700; }
+    .t2a-stat-card.on .t2a-stat-k,
+    .t2a-stat-card.on-f .t2a-stat-k { color: #ffffff; font-weight: 900; }
+
+    /* Slim Single-Line Sales Temperature Grade Chips (A/B/C/D Ice-Blue) */
+    .t2a-prob-card {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      padding: 9px 13px;
+      min-height: 42px;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all 0.14s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .t2a-prob-card.is-zero { background: #f6fbff; border-color: #dcebf9; box-shadow: none; }
+    .t2a-prob-card:hover {
+      background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%);
+      border-color: #38bdf8; transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15), inset 0 1px 0 #ffffff;
+    }
+    .t2a-prob-card.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border: 1px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-pc-title { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; }
+    .t2a-temp-meter { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 15px; flex-shrink: 0; }
+    .t2a-tm-bar { width: 3.5px; border-radius: 99px; transition: all 0.14s ease; }
+    .t2a-tm-bar.off { background: rgba(148, 163, 184, 0.34); }
+    .t2a-prob-card.on .t2a-tm-bar.on { background: #ffffff !important; }
+    .t2a-prob-card.on .t2a-tm-bar.off { background: rgba(255, 255, 255, 0.34) !important; }
+    .t2a-pc-name { font-size: 13.5px; font-weight: 800; color: #0c4a6e; letter-spacing: -0.25px; white-space: nowrap; }
+    .t2a-prob-card.on .t2a-pc-name { color: #ffffff !important; font-weight: 900; }
+
+    /* Customer Type & Life Type Slim Chips (dynamic 2/3/4/5 cols) */
+    .t2a-core-groups { display: flex; flex-direction: column; gap: 9px; max-height: 280px; overflow-y: auto; padding-right: 4px; }
+    .t2a-smart-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .t2a-smart-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .t2a-smart-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .t2a-smart-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+    @media (max-width: 960px) { .t2a-smart-grid, .t2a-smart-grid.cols-3, .t2a-smart-grid.cols-5 { grid-template-columns: repeat(2, 1fr); } }
+    .t2a-smart-btn {
+      background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
+      border: 1px solid #9bd0f9; border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      padding: 9px 13px; min-height: 40px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease; text-align: left;
+    }
+    .t2a-smart-btn.is-zero { background: #f6fbff; border-color: #dcebf9; box-shadow: none; }
+    .t2a-smart-btn:hover {
+      background: linear-gradient(180deg, #e8f5ff 0%, #cfe8fe 100%);
+      border-color: #38bdf8; transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15), inset 0 1px 0 #ffffff;
+    }
+    .t2a-smart-btn.on {
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+      border: 1px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .t2a-smart-t { font-size: 13px; font-weight: 800; color: #0c4a6e; letter-spacing: -0.25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t2a-smart-btn.is-zero .t2a-smart-t { color: #94a3b8; font-weight: 700; }
+    .t2a-smart-btn.on .t2a-smart-t { color: #ffffff; font-weight: 900; }
+    .t2a-cg-row {
+      background: #ffffff; border: 1px solid #e2edf8; border-radius: 13px;
+      padding: 10px 13px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .t2a-cg-hd { font-size: 11.5px; font-weight: 900; color: #0369a1; display: flex; align-items: center; justify-content: space-between; }
+    .t2a-cg-hd small { font-size: 11px; font-weight: 700; color: #94a3b8; }
+
+    /* Clean 2-Line Customer Cell & Table Actions (L3) */
+    .t2a-cust-cell { display: flex; flex-direction: column; gap: 3px; }
+    .t2a-cust-top { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+    .t2a-cust-phone { font-size: 11.5px; font-weight: 700; color: #64748b; letter-spacing: 0.1px; }
+    .t2a-grade-mini {
+      display: inline-flex; align-items: center; padding: 1.5px 6px; border-radius: 6px;
+      font-size: 10px; font-weight: 900; white-space: nowrap;
+    }
+    .t2a-grade-mini.gA { background: #fff1f2; color: #e11d48; }
+    .t2a-grade-mini.gB { background: #ecfdf5; color: #059669; }
+    .t2a-grade-mini.gC { background: #fefce8; color: #a16207; }
+    .t2a-grade-mini.gD { background: #fff7ed; color: #c2410c; }
+    .t2a-memo-clean {
+      font-size: 12.5px; font-weight: 600; color: #475569; line-height: 1.45;
+      white-space: normal; word-break: keep-all;
+    }
+    .t2a-name-link {
+      background: none; border: none; padding: 0; font-family: inherit;
+      font-size: 14px; font-weight: 900; color: #0f172a; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; text-decoration: none; white-space: nowrap;
+    }
+    .t2a-name-link:hover { color: #2563eb; text-decoration: underline; }
+
+    /* Clean compact count-preview button in lookup table (L3) */
+    .t2a-ins-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #f0f7ff;
+      border: 1px solid #bae6fd;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .t2a-ins-preview:hover {
+      background: #e0f2fe;
+      border-color: #3b82f6;
+      color: #1d4ed8;
+      transform: translateY(-1px);
+    }
+    .t2a-ins-preview b { font-weight: 900; }
+    .t2a-ip-touch b { color: #0284c7; }
+    .t2a-ip-my b { color: #e11d48; }
+    .t2a-ip-trait b { color: #0f172a; }
+    .t2a-ip-sep { color: #cbd5e1; font-weight: 900; }
+
+    .row-detail-btn {
+      border-radius: 10px !important;
+      background: #eff6ff !important;
+      border: 1px solid #93c5fd !important;
+      color: #1d4ed8 !important;
+      font-weight: 800 !important;
+      padding: 6px 11px !important;
+    }
+    .row-detail-btn:hover { background: #dbeafe !important; border-color: #3b82f6 !important; }
+    .row-edit-btn {
+      border-radius: 10px !important;
+      border: 1px solid #dbeafe !important;
+      background: #f8fbff !important;
+    }
+    .row-edit-btn:hover { border-color: #93c5fd !important; background: #eff6ff !important; color: #1d4ed8 !important; }
+
+    /* 1:1 Customer Profile View Modal (L3 Double-Rim + Dashed Cards) */
+    .t2a-prof-card {
+      width: 100%; max-width: 840px; max-height: 89vh; background: #ffffff;
+      border: 1px solid #cfe2f6;
+      border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: inset 0 0 0 3px #f6faff, 0 26px 64px rgba(15, 23, 42, 0.24);
+    }
+    .t2a-prof-hero {
+      background: linear-gradient(135deg, #eff8ff 0%, #ffffff 60%, #f4faff 100%);
+      padding: 20px 24px; border-bottom: 1px dashed #bfd9f5;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .t2a-prof-left { display: flex; align-items: center; gap: 15px; }
+    .t2a-prof-av {
+      width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 3px solid #fff;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.16); overflow: hidden; flex-shrink: 0;
+    }
+    .t2a-prof-body {
+      padding: 18px 22px 22px; overflow-y: auto; flex: 1; background: #f6faff;
+      display: flex; flex-direction: column; gap: 13px;
+    }
+    .t2a-prof-sec {
+      background: #ffffff; border: 1px solid #cfe2f6; border-radius: 15px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .t2a-prof-sec-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 900; color: #0f172a;
+      padding-bottom: 8px; border-bottom: 1px dashed #dbeafe;
+    }
+    .t2a-prof-sec-hd small { font-size: 11px; font-weight: 800; color: #0284c7; }
+    .t2a-prof-rows { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    @media (max-width: 640px) { .t2a-prof-rows { grid-template-columns: 1fr; } }
+    .t2a-prof-item {
+      background: #fafdff; border: 1px dashed #bfd9f5; border-radius: 11px;
+      padding: 9px 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .t2a-prof-k { font-size: 11px; font-weight: 900; color: #475569; }
+    .t2a-prof-vals { display: flex; flex-wrap: wrap; gap: 5px; }
+    .t2a-pv-chip {
+      padding: 3px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 800;
+      background: #ffffff; border: 1px solid #dbeafe; color: #1e293b;
+    }
+    .crm-bridge-card {
+      border: 1.5px solid #cfe2f6 !important;
+      border-radius: 22px !important;
+      box-shadow: 0 26px 64px rgba(15, 23, 42, 0.28) !important;
+    }
   </style>
 </head>
 <body>
@@ -1697,69 +3216,191 @@
       </div>
     </header>
 
+    <!-- T2-A Soft Pastel Mode Switcher (조회 <-> 분류·컨트롤) -->
+    <div class="t2a-mode-bar" id="t2aModeBar">
+      <button type="button" class="t2a-mcard on-view" id="t2aModeViewCard" onclick="switchT2AWorkTab('view')">
+        <div>
+          <div class="t2a-m-title">고객 조회</div>
+          <div class="t2a-m-sub">지정해 둔 성별 · 나이 · 인사이트로 고객 리스트 보기</div>
+        </div>
+        <span class="t2a-m-pill" id="t2aViewPill">선택됨</span>
+      </button>
+
+      <button type="button" class="t2a-mcard" id="t2aModeCtrlCard" onclick="switchT2AWorkTab('control')">
+        <div>
+          <div class="t2a-m-title">고객 분류 · 컨트롤</div>
+          <div class="t2a-m-sub">성별 · 나이 · 보장분석 · 인사이트 지정 버튼 열기</div>
+        </div>
+        <span class="t2a-m-pill amber" id="t2aCtrlPill">미분류 0명</span>
+      </button>
+    </div>
+
+    <!-- T2-A Classification Control Hub (P2-A: Semi-Circle Gauge & Top-3 Actions + 5x3 Tactile Pastel Square Keypad) -->
+    <section class="t2a-ctrl-hub" id="t2aControlHub">
+      <div class="t2a-p2-split">
+        <aside class="t2a-p2-side" id="t2aP2LeftPanel"></aside>
+
+        <div class="t2a-sq-sheet">
+          <!-- Control Landing: 3 Big Centered Choice Buttons (shown on 'home') -->
+          <div class="t2a-ctrl-home open" id="t2aCtrlHome">
+            <div class="t2a-ch-head">
+              <div class="t2a-ch-title">어떤 방식으로 고객을 분류할까요?</div>
+              <div class="t2a-ch-sub">원하는 방식을 선택하면 바로 정리를 시작할 수 있습니다</div>
+            </div>
+            <div class="t2a-ch-grid">
+              <button type="button" class="t2a-ch-card featured" id="t2aHomeUnsetBtn" onclick="switchT2AControlTab('unset')">
+                <span class="t2a-ch-badge amber" id="t2aHomeUnsetBadge">미분류 0명</span>
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                  <div class="t2a-ch-ico" style="color:#0284c7;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                  </div>
+                  <div class="t2a-ch-ct">미분류 고객만</div>
+                  <div class="t2a-ch-cs">성별 · 나이 · 영업온도 등<br>비어 있는 고객만 빠르게 채우기</div>
+                </div>
+                <span class="t2a-ch-go">분류 시작 →</span>
+              </button>
+
+              <button type="button" class="t2a-ch-card" id="t2aHomeAllBtn" onclick="switchT2AControlTab('all')">
+                <span class="t2a-ch-badge" id="t2aHomeAllBadge">전체 0명</span>
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                  <div class="t2a-ch-ico" style="color:#2563eb;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </div>
+                  <div class="t2a-ch-ct">전체 고객</div>
+                  <div class="t2a-ch-cs">리스트에서 고객을 체크한 뒤<br>위 버튼으로 한 번에 일괄 지정하기</div>
+                </div>
+                <span class="t2a-ch-go">전체 컨트롤 열기 →</span>
+              </button>
+
+              <button type="button" class="t2a-ch-card" id="t2aHomeSingleBtn" onclick="switchT2AControlTab('single')">
+                <span class="t2a-ch-badge">4탭 정리</span>
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                  <div class="t2a-ch-ico" style="color:#0d9488;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                  </div>
+                  <div class="t2a-ch-ct">1명씩 분류</div>
+                  <div class="t2a-ch-cs">고객 한 명씩 보면서 성향 · 특성 ·<br>영업온도까지 꼼꼼하게 정리하기</div>
+                </div>
+                <span class="t2a-ch-go">1명씩 분류 시작 →</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-view Header (shown once user picks one of the 3 modes) -->
+          <div class="t2a-sq-hd" id="t2aCtrlSubHead" style="display:none;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="t2a-ctrl-back" onclick="switchT2AControlTab('home')">← 방식 선택</button>
+              <div class="t2a-ctrl-tabbar" id="t2aControlTabBar">
+                <button type="button" class="t2a-ctrl-tab on" data-ctab="unset" onclick="switchT2AControlTab('unset')">
+                  미분류 고객만 <span class="t2a-ctrl-tab-cnt" id="t2aCtrlUnsetCnt">0</span>
+                </button>
+                <button type="button" class="t2a-ctrl-tab" data-ctab="all" onclick="switchT2AControlTab('all')">
+                  전체 고객 <span class="t2a-ctrl-tab-cnt" id="t2aCtrlAllCnt">0</span>
+                </button>
+                <button type="button" class="t2a-ctrl-tab" data-ctab="single" onclick="switchT2AControlTab('single')">
+                  1명씩 분류
+                </button>
+              </div>
+            </div>
+            <div class="t2a-sq-hd-s" id="t2aCtrlModeHint">미분류된 고객만 바로 골라 빠르게 지정합니다</div>
+          </div>
+
+          <div class="t2a-sq-grid" id="t2aSquareGrid"></div>
+
+          <!-- Inline All-Customers Batch Assign (A안: 상단 2단 슬림 지정 바 + 하단 체크 리스트) -->
+          <div class="t2a-all-batch" id="t2aAllBatchHost"></div>
+
+          <!-- Inline 1-by-1 Classifier: S4 Left Customer Queue + S3 4-Tab Fast Editor -->
+          <div class="t2a-inline-coach" id="t2aInlineCoachHost">
+            <div class="t2a-s43-grid">
+              <!-- S4 Left Customer Queue (Unclassified first) -->
+              <div class="t2a-s4-queue">
+                <div class="t2a-s4-qhd">
+                  <span>고객 선택</span>
+                  <span id="t2aCoachProgress" style="color:#0284c7;font-size:11px;">1 / 8명</span>
+                </div>
+                <input type="text" id="t2aCoachQueueSearch" class="t2a-s4-qsearch" placeholder="이름 · 번호 검색..." oninput="renderT2ACharCoach(false)" />
+                <div class="t2a-s4-qlist" id="t2aCoachQueueList"></div>
+              </div>
+
+              <!-- S3 Right 4-Tab Fast Classifier -->
+              <div class="t2a-s3-work">
+                <div class="t2a-s3-whd">
+                  <div class="t2a-s3-cust">
+                    <div class="t2a-s3-av" id="t2aCoachAvatar"></div>
+                    <div style="min-width:0;">
+                      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                        <span id="t2aCoachName" style="font-size:17px;font-weight:900;color:#0f172a;">고객명</span>
+                        <span id="t2aCoachPhone" style="font-size:12px;font-weight:700;color:#0284c7;">010-0000-0000</span>
+                        <span class="t2a-badge t2a-b-sky" id="t2aCoachStatus" style="font-size:11px;">성별·나이 미지정</span>
+                      </div>
+                      <div class="t2a-s3-sumchips" id="t2aCoachSummaryChips"></div>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <button type="button" class="t2a-fbtn" onclick="stepT2ACoach(-1)">← 이전</button>
+                    <button type="button" class="t2a-cta-btn" style="width:auto;padding:8px 16px;font-size:12.5px;" onclick="t2aCoachSaveNext()">저장 후 다음 고객 →</button>
+                  </div>
+                </div>
+
+                <!-- S3 4 Big Fast Tabs -->
+                <div class="t2a-s3-tabs" id="t2aWizardStepper"></div>
+
+                <!-- Active Tab Stage -->
+                <div class="t2a-s3-stage" id="t2aWizardStage"></div>
+
+                <!-- Footer Tab Navigation -->
+                <div class="t2a-s3-foot">
+                  <button type="button" class="t2a-fbtn" id="t2aWizPrevBtn" onclick="t2aWizardStep(-1)">← 이전 탭</button>
+                  <button type="button" class="t2a-cta-btn" id="t2aWizNextBtn" style="width:auto;padding:9px 20px;font-size:13px;" onclick="t2aWizardNextOrFinish()">다음 탭 →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Main Content Body -->
     <div class="c-body">
-      <!-- Left Sidebar: V3 소프트 아이스블루 + G2 기본 분류 + 2탭 인사이트 -->
+      <!-- Left Sidebar: Clean 5-Menu Navigation (전체 / 성별 / 연령대 / 인사이트 / 터치인사이트) -->
       <aside class="c-sb" id="leftSidebar">
-        <div class="v3-hero on" id="btnAllList" onclick="resetAllFilters()">
-          <div class="v3-hero-t">
-            <strong>전체 고객 리스트</strong>
-            <span class="big" id="sbAllCnt">0명</span>
-          </div>
-          <div class="v3-hero-sub">
-            <button type="button" class="v3-sub-pill" id="sbContractSubPill" onclick="event.stopPropagation();setContractFilter('contract')">계약 <span id="sbContractSubCnt">0</span>명</button>
-            <button type="button" class="v3-sub-pill" id="sbProspectSubPill" onclick="event.stopPropagation();setContractFilter('prospect')">미계약 <span id="sbProspectSubCnt">0</span>명</button>
-          </div>
-        </div>
+        <div class="t2a-lnav-card" id="t2aLookupNav"></div>
 
-        <div class="v3-card">
-          <div class="v3-hd">
-            <span>기본 분류</span>
-            <small>성별 · 연령대</small>
-          </div>
-          <div class="gender-grid">
-            <button type="button" class="g-btn" id="btnGenderMale" onclick="toggleGender('남성')">
-              <span class="g2-gl"><span class="g2-ico male"><i class="fa-solid fa-mars"></i></span>남성</span><b id="cntMale">0명</b>
-            </button>
-            <button type="button" class="g-btn" id="btnGenderFemale" onclick="toggleGender('여성')">
-              <span class="g2-gl"><span class="g2-ico female"><i class="fa-solid fa-venus"></i></span>여성</span><b id="cntFemale">0명</b>
-            </button>
-          </div>
-          <div class="age-grid" id="ageGrid"></div>
-        </div>
-
-        <div class="v3-card">
-          <div class="ins-main-tabs" id="sbInsightMainTabs">
-            <button type="button" class="ins-main-tab on" data-sbmtab="touch" onclick="switchSbInsightMainTab('touch')">
-              터치인사이트<span class="tab-cnt" id="sbTouchSelCnt"></span>
-            </button>
-            <button type="button" class="ins-main-tab" data-sbmtab="custom" onclick="switchSbInsightMainTab('custom')">
-              나만의 인사이트<span class="tab-cnt" id="sbCustomSelCnt"></span>
-            </button>
-          </div>
-
-          <div id="sbTouchPane">
-            <div class="ti-tabs" id="sbTouchTabs">
-              <button type="button" class="ti-tab on" data-titab="health" onclick="switchTouchTab('health')">건강의료 14</button>
-              <button type="button" class="ti-tab" data-titab="life" onclick="switchTouchTab('life')">라이프 6</button>
-              <button type="button" class="ti-tab" data-titab="asset" onclick="switchTouchTab('asset')">노후자산 7</button>
+        <!-- Hidden legacy mirror so all existing contacts.html DOM references remain 100% safe -->
+        <div id="legacySidebarMirror" style="display:none;">
+          <div class="v3-hero on" id="btnAllList" onclick="resetAllFilters()">
+            <div class="v3-hero-t">
+              <strong>전체 고객 리스트</strong>
+              <span class="big" id="sbAllCnt">0명</span>
             </div>
-            <div class="ti-grid" id="sbTouchGrid"></div>
-          </div>
-
-          <div id="sbCustomPane" style="display:none;">
-            <div class="v3-hd" style="margin-bottom:7px;">
-              <span>내 그룹 목록</span>
-              <button type="button" class="sb-add" onclick="openCreateInsightModal()"><i class="fa-solid fa-plus"></i>인사이트 만들기</button>
+            <div class="v3-hero-sub">
+              <button type="button" class="v3-sub-pill" id="sbContractSubPill" onclick="event.stopPropagation();setContractFilter('contract')">계약 <span id="sbContractSubCnt">0</span>명</button>
+              <button type="button" class="v3-sub-pill" id="sbProspectSubPill" onclick="event.stopPropagation();setContractFilter('prospect')">미계약 <span id="sbProspectSubCnt">0</span>명</button>
             </div>
-            <div class="ins-list" id="insightSidebarList"></div>
+          </div>
+          <div class="v3-card">
+            <div class="gender-grid">
+              <button type="button" class="g-btn" id="btnGenderMale" onclick="toggleGender('남성')"><b id="cntMale">0명</b></button>
+              <button type="button" class="g-btn" id="btnGenderFemale" onclick="toggleGender('여성')"><b id="cntFemale">0명</b></button>
+            </div>
+            <div class="age-grid" id="ageGrid"></div>
+          </div>
+          <div class="v3-card">
+            <div class="ins-main-tabs" id="sbInsightMainTabs">
+              <button type="button" class="ins-main-tab on" data-sbmtab="touch" onclick="switchSbInsightMainTab('touch')"><span class="tab-cnt" id="sbTouchSelCnt"></span></button>
+              <button type="button" class="ins-main-tab" data-sbmtab="custom" onclick="switchSbInsightMainTab('custom')"><span class="tab-cnt" id="sbCustomSelCnt"></span></button>
+            </div>
+            <div id="sbTouchPane"><div class="ti-tabs" id="sbTouchTabs"></div><div class="ti-grid" id="sbTouchGrid"></div></div>
+            <div id="sbCustomPane" style="display:none;"><div class="ins-list" id="insightSidebarList"></div></div>
           </div>
         </div>
       </aside>
 
       <!-- Right Main Table Card -->
       <section class="c-main">
-
+        <!-- Dynamic Clean Selector Shelf (synced with left 5-menu selection) -->
+        <div class="t2a-shelf" id="t2aLookupShelf"></div>
 
         <div class="cond-bar" id="condBar">
           <div class="cond-chips" id="condChips"></div>
@@ -2073,6 +3714,8 @@
         gender: '', // '' | '남성' | '여성'
         ages: new Set(),
         insights: new Set(),
+        smartTraits: new Set(),
+        probFilter: '',
         contractStatus: 'all' // 'all' | 'contract' | 'prospect'
       },
       selectedKeys: new Set(),
@@ -2215,7 +3858,27 @@
       const phone = formatPhone(row.phone || row['전화번호'] || row['휴대폰'] || row['연락처'] || '');
       if (!name && !phone) return null;
       const rawIns = row.insights !== undefined ? row.insights : (row['인사이트'] || row['그룹'] || row.groups || '');
-      const insights = parseInsightsField(rawIns);
+      const parsedIns = parseInsightsField(rawIns);
+      let contactProb = String(row.contactProb || row['연락확률'] || '').trim();
+      let signupProb = String(row.signupProb || row['가입확률'] || '').trim();
+      let rejectProb = String(row.rejectProb || row['거절우려'] || '').trim();
+      let analysisStatus = String(row.analysisStatus || row['보장분석'] || '').trim();
+      const insights = [];
+      parsedIns.forEach(tok => {
+        if (tok.startsWith('영업온도:')) {
+          if (!contactProb && !signupProb && !rejectProb) {
+            const g = tok.slice(5).trim();
+            if (g === 'A') { contactProb = '높음'; signupProb = '높음'; rejectProb = '낮음'; }
+            else if (g === 'B') { contactProb = '높음'; signupProb = '보통'; rejectProb = '낮음'; }
+            else if (g === 'C') { contactProb = '보통'; signupProb = '보통'; rejectProb = '낮음'; }
+            else if (g === 'D') { contactProb = '낮음'; signupProb = '낮음'; rejectProb = '높음'; }
+          }
+          return;
+        }
+        if (tok === '보장분석완료' && !analysisStatus) analysisStatus = '완료';
+        else if (tok === '보장분석예정' && !analysisStatus) analysisStatus = '예정';
+        insights.push(tok);
+      });
       const uid = String(row.uid || row.UID || row['UID'] || '').trim();
       return {
         key: uid ? ('u:' + uid) : makeKey(name, phone),
@@ -2229,7 +3892,11 @@
         gender: normalizeGender(row.gender || row['성별']),
         ageGroup: normalizeAgeGroup(row.ageGroup || row['연령대'] || row['나이대']),
         insights,
-        memo: String(row.memo || row['메모'] || '').trim()
+        memo: String(row.memo || row['메모'] || '').trim(),
+        analysisStatus,
+        contactProb,
+        signupProb,
+        rejectProb
       };
     }
 
@@ -2278,6 +3945,10 @@
           if (!cur.ageGroup && norm.ageGroup) cur.ageGroup = norm.ageGroup;
           if ((!cur.insights || cur.insights.length === 0) && norm.insights && norm.insights.length > 0) cur.insights = norm.insights;
           if (!cur.memo && norm.memo) cur.memo = norm.memo;
+          if (!cur.analysisStatus && norm.analysisStatus) cur.analysisStatus = norm.analysisStatus;
+          if (!cur.contactProb && norm.contactProb) cur.contactProb = norm.contactProb;
+          if (!cur.signupProb && norm.signupProb) cur.signupProb = norm.signupProb;
+          if (!cur.rejectProb && norm.rejectProb) cur.rejectProb = norm.rejectProb;
         });
       };
       ingestList(primaryArr, true);
@@ -2368,6 +4039,8 @@
       state.contacts.forEach(c => {
         (c.insights || []).forEach(insName => {
           if (TOUCH_INSIGHT_SET.has(insName)) return;
+          if (insName === '보장분석완료' || insName === '보장분석예정' || String(insName).startsWith('영업온도:')) return;
+          if (typeof window.isT2ASystemTraitTag === 'function' && window.isT2ASystemTraitTag(insName)) return;
           if (insName && !existingNames.has(insName)) {
             existingNames.add(insName);
             state.insightsMeta.push({
@@ -2512,8 +4185,19 @@
       } catch (_) {}
     }
 
+    function serializeInsightsWithMeta(c) {
+      const base = (c.insights || []).filter(x => x && !String(x).startsWith('영업온도:'));
+      let grade = '';
+      if (c.rejectProb === '높음') grade = 'D';
+      else if (c.signupProb === '높음') grade = 'A';
+      else if (c.contactProb === '높음') grade = 'B';
+      else if (c.contactProb || c.signupProb || c.rejectProb) grade = 'C';
+      if (grade) base.push('영업온도:' + grade);
+      return base.join(', ');
+    }
+
     function toSheetContactPayload(c) {
-      const insStr = (c.insights || []).filter(Boolean).join(', ');
+      const insStr = serializeInsightsWithMeta(c);
       if (!c.uid) c.uid = generateContactUid();
       return {
         date: c.date || new Date().toLocaleString('ko-KR'),
@@ -2526,12 +4210,16 @@
         ageGroup: c.ageGroup || '',
         insights: insStr,
         memo: c.memo || '',
+        analysisStatus: c.analysisStatus || '',
+        contactProb: c.contactProb || '',
+        signupProb: c.signupProb || '',
+        rejectProb: c.rejectProb || '',
         uid: c.uid
       };
     }
 
     function toParentSheetFormat(c) {
-      const insStr = (c.insights || []).filter(Boolean).join(', ');
+      const insStr = serializeInsightsWithMeta(c);
       if (!c.uid) c.uid = generateContactUid();
       return {
         '등록일시': c.date || '',
@@ -2544,6 +4232,10 @@
         '연령대': c.ageGroup || '',
         '인사이트': insStr,
         '메모': c.memo || '',
+        '보장분석': c.analysisStatus || '',
+        '연락확률': c.contactProb || '',
+        '가입확률': c.signupProb || '',
+        '거절우려': c.rejectProb || '',
         'UID': c.uid
       };
     }
@@ -2608,6 +4300,8 @@
           setSyncBadge('saving', '시트 불러오는 중...');
           window.parent.postMessage({ type: 'INIT_TOWER_SHEETS' }, '*');
           if (showFeedback) {
+            window._t2aManualSheetReload = true;
+            if (typeof window.flushT2ASheetSync === 'function') window.flushT2ASheetSync();
             window.parent.postMessage({ type: 'FORCE_RELOAD_CRM_SHEETS' }, '*');
           }
           window.parent.postMessage({ type: 'requestSyncData' }, '*');
@@ -2641,6 +4335,7 @@
           } else {
             switchSbInsightMainTab('custom');
           }
+          if (typeof window.focusT2AInsightFilter === 'function') window.focusT2AInsightFilter(tag);
           if (state.mode !== 'active') switchMode('active');
           else renderAll();
         }
@@ -2675,6 +4370,11 @@
           changed = true;
         }
       }
+      if (window._t2aPendingSheetSync && !window._t2aManualSheetReload) {
+        if (typeof window.flushT2ASheetSync === 'function') window.flushT2ASheetSync();
+        return;
+      }
+      window._t2aManualSheetReload = false;
       if (Array.isArray(e.data.crmContacts)) {
         const blPhoneSet = new Set(state.blacklist.map(b => normalizePhone(b.phone)).filter(Boolean));
         const incoming = mergeUniqueRows(e.data.crmContacts, [], normalizeContactRow)
@@ -2728,6 +4428,8 @@
       state.filters.gender = '';
       state.filters.ages.clear();
       state.filters.insights.clear();
+      if (state.filters.smartTraits) state.filters.smartTraits.clear();
+      state.filters.probFilter = '';
       state.filters.contractStatus = 'all';
       state.filters.search = '';
       document.getElementById('mainSearchInput').value = '';
@@ -2782,13 +4484,19 @@
         const isContract = isContractCustomer(c.phone, c.name, c._crmId);
         if (state.filters.contractStatus === 'contract' && !isContract) return false;
         if (state.filters.contractStatus === 'prospect' && isContract) return false;
-        if (state.filters.gender && c.gender !== state.filters.gender) return false;
-        if (state.filters.ages.size > 0 && !state.filters.ages.has(c.ageGroup)) return false;
+        if (state.filters.gender === '미지정' ? Boolean(c.gender) : (state.filters.gender && c.gender !== state.filters.gender)) return false;
+        if (state.filters.ages.size > 0 && !state.filters.ages.has(c.ageGroup || '미지정')) return false;
         if (state.filters.insights.size > 0) {
           const cIns = new Set(c.insights || []);
           for (const req of state.filters.insights) {
             if (!cIns.has(req)) return false;
           }
+        }
+        if (state.filters.smartTraits && state.filters.smartTraits.size > 0 && typeof window.matchesSmartTraits === 'function') {
+          if (!window.matchesSmartTraits(c, state.filters.smartTraits)) return false;
+        }
+        if (state.filters.probFilter && typeof window.matchesProbFilter === 'function') {
+          if (!window.matchesProbFilter(c, state.filters.probFilter)) return false;
         }
         if (q) {
           const hit =
@@ -3051,6 +4759,7 @@
       }
     }
     function goToContractTab(queryStr) {
+      if (typeof window.flushT2ASheetSync === 'function') window.flushT2ASheetSync();
       const root = getRootWeracleWindow();
       if (root) {
         root.postMessage({ type: 'SWITCH_CRM_VIEW', view: 'contract', queryStr: queryStr || '' }, '*');
@@ -3143,7 +4852,7 @@
       let tCnt = 0, cCnt = 0;
       (selectedSet || []).forEach(n => {
         if (TOUCH_INSIGHT_SET.has(n)) tCnt++;
-        else cCnt++;
+        else if (n !== '보장분석완료' && n !== '보장분석예정' && !String(n).startsWith('영업온도:') && !(typeof window.isT2ASystemTraitTag === 'function' && window.isT2ASystemTraitTag(n))) cCnt++;
       });
       const tEl = document.getElementById(touchBadgeId);
       const cEl = document.getElementById(customBadgeId);
@@ -3460,40 +5169,26 @@
           const st = getTagStyleByColor(getInsightColor(ins));
           parts.push(`<span class="a-tag" style="${st}">${escapeHtml(ins)}</span>`);
         });
-
-        const contractCnt = state.contacts.filter(c => isContractCustomer(c.phone, c.name, c._crmId)).length;
-        const prospectCnt = state.contacts.length - contractCnt;
-        const segHtml = `
-          <div class="contract-seg">
-            <button type="button" class="cseg-btn ${state.filters.contractStatus === 'all' ? 'on' : ''}" onclick="setContractFilter('all')">전체 ${state.contacts.length}</button>
-            <button type="button" class="cseg-btn ${state.filters.contractStatus === 'contract' ? 'on' : ''}" onclick="setContractFilter('contract')">계약고객 ${contractCnt}</button>
-            <button type="button" class="cseg-btn ${state.filters.contractStatus === 'prospect' ? 'on' : ''}" onclick="setContractFilter('prospect')">미계약 ${prospectCnt}</button>
-          </div>
-        `;
-        if (parts.length === 0) {
-          chipsEl.innerHTML = `${segHtml}<span style="font-size:12px;color:#64748b;font-weight:700">표시 ${filtered.length}명</span>`;
-        } else {
-          chipsEl.innerHTML = `${segHtml}${parts.join('<span style="color:#94a3b8">+</span>')}<span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span><button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
+        if (state.filters.smartTraits && typeof window.getSmartTraitLabel === 'function') {
+          state.filters.smartTraits.forEach(tid => {
+            parts.push(`<span class="a-tag" style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;">${escapeHtml(window.getSmartTraitLabel(tid))}</span>`);
+          });
+        }
+        if (state.filters.probFilter && typeof window.getProbFilterLabel === 'function') {
+          parts.push(`<span class="a-tag" style="background:#fff1f2;color:#be123c;border:1px solid #fda4af;">${escapeHtml(window.getProbFilterLabel(state.filters.probFilter))}</span>`);
         }
 
-        const selCnt = state.selectedKeys.size;
+        if (parts.length === 0) {
+          chipsEl.innerHTML = `<span style="font-size:12.5px;color:#475569;font-weight:800">표시 중 <b style="color:#0f172a">${filtered.length}명</b></span>`;
+        } else {
+          chipsEl.innerHTML = `${parts.join('<span style="color:#94a3b8">+</span>')}<span style="font-size:12px;color:#64748b;font-weight:700">${filtered.length}명</span><button type="button" class="cond-reset" onclick="resetAllFilters()">필터 초기화</button>`;
+        }
+
         const singleIns = state.filters.insights.size === 1 ? Array.from(state.filters.insights)[0] : '';
         const isEditableCustomIns = singleIns && !TOUCH_INSIGHT_SET.has(singleIns);
-        actsEl.innerHTML = `
-          ${isEditableCustomIns ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 수정하기</button>` : ''}
-          <button type="button" class="mini-btn" onclick="openBulkGenderModal()">
-            <i class="fa-solid fa-venus-mars" style="color:#0284c7"></i>성별 지정${selCnt > 0 ? ` (${selCnt})` : ''}
-          </button>
-          <button type="button" class="mini-btn" onclick="openBulkAgeModal()">
-            <i class="fa-solid fa-calendar-days" style="color:#0284c7"></i>연령대 지정${selCnt > 0 ? ` (${selCnt})` : ''}
-          </button>
-          <button type="button" class="mini-btn pri" onclick="openBulkAssignModal()">
-            <i class="fa-solid fa-plus"></i>인사이트 추가${selCnt > 0 ? ` (${selCnt})` : ''}
-          </button>
-          <button type="button" class="mini-btn danger" onclick="blacklistSelectedContacts()">
-            <i class="fa-solid fa-ban"></i>블랙 처리${selCnt > 0 ? ` (${selCnt})` : ''}
-          </button>
-        `;
+        actsEl.innerHTML = isEditableCustomIns
+          ? `<button type="button" class="mini-btn" onclick="openEditInsightModal('${escapeHtml(singleIns).replace(/'/g, "\\'")}')"><i class="fa-solid fa-sliders" style="color:#0284c7"></i>${escapeHtml(singleIns)} 수정하기</button>`
+          : '';
       }
 
       // Pagination
@@ -3518,12 +5213,11 @@
       } else {
         thead.innerHTML = `<tr>
           <th style="width:36px"><input type="checkbox" class="chk-box" ${allPageChecked ? 'checked' : ''} onchange="togglePageCheckAll(this.checked)" /></th>
-          <th>성함</th>
-          <th>휴대폰 번호</th>
-          <th>성별 · 연령대</th>
-          <th>터치 · 나만의 인사이트</th>
+          <th style="width:210px">고객 · 연락처</th>
+          <th style="width:118px">성별 · 연령</th>
+          <th style="width:165px">인사이트 · 특성</th>
           <th>메모</th>
-          <th style="width:168px;text-align:center">상세 · 편집</th>
+          <th style="width:154px;text-align:right">상세 · 편집</th>
         </tr>`;
       }
 
@@ -3535,7 +5229,7 @@
           : (state.contacts.length === 0
               ? '아직 등록된 고객이 없습니다. 우측 상단 [고객 등록] 버튼으로 간편하게 시작해보세요.'
               : '선택하신 조건에 해당하는 고객이 없습니다.');
-        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
+        tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">
           <i class="fa-solid ${state.mode === 'blacklist' ? 'fa-shield-check' : 'fa-address-book'}"></i>
           <h3>${state.mode === 'blacklist' ? '블랙리스트가 비어 있습니다' : '표시할 고객이 없습니다'}</h3>
           <p>${msg}</p>
@@ -3562,8 +5256,27 @@
           const chk = state.selectedKeys.has(c.key);
           const safeKey = escapeHtml(c.key).replace(/'/g, "\\'");
           const profileText = [c.gender, c.ageGroup].filter(Boolean).join(' · ') || '미지정';
-          const insHtml = (c.insights && c.insights.length > 0)
-            ? c.insights.map(ins => `<span class="a-tag" style="${getTagStyleByColor(getInsightColor(ins))}">${escapeHtml(ins)}</span>`).join('')
+          const rawIns = (c.insights || []).filter(x => x !== '보장분석완료' && x !== '보장분석예정');
+          const isTraitFn = typeof window.isT2ASystemTraitTag === 'function' ? window.isT2ASystemTraitTag : () => false;
+          const touchItems = rawIns.filter(x => TOUCH_INSIGHT_SET.has(x));
+          const traitItems = rawIns.filter(x => !TOUCH_INSIGHT_SET.has(x) && isTraitFn(x));
+          const myItems = rawIns.filter(x => !TOUCH_INSIGHT_SET.has(x) && !isTraitFn(x));
+          const previewParts = [];
+          const tipParts = [];
+          if (touchItems.length > 0) {
+            previewParts.push(`<span class="t2a-ip-touch">터치 <b>${touchItems.length}</b></span>`);
+            tipParts.push(`터치인사이트(${touchItems.length}): ${touchItems.join(', ')}`);
+          }
+          if (myItems.length > 0) {
+            previewParts.push(`<span class="t2a-ip-my">내 그룹 <b>${myItems.length}</b></span>`);
+            tipParts.push(`나만의 인사이트(${myItems.length}): ${myItems.join(', ')}`);
+          }
+          if (traitItems.length > 0) {
+            previewParts.push(`<span class="t2a-ip-trait">특성 <b>${traitItems.length}</b></span>`);
+            tipParts.push(`고객 특성 ${traitItems.length}개`);
+          }
+          const insHtml = previewParts.length > 0
+            ? `<button type="button" class="t2a-ins-preview" onclick="openT2AProfileView('${safeKey}')" title="${escapeHtml(tipParts.join(' / ') + ' · 클릭해서 상세 보기')}">${previewParts.join('<span class="t2a-ip-sep">·</span>')}</button>`
             : `<span style="font-size:11.5px;color:#cbd5e1">미지정</span>`;
           const crmInfo = getContractCustomerInfo(c.phone, c.name, c._crmId);
           const safeNameArg = escapeHtml(c.name).replace(/'/g, "\\'");
@@ -3571,19 +5284,29 @@
           const safeGenderArg = escapeHtml(c.gender || '').replace(/'/g, "\\'");
           const safeCrmIdArg = escapeHtml((crmInfo && crmInfo.id) || c._crmId || '').replace(/'/g, "\\'");
           const safeUidArg = escapeHtml(c.uid || '').replace(/'/g, "\\'");
-          const contractBadgeHtml = (crmInfo && crmInfo.isContract) ? '<span class="contract-badge"><i class="fa-solid fa-shield-heart"></i>계약고객</span>' : '';
-          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}',uid:'${safeUidArg}',crmId:'${safeCrmIdArg}'})"><i class="fa-solid fa-file-lines"></i>상세보기</button>`;
+          const contractBadgeHtml = (crmInfo && crmInfo.isContract) ? '<span class="contract-badge" style="margin-left:0;">계약</span>' : '';
+          const pGradeId = typeof window.getProbGradeId === 'function' ? window.getProbGradeId(c) : '';
+          const pGradeShort = typeof window.getProbGradeShort === 'function' ? window.getProbGradeShort(c) : '';
+          const gradeMiniHtml = (pGradeId && pGradeId !== 'unset') ? `<span class="t2a-grade-mini g${pGradeId}">${escapeHtml(pGradeShort || pGradeId)}</span>` : '';
+          const actionBtnHtml = `<button type="button" class="row-detail-btn" onclick="openCrmBridgePopup('${crmInfo ? 'detail' : 'register'}', {name:'${safeNameArg}',phone:'${safePhoneArg}',gender:'${safeGenderArg}',uid:'${safeUidArg}',crmId:'${safeCrmIdArg}'})">상세보기</button>`;
           return `<tr class="${chk ? 'checked-row' : ''}">
             <td><input type="checkbox" class="chk-box" ${chk ? 'checked' : ''} onchange="toggleRowKey('${safeKey}', this.checked)" /></td>
-            <td style="white-space:nowrap"><strong>${escapeHtml(c.name)}</strong>${contractBadgeHtml}</td>
-            <td style="font-weight:700;color:#334155;white-space:nowrap">${escapeHtml(formatPhone(c.phone))}</td>
-            <td><span class="a-tag">${escapeHtml(profileText)}</span></td>
+            <td>
+              <div class="t2a-cust-cell">
+                <div class="t2a-cust-top">
+                  <button type="button" class="t2a-name-link" onclick="openT2AProfileView('${safeKey}')" title="클릭해서 1:1 고객 프로필 보기">${escapeHtml(c.name)}</button>
+                  ${contractBadgeHtml}${gradeMiniHtml}
+                </div>
+                <div class="t2a-cust-phone">${escapeHtml(formatPhone(c.phone))}</div>
+              </div>
+            </td>
+            <td style="white-space:nowrap"><span class="a-tag">${escapeHtml(profileText)}</span></td>
             <td>${insHtml}</td>
-            <td style="color:#64748b;font-size:12.5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(c.memo)}">${escapeHtml(c.memo) || '<span style="color:#cbd5e1">-</span>'}</td>
-            <td style="text-align:center;white-space:nowrap">
-              <div style="display:inline-flex;gap:5px;align-items:center;">
+            <td><div class="t2a-memo-clean">${escapeHtml(c.memo) || '<span style="color:#cbd5e1">-</span>'}</div></td>
+            <td style="text-align:right;white-space:nowrap">
+              <div style="display:inline-flex;gap:5px;align-items:center;justify-content:flex-end;">
                 ${actionBtnHtml}
-                <button type="button" class="row-edit-btn" onclick="openContactModal('${safeKey}')"><i class="fa-solid fa-pen"></i>편집</button>
+                <button type="button" class="row-edit-btn" onclick="openContactModal('${safeKey}')" title="정보 편집"><i class="fa-solid fa-pen"></i></button>
               </div>
             </td>
           </tr>`;
@@ -4085,7 +5808,7 @@
       if (activeBulkInsightMainTab === 'touch') {
         list = (TOUCH_INSIGHT_CATS[activeBulkTouchTab] || []).map(name => ({ name, color: getInsightColor(name) }));
       } else {
-        list = state.insightsMeta;
+        list = state.insightsMeta.filter(m => m && m.name && !(typeof window.isT2ASystemTraitTag === 'function' && window.isT2ASystemTraitTag(m.name)));
         if (list.length === 0) {
           grid.innerHTML = `<div style="grid-column:span 2;text-align:center;padding:18px;font-size:12.5px;color:#94a3b8;font-weight:700">나만의 인사이트가 아직 없습니다. 좌측 [나만의 인사이트] 탭에서 먼저 만들어 주세요.</div>`;
           return;
@@ -4649,5 +6372,56 @@
       <iframe id="crmBridgeIframe" src="about:blank" onload="onCrmBridgeIframeLoaded()"></iframe>
     </div>
   </div>
+  <!-- (1명씩 분류 위저드는 컨트롤 탭 '1명씩 분류' 안에 인라인으로 직접 표시됩니다) -->
+
+  <!-- Modal: T2-A 빠른 일괄 지정 컨트롤 (성별 / 나이대 / 터치 / 나만의 / 보장분석) -->
+  <div class="t2a-modal-bg" id="t2aQuickModal" onclick="if(event.target===this) closeT2AQuickAssign()">
+    <div class="t2a-quick-card">
+      <div class="t2a-mhd">
+        <span id="t2aQuickTitle" style="font-size:16px;font-weight:900;color:#0f172a;">빠른 지정 컨트롤</span>
+        <button type="button" class="m-close" aria-label="닫기" title="닫기" onclick="closeT2AQuickAssign()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div class="t2a-tp-bar" id="t2aQuickTopicBar"></div>
+      <div style="padding:11px 18px;border-bottom:1px solid #e2edf8;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="t2a-fbtn on" id="t2aFilterUnsetBtn" onclick="t2aQuickToggleUnset(true)">미분류만 보기</button>
+          <button type="button" class="t2a-fbtn" id="t2aFilterAllBtn" onclick="t2aQuickToggleUnset(false)">전체 보기</button>
+        </div>
+        <input type="text" id="t2aQuickSearch" class="inp" style="max-width:260px;font-size:12.5px;padding:6px 11px;" placeholder="🔍 이름 · 번호 검색..." oninput="renderT2AQuickModal()" />
+      </div>
+      <div id="t2aQuickList" style="padding:14px 18px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;max-height:55vh;"></div>
+      <div style="padding:12px 18px;border-top:1px solid #e2edf8;display:flex;justify-content:flex-end;background:#fafdff;">
+        <button type="button" class="t2a-cta-btn" style="width:auto;padding:9px 22px;font-size:13px;" onclick="closeT2AQuickAssign()">완료 (조회 화면에 바로 반영)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 👤 1:1 고객 프로필 상세 보기 (버튼 조회 vs 클릭 상세 구분 체험) -->
+  <div class="t2a-modal-bg" id="t2aProfileViewModal" onclick="if(event.target===this) closeT2AProfileView()">
+    <div class="t2a-prof-card">
+      <div class="t2a-prof-hero">
+        <div class="t2a-prof-left">
+          <div class="t2a-prof-av" id="t2aProfAv"></div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="t2aProfName" style="font-size:20px;font-weight:900;color:#0f172a;">고객명</span>
+              <span id="t2aProfBadges" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
+            </div>
+            <div id="t2aProfPhone" style="font-size:13px;font-weight:700;color:#0284c7;margin-top:3px;">010-0000-0000</div>
+            <div id="t2aProfMemo" style="font-size:12px;font-weight:600;color:#475569;margin-top:4px;">-</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="t2a-q-pill" id="t2aProfBojangBtn" style="padding:8px 13px;font-size:12.5px;border-color:#93c5fd;color:#0369a1;">보장분석 진행 ↗</button>
+          <button type="button" class="t2a-q-pill on-sky" id="t2aProfEditBtn" style="padding:8px 14px;font-size:12.5px;">개인별 분류 수정</button>
+          <button type="button" class="m-close" aria-label="닫기" title="닫기" onclick="closeT2AProfileView()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+      </div>
+
+      <div class="t2a-prof-body" id="t2aProfBody"></div>
+    </div>
+  </div>
+
+  <script src="t2a_studio.js?v=20261219_v1" charset="UTF-8"></script>
 </body>
 </html>

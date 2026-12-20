@@ -125,7 +125,7 @@ function initFamilyTabs(baseId, baseLabel) {
     
     const catData = [
         { id: 1, name: "1차 정보", icon: "fa-user" },
-        { id: 2, name: "터치인사이트", icon: "fa-chart-pie" },
+        { id: 2, name: "인사이트", icon: "fa-chart-pie" },
         { id: 3, name: "보험 가입 내역", icon: "fa-shield-halved" }
     ];
     
@@ -1330,6 +1330,7 @@ window.submitFamilyForm = async function(e) {
         if(typeof showLoading === 'function') showLoading(false);
     }
     if (shouldReloadAfter) {
+        if (window.WeracleSheetSync && typeof window.WeracleSheetSync.flushQueue === 'function') { try { await window.WeracleSheetSync.flushQueue(); } catch (_) {} }
         if (typeof window.forceReloadCRMData === 'function') window.forceReloadCRMData();
         else if (typeof window.loadCRMData === 'function') window.loadCRMData();
     }

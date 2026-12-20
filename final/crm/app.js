@@ -3081,6 +3081,9 @@ async function saveClientToServer(clientObj, insRows) {
         if (!clientObj["UID"] || !String(clientObj["UID"]).trim()) {
             if (targetIdx !== -1 && globalCustomerData[targetIdx] && globalCustomerData[targetIdx]["UID"]) {
                 clientObj["UID"] = globalCustomerData[targetIdx]["UID"];
+            } else if (window._prefillUid && String(window._prefillUid).trim()) {
+                clientObj["UID"] = String(window._prefillUid).trim();
+                window._prefillUid = "";
             } else {
                 clientObj["UID"] = "UID_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000);
             }
@@ -3453,6 +3456,7 @@ async function saveClientToServer(clientObj, insRows) {
         } catch (syncSnapErr) { console.warn('[SaveSync] snapshot refresh warning:', syncSnapErr); }
         if(window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+            if (typeof window.emitCrmUnifiedInsightsToParent === 'function') { try { window.emitCrmUnifiedInsightsToParent(clientObj); } catch (_) {} }
         }
 
         if (!window.isFamilySubmit) { 
@@ -3562,14 +3566,17 @@ endIndex: rowIndex + 1
 if (targetDelClient) {
     globalCustomerData = globalCustomerData.filter(c => c !== targetDelClient);
     window.globalCustomerData = globalCustomerData;
+    try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
+    if (window.parent && window.parent !== window) { window.parent.postMessage({ type: 'syncData', data: globalCustomerData, _fromDelete: true }, '*'); }
     if (typeof window.forceSyncInsuranceSheet === 'function') {
         try { await window.forceSyncInsuranceSheet(); } catch (_) {}
     }
 }
 showCustomAlert(" 삭제 완료", `고객 [${name}] 님의 정보가 구글 시트에서 안전하게 영구 삭제되었습니다.`);
 await window.forceReloadCRMData();
+try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
 if (window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: 'syncData', data: globalCustomerData, crmContacts: window.crmContactsData || [] }, '*');
+    window.parent.postMessage({ type: 'syncData', data: globalCustomerData, _fromDelete: true }, '*');
 }
 } catch (err) {
 console.error("Delete Error:", err);
@@ -6548,7 +6555,7 @@ if (iconWrap) {
 modal.style.display = "flex"; setTimeout(() => modal.classList.add("active"), 10);
 }
 function closeCustomAlert() {
-document.getElementById("customAlertModal").style.display = "none";
+const _cm = document.getElementById("customAlertModal"); if(_cm){ _cm.style.display = "none"; _cm.classList.remove("active"); }
 }
 // ==========================================
 // 12. 고객 인사이트 태그 핸들러
@@ -11798,6 +11805,7 @@ window.addEventListener('message', async function(e) {
         window.globalCustomerData = globalCustomerData;
         if (e.data.targetData) globalTargetData = e.data.targetData;
         if (e.data.crmContacts) window.crmContactsData = e.data.crmContacts;
+        if (Array.isArray(e.data.insightsMeta)) window._parentInsightsMeta = e.data.insightsMeta;
         
         showLoading(false);
         if (typeof window.hideCrmInitialLoading === 'function') window.hideCrmInitialLoading();

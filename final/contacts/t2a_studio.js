@@ -146,7 +146,19 @@
 
   function matchesSingleSmartTrait(c, def) {
     const set = new Set(c.insights || []);
-    return def.tags.some(t => set.has(t));
+    if (def.tags.some(t => set.has(t))) return true;
+    // Also reflect CRM weraclecrm fields (운전/이륜차/반려동물/개인사업자/법인) so contract customers are never missed in 일반정보
+    if (def.id === 'driver' || def.id === 'bike' || def.id === 'pet' || def.id === 'sole' || def.id === 'corp') {
+      const r = typeof findCrmRecordForContact === 'function' ? findCrmRecordForContact(c) : null;
+      if (r) {
+        if (def.id === 'driver' && (r['운전여부'] === '예' || Boolean(r['차량용도']))) return true;
+        if (def.id === 'bike' && (String(r['차량용도'] || '').includes('바이크') || String(r['차량용도'] || '').includes('이륜차'))) return true;
+        if (def.id === 'pet' && Boolean(r['반려동물'] || r['동물이름'])) return true;
+        if (def.id === 'sole' && r['사업여부'] === '개인사업자') return true;
+        if (def.id === 'corp' && (r['사업여부'] === '법인' || r['사업여부'] === '법인대표')) return true;
+      }
+    }
+    return false;
   }
 
   window.matchesSmartTraits = function (c, smartTraitSet) {
@@ -184,6 +196,21 @@
       return { id: 'B', grade: 'B', label: '보험 상담 가능', short: '보험상담', badgeCls: 't2a-b-mint', bg: '#ecfdf5', border: '#6ee7b7', color: '#047857' };
     }
     return { id: 'C', grade: 'C', label: '관계 쌓기 우선', short: '관계쌓기', badgeCls: 't2a-b-amber', bg: '#fefce8', border: '#fde047', color: '#a16207' };
+  }
+
+  function applyProbGradeDirect(c, grade) {
+    if (!c) return;
+    if (grade === 'A') {
+      c.contactProb = '높음'; c.signupProb = '높음'; c.rejectProb = '낮음';
+    } else if (grade === 'B') {
+      c.contactProb = '높음'; c.signupProb = '보통'; c.rejectProb = '낮음';
+    } else if (grade === 'C') {
+      c.contactProb = '보통'; c.signupProb = '낮음'; c.rejectProb = '낮음';
+    } else if (grade === 'D') {
+      c.contactProb = '낮음'; c.signupProb = '낮음'; c.rejectProb = '높음';
+    } else {
+      c.contactProb = ''; c.signupProb = ''; c.rejectProb = '';
+    }
   }
 
   window.getProbGradeId = function (c) {
@@ -225,6 +252,24 @@
     renderAll();
   };
 
+  window.getContactPipelineStatus = function (c) {
+    const r = typeof findCrmRecordForContact === 'function' ? findCrmRecordForContact(c) : null;
+    return r ? String(r['상태'] || '').trim() : '';
+  };
+
+  window.matchesPipelineFilter = function (c, val) {
+    if (!val) return true;
+    const st = window.getContactPipelineStatus(c);
+    if (val === '계약전전체') return Boolean(st && st !== '체결유지');
+    return st === val;
+  };
+
+  window.togglePipelineFilter = function (val) {
+    state.filters.pipelineStatus = state.filters.pipelineStatus === val ? '' : val;
+    state.page = 0;
+    renderAll();
+  };
+
   let _t2aSheetSyncTimer = null;
   window._t2aPendingSheetSync = false;
   function flushT2ASheetSync() {
@@ -254,8 +299,38 @@
     if (document.visibilityState === 'hidden') flushT2ASheetSync();
   });
 
+  const LS_SKIP_HOME = 'weracle_contacts_skip_home';
+  const LS_LAST_TAB = 'weracle_contacts_last_tab';
+
+  function getInitialWorkTab() {
+    try {
+      const urlTab = new URLSearchParams(location.search).get('tab');
+      if (urlTab && ['home', 'register', 'contractReg', 'view', 'control'].includes(urlTab)) return urlTab;
+      if (localStorage.getItem(LS_SKIP_HOME) === '1') {
+        const saved = localStorage.getItem(LS_LAST_TAB);
+        if (saved && ['register', 'contractReg', 'view', 'control'].includes(saved)) return saved;
+        return 'view';
+      }
+    } catch (_) {}
+    return 'home';
+  }
+
   const t2aState = {
-    workTab: 'view',         // 'view' | 'control'
+    workTab: getInitialWorkTab(), // 'home' | 'register' | 'view' | 'control'
+    viewSubTab: 'general',        // 'general' | 'contract'
+    regSubTab: 'basic',           // 'basic' | 'detail' | 'policy'
+    profKey: null,
+    profTouchTab: 'health',
+    profTab: 'detail', // 'detail' | 'insight' | 'policy'
+    conMenu: 'all',    // 'all' | 'pipeline' | 'care' | 'company' | 'trait'
+    conScope: 'all',   // 'all' | 'post' | 'pre'
+    conStatus: '',
+    conCare: '',
+    conCompTab: '손해보험',
+    conInsClass: '',
+    conCompany: '',
+    conInsQuery: '',
+    conTrait: '',
     controlTab: 'home',      // 'home' | 'unset' | 'all' | 'single'
     lookupMenu: 'all',       // 'all' | 'gender' | 'age' | 'prob' | 'traits' | 'life' | 'insight' | 'touch'
     lookupTouchTab: 'health',
@@ -369,50 +444,594 @@
     </svg>`;
   }
 
-  // ===== MODE SWITCHING (T2-A VIEW <-> CONTROL) =====
+  // ===== MODE SWITCHING (3-PILLAR + SUB-TABS: 조회[일반/계약] · 등록[기본/상세/보험계약] · 분류) =====
+  window.getT2AWorkTab = function () {
+    return t2aState.workTab;
+  };
+
+  window.toggleT2ASkipHome = function (checked) {
+    try { localStorage.setItem(LS_SKIP_HOME, checked ? '1' : '0'); } catch (_) {}
+    if (typeof showToast === 'function') {
+      showToast(checked ? '다음부터 마지막으로 연 탭으로 바로 열립니다.' : '다음부터 첫 화면(3개 메뉴 선택)이 열립니다.');
+    }
+  };
+
+  window.switchT2AViewSubTab = function (sub) {
+    t2aState.viewSubTab = sub;
+    window.syncT2AStudioUI();
+  };
+
+  window.switchT2ARegSubTab = function (sub) {
+    t2aState.regSubTab = sub;
+    window.syncT2AStudioUI();
+    if (sub === 'basic') setTimeout(() => document.getElementById('regTabName')?.focus(), 50);
+    if (sub === 'policy') setTimeout(() => document.getElementById('regPolicySearch')?.focus(), 50);
+  };
+
+  window.renderT2APolicyPickList = function () {
+    const box = document.getElementById('regPolicyPickList');
+    if (!box || typeof state === 'undefined') return;
+    const q = (document.getElementById('regPolicySearch')?.value || '').trim().toLowerCase();
+    const list = (state.contacts || []).filter(c => {
+      if (!q) return true;
+      return String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').replace(/[^0-9]/g, '').includes(q.replace(/[^0-9]/g, ''));
+    }).slice(0, 40);
+    if (!list.length) {
+      box.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px 10px;color:#94a3b8;font-size:13px;font-weight:700;">일치하는 고객이 없습니다. 오른쪽 위 [신규 고객 계약 바로 등록]을 이용해 보세요.</div>';
+      return;
+    }
+    box.innerHTML = list.map(c => {
+      const crm = typeof getContractCustomerInfo === 'function' ? getContractCustomerInfo(c.phone, c.name, c._crmId) : null;
+      const isCon = !!(crm && crm.isContract);
+      const safeName = escapeHtml(c.name || '').replace(/'/g, "\\'");
+      const safePhone = escapeHtml(c.phone || '').replace(/'/g, "\\'");
+      const safeGender = escapeHtml(c.gender || '').replace(/'/g, "\\'");
+      const safeUid = escapeHtml(c.uid || '').replace(/'/g, "\\'");
+      const safeCrmId = escapeHtml((crm && crm.id) || c._crmId || '').replace(/'/g, "\\'");
+      const subTxt = [c.ageGroup, c.gender].filter(Boolean).join(' · ') || '성별·연령 미지정';
+      return `
+        <div class="t2a-pol-row">
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <b style="font-size:14px;color:#0f172a;">${escapeHtml(c.name)}</b>
+              ${isCon ? '<span class="contract-badge" style="margin:0;">계약</span>' : '<span style="font-size:11px;font-weight:800;color:#64748b;background:#f1f5f9;padding:2px 7px;border-radius:99px;">미계약</span>'}
+            </div>
+            <div style="font-size:12px;font-weight:700;color:#64748b;margin-top:2px;">${escapeHtml(formatPhone(c.phone))} · ${escapeHtml(subTxt)}</div>
+          </div>
+          <button type="button" class="t2a-pol-btn" onclick="openCrmBridgePopup('${isCon ? 'detail' : 'register'}', {name:'${safeName}',phone:'${safePhone}',gender:'${safeGender}',uid:'${safeUid}',crmId:'${safeCrmId}'})">
+            ${isCon ? '계약 추가 · 보기 →' : '보험 계약 등록 →'}
+          </button>
+        </div>`;
+    }).join('');
+  };
+
+  function daysUntilMonthDay(mm, dd) {
+    if (!mm || !dd) return 999;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let target = new Date(now.getFullYear(), mm - 1, dd);
+    if (target < today) target = new Date(now.getFullYear() + 1, mm - 1, dd);
+    return Math.round((target - today) / 86400000);
+  }
+  function isWithin30DaysBirth(r) {
+    const b = String(r['생일'] || r['생년월일'] || '');
+    const m = b.match(/(d{4})[-./](d{1,2})[-./](d{1,2})/) || b.match(/(d{1,2})[-./월s]+(d{1,2})/);
+    if (!m) return false;
+    const mm = m.length === 4 ? parseInt(m[2], 10) : parseInt(m[1], 10);
+    const dd = m.length === 4 ? parseInt(m[3], 10) : parseInt(m[2], 10);
+    return daysUntilMonthDay(mm, dd) <= 30;
+  }
+  function isWithin30DaysSang(r) {
+    const s = String(r['상령일'] || '');
+    const m = s.match(/(d{1,2})s*월s*(d{1,2})/) || s.match(/(d{1,2})[-./](d{1,2})/);
+    if (!m) return false;
+    return daysUntilMonthDay(parseInt(m[1], 10), parseInt(m[2], 10)) <= 30;
+  }
+  function hasSoonExpiry(r) {
+    const list = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
+    const now = new Date();
+    return list.some(ins => {
+      const ren = String(ins['갱신일'] || '');
+      if (!ren) return false;
+      const d = new Date(ren);
+      if (isNaN(d.getTime())) return false;
+      const diff = (d - now) / 86400000;
+      return diff >= -7 && diff <= 45;
+    });
+  }
+
+  window.selectT2AConMenu = function (menuId) {
+    t2aState.conMenu = menuId;
+    if (menuId.startsWith('care_')) {
+      t2aState.conScope = 'all';
+      t2aState.conStatus = '';
+      t2aState.conCompany = '';
+      t2aState.conInsClass = '';
+      t2aState.conInsQuery = '';
+      t2aState.conCare = menuId.slice(5);
+    } else {
+      t2aState.conCare = '';
+      if (menuId === 'all') {
+        t2aState.conStatus = '';
+        t2aState.conCompany = '';
+        t2aState.conInsClass = '';
+        t2aState.conInsQuery = '';
+        t2aState.conTrait = '';
+      }
+    }
+    window.renderT2AContractLookup();
+  };
+
+  window.conTopInsTypeChange = function (cls) {
+    t2aState.conInsClass = cls || '';
+    t2aState.conCompany = cls || '';
+    window.renderT2AContractLookup();
+  };
+
+  window.conTopInsCompChange = function (comp) {
+    t2aState.conCompany = comp || t2aState.conInsClass || '';
+    window.renderT2AContractLookup();
+  };
+
+  window.conTopInsQueryInput = function (val) {
+    t2aState.conInsQuery = val || '';
+    const inp = document.getElementById('conShelfInsQuery');
+    const pos = inp ? inp.selectionStart : null;
+    window.renderT2AContractLookup(true);
+    const inpAfter = document.getElementById('conShelfInsQuery');
+    if (inpAfter && document.activeElement !== inpAfter) {
+      inpAfter.focus();
+      if (pos !== null) try { inpAfter.setSelectionRange(pos, pos); } catch (_) {}
+    }
+  };
+
+  window.conTopInsSearch = function () {
+    const cls = document.getElementById('conTopInsTypeSel')?.value || '';
+    const comp = document.getElementById('conTopInsCompSel')?.value || '';
+    const q = document.getElementById('conShelfInsQuery')?.value || '';
+    t2aState.conInsClass = cls;
+    t2aState.conCompany = comp || cls || '';
+    t2aState.conInsQuery = q;
+    window.renderT2AContractLookup();
+  };
+
+  window.conTopInsClear = function () {
+    t2aState.conInsClass = '';
+    t2aState.conCompany = '';
+    t2aState.conInsQuery = '';
+    window.renderT2AContractLookup();
+  };
+
+  window.resetT2AConFilters = function () {
+    t2aState.conScope = 'all';
+    t2aState.conStatus = '';
+    t2aState.conCare = '';
+    t2aState.conInsClass = '';
+    t2aState.conCompany = '';
+    t2aState.conInsQuery = '';
+    t2aState.conTrait = '';
+    window.renderT2AContractLookup();
+  };
+
+  window.setT2AConScope = function (sc) {
+    t2aState.conScope = sc;
+    t2aState.conStatus = '';
+    window.renderT2AContractLookup();
+  };
+
+  window.toggleT2AConFilter = function (field, val) {
+    t2aState[field] = (t2aState[field] === val) ? '' : val;
+    if (field === 'conStatus' && t2aState.conStatus) t2aState.conScope = 'all';
+    window.renderT2AContractLookup();
+  };
+
+  window.setT2AConCompTab = function (tab) {
+    t2aState.conCompTab = tab;
+    window.renderT2AContractLookup();
+  };
+
+  window.renderT2AContractLookup = function (skipShelf) {
+    const navEl = document.getElementById('t2aConNav');
+    const shelfEl = document.getElementById('t2aConShelf');
+    const tbody = document.getElementById('t2aConTableBody');
+    const cntLbl = document.getElementById('t2aConCountLabel');
+    if (!navEl || !shelfEl || !tbody) return;
+
+    const list = readCrmListSafe();
+    const postList = list.filter(r => (r['상태'] || '') === '체결유지');
+    const preList = list.filter(r => (r['상태'] || '기본가망') !== '체결유지');
+    const bySt = (st) => list.filter(r => (r['상태'] || '기본가망') === st).length;
+
+    const careCounts = {
+      birth: list.filter(isWithin30DaysBirth).length,
+      sang: list.filter(isWithin30DaysSang).length,
+      expiry: list.filter(hasSoonExpiry).length,
+      claim: list.filter(r => r['청구이력'] || String(r['특이사항'] || '').includes('청구')).length
+    };
+    const traitCounts = {
+      driver: list.filter(r => r['운전여부'] === '예' || r['차량용도']).length,
+      pet: list.filter(r => Boolean(r['반려동물'] || r['동물이름'])).length,
+      sole: list.filter(r => r['사업여부'] === '개인사업자').length,
+      corp: list.filter(r => r['사업여부'] === '법인' || r['사업여부'] === '법인대표').length
+    };
+
+    const hasFilter = Boolean(t2aState.conScope !== 'all' || t2aState.conStatus || t2aState.conCare || t2aState.conCompany || t2aState.conInsQuery || t2aState.conTrait);
+
+    const CON_SVG = {
+      all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>',
+      pipeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>',
+      company: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="9.01" y2="6"/><line x1="15" y1="6" x2="15.01" y2="6"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/><line x1="9" y1="14" x2="9.01" y2="14"/><line x1="15" y1="14" x2="15.01" y2="14"/></svg>',
+      birth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/></svg>',
+      sang: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>',
+      expiry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+      claim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>'
+    };
+
+    const navItems = [
+      { id: 'all', ico: CON_SVG.all, c: '#059669', bg: '#ecfdf5', title: '전체 계약 고객', pill: postList.length + '명', activeFilter: false },
+      { id: 'company', ico: CON_SVG.company, c: '#4f46e5', bg: '#eef2ff', title: '보험사별 조회', pill: t2aState.conCompany || (t2aState.conInsQuery ? '검색중' : ''), activeFilter: Boolean(t2aState.conCompany || t2aState.conInsQuery) },
+      { id: 'care_birth', ico: CON_SVG.birth, c: '#d97706', bg: '#fffbeb', title: '생일 대상자', pill: careCounts.birth + '명', activeFilter: careCounts.birth > 0 },
+      { id: 'care_sang', ico: CON_SVG.sang, c: '#0284c7', bg: '#eff8ff', title: '상령일 대상자', pill: careCounts.sang + '명', activeFilter: careCounts.sang > 0 },
+      { id: 'care_expiry', ico: CON_SVG.expiry, c: '#4f46e5', bg: '#eef2ff', title: '만기 · 갱신 대상자', pill: careCounts.expiry + '명', activeFilter: careCounts.expiry > 0 },
+      { id: 'care_claim', ico: CON_SVG.claim, c: '#e11d48', bg: '#fff1f2', title: '보험금 청구', pill: careCounts.claim + '명', activeFilter: careCounts.claim > 0 }
+    ];
+
+    navEl.innerHTML = `
+      <div class="t2a-lnav-hd"><span>계약 조회 메뉴</span></div>
+      ${navItems.map(it => `
+        <button type="button" class="t2a-lnav-btn ${t2aState.conMenu === it.id ? 'active' : ''}" onclick="selectT2AConMenu('${it.id}')">
+          <span class="t2a-lnav-l">
+            <span class="t2a-lnav-ico" style="color:${it.c};background:${t2aState.conMenu === it.id ? '#ffffff' : it.bg};">${it.ico}</span>
+            <span class="t2a-lnav-t">${it.title}</span>
+          </span>
+          ${it.pill ? `<span class="t2a-lnav-pill ${it.activeFilter ? 'has-filter' : ''}">${escapeHtml(it.pill)}</span>` : ''}
+        </button>
+      `).join('')}
+      ${hasFilter ? '<button type="button" class="t2a-lnav-reset" onclick="resetT2AConFilters()">↺ 선택 필터 모두 초기화</button>' : ''}
+    `;
+
+    // Render Right Shelf matching 일반정보 M5 glossy Ice-Blue chips 1:1
+    const menu = t2aState.conMenu || 'all';
+    if (!skipShelf) {
+    if (menu === 'all') {
+      shelfEl.innerHTML = `
+        <div class="t2a-shelf-top" style="margin-bottom:0;">
+          <div class="t2a-shelf-title">전체 계약 고객</div>
+        </div>`;
+    } else if (menu === 'pipeline') {
+      const stages = [
+        { no: '01', st: '기본가망', col: '#38bdf8', muted: false },
+        { no: '02', st: '동의완료', col: '#0ea5e9', muted: false },
+        { no: '03', st: '보장분석', col: '#6366f1', muted: false },
+        { no: '04', st: '설계제안', col: '#8b5cf6', muted: false },
+        { no: '05', st: '상담보류', col: '#94a3b8', muted: true }
+      ];
+      const maxPipe = Math.max(preList.length, 1);
+      const isPreOn = t2aState.conScope === 'pre' && !t2aState.conStatus;
+      const isPostOn = t2aState.conStatus === '체결유지';
+      shelfEl.innerHTML = `
+        <div class="t2a-shelf-top">
+          <div class="t2a-shelf-title">영업 파이프라인</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="d2-pre-pill ${isPreOn ? 'on' : ''}" onclick="setT2AConScope('${isPreOn ? 'all' : 'pre'}')">
+              계약 전 전체 <b>${preList.length}</b>명
+            </button>
+            <button type="button" class="d2-pre-pill ${isPostOn ? 'on' : ''}" style="${isPostOn ? '' : 'border-color:#a7f3d0;background:#ecfdf5;color:#059669;'}" onclick="toggleT2AConFilter('conStatus','체결유지')">
+              체결유지 <b>${postList.length}</b>명
+            </button>
+          </div>
+        </div>
+        <div class="d2-funnel" style="gap:7px;">
+          ${stages.map(item => {
+            const cnt = bySt(item.st);
+            const pct = cnt > 0 ? Math.max(12, Math.round((cnt / maxPipe) * 100)) : 4;
+            const active = t2aState.conStatus === item.st;
+            return `<div class="d2-frow ${active ? 'on' : ''}" style="padding:9px 14px;" onclick="toggleT2AConFilter('conStatus','${item.st}')">
+              <div class="d2-fl">
+                <span class="d2-stepno" style="${item.muted && !active ? 'background:#f1f5f9;color:#64748b;' : ''}">${item.no}</span>
+                <span style="${item.muted && !active ? 'color:#64748b;' : ''}">${item.st}</span>
+              </div>
+              <div class="d2-bar"><i style="width:${pct}%;background:${item.col};"></i></div>
+              <span class="d2-fnum" style="${item.muted && !active ? 'color:#64748b;' : ''}">${cnt}명</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+    } else if (menu.startsWith('care_')) {
+      const careInfoMap = {
+        birth: { title: '생일 대상자', sub: '30일 이내 생일 도래 고객' },
+        sang: { title: '상령일 대상자', sub: '30일 이내 보험나이 인상 도래 고객' },
+        expiry: { title: '만기 · 갱신 대상자', sub: '만기 · 갱신 도래 계약 고객' },
+        claim: { title: '보험금 청구', sub: '청구 진행 · 이력 관리 고객' }
+      };
+      const ci = careInfoMap[menu.slice(5)] || careInfoMap.birth;
+      shelfEl.innerHTML = `
+        <div class="t2a-shelf-top" style="margin-bottom:0;">
+          <div class="t2a-shelf-title">${ci.title}</div>
+          <span style="font-size:12px;font-weight:700;color:#64748b;">${ci.sub}</span>
+        </div>`;
+    } else if (menu === 'company') {
+      const cls = t2aState.conInsClass || '';
+      const compArr = cls === '생명보험' ? EXACT_LIFE_COMPANIES : (cls === '손해보험' ? EXACT_NONLIFE_COMPANIES : []);
+      const curComp = (t2aState.conCompany && t2aState.conCompany !== '생명보험' && t2aState.conCompany !== '손해보험') ? t2aState.conCompany : '';
+      const hasInsFilter = Boolean(t2aState.conInsClass || t2aState.conCompany || t2aState.conInsQuery);
+      shelfEl.innerHTML = `
+        <div class="t2a-shelf-top"><div class="t2a-shelf-title">보험사별 조회</div></div>
+        <div class="d2-ins-bar" style="width:100%;background:#f4faff;border:1.5px solid #c5dff7;border-radius:13px;padding:10px 12px;gap:8px;">
+          <i class="fa-solid fa-building-shield" style="color:#0284c7;font-size:14px;"></i>
+          <select id="conTopInsTypeSel" class="d2-sel" style="height:38px;min-width:120px;" onchange="conTopInsTypeChange(this.value)">
+            <option value="" ${cls === '' ? 'selected' : ''}>생명/손해</option>
+            <option value="생명보험" ${cls === '생명보험' ? 'selected' : ''}>생명보험</option>
+            <option value="손해보험" ${cls === '손해보험' ? 'selected' : ''}>손해보험</option>
+          </select>
+          <select id="conTopInsCompSel" class="d2-sel" style="height:38px;min-width:155px;" onchange="conTopInsCompChange(this.value)">
+            <option value="">보험사 선택</option>
+            ${compArr.map(c => `<option value="${escapeHtml(c)}" ${curComp === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+          </select>
+          <input type="text" id="conShelfInsQuery" class="d2-sel" style="flex:1;min-width:180px;height:38px;background:#ffffff;cursor:text;" placeholder="보험사명 · 상품명 직접 검색..." value="${escapeHtml(t2aState.conInsQuery || '')}" oninput="conTopInsQueryInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();conTopInsSearch();}" />
+          <button type="button" class="d2-ins-go" style="height:38px;padding:0 16px;" onclick="conTopInsSearch()">
+            <i class="fa-solid fa-magnifying-glass" style="font-size:11.5px;"></i>조회
+          </button>
+          ${hasInsFilter ? '<button type="button" class="t2a-cf-tool" style="height:38px;padding:0 12px;" onclick="conTopInsClear()">초기화</button>' : ''}
+        </div>`;
+    } else if (menu === 'trait') {
+      const traits = [
+        { id: 'driver', label: '운전 고객', cnt: traitCounts.driver },
+        { id: 'pet', label: '반려인 고객', cnt: traitCounts.pet },
+        { id: 'sole', label: '개인사업자 고객', cnt: traitCounts.sole },
+        { id: 'corp', label: '법인 고객', cnt: traitCounts.corp }
+      ];
+      shelfEl.innerHTML = `
+        <div class="t2a-shelf-top"><div class="t2a-shelf-title">고객 특성별 조회</div></div>
+        <div class="t2a-all-strip" style="grid-template-columns:repeat(4,1fr);">
+          ${traits.map(it => `
+            <button type="button" class="t2a-stat-card ${it.cnt === 0 ? 'is-zero' : ''} ${t2aState.conTrait === it.id ? 'on' : ''}" onclick="toggleT2AConFilter('conTrait','${it.id}')">
+              <span class="t2a-stat-k">${it.label}</span><span class="t2a-m5-cnt">${it.cnt}명</span>
+            </button>`).join('')}
+        </div>`;
+    }
+    }
+
+    // Filter rows
+    const q = (typeof state !== 'undefined' && state.filters && state.filters.search) ? state.filters.search.trim().toLowerCase() : '';
+    const insQ = (t2aState.conInsQuery || '').trim().toLowerCase();
+    const filtered = list.filter(r => {
+      if (menu === 'all' && (r['상태'] || '') !== '체결유지') return false;
+      if (t2aState.conScope === 'post' && (r['상태'] || '') !== '체결유지') return false;
+      if (t2aState.conScope === 'pre' && (r['상태'] || '기본가망') === '체결유지') return false;
+      if (t2aState.conStatus && (r['상태'] || '기본가망') !== t2aState.conStatus) return false;
+      if (t2aState.conCare === 'birth' && !isWithin30DaysBirth(r)) return false;
+      if (t2aState.conCare === 'sang' && !isWithin30DaysSang(r)) return false;
+      if (t2aState.conCare === 'expiry' && !hasSoonExpiry(r)) return false;
+      if (t2aState.conCare === 'claim' && !(r['청구이력'] || String(r['특이사항'] || '').includes('청구'))) return false;
+      if (t2aState.conCompany) {
+        const insArr = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
+        if (!insArr.some(x => x['보험사명'] === t2aState.conCompany || x['차_보험사명'] === t2aState.conCompany || x['보험분류'] === t2aState.conCompany || (t2aState.conCompany === '손해보험' && x['보험종류'] === '자동차보험'))) return false;
+      }
+      if (insQ) {
+        const insArr = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
+        const insHay = insArr.map(x => [x['보험사명'], x['차_보험사명'], x['상품명'], x['가입내역'], x['차종'], x['보험종류']].join(' ')).join(' ').toLowerCase();
+        if (!insHay.includes(insQ)) return false;
+      }
+      if (t2aState.conTrait === 'driver' && !(r['운전여부'] === '예' || r['차량용도'])) return false;
+      if (t2aState.conTrait === 'pet' && !(r['반려동물'] || r['동물이름'])) return false;
+      if (t2aState.conTrait === 'sole' && r['사업여부'] !== '개인사업자') return false;
+      if (t2aState.conTrait === 'corp' && !(r['사업여부'] === '법인' || r['사업여부'] === '법인대표')) return false;
+      if (q) {
+        const hay = [r['고객명'], r['폰번호'], r['직업'], r['상세업무'], r['특이사항'], ...(Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'].map(x => (x['보험사명']||'') + ' ' + (x['상품명']||'')) : [])].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (cntLbl) cntLbl.textContent = `표시 중 ${filtered.length}명`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:48px 16px;color:#94a3b8;font-weight:700;">해당 조건에 맞는 계약 고객이 없습니다.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(r => {
+      const insArr = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
+      const monthlySum = insArr.reduce((sum, x) => {
+        if (x['보험종류'] === '자동차보험') return sum;
+        return sum + (parseInt(String(x['보험료'] || '').replace(/[^0-9]/g, ''), 10) || 0);
+      }, 0);
+      const insHtml = insArr.length
+        ? insArr.map(x => {
+            const isCar = x['보험종류'] === '자동차보험';
+            const comp = isCar ? (x['차_보험사명'] || x['보험사명'] || '') : (x['보험사명'] || '');
+            const nm = isCar ? (x['차종'] || '자동차보험') : (x['상품명'] || '장기보험');
+            return `<span class="t2a-con-ins-pill ${isCar ? 'car' : ''}">${escapeHtml(comp)} ${escapeHtml(nm)}</span>`;
+          }).join('') + (monthlySum > 0 ? `<div><span class="t2a-con-prem">월 합계 ${monthlySum.toLocaleString()}원</span></div>` : '')
+        : '<span style="font-size:12px;color:#cbd5e1;">등록된 보험 없음</span>';
+
+      const matched = (state.contacts || []).find(c =>
+        (r.UID && c.uid === r.UID) || (r['폰번호'] && normalizePhone(c.phone) === normalizePhone(r['폰번호']))
+      );
+      const safeKey = matched ? escapeHtml(matched.key).replace(/'/g, "\\'") : '';
+      const crmId = escapeHtml(String(r['고객번호'] || r['사업자번호'] || r.ID || '')).replace(/'/g, "\\'");
+      const safeName = escapeHtml(r['고객명'] || '').replace(/'/g, "\\'");
+      const safePhone = escapeHtml(r['폰번호'] || '').replace(/'/g, "\\'");
+      const safeGender = escapeHtml(r['성별'] || '').replace(/'/g, "\\'");
+      const safeUid = escapeHtml(r.UID || '').replace(/'/g, "\\'");
+      const status = r['상태'] || '기본가망';
+      const isPost = status === '체결유지';
+
+      return `<tr>
+        <td>
+          <div class="t2a-cust-cell">
+            <div class="t2a-cust-top">
+              ${safeKey
+                ? `<button type="button" class="t2a-name-link" onclick="openT2AProfileView('${safeKey}')">${escapeHtml(r['고객명'] || '-')}</button>`
+                : `<b style="font-size:14px;color:#0f172a;">${escapeHtml(r['고객명'] || '-')}</b>`}
+              ${r['나이'] ? `<span style="font-size:11.5px;font-weight:700;color:#64748b;">${escapeHtml(r['나이'])}세 ${escapeHtml(r['성별'] || '')}</span>` : ''}
+            </div>
+            <div class="t2a-cust-phone">${escapeHtml(formatPhone(r['폰번호'] || '-'))}</div>
+          </div>
+        </td>
+        <td>
+          <div><span class="contract-badge" style="margin:0;${isPost ? '' : 'background:#eff6ff;color:#0284c7;border-color:#bae6fd;'}">${escapeHtml(status)}</span></div>
+          <div style="font-size:11.5px;font-weight:700;color:#64748b;margin-top:4px;">${escapeHtml(r['생일'] || r['생년월일'] || '-')} ${r['상령일'] ? '<span style="color:#e11d48;">· 상령 ' + escapeHtml(r['상령일']) + '</span>' : ''}</div>
+        </td>
+        <td>
+          <div style="font-size:12.5px;font-weight:800;color:#1e293b;">${escapeHtml(r['직업'] || '-')}</div>
+          <div style="font-size:11.5px;font-weight:600;color:#64748b;margin-top:2px;">${escapeHtml([r['상세업무'], r['사업여부']].filter(Boolean).join(' · ') || '-')}</div>
+        </td>
+        <td>${insHtml}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <div style="display:inline-flex;gap:5px;align-items:center;justify-content:flex-end;">
+            ${safeKey ? `<button type="button" class="row-detail-btn" onclick="openT2AProfileView('${safeKey}')">상세보기</button>` : ''}
+            <button type="button" class="row-edit-btn" title="보험 계약 추가·수정" onclick="openCrmBridgePopup('${crmId ? 'policy_edit' : 'policy_new'}', {name:'${safeName}',phone:'${safePhone}',gender:'${safeGender}',uid:'${safeUid}',crmId:'${crmId}'})">+ 보험</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  };
+
+  function renderDesktopContractPreview() {
+    window.renderT2AContractLookup();
+  }
+
   window.switchT2AWorkTab = function (tab) {
+    if (tab === 'contractReg') { tab = 'register'; t2aState.regSubTab = 'policy'; }
     t2aState.workTab = tab;
+    if (tab === 'view') t2aState.viewSubTab = 'general';
     if (tab === 'control') t2aState.controlTab = 'home';
+    if (tab === 'register' || tab === 'view' || tab === 'control') {
+      try { localStorage.setItem(LS_LAST_TAB, tab); } catch (_) {}
+    }
     if (typeof state !== 'undefined' && state.mode === 'blacklist') {
       if (typeof switchMode === 'function') switchMode('active');
     }
     window.syncT2AStudioUI();
+    if (tab === 'register' && t2aState.regSubTab === 'basic') {
+      setTimeout(() => document.getElementById('regTabName')?.focus(), 60);
+    }
   };
 
   window.syncT2AStudioUI = function () {
     const modeBar = document.getElementById('t2aModeBar');
+    const landing = document.getElementById('t2aLandingHome');
+    const viewSubBar = document.getElementById('t2aViewSubBar');
+    const regSubBar = document.getElementById('t2aRegSubBar');
+    const conPrev = document.getElementById('t2aContractViewPreview');
+    const regHub = document.getElementById('t2aRegisterHub');
     const ctrlHub = document.getElementById('t2aControlHub');
-    const cBody = document.querySelector('.c-body');
-    if (!modeBar || !ctrlHub || !cBody) return;
+    const cBody = document.querySelector('.c-body:not(#t2aContractViewPreview)');
+    if (!ctrlHub || !cBody) return;
 
     const isBl = typeof state !== 'undefined' && state.mode === 'blacklist';
-    modeBar.style.display = isBl ? 'none' : 'grid';
+    if (modeBar) modeBar.style.display = 'none';
 
-    if (isBl || t2aState.workTab === 'view') {
+    if (isBl) {
+      if (landing) landing.classList.remove('open');
+      if (viewSubBar) viewSubBar.classList.remove('open');
+      if (regSubBar) regSubBar.classList.remove('open');
+      if (conPrev) conPrev.classList.remove('open');
+      if (regHub) regHub.classList.remove('open');
       cBody.style.display = '';
       ctrlHub.style.display = 'none';
     } else {
-      cBody.style.display = 'none';
-      ctrlHub.style.display = 'flex';
+      const isHome = t2aState.workTab === 'home';
+      const isView = t2aState.workTab === 'view';
+      const isReg = t2aState.workTab === 'register';
+      const isCtrl = t2aState.workTab === 'control';
+      const isViewCon = isView && t2aState.viewSubTab === 'contract';
+
+      if (landing) landing.classList.toggle('open', isHome);
+      if (viewSubBar) viewSubBar.classList.toggle('open', isView);
+      if (regSubBar) regSubBar.classList.toggle('open', isReg);
+      if (conPrev) {
+        conPrev.classList.toggle('open', isViewCon);
+        if (isViewCon) renderDesktopContractPreview();
+      }
+      if (regHub) regHub.classList.toggle('open', isReg);
+      cBody.style.display = (isView && !isViewCon) ? '' : 'none';
+      ctrlHub.style.display = isCtrl ? 'flex' : 'none';
+
+      // Sync 고객 조회 sub-tabs (일반정보 | 계약정보 + 계약정보 상단 보험사별 조회 바)
+      const vGen = document.getElementById('vSubGenBtn');
+      const vCon = document.getElementById('vSubConBtn');
+      const topInsBar = document.getElementById('t2aTopInsBar');
+      if (vGen) vGen.classList.toggle('on', !isViewCon);
+      if (vCon) {
+        vCon.classList.toggle('on', isViewCon);
+        vCon.classList.toggle('mint', isViewCon);
+      }
+      if (topInsBar) topInsBar.style.display = isViewCon ? 'flex' : 'none';
+
+      // Sync 고객 등록 sub-tabs (기본정보 | 상세정보 | 보험 계약정보)
+      const rSub = t2aState.regSubTab || 'basic';
+      const rB = document.getElementById('rSubBasicBtn');
+      const rD = document.getElementById('rSubDetailBtn');
+      const rP = document.getElementById('rSubPolicyBtn');
+      const pB = document.getElementById('regPaneBasic');
+      const pD = document.getElementById('regPaneDetail');
+      const pP = document.getElementById('regPanePolicy');
+      const rHint = document.getElementById('rSubHint');
+      if (rB) rB.classList.toggle('on', rSub === 'basic');
+      if (rD) rD.classList.toggle('on', rSub === 'detail');
+      if (rP) rP.classList.toggle('on', rSub === 'policy');
+      if (pB) pB.classList.toggle('open', rSub === 'basic');
+      if (pD) pD.classList.toggle('open', rSub === 'detail');
+      if (pP) pP.classList.toggle('open', rSub === 'policy');
+      if (rHint) {
+        rHint.textContent = rSub === 'basic'
+          ? '성함, 연락처로 가볍게 고객등록'
+          : (rSub === 'detail'
+              ? '고객에 다양한 정보를 같이 등록'
+              : '보험가입내역 등록 후 다양하게 활용해보세요');
+      }
+      if (isReg && rSub === 'policy' && typeof window.renderExactPolicyCustomerList === 'function') window.renderExactPolicyCustomerList();
     }
+
+    // Header 3-pillar active sync
+    const tView = document.getElementById('tabActiveBtn');
+    const tReg = document.getElementById('tabRegBtn');
+    const tCtrl = document.getElementById('tabCtrlBtn');
+    if (tView) tView.classList.toggle('on', !isBl && t2aState.workTab === 'view');
+    if (tReg) tReg.classList.toggle('on', !isBl && t2aState.workTab === 'register');
+    if (tCtrl) tCtrl.classList.toggle('on', !isBl && t2aState.workTab === 'control');
 
     const contacts = (typeof state !== 'undefined' && Array.isArray(state.contacts)) ? state.contacts : [];
     const total = contacts.length;
     const noGender = contacts.filter(c => !c.gender).length;
     const noAge = contacts.filter(c => !c.ageGroup).length;
     const unorg = contacts.filter(isUnorganized).length;
+    const contractCnt = (typeof isContractCustomer === 'function')
+      ? contacts.filter(c => isContractCustomer(c.phone, c.name, c._crmId)).length
+      : 0;
     const anDone = contacts.filter(c => getAnalysisVal(c) === '완료').length;
     const anPlan = contacts.filter(c => getAnalysisVal(c) === '예정').length;
     const anNone = total - anDone - anPlan;
 
-    // Mode cards active states (T2-A Pastel Sky & Pastel Mint)
+    // Header & Landing live count badges
+    const elTopUnorg = document.getElementById('topUnorgCnt');
+    if (elTopUnorg) elTopUnorg.textContent = unorg > 0 ? `미분류 ${unorg}` : '완료';
+    const elLandAll = document.getElementById('landAllCntBadge');
+    if (elLandAll) elLandAll.textContent = `전체 ${total}명`;
+    const elLandCon = document.getElementById('landContractCntBadge');
+    if (elLandCon) elLandCon.textContent = `계약정보 ${contractCnt}명`;
+    const elVGen = document.getElementById('vSubGenCnt');
+    if (elVGen) elVGen.textContent = total;
+    const elVCon = document.getElementById('vSubConCnt');
+    if (elVCon) elVCon.textContent = contractCnt;
+    const elLandUnorg = document.getElementById('landUnorgCntBadge');
+    if (elLandUnorg) elLandUnorg.textContent = unorg > 0 ? `미분류 ${unorg}명` : '정리 완료';
+    const chkSkip = document.getElementById('t2aSkipHomeChk');
+    if (chkSkip) {
+      try { chkSkip.checked = localStorage.getItem(LS_SKIP_HOME) === '1'; } catch (_) {}
+    }
+
+    // Legacy hidden mode cards sync (backward-safe)
     const vCard = document.getElementById('t2aModeViewCard');
     const cCard = document.getElementById('t2aModeCtrlCard');
-    vCard.classList.toggle('on-view', t2aState.workTab === 'view');
-    cCard.classList.toggle('on-ctrl', t2aState.workTab === 'control');
-
-    document.getElementById('t2aViewPill').textContent = t2aState.workTab === 'view' ? '선택됨' : `${total}명`;
-    document.getElementById('t2aCtrlPill').textContent = t2aState.workTab === 'control' ? '선택됨' : `미분류 ${unorg}명`;
+    if (vCard) vCard.classList.toggle('on-view', t2aState.workTab === 'view');
+    if (cCard) cCard.classList.toggle('on-ctrl', t2aState.workTab === 'control');
+    const elVPill = document.getElementById('t2aViewPill');
+    const elCPill = document.getElementById('t2aCtrlPill');
+    if (elVPill) elVPill.textContent = t2aState.workTab === 'view' ? '선택됨' : `${total}명`;
+    if (elCPill) elCPill.textContent = t2aState.workTab === 'control' ? '선택됨' : `미분류 ${unorg}명`;
 
     // Control Hub live counts
     const elUnorgDesc = document.getElementById('t2aUnorgDesc');
@@ -765,119 +1384,1389 @@
     renderT2ALookupShelf();
   };
 
-  // ===== 👤 1:1 CUSTOMER PROFILE VIEW MODAL (해당 고객 선택 시에만 8대 특성 전체 깔끔 표시) =====
+  // ===== EXACT CRM DETAIL & POLICY FORM HELPERS (기존 crm_test.html + app.js 100% 동일 스키마) =====
+  const EXACT_LIFE_COMPANIES = ["삼성생명","한화생명","교보생명","농협생명","메트라이프","KDB생명","DB생명","흥국생명","동양생명","미래에셋생명","라이나생명","푸폰현대생명","신한라이프","ABL생명","IM라이프","KB라이프","IBK연금보험","처브라이프","카디프생명","하나생명","AIA생명"];
+  const EXACT_NONLIFE_COMPANIES = ["삼성화재","메리츠화재","DB손해보험","KB손해보험","현대해상","한화손해보험","롯데손해보험","흥국화재","하나손해보험","NH농협손해보험","라이나손보","AIG손보","MG손해보험"];
+  const EXACT_COV_20 = ['운전자','자동차','바이크','펫보험','주택화재','재물보험','연금','종신','정기','진단비','주요치료비&생활비','수술비','간병&입원','치매장기요양','후유장해','치아','질병상해통합치료비','실손의료보험','종합보험','종합간편'];
+  // Exact 27 Touch Insights matching contacts.html & crm_test.html
+  const EXACT_TOUCH_GROUPS = [
+    { id: 'health', label: '건강 · 의료 (14)', items: ['종합','진단비','주요치료비','수술비','실손','입원','간병','치매','장기요양','어무디','고당대통','치아','후유장해','기타'] },
+    { id: 'life', label: '라이프 (6)', items: ['자동차','운전자','바이크','골프','펫보험','태아보험'] },
+    { id: 'asset', label: '노후 · 자산 (7)', items: ['연금','재테크','종신','정기','생활비','주택화재','재물보험'] }
+  ];
+
+  function getCrmStorageKey() {
+    return 'weracle_crm_customers_cache';
+  }
+  function readCrmListSafe() {
+    try {
+      if (typeof getLiveCrmRawList === 'function') {
+        const raw = getLiveCrmRawList();
+        if (Array.isArray(raw) && raw.length > 0) return raw;
+      }
+      const arr = JSON.parse(localStorage.getItem(getCrmStorageKey()) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function saveCrmListSafe(list) {
+    try { localStorage.setItem(getCrmStorageKey(), JSON.stringify(list)); } catch (_) {}
+    if (typeof invalidateCrmLookupCache === 'function') invalidateCrmLookupCache();
+  }
+  function findCrmRecordForContact(c) {
+    if (!c) return null;
+    const list = readCrmListSafe();
+    const ph = normalizePhone(c.phone);
+    return list.find(r =>
+      (c.uid && r.UID && String(r.UID) === String(c.uid)) ||
+      (c._crmId && String(r['고객번호'] || r.ID || '') === String(c._crmId)) ||
+      (ph && normalizePhone(r['폰번호'] || r['연락처'] || '') === ph)
+    ) || null;
+  }
+
+  window.exactAutoHyphenJuminOnly = function (inp) {
+    let v = String(inp.value || '').replace(/[^0-9*]/g, '');
+    if (v.length > 6) v = v.slice(0, 6) + '-' + v.slice(6, 13);
+    inp.value = v;
+  };
+
+  window.exactAutoJumin = function (inp) {
+    window.exactAutoHyphenJuminOnly(inp);
+    const digits = String(inp.value || '').replace(/[^0-9]/g, '');
+    if (digits.length < 7) return;
+    const yy = parseInt(digits.slice(0, 2), 10);
+    const mm = parseInt(digits.slice(2, 4), 10);
+    const dd = parseInt(digits.slice(4, 6), 10);
+    const g = digits.charAt(6);
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return;
+    const century = (g === '3' || g === '4' || g === '7' || g === '8') ? 2000 : 1900;
+    const fullY = century + yy;
+    const now = new Date();
+    let age = now.getFullYear() - fullY;
+    if (now.getMonth() + 1 < mm || (now.getMonth() + 1 === mm && now.getDate() < dd)) age--;
+    const gender = (g === '1' || g === '3' || g === '5' || g === '7') ? '남성' : '여성';
+    const birth = `${fullY}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+    let sMm = mm + 6;
+    if (sMm > 12) sMm -= 12;
+    const sang = `${String(sMm).padStart(2,'0')}월 ${String(dd).padStart(2,'0')}일`;
+    const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+    setV('dtAge', age + '세');
+    setV('dtGender', gender);
+    setV('dtBirth', birth);
+    setV('dtSangryung', sang);
+  };
+
+  window.toggleDtNoPhone = function (checked) {
+    const bp = document.getElementById('dtPhone');
+    if (!bp) return;
+    bp.disabled = checked;
+    bp.value = checked ? '폰없음' : '';
+  };
+
+  window.toggleDtPetArea = function (checked) {
+    const box = document.getElementById('dtPetBox');
+    if (!box) return;
+    box.style.display = checked ? 'flex' : 'none';
+    if (checked && document.getElementById('dtPetRows').children.length === 0) {
+      window.addExactPetRow();
+    }
+  };
+
+  window.addExactPetRow = function (prefill) {
+    const list = document.getElementById('dtPetRows');
+    if (!list) return;
+    const row = document.createElement('div');
+    row.className = 't2a-pet-row';
+    row.style.cssText = 'display:grid;grid-template-columns:80px 1fr 1fr 74px 115px 1fr 1fr 30px;gap:6px;align-items:center;';
+    const p = prefill || {};
+    row.innerHTML = `
+      <select class="t2a-cf-inp" style="height:32px;font-size:12px;padding:0 6px;">
+        <option value="강아지" ${p.type==='강아지'?'selected':''}>강아지</option>
+        <option value="고양이" ${p.type==='고양이'?'selected':''}>고양이</option>
+        <option value="기타" ${p.type==='기타'?'selected':''}>기타</option>
+      </select>
+      <input type="text" class="t2a-cf-inp" style="height:32px;font-size:12px;" placeholder="품종" value="${escapeHtml(p.breed||'')}" />
+      <input type="text" class="t2a-cf-inp" style="height:32px;font-size:12px;" placeholder="이름" value="${escapeHtml(p.name||'')}" />
+      <select class="t2a-cf-inp" style="height:32px;font-size:12px;padding:0 4px;">
+        <option value="수컷" ${p.sex==='수컷'?'selected':''}>수컷</option>
+        <option value="암컷" ${p.sex==='암컷'?'selected':''}>암컷</option>
+      </select>
+      <input type="text" class="t2a-cf-inp" style="height:32px;font-size:12px;" placeholder="생년월일" value="${escapeHtml(p.birth||'')}" />
+      <input type="text" class="t2a-cf-inp" style="height:32px;font-size:12px;" placeholder="모색" value="${escapeHtml(p.color||'')}" />
+      <input type="text" class="t2a-cf-inp" style="height:32px;font-size:12px;" placeholder="등록번호" value="${escapeHtml(p.regNo||'')}" />
+      <button type="button" onclick="this.parentElement.remove()" style="border:none;background:#fee2e2;color:#e11d48;height:30px;border-radius:7px;font-weight:900;cursor:pointer;">×</button>
+    `;
+    list.appendChild(row);
+  };
+
+  window.openExactSingleDetailForm = function (prefillKey) {
+    const wiz = document.getElementById('detailWizardCards');
+    const frm = document.getElementById('detailExactFormWrap');
+    if (wiz) wiz.style.display = 'none';
+    if (frm) frm.style.display = 'flex';
+    window.refreshExactDetailCustomerSelect(prefillKey || '');
+    if (prefillKey) window.loadCustomerIntoDetailForm(prefillKey);
+    else window.resetExactDetailForm();
+  };
+  window.closeExactSingleDetailForm = function () {
+    const wiz = document.getElementById('detailWizardCards');
+    const frm = document.getElementById('detailExactFormWrap');
+    if (wiz) wiz.style.display = 'flex';
+    if (frm) frm.style.display = 'none';
+  };
+
+  let exactPolicyPickFilter = 'all';
+  window.setExactPolicyPickFilter = function (f) {
+    exactPolicyPickFilter = f;
+    document.querySelectorAll('#polPickFilterBar button').forEach(b => b.classList.toggle('on', b.dataset.pf === f));
+    window.renderExactPolicyCustomerList();
+  };
+
+  window.renderExactPolicyCustomerList = function () {
+    const box = document.getElementById('regPolicyPickList');
+    if (!box || typeof state === 'undefined') return;
+    const q = (document.getElementById('regPolicySearch')?.value || '').trim().toLowerCase();
+    const qDigits = q.replace(/[^0-9]/g, '');
+    const list = (state.contacts || []).filter(c => {
+      if (!q) return true;
+      const nameHit = String(c.name || '').toLowerCase().includes(q);
+      const phoneHit = qDigits ? String(c.phone || '').replace(/[^0-9]/g, '').includes(qDigits) : false;
+      return nameHit || phoneHit;
+    });
+    if (!list.length) {
+      box.innerHTML = `<div style="text-align:center;padding:34px 10px;color:#94a3b8;font-size:13px;font-weight:700;">${q ? '일치하는 고객이 없습니다.' : '등록된 고객이 없습니다.'}</div>`;
+      return;
+    }
+    box.innerHTML = list.map(c => {
+      const crm = findCrmRecordForContact(c);
+      const insCnt = (crm && Array.isArray(crm['보험가입리스트'])) ? crm['보험가입리스트'].length : 0;
+      const safeKey = escapeHtml(c.key).replace(/'/g, "\\'");
+      return `
+        <div class="t2a-pol-row">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap;">
+            <b style="font-size:14.5px;color:#0f172a;">${escapeHtml(c.name)}</b>
+            <span style="font-size:13px;font-weight:700;color:#64748b;">${escapeHtml(formatPhone(c.phone))}</span>
+            ${insCnt > 0 ? `<span class="contract-badge" style="margin:0;">계약 ${insCnt}건</span>` : ''}
+          </div>
+          <button type="button" class="t2a-pol-btn" onclick="selectCustomerForExactPolicy('${safeKey}')">보험계약정보 등록</button>
+        </div>`;
+    }).join('');
+  };
+
+  window.selectCustomerForExactPolicy = function (key) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c);
+    const crmId = crm ? String(crm['고객번호'] || crm['사업자번호'] || crm.ID || '') : (c._crmId || '');
+    openCrmBridgePopup(crmId ? 'policy_edit' : 'policy_new', {
+      name: c.name || '', phone: c.phone || '', gender: c.gender || '',
+      uid: c.uid || '', crmId
+    });
+  };
+
+  window.backToPolicyCustomerPick = function () {
+    const stepPick = document.getElementById('polStepPick');
+    const stepForm = document.getElementById('polStepForm');
+    if (stepPick) stepPick.style.display = 'flex';
+    if (stepForm) stepForm.style.display = 'none';
+    window.renderExactPolicyCustomerList();
+  };
+
+  window.refreshExactDetailCustomerSelect = function (selectedKey) {
+    const sel = document.getElementById('dtLoadCustSelect');
+    if (!sel || typeof state === 'undefined') return;
+    const prev = selectedKey !== undefined ? selectedKey : sel.value;
+    sel.innerHTML = '<option value="">+ 신규 고객 직접 입력</option>' +
+      (state.contacts || []).map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.name)} (${escapeHtml(formatPhone(c.phone))})</option>`).join('');
+    if (prev) sel.value = prev;
+  };
+
+  window.resetExactDetailForm = function () {
+    ['dtCustId','dtName','dtJumin','dtAge','dtGender','dtBirth','dtSangryung','dtPhone','dtJob','dtJobDetail','dtAddrBase','dtAddrDetail','dtFamily','dtMemo'].forEach(id => {
+      const e = document.getElementById(id); if (e) { e.value = ''; e.disabled = false; }
+    });
+    const st = document.getElementById('dtStatus'); if (st) st.value = '기본가망';
+    const bs = document.getElementById('dtBusiness'); if (bs) bs.value = '';
+    const np = document.getElementById('dtNoPhone'); if (np) np.checked = false;
+    const dr = document.getElementById('dtDrivingCb'); if (dr) dr.checked = false;
+    const dro = document.getElementById('dtDrivingOpts'); if (dro) dro.style.display = 'none';
+    document.querySelectorAll('input[name="dtCarUsage"]').forEach(cb => cb.checked = false);
+    const pc = document.getElementById('dtPetCb'); if (pc) pc.checked = false;
+    const pb = document.getElementById('dtPetBox'); if (pb) pb.style.display = 'none';
+    const pr = document.getElementById('dtPetRows'); if (pr) pr.innerHTML = '';
+    const sel = document.getElementById('dtLoadCustSelect'); if (sel) sel.value = '';
+  };
+
+  window.loadCustomerIntoDetailForm = function (key) {
+    window.resetExactDetailForm();
+    if (!key) return;
+    const sel = document.getElementById('dtLoadCustSelect'); if (sel) sel.value = key;
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c) || {};
+    const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ''; };
+    setV('dtCustId', crm['고객번호'] || '');
+    setV('dtName', crm['고객명'] || c.name || '');
+    setV('dtStatus', crm['상태'] || '기본가망');
+    setV('dtBusiness', crm['사업여부'] || '');
+    setV('dtJumin', crm['주민번호'] || '');
+    setV('dtAge', crm['나이'] ? String(crm['나이']).replace(/세$/, '') + '세' : '');
+    setV('dtGender', crm['성별'] || c.gender || '');
+    setV('dtBirth', crm['생일'] || crm['생년월일'] || '');
+    setV('dtSangryung', crm['상령일'] || '');
+    setV('dtPhone', formatPhone(crm['폰번호'] || c.phone || ''));
+    setV('dtJob', crm['직업'] || '');
+    setV('dtJobDetail', crm['상세업무'] || '');
+    setV('dtAddrBase', crm['주소'] || '');
+    setV('dtFamily', crm['가족사항'] || '');
+    setV('dtMemo', crm['특이사항'] || c.memo || '');
+    if (crm['운전여부'] === '예') {
+      const dr = document.getElementById('dtDrivingCb'); if (dr) dr.checked = true;
+      const dro = document.getElementById('dtDrivingOpts'); if (dro) dro.style.display = 'flex';
+      const usages = String(crm['차량용도'] || '').split(/[,/]/).map(s => s.trim());
+      document.querySelectorAll('input[name="dtCarUsage"]').forEach(cb => { cb.checked = usages.includes(cb.value); });
+    }
+    if (crm['반려동물']) {
+      const pc = document.getElementById('dtPetCb'); if (pc) pc.checked = true;
+      const pb = document.getElementById('dtPetBox'); if (pb) pb.style.display = 'flex';
+      const parts = String(crm['반려동물']).split('/').map(s => s.trim());
+      window.addExactPetRow({ type: parts[0] || '강아지', breed: parts[1] || '', name: parts[2] || '', sex: parts[3] || '수컷' });
+    }
+  };
+
+  window.saveExactDetailForm = function () {
+    const name = (document.getElementById('dtName')?.value || '').trim();
+    const noPhone = !!document.getElementById('dtNoPhone')?.checked;
+    const rawPhone = (document.getElementById('dtPhone')?.value || '').trim();
+    const phone = noPhone ? '폰없음' : formatPhone(rawPhone);
+    if (!name) { alert('고객명을 입력해 주세요.'); document.getElementById('dtName')?.focus(); return; }
+    if (!noPhone && !phone) { alert('연락처를 입력하거나 폰없음을 체크해 주세요.'); document.getElementById('dtPhone')?.focus(); return; }
+
+    const addr = [document.getElementById('dtAddrBase')?.value.trim(), document.getElementById('dtAddrDetail')?.value.trim()].filter(Boolean).join(' ');
+    const carUsages = Array.from(document.querySelectorAll('input[name="dtCarUsage"]:checked')).map(cb => cb.value).join(', ');
+    const petRows = Array.from(document.querySelectorAll('#dtPetRows .t2a-pet-row')).map(r => {
+      const vals = Array.from(r.querySelectorAll('select, input')).map(el => el.value.trim()).filter(Boolean);
+      return vals.join(' / ');
+    }).filter(Boolean).join(', ');
+
+    const crmList = readCrmListSafe();
+    const selKey = document.getElementById('dtLoadCustSelect')?.value || '';
+    let contact = selKey ? (state.contacts || []).find(x => x.key === selKey) : null;
+    if (!contact && !noPhone) {
+      contact = (state.contacts || []).find(x => normalizePhone(x.phone) === normalizePhone(phone)) || null;
+    }
+    if (!contact) {
+      const uid = typeof generateContactUid === 'function' ? generateContactUid() : ('U' + Date.now());
+      contact = {
+        key: 'u:' + uid, uid, date: new Date().toLocaleString('ko-KR'),
+        name, phone: noPhone ? '' : phone, source: '상세정보 등록', tags: '연락처', status: '관리중',
+        gender: document.getElementById('dtGender')?.value || '', ageGroup: '', insights: [],
+        memo: document.getElementById('dtMemo')?.value.trim() || ''
+      };
+      state.contacts.unshift(contact);
+    } else {
+      contact.name = name;
+      if (!noPhone && phone) contact.phone = phone;
+      const g = document.getElementById('dtGender')?.value;
+      if (g) contact.gender = g;
+      const m = document.getElementById('dtMemo')?.value.trim();
+      if (m) contact.memo = m;
+    }
+    const ageNum = parseInt(String(document.getElementById('dtAge')?.value || '').replace(/[^0-9]/g, ''), 10);
+    if (!isNaN(ageNum) && ageNum > 0) {
+      contact.ageGroup = ageNum < 20 ? '20대 미만' : (ageNum < 30 ? '20대' : (ageNum < 40 ? '30대' : (ageNum < 50 ? '40대' : (ageNum < 60 ? '50대' : '60대 이상'))));
+    }
+
+    let existingCrm = findCrmRecordForContact(contact);
+    const nextNo = String(crmList.reduce((mx, r) => Math.max(mx, parseInt(r['고객번호'], 10) || 0), 0) + 1);
+    const payload = Object.assign({}, existingCrm || {}, {
+      '고객번호': (existingCrm && existingCrm['고객번호']) || document.getElementById('dtCustId')?.value || nextNo,
+      'UID': contact.uid || '',
+      '고객명': name,
+      '상태': document.getElementById('dtStatus')?.value || '기본가망',
+      '사업여부': document.getElementById('dtBusiness')?.value || '',
+      '주민번호': document.getElementById('dtJumin')?.value.trim() || '',
+      '나이': isNaN(ageNum) ? '' : String(ageNum),
+      '성별': document.getElementById('dtGender')?.value || contact.gender || '',
+      '생일': document.getElementById('dtBirth')?.value || '',
+      '상령일': document.getElementById('dtSangryung')?.value || '',
+      '폰번호': phone,
+      '직업': document.getElementById('dtJob')?.value.trim() || '',
+      '상세업무': document.getElementById('dtJobDetail')?.value.trim() || '',
+      '주소': addr,
+      '가족사항': document.getElementById('dtFamily')?.value.trim() || '',
+      '운전여부': document.getElementById('dtDrivingCb')?.checked ? '예' : '',
+      '차량용도': carUsages,
+      '반려동물': document.getElementById('dtPetCb')?.checked ? petRows : '',
+      '특이사항': document.getElementById('dtMemo')?.value.trim() || '',
+      '보험가입리스트': (existingCrm && Array.isArray(existingCrm['보험가입리스트'])) ? existingCrm['보험가입리스트'] : []
+    });
+    if (existingCrm) {
+      const idx = crmList.indexOf(existingCrm);
+      if (idx >= 0) crmList[idx] = payload;
+    } else {
+      crmList.unshift(payload);
+    }
+    saveCrmListSafe(crmList);
+    persistContacts(true);
+    renderAll();
+    window.refreshExactDetailCustomerSelect(contact.key);
+    if (typeof showToast === 'function') showToast(`'${name}' 님의 상세정보가 저장되었습니다.`);
+  };
+
+  // --- Policy (보험 계약정보) Exact Form Helpers ---
+  let exactPolicyType = '장기보험';
+  window.setExactPolicyType = function (type) {
+    exactPolicyType = type;
+    document.getElementById('polTypeLongBtn')?.classList.toggle('on', type === '장기보험');
+    document.getElementById('polTypeCarBtn')?.classList.toggle('on', type === '자동차보험');
+    const lw = document.getElementById('polLongWrap'); if (lw) lw.style.display = type === '장기보험' ? 'block' : 'none';
+    const cw = document.getElementById('polCarWrap'); if (cw) cw.style.display = type === '자동차보험' ? 'block' : 'none';
+  };
+  window.setExactPolicySubTab = function (kind, tab) {
+    if (kind === 'long') {
+      ['basic','detail','alril'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById('polLTab' + cap)?.classList.toggle('on', t === tab);
+        const p = document.getElementById('polLPane' + cap);
+        if (p) p.style.display = t === tab ? 'flex' : 'none';
+      });
+    } else {
+      ['basic','detail'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById('polCTab' + cap)?.classList.toggle('on', t === tab);
+        const p = document.getElementById('polCPane' + cap);
+        if (p) p.style.display = t === tab ? 'flex' : 'none';
+      });
+    }
+  };
+  window.togglePolDiffInsured = function (kind, checked) {
+    if (kind === 'long') {
+      const d = document.getElementById('polLDiffBox'); if (d) d.style.display = checked ? 'grid' : 'none';
+      const s = document.getElementById('polLSameBox'); if (s) s.style.display = checked ? 'none' : 'block';
+    }
+  };
+  window.updateExactInsCompanies = function (cls) {
+    const sel = document.getElementById('polLCompany');
+    if (!sel) return;
+    const arr = cls === '생명보험' ? EXACT_LIFE_COMPANIES : (cls === '손해보험' ? EXACT_NONLIFE_COMPANIES : []);
+    sel.innerHTML = '<option value="">선택</option>' + arr.map(c => `<option value="${c}">${c}</option>`).join('');
+  };
+  window.toggleExactPayMethod = function (kind, val) {
+    if (kind === 'long') {
+      document.getElementById('polLCardRow').style.display = val === '카드' ? 'grid' : 'none';
+      document.getElementById('polLBankRow').style.display = val === '자동이체' ? 'grid' : 'none';
+    } else {
+      document.getElementById('polCCardRow').style.display = val === '카드' ? 'grid' : 'none';
+      document.getElementById('polCBankRow').style.display = val === '가상계좌' ? 'grid' : 'none';
+    }
+  };
+  window.calcExactCarRenewal = function (startVal) {
+    if (!startVal) return;
+    const d = new Date(startVal);
+    if (isNaN(d.getTime())) return;
+    d.setFullYear(d.getFullYear() + 1);
+    const r = document.getElementById('polCRenewal');
+    if (r) r.value = d.toISOString().slice(0, 10);
+  };
+  window.addExactAlrilRow = function () {
+    const box = document.getElementById('polLAlrilRows');
+    if (!box) return;
+    const row = document.createElement('div');
+    row.className = 't2a-alril-row';
+    row.style.cssText = 'border:1px solid #d5e8fa;border-radius:12px;padding:12px 14px;background:#ffffff;display:flex;flex-direction:column;gap:8px;';
+    row.innerHTML = `
+      <div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr 30px;gap:8px;align-items:end;">
+        <div class="t2a-cf-fg"><label>병명</label><input type="text" class="t2a-cf-inp al-disease" placeholder="예: 고혈압, 위염" /></div>
+        <div class="t2a-cf-fg"><label>시작일</label><input type="date" class="t2a-cf-inp al-start" /></div>
+        <div class="t2a-cf-fg"><label>종료일</label><input type="date" class="t2a-cf-inp al-end" /></div>
+        <div class="t2a-cf-fg"><label>병원</label><input type="text" class="t2a-cf-inp al-hosp" placeholder="병원명" /></div>
+        <button type="button" onclick="this.closest('.t2a-alril-row').remove()" style="height:36px;border:none;background:#fee2e2;color:#e11d48;border-radius:8px;font-weight:900;cursor:pointer;">×</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label class="t2a-cf-pillchk"><input type="checkbox" class="al-treat" /><span>치료</span></label>
+        <label class="t2a-cf-pillchk"><input type="checkbox" class="al-med" /><span>투약</span></label>
+        <label class="t2a-cf-pillchk"><input type="checkbox" class="al-hospit" /><span>입원</span></label>
+        <label class="t2a-cf-pillchk"><input type="checkbox" class="al-surg" /><span>수술</span></label>
+        <label class="t2a-cf-pillchk"><input type="checkbox" class="al-exam" /><span>정밀검사</span></label>
+        <select class="t2a-cf-inp al-recur" style="width:110px;height:32px;font-size:12px;"><option value="">재발 여부</option><option value="없음">재발 없음</option><option value="있음">재발 있음</option></select>
+        <select class="t2a-cf-inp al-cure" style="width:110px;height:32px;font-size:12px;"><option value="">완치 여부</option><option value="완치">완치</option><option value="관리중">관리중</option></select>
+      </div>
+    `;
+    box.appendChild(row);
+  };
+  window.refreshExactPolicyForm = function (selectedKey) {
+    const covBox = document.getElementById('polLCovPills');
+    if (covBox && covBox.children.length === 0) {
+      covBox.innerHTML = EXACT_COV_20.map(opt => `<label class="t2a-cf-pillchk"><input type="checkbox" name="polLCov" value="${opt}" /><span>${opt}</span></label>`).join('');
+    }
+    if (selectedKey) {
+      window.selectCustomerForExactPolicy(selectedKey);
+    } else {
+      window.backToPolicyCustomerPick();
+    }
+  };
+  window.onExactPolicyTargetChange = function (key) {
+    const txt = document.getElementById('polTargetStatusTxt');
+    if (!txt) return;
+    if (!key) { txt.textContent = ''; return; }
+    const c = (state.contacts || []).find(x => x.key === key);
+    const crm = findCrmRecordForContact(c);
+    const cnt = (crm && Array.isArray(crm['보험가입리스트'])) ? crm['보험가입리스트'].length : 0;
+    txt.textContent = cnt > 0 ? `현재 등록된 보험 ${cnt}건 · 저장 시 추가됩니다` : '신규 계약 등록 시 자동으로 [계약 고객]으로 연결됩니다';
+  };
+  window.resetExactPolicyForm = function () {
+    ['polLContractor','polLInsured','polLInsuredBirth','polLBasicInsured','polLProduct','polLDate','polLRenewal','polLPremium','polLCardNo','polLCardValid','polLBankName','polLAccountNo','polCCarNo','polCCarModel','polCStartDate','polCRenewal','polCPremium','polCCardNo','polCCardValid','polCBankName','polCAccountNo'].forEach(id => {
+      const e = document.getElementById(id); if (e) e.value = '';
+    });
+    ['polLClass','polLCompany','polLPayPeriod','polLExpire','polLPayMethod','polLPayDate','polCCarUsage','polCCompany','polCDriver','polCAge','polCPayMethod'].forEach(id => {
+      const e = document.getElementById(id); if (e) e.value = '';
+    });
+    document.querySelectorAll('input[name="polLCov"]').forEach(cb => cb.checked = false);
+    const ar = document.getElementById('polLAlrilRows'); if (ar) ar.innerHTML = '';
+    window.toggleExactPayMethod('long', '');
+    window.toggleExactPayMethod('car', '');
+  };
+  window.saveExactPolicyForm = function () {
+    const key = document.getElementById('polTargetCustSelect')?.value || '';
+    if (!key) { alert('먼저 보험 계약을 등록할 대상 고객을 선택해 주세요.'); return; }
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+
+    let insObj;
+    if (exactPolicyType === '장기보험') {
+      const comp = document.getElementById('polLCompany')?.value || '';
+      const prod = document.getElementById('polLProduct')?.value.trim() || '';
+      if (!comp && !prod) { alert('보험사명 또는 상품명을 입력해 주세요.'); return; }
+      const covs = Array.from(document.querySelectorAll('input[name="polLCov"]:checked')).map(cb => cb.value).join(', ');
+      const alrils = Array.from(document.querySelectorAll('#polLAlrilRows .t2a-alril-row')).map(r => ({
+        '병명': r.querySelector('.al-disease')?.value.trim() || '',
+        '시작일': r.querySelector('.al-start')?.value || '',
+        '종료일': r.querySelector('.al-end')?.value || '',
+        '병원': r.querySelector('.al-hosp')?.value.trim() || '',
+        '치료': !!r.querySelector('.al-treat')?.checked,
+        '투약': !!r.querySelector('.al-med')?.checked,
+        '입원': !!r.querySelector('.al-hospit')?.checked,
+        '수술': !!r.querySelector('.al-surg')?.checked,
+        '정밀검사': !!r.querySelector('.al-exam')?.checked,
+        '재발': r.querySelector('.al-recur')?.value || '',
+        '완치': r.querySelector('.al-cure')?.value || ''
+      })).filter(x => x['병명']);
+      insObj = {
+        '보험종류': '장기보험',
+        '보험분류': document.getElementById('polLClass')?.value || '',
+        '보험사명': comp,
+        '상품명': prod,
+        '가입내역': covs,
+        '체결일': document.getElementById('polLDate')?.value || '',
+        '납입기간': document.getElementById('polLPayPeriod')?.value || '',
+        '만기일': document.getElementById('polLExpire')?.value || '',
+        '갱신일': document.getElementById('polLRenewal')?.value || '',
+        '보험료': (document.getElementById('polLPremium')?.value || '').replace(/[^0-9]/g, ''),
+        '결제방식': document.getElementById('polLPayMethod')?.value || '',
+        '결제일': document.getElementById('polLPayDate')?.value || '',
+        '카드번호': document.getElementById('polLCardNo')?.value.trim() || '',
+        '유효기간': document.getElementById('polLCardValid')?.value.trim() || '',
+        '은행명': document.getElementById('polLBankName')?.value.trim() || '',
+        '계좌번호': document.getElementById('polLAccountNo')?.value.trim() || '',
+        '계약자': document.getElementById('polLDiffCb')?.checked ? (document.getElementById('polLContractor')?.value.trim() || c.name) : c.name,
+        '피보험자': document.getElementById('polLDiffCb')?.checked ? (document.getElementById('polLInsured')?.value.trim() || c.name) : (document.getElementById('polLBasicInsured')?.value.trim() || c.name),
+        '피보험자생년월일': document.getElementById('polLInsuredBirth')?.value.trim() || '',
+        '알릴의무사항': alrils
+      };
+    } else {
+      const comp = document.getElementById('polCCompany')?.value || '';
+      const carNo = document.getElementById('polCCarNo')?.value.trim() || '';
+      if (!comp && !carNo) { alert('보험사명 또는 차량번호를 입력해 주세요.'); return; }
+      const usage = document.getElementById('polCCarUsage')?.value || '';
+      const bikeU = document.querySelector('input[name="polCBikeUsage"]:checked')?.value || '';
+      insObj = {
+        '보험종류': '자동차보험',
+        '차량용도': usage === '이륜차' && bikeU ? `이륜차(${bikeU})` : usage,
+        '차_보험사명': comp,
+        '다이렉트여부': document.getElementById('polCDirect')?.checked ? '다이렉트' : '',
+        '차량번호': carNo,
+        '차종': document.getElementById('polCCarModel')?.value.trim() || '',
+        '운전자특약': document.getElementById('polCDriver')?.value || '',
+        '연령특약': document.getElementById('polCAge')?.value || '',
+        '책임개시일': document.getElementById('polCStartDate')?.value || '',
+        '갱신일': document.getElementById('polCRenewal')?.value || '',
+        '차_보험료': (document.getElementById('polCPremium')?.value || '').replace(/[^0-9]/g, ''),
+        '차_결제방식': document.getElementById('polCPayMethod')?.value || '',
+        '차_카드번호': document.getElementById('polCCardNo')?.value.trim() || '',
+        '차_유효기간': document.getElementById('polCCardValid')?.value.trim() || '',
+        '차_은행명': document.getElementById('polCBankName')?.value.trim() || '',
+        '차_계좌번호': document.getElementById('polCAccountNo')?.value.trim() || ''
+      };
+    }
+
+    const crmList = readCrmListSafe();
+    let rec = findCrmRecordForContact(c);
+    if (!rec) {
+      const nextNo = String(crmList.reduce((mx, r) => Math.max(mx, parseInt(r['고객번호'], 10) || 0), 0) + 1);
+      rec = {
+        '고객번호': nextNo, 'UID': c.uid || '', '고객명': c.name, '상태': '체결유지',
+        '성별': c.gender || '', '폰번호': formatPhone(c.phone), '특이사항': c.memo || '',
+        '보험가입리스트': []
+      };
+      crmList.unshift(rec);
+    } else {
+      rec['상태'] = '체결유지';
+    }
+    rec['보험가입리스트'] = Array.isArray(rec['보험가입리스트']) ? rec['보험가입리스트'] : [];
+    rec['보험가입리스트'].unshift(insObj);
+    saveCrmListSafe(crmList);
+    renderAll();
+    window.resetExactPolicyForm();
+    window.selectCustomerForExactPolicy(key);
+    if (typeof showToast === 'function') showToast(`'${c.name}' 님의 ${exactPolicyType} 계약이 저장되었습니다.`);
+  };
+
+  // ===== 1:1 CUSTOMER PROFILE VIEW MODAL v3 (기존 CRM 실제 필드 100% + 신규 인사이트/분류 3탭 통합) =====
+  window.t2aProfSetTab = function (key, tab) {
+    t2aState.profTab = tab;
+    window.openT2AProfileView(key);
+  };
+
+  window.t2aProfSetBasic = function (key, field, val) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    if (field === 'gender') c.gender = (c.gender === val) ? '' : val;
+    else if (field === 'ageGroup') c.ageGroup = (c.ageGroup === val) ? '' : val;
+    else if (field === 'analysis') setAnalysisVal(c, val === '진행' ? '완료' : '');
+    else if (field === 'grade') {
+      const cur = evaluateProbGrade(c).id;
+      applyProbGradeDirect(c, cur === val ? '' : val);
+    }
+    persistT2AContacts();
+    renderAll();
+    window.openT2AProfileView(key);
+  };
+
+  window.t2aProfSaveMemo = function (key) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    const inp = document.getElementById('t2aProfMemoInp');
+    if (!c || !inp) return;
+    c.memo = inp.value.trim();
+    const crmList = readCrmListSafe();
+    const ph = normalizePhone(c.phone);
+    const rec = crmList.find(r =>
+      (c.uid && r.UID && String(r.UID) === String(c.uid)) ||
+      (c._crmId && String(r['고객번호'] || r.ID || '') === String(c._crmId)) ||
+      (ph && normalizePhone(r['폰번호'] || r['연락처'] || '') === ph)
+    );
+    if (rec) {
+      rec['특이사항'] = c.memo;
+      saveCrmListSafe(crmList);
+    }
+    persistT2AContacts();
+    renderAll();
+    if (typeof showToast === 'function') showToast('특이사항(메모)이 저장되었습니다.');
+  };
+
+  window.t2aProfToggleTag = function (key, tag, isTouch) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c || !tag) return;
+    c.insights = Array.isArray(c.insights) ? c.insights : [];
+    const idx = c.insights.indexOf(tag);
+    if (idx >= 0) c.insights.splice(idx, 1);
+    else c.insights.push(tag);
+    if (isTouch && typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
+    persistT2AContacts();
+    renderAll();
+    window.openT2AProfileView(key);
+  };
+
+  window.t2aProfSetTouchTab = function (key, tabId) {
+    t2aState.profTouchTab = tabId;
+    window.openT2AProfileView(key);
+  };
+
+  window.t2aProfAddCustomInsight = function (key) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    const inp = document.getElementById('t2aProfNewCustomInp');
+    if (!c || !inp) return;
+    const name = inp.value.trim();
+    if (!name) { inp.focus(); return; }
+    state.insightsMeta = Array.isArray(state.insightsMeta) ? state.insightsMeta : [];
+    if (!state.insightsMeta.some(m => m.name === name)) {
+      state.insightsMeta.push({ name, color: '#0ea5e9' });
+      if (typeof saveInsightsMetaLocal === 'function') saveInsightsMetaLocal();
+    }
+    c.insights = Array.isArray(c.insights) ? c.insights : [];
+    if (!c.insights.includes(name)) c.insights.push(name);
+    persistT2AContacts();
+    renderAll();
+    window.openT2AProfileView(key);
+    if (typeof showToast === 'function') showToast(`'${name}' 인사이트가 추가되었습니다.`);
+  };
+
+  window.t2aProfToggleInsSection = function (key, sec) {
+    t2aState.profOpenInsSec = (t2aState.profOpenInsSec === sec) ? '' : sec;
+    window.openT2AProfileView(key);
+  };
+  window.t2aProfSetCustTab = function (key, tabId) {
+    t2aState.profCustTab = tabId;
+    window.openT2AProfileView(key);
+  };
+  window.t2aProfSetLifeTab = function (key, tabId) {
+    t2aState.profLifeTab = tabId;
+    window.openT2AProfileView(key);
+  };
+
+  window.t2aGetEnrichedContactsForBridge = function () {
+    return (state.contacts || []).map(c => {
+      const g = evaluateProbGrade(c);
+      return Object.assign({}, c, { probGrade: (g && g.id && g.id !== 'unset') ? g.id : '' });
+    });
+  };
+
+  window.t2aApplyBridgeInsightSync = function (payload) {
+    if (!payload || typeof state === 'undefined') return;
+    if (typeof syncContractedIntoGeneralList === 'function') syncContractedIntoGeneralList();
+    const ph = normalizePhone(payload.phone || '');
+    const nm = String(payload.name || '').trim();
+    const uid = String(payload.uid || '').trim();
+    const crmId = String(payload.crmId || '').trim();
+    let c = (state.contacts || []).find(x =>
+      (uid && x.uid && String(x.uid) === uid) ||
+      (crmId && x._crmId && String(x._crmId) === crmId) ||
+      (ph && normalizePhone(x.phone) === ph) ||
+      (nm && String(x.name || '').trim() === nm)
+    );
+    if (!c) return;
+    const preserveAn = (c.insights || []).filter(t => t === '보장분석완료' || t === '보장분석예정');
+    const incoming = Array.isArray(payload.insights) ? payload.insights.filter(Boolean) : [];
+    c.insights = Array.from(new Set([...preserveAn, ...incoming]));
+    if (typeof payload.probGrade === 'string') {
+      applyProbGradeDirect(c, payload.probGrade);
+    }
+    if (typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
+    if (Array.isArray(payload.customMeta) && payload.customMeta.length > 0) {
+      state.insightsMeta = Array.isArray(state.insightsMeta) ? state.insightsMeta : [];
+      let metaAdded = false;
+      payload.customMeta.forEach(mName => {
+        const clean = String(mName || '').trim();
+        if (clean && !state.insightsMeta.some(m => m && m.name === clean)) {
+          state.insightsMeta.push({ name: clean, color: '#0ea5e9' });
+          metaAdded = true;
+        }
+      });
+      if (metaAdded && typeof saveInsightsMetaLocal === 'function') saveInsightsMetaLocal();
+    }
+    persistT2AContacts();
+    renderAll();
+  };
+
+  window.t2aProfJumpEditDetail = function (key, stepNum) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c);
+    const crmId = crm ? String(crm['고객번호'] || crm['사업자번호'] || crm.ID || '') : (c._crmId || '');
+    const st = stepNum || 1;
+    let mode;
+    if (st === 3) mode = crmId ? 'policy_edit' : 'policy_new';
+    else if (st === 2) mode = crmId ? 'edit_insight' : 'insight_new';
+    else mode = crmId ? 'edit_detail' : 'register';
+    closeT2AProfileView();
+    openCrmBridgePopup(mode, {
+      name: c.name || '', phone: c.phone || '', gender: c.gender || '',
+      uid: c.uid || '', crmId,
+      memo: c.memo || '',
+      defaultStatus: crmId ? '' : (st === 3 ? '체결유지' : '기본가망')
+    });
+  };
+
+  window.t2aProfJumpAddPolicy = function (key) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c);
+    const crmId = crm ? String(crm['고객번호'] || crm['사업자번호'] || crm.ID || '') : (c._crmId || '');
+    closeT2AProfileView();
+    openCrmBridgePopup(crmId ? 'policy_edit' : 'policy_new', {
+      name: c.name || '', phone: c.phone || '', gender: c.gender || '',
+      uid: c.uid || '', crmId
+    });
+  };
+
+  function maskJuminDisplay(raw, showFull) {
+    const s = String(raw || '').trim();
+    if (!s || s === '-') return '-';
+    const d = s.replace(/[^0-9]/g, '');
+    if (d.length >= 13) {
+      return showFull ? `${d.slice(0, 6)}-${d.slice(6, 13)}` : `${d.slice(0, 6)}-${d.slice(6, 7)}******`;
+    }
+    if (d.length >= 7) {
+      return showFull ? `${d.slice(0, 6)}-${d.slice(6)}` : `${d.slice(0, 6)}-${d.slice(6, 7)}******`;
+    }
+    return s;
+  }
+
+  function copyStringSafe(text, label) {
+    if (!text || text === '-') return;
+    const done = () => { if (typeof showToast === 'function') showToast(`${label || '내용'}을(를) 복사했습니다.`); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;left:-9999px;';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        done();
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+      done();
+    }
+  }
+
+  window.t2aProfCopyText = function (text, label) {
+    copyStringSafe(text, label);
+  };
+
+  window.t2aProfToggleJumin = function (key) {
+    t2aState.profShowJumin = !t2aState.profShowJumin;
+    window.openT2AProfileView(key);
+  };
+
+  window.t2aProfOpenCopyMenu = function (ev, btn, key) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    const menu = document.getElementById('t2aProfCopyMenu');
+    if (!menu) return;
+    if (menu.style.display === 'flex' && menu._activeKey === key) {
+      menu.style.display = 'none';
+      menu._activeKey = null;
+      return;
+    }
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const r = findCrmRecordForContact(c) || {};
+    menu._activeKey = key;
+    menu._copyPayload = {
+      name: c.name || r['고객명'] || '-',
+      jumin: r['주민번호'] || r['사업자번호'] || '-',
+      phone: formatPhone(r['폰번호'] || c.phone || '-'),
+      address: String(r['주소'] || '-').replace(/\n/g, ' '),
+      job: r['직업'] || '-'
+    };
+    menu.innerHTML = `
+      <button type="button" onclick="t2aProfExecCopy(false)">
+        <b>전체 복사</b>
+        <span>주민번호 전체 포함 (13자리)</span>
+      </button>
+      <button type="button" onclick="t2aProfExecCopy(true)">
+        <b>마스킹 복사</b>
+        <span>주민번호 뒷자리 마스킹 (******)</span>
+      </button>
+    `;
+    menu.style.display = 'flex';
+    const rect = btn.getBoundingClientRect();
+    const mw = 235;
+    let left = Math.max(10, Math.min(rect.right - mw, window.innerWidth - mw - 10));
+    let top = rect.bottom + 6;
+    if (top + 120 > window.innerHeight) top = Math.max(10, rect.top - 120);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  };
+
+  window.t2aProfExecCopy = function (masked) {
+    const menu = document.getElementById('t2aProfCopyMenu');
+    if (!menu || !menu._copyPayload) return;
+    const p = menu._copyPayload;
+    const juminOut = masked ? maskJuminDisplay(p.jumin, false) : maskJuminDisplay(p.jumin, true);
+    const lines = [
+      `성함: ${p.name}`,
+      `주민번호: ${juminOut}`,
+      `연락처: ${p.phone}`,
+      `주소: ${p.address}`,
+      `직업: ${p.job}`
+    ].join('\n');
+    menu.style.display = 'none';
+    menu._activeKey = null;
+    copyStringSafe(lines, masked ? '전달용 고객정보(마스킹)' : '전달용 고객정보(전체)');
+  };
+
+  document.addEventListener('click', (ev) => {
+    const menu = document.getElementById('t2aProfCopyMenu');
+    if (menu && menu.style.display === 'flex' && !menu.contains(ev.target) && ev.target.id !== 't2aProfCopyBtn') {
+      menu.style.display = 'none';
+      menu._activeKey = null;
+    }
+  });
+
+  window.t2aProfRunCrmAction = function (key, action) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c);
+    const crmId = crm ? String(crm['고객번호'] || crm['사업자번호'] || crm.ID || '') : (c._crmId || '');
+    if (!crmId) {
+      if (typeof showToast === 'function') showToast('먼저 [상세정보 수정]에서 CRM 기본정보를 등록해 주세요.');
+      return;
+    }
+    closeT2AProfileView();
+    openCrmBridgePopup('action', {
+      name: c.name || '', phone: c.phone || '', gender: c.gender || '',
+      uid: c.uid || '', crmId, crmAction: action
+    });
+  };
+
+  window.t2aProfSwitchToCrmMember = function (crmId) {
+    const allCrm = readCrmListSafe();
+    const target = allCrm.find(r => String(r['고객번호'] || r['사업자번호'] || r.ID || '').trim() === String(crmId).trim());
+    if (!target) return;
+    const ph = normalizePhone(target['폰번호'] || target['연락처'] || '');
+    const hit = (state.contacts || []).find(c =>
+      (target.UID && c.uid && String(c.uid) === String(target.UID)) ||
+      (c._crmId && String(c._crmId) === String(crmId)) ||
+      (ph && normalizePhone(c.phone) === ph)
+    );
+    if (hit) {
+      t2aState.profShowJumin = false;
+      window.openT2AProfileView(hit.key);
+    } else {
+      closeT2AProfileView();
+      openCrmBridgePopup('detail', {
+        name: target['고객명'] || '', phone: target['폰번호'] || '', gender: target['성별'] || '',
+        uid: target.UID || '', crmId: String(crmId)
+      });
+    }
+  };
+
+  window.t2aProfBlacklist = function (key) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    if (!confirm(`[${c.name}] 고객을 블랙리스트로 이동할까요?\n(일반 고객 목록에서 제외되며, 블랙리스트 탭에서 언제든 복원할 수 있습니다.)`)) return;
+    state.contacts = (state.contacts || []).filter(x => x.key !== key);
+    const p = normalizePhone(c.phone);
+    const exists = (state.blacklist || []).some(b => p && normalizePhone(b.phone) === p);
+    if (!exists) {
+      state.blacklist = state.blacklist || [];
+      state.blacklist.unshift({
+        key: c.key,
+        date: new Date().toLocaleString('ko-KR'),
+        name: c.name,
+        phone: c.phone,
+        reason: '상세보기에서 차단',
+        status: '차단중'
+      });
+    }
+    if (typeof persistContacts === 'function') persistContacts(true);
+    if (typeof persistBlacklist === 'function') persistBlacklist(true);
+    closeT2AProfileView();
+    renderAll();
+    if (typeof showToast === 'function') showToast(`[${c.name}] 고객을 블랙리스트로 이동했습니다.`);
+  };
+
+  window.t2aProfDelete = function (key) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c);
+    const crmId = crm ? String(crm['고객번호'] || crm['사업자번호'] || crm.ID || '').trim() : (c._crmId || '');
+    const msg = crmId
+      ? `[${c.name}] 고객 정보를 영구 삭제할까요?\n(일반 고객 시트 · 계약 CRM 시트 · 보험관리 시트에서 모두 삭제됩니다.)`
+      : `[${c.name}] 고객 정보를 삭제할까요?\n(연락처 시트에서 안전하게 삭제됩니다.)`;
+    if (!confirm(msg)) return;
+    state.contacts = (state.contacts || []).filter(x => x.key !== key);
+    if (typeof persistContacts === 'function') persistContacts(true);
+    closeT2AProfileView();
+    if (crmId && typeof openCrmBridgePopup === 'function') {
+      window._t2aPendingDeleteUid = c.uid || '';
+      window._t2aPendingDeletePhone = normalizePhone(c.phone);
+      openCrmBridgePopup('action', {
+        name: c.name || '', phone: c.phone || '', gender: c.gender || '',
+        uid: c.uid || '', crmId, crmAction: 'delete'
+      });
+    } else {
+      renderAll();
+      if (typeof window.renderExactPolicyCustomerList === 'function') window.renderExactPolicyCustomerList();
+      if (typeof showToast === 'function') showToast(`[${c.name}] 고객이 삭제되었습니다.`);
+    }
+  };
+
   window.openT2AProfileView = function (key) {
     const c = (state.contacts || []).find(x => x.key === key);
     if (!c) return;
     const modal = document.getElementById('t2aProfileViewModal');
-    if (!modal) return;
+    const scrollEl = document.getElementById('t2aProfScroll');
+    if (!modal || !scrollEl) return;
+    if (t2aState.profKey !== key) {
+      t2aState.profTab = 'detail';
+      t2aState.profShowJumin = false;
+      t2aState.profOpenInsSec = '';
+    }
+    t2aState.profKey = key;
 
-    document.getElementById('t2aProfAv').innerHTML = buildCharacterSvg(c.gender, c.ageGroup);
-    document.getElementById('t2aProfName').textContent = `${c.name} 님`;
-    document.getElementById('t2aProfPhone').textContent = formatPhone(c.phone);
-    document.getElementById('t2aProfMemo').textContent = c.memo ? c.memo : '등록된 메모 없음';
+    const safeKey = escapeHtml(key).replace(/'/g, "\\'");
+    const crmRec = findCrmRecordForContact(c);
+    const insList = (crmRec && Array.isArray(crmRec['보험가입리스트'])) ? crmRec['보험가입리스트'] : [];
+    const r = crmRec || {};
 
     const an = getAnalysisVal(c);
     const isAnDone = an === '완료' || an === '진행' || an === '예정';
-    const badges = [];
-    if (c.gender && c.ageGroup) badges.push(`<span class="t2a-badge t2a-b-sky">${escapeHtml(c.ageGroup)} ${escapeHtml(c.gender)}</span>`);
-    else badges.push(`<span class="t2a-badge t2a-b-amber">성별·연령 미지정</span>`);
-    if (isAnDone) badges.push(`<span class="t2a-badge t2a-b-mint">보장분석 진행</span>`);
-    else badges.push(`<span class="t2a-badge" style="background:#f1f5f9;color:#64748b;">보장분석 미진행</span>`);
     const pGrade = evaluateProbGrade(c);
-    if (pGrade.id !== 'unset') badges.push(`<span class="t2a-badge ${pGrade.badgeCls}">${pGrade.label}</span>`);
-    document.getElementById('t2aProfBadges').innerHTML = badges.join('');
+    const birthTxt = r['생일'] || r['생년월일'] || '-';
+    const ageTxt = r['나이'] ? r['나이'] + '세' : (c.ageGroup || '-');
+    const phoneTxt = formatPhone(r['폰번호'] || c.phone || '') || '-';
+    const statusTxt = r['상태'] || '일반고객';
 
-    const bojangBtn = document.getElementById('t2aProfBojangBtn');
-    if (bojangBtn) bojangBtn.onclick = () => { openBojangAnalysis(c.key); };
-    const editBtn = document.getElementById('t2aProfEditBtn');
-    if (editBtn) editBtn.onclick = () => { closeT2AProfileView(); openT2ACharCoach(c.key); };
-
-    const rawTags = (c.insights || []).filter(x => x !== '보장분석완료' && x !== '보장분석예정');
-    const byCat = new Map();
+    // Count insights for tab badges
+    const rawTags = (c.insights || []).filter(x => x && x !== '보장분석완료' && x !== '보장분석예정');
+    const customerTypeTags = [];
+    const lifeTypeTags = [];
     const touchList = [];
     const myGroupList = [];
-
     rawTags.forEach(t => {
-      if (TOUCH_INSIGHT_SET.has(t)) {
-        touchList.push(t);
-        return;
-      }
+      if (TOUCH_INSIGHT_SET.has(t)) { touchList.push(t); return; }
       const hit = TAG_LOOKUP.get(t);
-      if (!hit) {
-        myGroupList.push(t);
-        return;
-      }
-      if (!byCat.has(hit.cat.id)) byCat.set(hit.cat.id, new Map());
-      const subMap = byCat.get(hit.cat.id);
-      if (!subMap.has(hit.group)) subMap.set(hit.group, []);
-      subMap.get(hit.group).push(t);
+      if (!hit) { myGroupList.push(t); return; }
+      if (['cat5', 'cat6', 'cat7'].includes(hit.cat.id)) lifeTypeTags.push({ tag: t, cat: hit.cat.short });
+      else customerTypeTags.push({ tag: t, cat: hit.cat.short });
     });
 
-    const catCardsHtml = TAXONOMY_8.map(cat => {
-      const subMap = byCat.get(cat.id);
-      if (!subMap || subMap.size === 0) return '';
-      const cleanName = cat.name.replace(/\s*\([^)]*\)/g, '');
-      return `
-        <div class="t2a-prof-item">
-          <div class="t2a-prof-k" style="color:#0f172a;font-size:12px;">${cat.num}. ${cleanName}</div>
-          <div class="t2a-prof-vals">
-            ${Array.from(subMap.entries()).map(([grp, vals]) =>
-              vals.map(v => `<span class="t2a-pv-chip" title="${escapeHtml(grp)}">${escapeHtml(v)}</span>`).join('')
-            ).join('')}
-          </div>
-        </div>`;
-    }).filter(Boolean).join('');
+    const curTab = t2aState.profTab || 'detail';
+    let tabBodyHtml = '';
 
-    const totalTraitCnt = rawTags.filter(t => !TOUCH_INSIGHT_SET.has(t) && TAG_LOOKUP.has(t)).length;
-    const autoTopics = computeCoachAutoTopics(c);
-    document.getElementById('t2aProfBody').innerHTML = `
-      <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:12px;">
-        <div class="t2a-prof-sec">
-          <div class="t2a-prof-sec-hd"><span>영업 온도</span><small>${pGrade.label}</small></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fafdff;border:1px dashed #bfd9f5;border-radius:10px;padding:12px 14px;flex:1;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span class="t2a-temp-meter" aria-hidden="true">${[6, 10, 14, 18].map((h, idx) => {
-                const lvlMap = { A: 4, B: 3, C: 2, D: 1 };
-                const colMap = { A: '#e11d48', B: '#059669', C: '#d97706', D: '#ea580c' };
-                const lit = idx < (lvlMap[pGrade.id] || 0);
-                return '<span class="t2a-tm-bar ' + (lit ? 'on' : 'off') + '" style="width:5px;height:' + h + 'px;' + (lit ? 'background:' + colMap[pGrade.id] + ';' : '') + '"></span>';
-              }).join('')}</span>
-              <span style="font-size:15px;font-weight:900;color:${pGrade.color};">${pGrade.label}</span>
+    if (curTab === 'detail') {
+      const sangTxt = r['상령일'] || '-';
+      const rawJumin = r['주민번호'] || r['사업자번호'] || '';
+      const juminShown = maskJuminDisplay(rawJumin, !!t2aState.profShowJumin);
+      const safeRawJumin = escapeHtml(rawJumin).replace(/'/g, "\\'");
+
+      // Build linked family members list (identical to existing CRM generateProfileHtml)
+      const myId = String(r['고객번호'] || r.ID || '').trim();
+      const rootId = myId ? myId.replace(/(-\d+)+$/, '') : '';
+      let famHtml = '<div style="color:#94a3b8;font-size:13.5px;font-weight:700;">연동된 가족이 없습니다. (단독 고객)</div>';
+      if (rootId) {
+        const escRoot = rootId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const famSubRe = new RegExp('^' + escRoot + '-\\d+(?:-\\d+)*$');
+        const members = readCrmListSafe().filter(m => {
+          const cid = String(m['고객번호'] || m.ID || '').trim();
+          return cid === rootId || famSubRe.test(cid);
+        });
+        if (members.length > 1) {
+          famHtml = `<div class="t2a-fam-list">` + members.map(fm => {
+            const fmId = String(fm['고객번호'] || fm.ID || '').trim();
+            const isCur = fmId === myId;
+            const fmName = fm['고객명'] || '이름없음';
+            let fmRel = fm['가족사항'] || fm['가족_관계'] || '가족';
+            if (fmId === rootId) fmRel = '계약자(본인)';
+            else if (fmRel.includes('(')) fmRel = fmRel.split('(')[0];
+            const safeFmId = escapeHtml(fmId).replace(/'/g, "\\'");
+            return isCur
+              ? `<span class="t2a-fam-chip cur">${escapeHtml(fmRel)} - ${escapeHtml(fmName)}</span>`
+              : `<button type="button" class="t2a-fam-chip" onclick="t2aProfSwitchToCrmMember('${safeFmId}')">${escapeHtml(fmRel)} - ${escapeHtml(fmName)}</button>`;
+          }).join('') + `</div>`;
+        }
+      }
+
+      const petParts = [r['반려동물'], r['동물이름'], r['동물성별'], r['동물생일'], r['동물모색']]
+        .map(x => String(x || '').trim()).filter(x => x && x !== '-');
+
+      tabBodyHtml = `
+        <div class="t2a-leg-grid2">
+          <!-- Left: 1차 기본 정보 -->
+          <div class="t2a-leg-card">
+            <div class="t2a-leg-card-hd">
+              <h3>1차 기본 정보</h3>
+              <button type="button" class="t2a-cf-tool" id="t2aProfCopyBtn" onclick="t2aProfOpenCopyMenu(event, this, '${safeKey}')">전달용 복사 ▾</button>
             </div>
-            <span style="font-size:11.5px;font-weight:700;color:#64748b;">${pGrade.id === 'A' ? '바로 제안 가능' : (pGrade.id === 'B' ? '편하게 상담 가능' : (pGrade.id === 'C' ? '친밀도 쌓기 단계' : (pGrade.id === 'D' ? '안부 유지 권장' : '미분류')))}</span>
+            <div class="t2a-leg-row">
+              <span class="k">성별</span>
+              <span class="v">${escapeHtml(r['성별'] || c.gender || '-')}</span>
+            </div>
+            <div class="t2a-leg-row">
+              <span class="k">주민번호</span>
+              <span class="v t2a-jumin-bar">
+                <span>${escapeHtml(juminShown)}</span>
+                ${rawJumin ? `<button type="button" class="t2a-mini-ico" onclick="t2aProfToggleJumin('${safeKey}')">${t2aState.profShowJumin ? '숨김' : '보기'}</button><button type="button" class="t2a-mini-ico" onclick="t2aProfCopyText('${safeRawJumin}','주민등록번호')">복사</button>` : ''}
+              </span>
+            </div>
+            <div class="t2a-leg-row">
+              <span class="k">상령일</span>
+              <span class="v">${escapeHtml(sangTxt)}</span>
+            </div>
+            <div class="t2a-leg-row">
+              <span class="k">직업 / 업무</span>
+              <span class="v">
+                ${escapeHtml(r['직업'] || '-')}
+                ${r['상세업무'] ? `<br><span style="font-size:12.5px;color:#94a3b8;font-weight:600;">${escapeHtml(r['상세업무'])}</span>` : ''}
+              </span>
+            </div>
+            <div>
+              <span class="k" style="color:#64748b;font-size:14.5px;font-weight:600;">주소</span>
+              <div class="t2a-leg-addr">${escapeHtml(r['주소'] || '-')}</div>
+            </div>
+          </div>
+
+          <!-- Right: 2x2 Sub Cards (연동된 가족 / 반려동물 / 운전·사업여부 / 차량용도) -->
+          <div class="t2a-leg-right2x2">
+            <div class="t2a-leg-subcard">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="margin:0;">연동된 가족</h4>
+                <button type="button" class="t2a-mini-ico" onclick="t2aProfRunCrmAction('${safeKey}','family')">관리</button>
+              </div>
+              ${famHtml}
+            </div>
+            <div class="t2a-leg-subcard">
+              <h4>반려동물 정보</h4>
+              <div class="t2a-leg-subval" style="${petParts.length ? '' : 'color:#94a3b8;'}">${escapeHtml(petParts.length ? petParts.join(' · ') : '등록된 반려동물 없음')}</div>
+            </div>
+            <div class="t2a-leg-subcard">
+              <h4>운전여부</h4>
+              <div class="t2a-leg-subval" style="margin-bottom:14px;">${escapeHtml(r['운전여부'] || '-')}</div>
+              <h4>사업여부</h4>
+              <div class="t2a-leg-subval">${escapeHtml(r['사업여부'] || '-')}</div>
+            </div>
+            <div class="t2a-leg-subcard">
+              <h4>차량용도</h4>
+              <div class="t2a-leg-subval">${escapeHtml(r['차량용도'] || '-')}</div>
+            </div>
           </div>
         </div>
-        <div class="t2a-prof-sec">
-          <div class="t2a-prof-sec-hd"><span>한 줄 메모</span><small>고객 기록</small></div>
-          <div style="font-size:12.5px;font-weight:700;color:#334155;line-height:1.55;background:#fafdff;border:1px dashed #bfd9f5;border-radius:10px;padding:10px 12px;flex:1;">
-            ${c.memo ? escapeHtml(c.memo) : '<span style="color:#94a3b8;">등록된 메모가 없습니다. 개인별 분류 수정에서 메모를 남겨보세요.</span>'}
+      `;
+    } else if (curTab === 'insight') {
+      const tempOpts = [
+        { id: 'A', label: '상품 제안 가능', lvl: 4, col: '#e11d48', cls: 'hot' },
+        { id: 'B', label: '보험 상담 가능', lvl: 3, col: '#059669', cls: 'mint' },
+        { id: 'C', label: '관계 쌓기 우선', lvl: 2, col: '#d97706', cls: 'amber' },
+        { id: 'D', label: '거절 주의', lvl: 1, col: '#ea580c', cls: 'warn' }
+      ];
+      const renderMeter = (lvl, col, active) => [5, 8, 11, 14].map((h, i) => {
+        const lit = i < lvl;
+        const bg = lit ? (active ? '#ffffff' : col) : (active ? 'rgba(255,255,255,0.32)' : '#cbd5e1');
+        return `<span style="display:inline-block;width:3.5px;height:${h}px;border-radius:2px;background:${bg};"></span>`;
+      }).join('');
+      const custSubGroups = [
+        { id: 'family', label: '가족 · 가구', items: ['미혼','결혼예정','신혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','임신/출산예정','영유아','초등','중·고등','성인/취업','건강하심','편찮으심/간병이슈','부모님부양중','함께거주'] },
+        { id: 'job', label: '직업 · 사업', items: ['직장인(사무)','공무원/교사','프리랜서','아르바이트','자영업','법인대표','식당/고기집','카페/베이커리','술집/포차','배달전문','미용실/네일/피부','편의점/소매점','학원/과외','헬스/필라테스','병원/약국','세무/법무','부동산','차량정비/세차','인테리어/설비','건설/현장직','화물/택시/버스','배달/라이더','영업직(외근)'] },
+        { id: 'asset', label: '자산 · 보험', items: ['자가','전세','월세','부모님집','아파트','빌라/다세대','단독주택','오피스텔','이사예정','신규입주','내집마련','대출있음','저축/예적금관심','연금/노후관심','주식/부동산관심','절세/비과세관심','목돈마련중','보험있음','보험없음','모름(확인필요)','실손있음','실손없음','모름','담당설계사있음','관리못받음(방치)','가족이들어줌','다이렉트/홈쇼핑','관심많음','무관심/귀찮음','거부감있음(보험싫어함)'] },
+        { id: 'relation', label: '인맥 · 관계', items: ['핵심지인(VIP)','가끔연락','오랜연락없음','얼굴만아는사이','동창(초/중/고/대)','전·현직장','모임/동호회','이웃/학부모','거래처','카톡선호','전화선호','만남선호','읽씹/소극적','마당발(인맥넓음)','모임총무/회장','결정은배우자가','부모님과상의'] }
+      ];
+      const lifeSubGroups = [
+        { id: 'drive', label: '운전 · 반려', items: ['자가용운전','영업용운전','초보운전','장롱면허/비운전','오토바이(출퇴근/배달)','전동킥보드/자전거','강아지','고양이','기타반려동물'] },
+        { id: 'hobby', label: '취미 · 일상', items: ['등산','캠핑','낚시','스키/보드','테니스/배드민턴','러닝/헬스','수영','맛집/카페','여행','육아/교육','패션/뷰티','건강관리/영양제','해외여행자주','해외출장잦음','해외거주/유학'] },
+        { id: 'health', label: '건강 · 습관', items: ['암가족력','심장/뇌혈관가족력','고혈압/당뇨가족력','치매가족력','혈압/당뇨약복용','갑상선','디스크/관절','수술이력있음','병원자주감','건강함/운동맨','치과자주감/치주질환','임플란트고민/예정','치아건강','애주가(자주)','가끔음주','비음주','흡연','비흡연'] }
+      ];
+      const openSec = t2aState.profOpenInsSec || '';
+      const activeCTab = t2aState.profCustTab || 'family';
+      const activeLTab = t2aState.profLifeTab || 'drive';
+      const activeTTab = t2aState.profTouchTab || 'health';
+      const activeCustItems = (custSubGroups.find(g => g.id === activeCTab) || custSubGroups[0]).items;
+      const activeLifeItems = (lifeSubGroups.find(g => g.id === activeLTab) || lifeSubGroups[0]).items;
+      const activeTouchItems = (EXACT_TOUCH_GROUPS.find(g => g.id === activeTTab) || EXACT_TOUCH_GROUPS[0]).items;
+      const allCustomMeta = (state.insightsMeta || []).filter(m => m && m.name && !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
+      const customNames = Array.from(new Set([...allCustomMeta.map(m => m.name), ...myGroupList]));
+      const curInsSet = new Set(c.insights || []);
+      const curTempObj = tempOpts.find(x => x.id === pGrade.id);
+
+      tabBodyHtml = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="t2a-pd-card" style="${openSec === 'temp' ? 'border-color:#38bdf8;' : ''}">
+            <div class="t2a-pd-hd">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h4>영업 온도</h4>
+                ${curTempObj
+                  ? `<span class="t2a-temp-pill ${curTempObj.cls}" style="cursor:default;"><span style="display:inline-flex;align-items:flex-end;gap:2px;height:14px;">${renderMeter(curTempObj.lvl, curTempObj.col, false)}</span>${curTempObj.label}</span>`
+                  : '<span class="t2a-temp-pill unset" style="cursor:default;">미지정</span>'}
+              </div>
+              <div style="display:flex;align-items:center;gap:7px;">
+                <button type="button" class="t2a-i1-toggle ${openSec === 'temp' ? 'open' : ''}" onclick="t2aProfToggleInsSection('${safeKey}','temp')">${openSec === 'temp' ? '닫기 ▲' : '변경'}</button>
+                <button type="button" class="t2a-cf-tool" style="height:28px;font-size:11.5px;" onclick="closeT2AProfileView(); openT2ACharCoach('${safeKey}');">인사이트 분류 →</button>
+              </div>
+            </div>
+            ${openSec === 'temp' ? `<div class="t2a-pd-temp-grid" style="grid-template-columns:repeat(4,1fr);margin-top:4px;">
+              ${tempOpts.map(opt => {
+                const active = pGrade.id === opt.id;
+                return `<button type="button" class="t2a-pd-temp-btn ${active ? 'on' : ''}" onclick="t2aProfSetBasic('${safeKey}','grade','${opt.id}')">
+                  <span style="display:inline-flex;align-items:flex-end;gap:2px;height:15px;">${renderMeter(opt.lvl, opt.col, active)}</span>
+                  <span>${opt.label}</span>
+                </button>`;
+              }).join('')}
+            </div>` : ''}
           </div>
+
+          <div class="t2a-pd-grid2">
+            <div class="t2a-pd-card" style="${openSec === 'cust' ? 'border-color:#38bdf8;' : ''}">
+              <div class="t2a-pd-hd">
+                <h4>고객 유형 <span style="color:#0284c7;margin-left:4px;">${customerTypeTags.length}</span></h4>
+                <button type="button" class="t2a-i1-toggle ${openSec === 'cust' ? 'open' : ''}" onclick="t2aProfToggleInsSection('${safeKey}','cust')">${openSec === 'cust' ? '선택 닫기 ▲' : '+ 선택'}</button>
+              </div>
+              <div class="t2a-pd-tags">
+                ${customerTypeTags.length
+                  ? customerTypeTags.map(it => `<span class="t2a-pd-tag" title="${escapeHtml(it.cat)}">${escapeHtml(it.tag)}<button type="button" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(it.tag).replace(/'/g, "\\'")}',false)">×</button></span>`).join('')
+                  : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 고객 유형 없음</span>'}
+              </div>
+              ${openSec === 'cust' ? `
+                <div class="t2a-pd-subtabs">
+                  ${custSubGroups.map(g => `<button type="button" class="t2a-pd-stab ${activeCTab === g.id ? 'on' : ''}" onclick="t2aProfSetCustTab('${safeKey}','${g.id}')">${g.label}</button>`).join('')}
+                </div>
+                <div class="t2a-pd-picker">
+                  ${activeCustItems.map(item => {
+                    const has = curInsSet.has(item);
+                    return `<button type="button" class="t2a-pd-pchip ${has ? 'on' : ''}" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(item).replace(/'/g, "\\'")}',false)">${has ? '✓ ' : '+ '}${escapeHtml(item)}</button>`;
+                  }).join('')}
+                </div>` : ''}
+            </div>
+
+            <div class="t2a-pd-card" style="${openSec === 'life' ? 'border-color:#38bdf8;' : ''}">
+              <div class="t2a-pd-hd">
+                <h4>생활 유형 <span style="color:#0284c7;margin-left:4px;">${lifeTypeTags.length}</span></h4>
+                <button type="button" class="t2a-i1-toggle ${openSec === 'life' ? 'open' : ''}" onclick="t2aProfToggleInsSection('${safeKey}','life')">${openSec === 'life' ? '선택 닫기 ▲' : '+ 선택'}</button>
+              </div>
+              <div class="t2a-pd-tags">
+                ${lifeTypeTags.length
+                  ? lifeTypeTags.map(it => `<span class="t2a-pd-tag" title="${escapeHtml(it.cat)}">${escapeHtml(it.tag)}<button type="button" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(it.tag).replace(/'/g, "\\'")}',false)">×</button></span>`).join('')
+                  : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 생활 유형 없음</span>'}
+              </div>
+              ${openSec === 'life' ? `
+                <div class="t2a-pd-subtabs">
+                  ${lifeSubGroups.map(g => `<button type="button" class="t2a-pd-stab ${activeLTab === g.id ? 'on' : ''}" onclick="t2aProfSetLifeTab('${safeKey}','${g.id}')">${g.label}</button>`).join('')}
+                </div>
+                <div class="t2a-pd-picker">
+                  ${activeLifeItems.map(item => {
+                    const has = curInsSet.has(item);
+                    return `<button type="button" class="t2a-pd-pchip ${has ? 'on' : ''}" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(item).replace(/'/g, "\\'")}',false)">${has ? '✓ ' : '+ '}${escapeHtml(item)}</button>`;
+                  }).join('')}
+                </div>` : ''}
+            </div>
+          </div>
+
+          <div class="t2a-pd-grid2">
+            <div class="t2a-pd-card" style="${openSec === 'touch' ? 'border-color:#38bdf8;' : ''}">
+              <div class="t2a-pd-hd">
+                <h4>터치인사이트 <span style="color:#0284c7;margin-left:4px;">${touchList.length}</span></h4>
+                <button type="button" class="t2a-i1-toggle ${openSec === 'touch' ? 'open' : ''}" onclick="t2aProfToggleInsSection('${safeKey}','touch')">${openSec === 'touch' ? '선택 닫기 ▲' : '+ 선택'}</button>
+              </div>
+              <div class="t2a-pd-tags">
+                ${touchList.length
+                  ? touchList.map(v => `<span class="t2a-pd-tag touch">${escapeHtml(v)}<button type="button" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(v).replace(/'/g, "\\'")}',true)">×</button></span>`).join('')
+                  : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 터치인사이트 없음</span>'}
+              </div>
+              ${openSec === 'touch' ? `
+                <div class="t2a-pd-subtabs">
+                  ${EXACT_TOUCH_GROUPS.map(g => `<button type="button" class="t2a-pd-stab ${activeTTab === g.id ? 'on' : ''}" onclick="t2aProfSetTouchTab('${safeKey}','${g.id}')">${g.label}</button>`).join('')}
+                </div>
+                <div class="t2a-pd-picker">
+                  ${activeTouchItems.map(item => {
+                    const has = touchList.includes(item);
+                    return `<button type="button" class="t2a-pd-pchip ${has ? 'on' : ''}" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(item).replace(/'/g, "\\'")}',true)">${has ? '✓ ' : '+ '}${escapeHtml(item)}</button>`;
+                  }).join('')}
+                </div>` : ''}
+            </div>
+
+            <div class="t2a-pd-card" style="${openSec === 'custom' ? 'border-color:#38bdf8;' : ''}">
+              <div class="t2a-pd-hd">
+                <h4>나만의 인사이트 <span style="color:#e11d48;margin-left:4px;">${myGroupList.length}</span></h4>
+                <button type="button" class="t2a-i1-toggle ${openSec === 'custom' ? 'open' : ''}" onclick="t2aProfToggleInsSection('${safeKey}','custom')">${openSec === 'custom' ? '닫기 ▲' : '+ 추가'}</button>
+              </div>
+              <div class="t2a-pd-tags">
+                ${myGroupList.length
+                  ? myGroupList.map(v => `<span class="t2a-pd-tag rose">${escapeHtml(v)}<button type="button" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(v).replace(/'/g, "\\'")}',false)">×</button></span>`).join('')
+                  : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 나만의 인사이트 없음</span>'}
+              </div>
+              ${openSec === 'custom' ? `
+                <div class="t2a-pd-memo-wrap">
+                  <input type="text" class="t2a-pd-memo-inp" id="t2aProfNewCustomInp" placeholder="새 나만의 인사이트 입력 (예: 골프모임, 소개고객)..." onkeydown="if(event.key==='Enter'){event.preventDefault();t2aProfAddCustomInsight('${safeKey}');}" />
+                  <button type="button" class="t2a-pd-save-btn" onclick="t2aProfAddCustomInsight('${safeKey}')">+ 추가</button>
+                </div>
+                ${customNames.length ? `<div class="t2a-pd-picker">
+                  ${customNames.map(nm => {
+                    const has = myGroupList.includes(nm);
+                    return `<button type="button" class="t2a-pd-pchip ${has ? 'on-rose' : ''}" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(nm).replace(/'/g, "\\'")}',false)">${has ? '✓ ' : '+ '}${escapeHtml(nm)}</button>`;
+                  }).join('')}
+                </div>` : ''}` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (curTab === 'policy') {
+      const renderAlrilHtml = (rawAlril) => {
+        if (Array.isArray(rawAlril) && rawAlril.length > 0) {
+          const rows = rawAlril.map((a, idx) => {
+            const flags = [];
+            if (a.treatment || a['치료']) flags.push('치료');
+            if (a.medication || a['투약']) flags.push('투약');
+            if (a.admission || a['입원']) flags.push('입원');
+            if (a.surgery || a['수술']) flags.push('수술');
+            if (a.biopsy || a['정밀검사']) flags.push('정밀검사');
+            const dName = a.disease || a['병명'] || '-';
+            const period = [a.startDate || a['시작일'], a.endDate || a['종료일']].filter(Boolean).join('~');
+            const hosp = a.hospital || a['병원'] || '';
+            const extra = [flags.join(','), (a.relapse || a['재발']) ? '재발:' + (a.relapse || a['재발']) : '', (a.cured || a['완치']) ? '완치:' + (a.cured || a['완치']) : ''].filter(Boolean).join(' · ');
+            return `<div><b>[${idx + 1}] ${escapeHtml(dName)}</b>${period ? ' · ' + escapeHtml(period) : ''}${hosp ? ' · ' + escapeHtml(hosp) : ''}${extra ? ' (' + escapeHtml(extra) + ')' : ''}</div>`;
+          }).join('');
+          return `<div style="margin-top:14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 14px;font-size:13px;color:#78350f;"><div style="font-weight:900;color:#b45309;margin-bottom:5px;">알릴의무 사항 (${rawAlril.length}건)</div>${rows}</div>`;
+        }
+        const txt = String(rawAlril || '').trim();
+        if (txt && txt !== '-') {
+          return `<div style="margin-top:14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 14px;font-size:13px;color:#78350f;white-space:pre-line;"><div style="font-weight:900;color:#b45309;margin-bottom:5px;">알릴의무 사항</div>${escapeHtml(txt)}</div>`;
+        }
+        return '';
+      };
+
+      const totalLongPrem = insList.reduce((acc, ins) => {
+        if (ins['보험종류'] === '자동차보험') return acc;
+        const n = parseInt(String(ins['보험료'] || '').replace(/[^0-9]/g, ''), 10);
+        return acc + (isNaN(n) ? 0 : n);
+      }, 0);
+
+      const polHtml = insList.length === 0
+        ? `<div style="color:#94a3b8;font-size:13.5px;font-weight:700;padding:32px 0;text-align:center;">등록된 보험 가입내역이 없습니다.</div>`
+        : insList.map((ins) => {
+            const isCar = ins['보험종류'] === '자동차보험';
+            const comp = isCar ? (ins['차_보험사명'] || ins['보험사명'] || '-') : (ins['보험사명'] || '-');
+            const title = isCar ? ((ins['차종'] || '자동차보험') + (ins['차량번호'] ? ' (' + ins['차량번호'] + ')' : '')) : (ins['상품명'] || '장기보험');
+            const premRaw = isCar ? (ins['차_보험료'] || ins['보험료']) : ins['보험료'];
+            const premTxt = premRaw ? Number(String(premRaw).replace(/[^0-9]/g, '')).toLocaleString() + '원' : '-';
+            const payM = isCar ? (ins['차_결제방식'] || ins['결제방식'] || '-') : (ins['결제방식'] || '-');
+            const payDetail = payM === '카드'
+              ? [isCar ? ins['차_카드번호'] : ins['카드번호'], isCar ? ins['차_유효기간'] : ins['유효기간']].filter(Boolean).join(' / ')
+              : [isCar ? ins['차_은행명'] : ins['은행명'], isCar ? ins['차_계좌번호'] : ins['계좌번호']].filter(Boolean).join(' ');
+            const badgeStr = isCar ? '자동차보험' : (ins['보험분류'] || '장기보험');
+            const covTxt = isCar
+              ? [ins['차량용도'], ins['운전자특약'], ins['연령특약']].filter(Boolean).join(' · ') || '-'
+              : (ins['가입내역'] || '-');
+            const alrilHtml = renderAlrilHtml(ins['알릴의무사항']);
+
+            return `
+              <div style="border:1.5px solid #cfe3f8;border-radius:15px;margin-bottom:12px;overflow:hidden;background:#ffffff;box-shadow:0 3px 10px rgba(2,132,199,0.04);">
+                <div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;cursor:pointer;"
+                  onclick="var d=this.nextElementSibling;d.style.display=(d.style.display==='none'?'block':'none');">
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                      <span class="t2a-pol-badge ${isCar ? 'car' : ''}">${escapeHtml(badgeStr)}</span>
+                      <b style="font-size:15.5px;font-weight:900;color:#0f172a;">${escapeHtml(comp)} · ${escapeHtml(title)}</b>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;font-size:12.5px;color:#475569;margin-bottom:10px;background:#f7fbff;border:1px solid #e2eefb;border-radius:10px;padding:10px 12px;">
+                      <div><span style="color:#64748b;font-size:11.5px;font-weight:700;">계약자/피보험자</span><br><b style="color:#0f172a;font-size:13px;">${escapeHtml(ins['계약자'] || ins['차_계약자'] || c.name)} / ${escapeHtml(ins['피보험자'] || ins['차_피보험자'] || c.name)}</b></div>
+                      <div><span style="color:#64748b;font-size:11.5px;font-weight:700;">${isCar ? '책임개시일' : '체결일'}</span><br><b style="color:#0f172a;font-size:13px;">${escapeHtml(isCar ? (ins['책임개시일'] || '-') : (ins['체결일'] || '-'))}</b></div>
+                      <div><span style="color:#64748b;font-size:11.5px;font-weight:700;">${isCar ? '갱신일' : '납입/만기'}</span><br><b style="color:${isCar ? '#e11d48' : '#0f172a'};font-size:13px;">${escapeHtml(isCar ? (ins['갱신일'] || '-') : ((ins['납입기간'] || '-') + ' / ' + (ins['만기일'] || '-')))}</b></div>
+                      <div><span style="color:#64748b;font-size:11.5px;font-weight:700;">보험료</span><br><b style="color:#0284c7;font-size:13.5px;font-weight:900;">${escapeHtml(premTxt)}${isCar ? '' : ' / 월'}</b></div>
+                    </div>
+                    <div style="font-size:12.5px;color:#334155;background:#f4f9fe;padding:9px 12px;border-radius:9px;border:1px solid #dcebfa;">
+                      <strong style="color:#0369a1;">${isCar ? '차량 · 특약 정보:' : '주요 담보 및 특약:'}</strong> ${escapeHtml(covTxt)}
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <button type="button" class="t2a-i1-toggle" onclick="event.stopPropagation(); t2aProfJumpAddPolicy('${safeKey}')">수정</button>
+                  </div>
+                </div>
+                <div style="display:none;padding:14px 20px;background:#f7fbff;border-top:1px solid #dcebfa;font-size:13px;color:#475569;">
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                    <div><b style="color:#0c4a6e;">결제방식:</b> ${escapeHtml(payM)}${ins['결제일'] ? ' (' + escapeHtml(ins['결제일']) + ')' : ''}</div>
+                    <div><b style="color:#0c4a6e;">결제정보:</b> ${escapeHtml(payDetail || '-')}</div>
+                  </div>
+                  ${alrilHtml}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      tabBodyHtml = `
+        <div class="t2a-pd-card">
+          <div class="t2a-pd-hd">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h4>보험 가입내역 <span style="color:#0284c7;margin-left:3px;">${insList.length}</span></h4>
+              ${totalLongPrem > 0 ? `<span class="t2a-badge t2a-b-sky">장기 월 합계 ${totalLongPrem.toLocaleString()}원</span>` : ''}
+            </div>
+            <button type="button" class="t2a-s1-btn primary" style="height:32px;padding:0 13px;font-size:12.5px;" onclick="t2aProfJumpAddPolicy('${safeKey}')">+ 보험 계약 추가</button>
+          </div>
+          ${polHtml}
+        </div>
+      `;
+    } else {
+      // Tab 4: 보장분석
+      tabBodyHtml = `
+        <div class="t2a-leg-card">
+          <div class="t2a-leg-card-hd">
+            <h3>보장분석</h3>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="t2a-pd-chip ${!isAnDone ? 'on' : ''}" onclick="t2aProfSetBasic('${safeKey}','analysis','미진행')">미진행</button>
+              <button type="button" class="t2a-pd-chip ${isAnDone ? 'on' : ''}" onclick="t2aProfSetBasic('${safeKey}','analysis','진행')">진행</button>
+            </div>
+          </div>
+          <div class="t2a-doc-grid">
+            <button type="button" class="t2a-doc-btn" onclick="openBojangAnalysis('${safeKey}')">
+              <div>
+                <b>보장분석 리포트 열기</b>
+                <span>고객 보장분석 화면으로 바로 이동</span>
+              </div>
+              <span style="font-weight:900;color:#0284c7;">↗</span>
+            </button>
+            <button type="button" class="t2a-doc-btn" onclick="t2aProfRunCrmAction('${safeKey}','pdf')">
+              <div>
+                <b>PDF 요약 리포트</b>
+                <span>고객 기본·가입내역 요약 PDF 생성</span>
+              </div>
+              <span style="font-weight:900;color:#0284c7;">→</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    const headTempMeta = {
+      A: { label: '상품 제안 가능', lvl: 4, col: '#e11d48', cls: 'hot' },
+      B: { label: '보험 상담 가능', lvl: 3, col: '#059669', cls: 'mint' },
+      C: { label: '관계 쌓기 우선', lvl: 2, col: '#d97706', cls: 'amber' },
+      D: { label: '거절 주의', lvl: 1, col: '#ea580c', cls: 'warn' }
+    }[pGrade.id];
+    const headMeter = (lvl, col) => [4, 7, 10, 13].map((h, i) => `<span style="display:inline-block;width:3px;height:${h}px;border-radius:2px;background:${i < lvl ? col : '#cbd5e1'};"></span>`).join('');
+    const headTempBadge = headTempMeta
+      ? `<button type="button" class="t2a-temp-pill ${headTempMeta.cls}" title="클릭하여 영업 온도 변경" onclick="t2aState.profOpenInsSec='temp'; t2aProfSetTab('${safeKey}','insight')"><span style="display:inline-flex;align-items:flex-end;gap:2px;height:13px;">${headMeter(headTempMeta.lvl, headTempMeta.col)}</span>${headTempMeta.label}</button>`
+      : `<button type="button" class="t2a-temp-pill unset" title="클릭하여 영업 온도 설정" onclick="t2aState.profOpenInsSec='temp'; t2aProfSetTab('${safeKey}','insight')">영업온도 미지정</button>`;
+
+    scrollEl.innerHTML = `
+      <div class="t2a-s1-head">
+        <div class="t2a-s1-left">
+          <div class="t2a-prof-bigav" style="width:62px;height:62px;">${buildCharacterSvg(c.gender || r['성별'], c.ageGroup)}</div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 style="margin:0;font-size:24px;font-weight:900;color:#0f172a;letter-spacing:-0.4px;">${escapeHtml(c.name || '고객')}</h2>
+              <span style="background:#eff6ff;color:#0284c7;padding:4px 12px;border-radius:999px;font-size:12.5px;font-weight:800;border:1px solid #bae6fd;">${escapeHtml(statusTxt)}</span>
+              ${headTempBadge}
+            </div>
+            <div style="display:flex;gap:14px;color:#64748b;font-size:13.5px;font-weight:700;margin-top:4px;flex-wrap:wrap;">
+              <span>${escapeHtml(birthTxt)} (${escapeHtml(ageTxt)})</span>
+              <span>${escapeHtml(phoneTxt)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="t2a-s1-acts">
+          <button type="button" class="t2a-s1-btn" onclick="t2aProfRunCrmAction('${safeKey}','drive')">서류함</button>
+          <button type="button" class="t2a-s1-btn" onclick="t2aProfRunCrmAction('${safeKey}','pdf')">PDF</button>
+          <button type="button" class="t2a-s1-btn" onclick="t2aProfRunCrmAction('${safeKey}','upload')">서류 업로드</button>
+          <button type="button" class="t2a-s1-btn primary" onclick="t2aProfJumpEditDetail('${safeKey}', ${curTab === 'insight' ? 2 : (curTab === 'policy' ? 3 : 1)})">수정</button>
+          <span class="t2a-s1-sep"></span>
+          <button type="button" class="t2a-s1-btn danger" onclick="t2aProfDelete('${safeKey}')">삭제</button>
+          <button type="button" class="t2a-s1-btn muted" onclick="t2aProfBlacklist('${safeKey}')">블랙</button>
         </div>
       </div>
 
-      <div class="t2a-prof-sec">
-        <div class="t2a-prof-sec-hd"><span>8대 고객 특성 요약</span><small>${totalTraitCnt}개 태그</small></div>
-        ${catCardsHtml ? `<div class="t2a-prof-rows">${catCardsHtml}</div>` : `<div style="font-size:12.5px;color:#94a3b8;font-weight:700;padding:12px 2px;">아직 등록된 특성·상태가 없습니다. 오른쪽 위 <b>[개인별 분류 수정]</b>에서 빠르게 채워보세요!</div>`}
+      <div class="t2a-prof-memo-box" style="min-width:0;padding:12px 16px;gap:6px;">
+        <div class="t2a-prof-memo-hd" style="font-size:13px;">
+          <span>특이사항 메모</span>
+          <button type="button" class="t2a-mini-ico" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;" onclick="t2aProfSaveMemo('${safeKey}')">저장</button>
+        </div>
+        <textarea class="t2a-prof-memo-ta" id="t2aProfMemoInp" style="min-height:40px;font-size:13.5px;" placeholder="등록된 메모가 없습니다.">${escapeHtml(r['특이사항'] || c.memo || '')}</textarea>
       </div>
 
-      <div class="t2a-prof-sec">
-        <div class="t2a-prof-sec-hd"><span>연결된 터치인사이트 · 나만의 그룹</span><small>터치 ${touchList.length} · 내 그룹 ${myGroupList.length}</small></div>
-        <div class="t2a-prof-rows">
-          <div class="t2a-prof-item">
-            <div class="t2a-prof-k">연결된 터치인사이트</div>
-            <div class="t2a-prof-vals">${touchList.length ? touchList.map(v => `<span class="t2a-pv-chip" style="background:#e0f2fe;border-color:#93c5fd;color:#0369a1;border-radius:999px;">${escapeHtml(v)}</span>`).join('') : '<span style="font-size:11.5px;color:#94a3b8;">없음</span>'}</div>
-          </div>
-          <div class="t2a-prof-item">
-            <div class="t2a-prof-k">나만의 인사이트 그룹</div>
-            <div class="t2a-prof-vals">${myGroupList.length ? myGroupList.map(v => `<span class="t2a-pv-chip" style="background:#fff1f2;border-color:#fda4af;color:#be123c;border-radius:999px;">${escapeHtml(v)}</span>`).join('') : '<span style="font-size:11.5px;color:#94a3b8;">없음</span>'}</div>
-          </div>
-        </div>
-        ${autoTopics.length ? `<div style="margin-top:4px;background:#f0f7ff;border:1px dashed #93c5fd;border-radius:11px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <span style="font-size:11.5px;font-weight:900;color:#1d4ed8;">✨ 자동 매칭 추천 화제</span>
-          <div>${autoTopics.map(t => `<span class="t2a-auto-pill">${t.label || t}</span>`).join('')}</div>
-        </div>` : ''}
+      <div class="t2a-prof-tabs-pill">
+        <button type="button" class="t2a-prof-tab-pill ${curTab === 'detail' ? 'on' : ''}" onclick="t2aProfSetTab('${safeKey}','detail')">기본정보(1차정보)</button>
+        <button type="button" class="t2a-prof-tab-pill ${curTab === 'insight' ? 'on' : ''}" onclick="t2aProfSetTab('${safeKey}','insight')">인사이트 <b>${customerTypeTags.length + lifeTypeTags.length + touchList.length + myGroupList.length}</b></button>
+        <button type="button" class="t2a-prof-tab-pill ${curTab === 'policy' ? 'on' : ''}" onclick="t2aProfSetTab('${safeKey}','policy')">보험가입내역 <b>${insList.length}</b></button>
+        <button type="button" class="t2a-prof-tab-pill ${curTab === 'bojang' ? 'on' : ''}" onclick="t2aProfSetTab('${safeKey}','bojang')">보장분석</button>
       </div>
+
+      ${tabBodyHtml}
     `;
 
     modal.classList.add('open');
@@ -886,6 +2775,8 @@
   window.closeT2AProfileView = function () {
     const modal = document.getElementById('t2aProfileViewModal');
     if (modal) modal.classList.remove('open');
+    const menu = document.getElementById('t2aProfCopyMenu');
+    if (menu) { menu.style.display = 'none'; menu._activeKey = null; }
   };
 
   function renderT2ALookupNav() {
@@ -900,8 +2791,9 @@
     const selSmartCnt = smartArr.filter(x => SMART_TRAIT_ID_SET.has(x)).length;
     const selLifeCnt = smartArr.filter(x => LIFE_TRAIT_ID_SET.has(x)).length;
     const selProb = state.filters.probFilter || '';
+    const selPipe = state.filters.pipelineStatus || '';
     const selCustomCnt = activeInsArr.filter(x => !TOUCH_INSIGHT_SET.has(x) && !TAG_LOOKUP.has(x) && x !== '보장분석완료' && x !== '보장분석예정').length;
-    const hasAnyFilter = Boolean(genderSel || ageSelCnt > 0 || smartArr.length > 0 || selProb || activeInsArr.length > 0 || state.filters.contractStatus !== 'all');
+    const hasAnyFilter = Boolean(genderSel || ageSelCnt > 0 || smartArr.length > 0 || selProb || selPipe || activeInsArr.length > 0 || state.filters.contractStatus !== 'all');
 
     const myGroupCnt = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정').length;
 
@@ -910,6 +2802,7 @@
       gender: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
       age: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/></svg>`,
       prob: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
+      pipeline: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`,
       traits: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>`,
       life: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
       insight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
@@ -921,6 +2814,7 @@
       { id: 'gender', ico: NAV_SVG.gender, c: '#0284c7', bg: '#eff8ff', title: '성별', pill: genderSel || '', activeFilter: Boolean(genderSel) },
       { id: 'age', ico: NAV_SVG.age, c: '#4f46e5', bg: '#eef2ff', title: '연령대', pill: ageSelCnt > 0 ? `${ageSelCnt}개 선택` : '', activeFilter: ageSelCnt > 0 },
       { id: 'prob', ico: NAV_SVG.prob, c: '#e11d48', bg: '#fff1f2', title: '영업 온도', pill: selProb ? (PROB_FILTER_LABELS[selProb] || '선택').replace(/\s+/g, '').slice(0, 4) : '', activeFilter: Boolean(selProb) },
+      { id: 'pipeline', ico: NAV_SVG.pipeline, c: '#0284c7', bg: '#eff8ff', title: '영업 파이프라인', pill: selPipe === '계약전전체' ? '계약전' : selPipe, activeFilter: Boolean(selPipe) },
       { id: 'traits', ico: NAV_SVG.traits, c: '#0d9488', bg: '#f0fdfa', title: '고객 유형', pill: selSmartCnt > 0 ? `${selSmartCnt}개 선택` : '', activeFilter: selSmartCnt > 0 },
       { id: 'life', ico: NAV_SVG.life, c: '#059669', bg: '#ecfdf5', title: '생활 유형', pill: selLifeCnt > 0 ? `${selLifeCnt}개 선택` : '', activeFilter: selLifeCnt > 0 },
       { id: 'insight', ico: NAV_SVG.insight, c: '#e11d48', bg: '#fff1f2', title: '나만의 인사이트', pill: selCustomCnt > 0 ? `${selCustomCnt}개 선택` : '', activeFilter: selCustomCnt > 0 },
@@ -1053,6 +2947,51 @@
               </span>
               <span class="t2a-m5-cnt" style="${cnt > 0 ? `background:${g.bg};color:${g.color};` : ''}">${cnt}명</span>
             </button>`;
+          }).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    // 3.8) 영업 파이프라인 조회 (기존 D2 세로 퍼널 막대 디자인 — 계약 전 5단계 + 체결유지)
+    if (menu === 'pipeline') {
+      const cur = state.filters.pipelineStatus || '';
+      const stages = [
+        { no: '01', st: '기본가망', col: '#38bdf8', muted: false },
+        { no: '02', st: '동의완료', col: '#0ea5e9', muted: false },
+        { no: '03', st: '보장분석', col: '#6366f1', muted: false },
+        { no: '04', st: '설계제안', col: '#8b5cf6', muted: false },
+        { no: '05', st: '상담보류', col: '#94a3b8', muted: true }
+      ];
+      const bySt = (st) => contacts.filter(c => window.getContactPipelineStatus(c) === st).length;
+      const preCnt = contacts.filter(c => window.matchesPipelineFilter(c, '계약전전체')).length;
+      const postCnt = bySt('체결유지');
+      const maxPipe = Math.max(preCnt, 1);
+      shelf.innerHTML = `
+        <div class="t2a-shelf-top">
+          <div class="t2a-shelf-title">영업 파이프라인</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="d2-pre-pill ${cur === '계약전전체' ? 'on' : ''}" onclick="togglePipelineFilter('계약전전체')">
+              계약 전 전체 <b>${preCnt}</b>명
+            </button>
+            <button type="button" class="d2-pre-pill ${cur === '체결유지' ? 'on' : ''}" style="${cur === '체결유지' ? '' : 'border-color:#a7f3d0;background:#ecfdf5;color:#059669;'}" onclick="togglePipelineFilter('체결유지')">
+              체결유지 <b>${postCnt}</b>명
+            </button>
+          </div>
+        </div>
+        <div class="d2-funnel" style="gap:7px;">
+          ${stages.map(item => {
+            const cnt = bySt(item.st);
+            const pct = cnt > 0 ? Math.max(12, Math.round((cnt / maxPipe) * 100)) : 4;
+            const active = cur === item.st;
+            return `<div class="d2-frow ${active ? 'on' : ''}" style="padding:9px 14px;" onclick="togglePipelineFilter('${item.st}')">
+              <div class="d2-fl">
+                <span class="d2-stepno" style="${item.muted && !active ? 'background:#f1f5f9;color:#64748b;' : ''}">${item.no}</span>
+                <span style="${item.muted && !active ? 'color:#64748b;' : ''}">${item.st}</span>
+              </div>
+              <div class="d2-bar"><i style="width:${pct}%;background:${item.col};"></i></div>
+              <span class="d2-fnum" style="${item.muted && !active ? 'color:#64748b;' : ''}">${cnt}명</span>
+            </div>`;
           }).join('')}
         </div>
       `;

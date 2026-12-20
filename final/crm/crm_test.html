@@ -61,6 +61,7 @@
         font-size: 14px;
       }
       html.is-preview-embed #embedBootOverlay { display: flex; }
+      html.is-preview-embed:not(.embed-ready) #regSetupWizard { visibility: hidden !important; }
       html.is-preview-embed.embed-ready #embedBootOverlay { display: none !important; }
     </style>
     <meta charset="UTF-8">
@@ -3051,9 +3052,9 @@ html.is-desktop-device .container {
                         </div>
                         
                         <div class="row-table">
-                            <div class="row-label">주민등록번호 <span style="color:#ef4444;">*</span></div>
+                            <div class="row-label">주민등록번호</div>
                             <div class="row-input">
-                                <input type="text" name="주민번호" class="form-input" placeholder="801205-1******" maxlength="14" oninput="autoHyphenJumin(this); parseJumin(this, 'base-sangryung')" onblur="if(window.checkDuplicate) window.checkDuplicate(this, 'jumin')" required style="width: 250px;">
+                                <input type="text" name="주민번호" class="form-input" placeholder="801205-1******" maxlength="14" oninput="autoHyphenJumin(this); parseJumin(this, 'base-sangryung')" onblur="if(window.checkDuplicate) window.checkDuplicate(this, 'jumin')" style="width: 250px;">
                             </div>
                         </div>
 
@@ -3123,16 +3124,7 @@ html.is-desktop-device .container {
                                 <input type="text" name="가족사항" class="form-input" style="width: 100%; box-sizing: border-box;" placeholder="예: 배우자, 자녀 2명 (가족 동반 등록은 '가족 일괄 등록' 이용)">
                             </div>
                         </div>
-                    </div>
-                
 
-</div>
-
-<!-- 탭 2: 터치인사이트 -->
-                <div id="step-2" class="edit-tab-content" style="display:none;">
-                    
-                    <div style="display: flex; flex-direction: column; gap: 0; margin-bottom: 24px;">
-                        
                         <div class="row-table" style="align-items: flex-start;">
                             <div class="row-label" style="display:flex; align-items:center; gap:8px; padding-top: 10px;">
                                  반려동물
@@ -3183,7 +3175,18 @@ html.is-desktop-device .container {
                             </div>
                         </div>
 
+                        <div class="row-table" style="align-items:flex-start; border-bottom:none; padding-top:14px;">
+                            <div class="row-label" style="padding-top:10px;">특이사항 (메모)</div>
+                            <div class="row-input" style="width:100%;">
+                                <textarea name="특이사항" class="form-input" style="width: 100%; box-sizing: border-box; height:110px; resize:vertical; border-radius:8px; background:#f8fafc;" placeholder="상담 중 파악된 고객의 특이사항이나 니즈를 자유롭게 기록하세요."></textarea>
+                            </div>
+                        </div>
                     </div>
+                </div>
+
+<!-- 탭 2: 인사이트 (상세보기 > 인사이트 및 인사이트 분류와 100% 동일 구조) -->
+                <div id="step-2" class="edit-tab-content" style="display:none;">
+                    <div id="crmUnifiedInsightPanel" style="display:flex; flex-direction:column; gap:14px;"></div>
 
                     <!-- 터치인사이트 테마별 분류 (일반 고객관리로 이동 — DOM은 app.js 호환 위해 유지 후 숨김) -->
                     <div style="display:none !important;">
@@ -3254,14 +3257,7 @@ html.is-desktop-device .container {
 
                         </div>
                     </div>
-
-                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; box-shadow:0 1px 2px rgba(0,0,0,0.02);">
-                        <label class="form-label" style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-                            <span style="font-size:16px;"></span>
-                            <span style="font-size:14px; font-weight:800; color:#1e293b;">특이사항 (메모)</span>
-                        </label>
-                        <textarea name="특이사항" class="form-input" style="width: 100%; box-sizing: border-box; height:120px; resize:none; border-radius:8px; background:#f8fafc;" placeholder="상담 중 파악된 고객의 특이사항이나 니즈를 자유롭게 기록하세요."></textarea>
-                    </div>
+                
                                 <div class="input-field" style="display:none;">
                                     <label>가입내역 (백업/확인용)</label>
                                     <textarea name="가입내역" class="form-input" style="height: 80px; resize: vertical;" placeholder="기존 보험 가입내역 등을 자유롭게 통으로 붙여넣어 보관하세요."></textarea>
@@ -3481,8 +3477,8 @@ html.is-desktop-device .container {
 
 
 <script src="sheet_sync_engine.js?v=20261209_v3"></script>
-  <script src="app.js?v=20261217_v14"></script>
-  <script src="familyTabsLogic.js?v=20261217_v7"></script>
+  <script src="app.js?v=20261220_v1"></script>
+  <script src="familyTabsLogic.js?v=20261220_v1"></script>
   <script src="crm_speed_center.js?v=20261217_v7"></script>
   <script src="crm_smart_reg.js?v=20261217_v11"></script>
   <script src="crm_enhancements.js?v=20261209_v3"></script>
@@ -6723,8 +6719,12 @@ window.addEventListener('resize', function() {
       : '');
   };
 
-  window.openRealRegWithPrefill = function(name, phone, gender) {
+  window.openRealRegWithPrefill = function(name, phone, gender, opts, onDone) {
+    const opt = opts || {};
+    window._prefillUid = String(opt.uid || '').trim();
     if (typeof window.openRegModal === 'function') window.openRegModal('new');
+    const wizNow = document.getElementById('regSetupWizard');
+    if (wizNow) wizNow.style.display = 'none';
     setTimeout(() => {
       try {
         window.wizardMode = 'single';
@@ -6740,11 +6740,14 @@ window.addEventListener('resize', function() {
       const phoneInp = document.getElementById('base-phone') || (form && form.querySelector("input[name='폰번호']"));
       const statusSel = form && form.querySelector("select[name='상태']");
       const genderInp = form && form.querySelector("input[name='성별']");
+      const memoInp = form && form.querySelector("textarea[name='특이사항']");
       if (nameInp && name) { nameInp.value = name; nameInp.dispatchEvent(new Event('input', { bubbles: true })); }
       if (phoneInp && phone) { phoneInp.value = phone; phoneInp.dispatchEvent(new Event('input', { bubbles: true })); }
-      if (statusSel) statusSel.value = '체결유지';
-      if (genderInp && gender) genderInp.value = gender.includes('남') ? '남' : (gender.includes('여') ? '여' : '');
-    }, 300);
+      if (statusSel) statusSel.value = opt.defaultStatus || '체결유지';
+      if (genderInp && gender) genderInp.value = gender.includes('남') ? '남성' : (gender.includes('여') ? '여성' : '');
+      if (memoInp && opt.memo) memoInp.value = opt.memo;
+      if (typeof onDone === 'function') onDone();
+    }, 130);
   };
 
   window.selectGeneralForRealCrm = function(name, phone, gender, existingId) {
@@ -6883,7 +6886,7 @@ window.addEventListener('resize', function() {
       _modalLabelRaf = 0;
       document.querySelectorAll('#tier-2-tabs .nav-item').forEach(el => {
         if (el.textContent && el.textContent.includes('터치인사이트')) {
-          el.innerHTML = el.innerHTML.replace('터치인사이트', '추가정보·메모');
+          el.innerHTML = el.innerHTML.replace('터치인사이트', '인사이트');
         }
       });
       document.querySelectorAll('#profileModalContent button, #profileModalContent .tab-btn, #profileModalContent [onclick]').forEach(el => {
@@ -6918,7 +6921,20 @@ window.addEventListener('resize', function() {
           setTimeout(() => {
             const pm = document.getElementById('profileModal');
             const pmOpen = pm && pm.style.display !== 'none' && pm.classList.contains('show');
-            if (!pmOpen) window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*');
+            if (pmOpen) return;
+            const am = document.getElementById('customAlertModal');
+            const amOpen = am && (am.classList.contains('active') || am.style.display === 'flex');
+            if (amOpen) {
+              const okBtn = am.querySelector('button');
+              if (okBtn && !okBtn._embedRegBound) {
+                okBtn._embedRegBound = true;
+                okBtn.addEventListener('click', () => {
+                  setTimeout(() => { window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*'); }, 120);
+                }, { once: true });
+              }
+              return;
+            }
+            window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*');
           }, 180);
         };
         const origCloseProf = window.closeProfile;
@@ -7028,34 +7044,807 @@ window.addEventListener('resize', function() {
         }
         bindEmbedCloseHooks();
         const prefillPhone = params.get('prefillPhone');
+        const editStep = params.get('editStep');
+        const crmAction = params.get('crmAction');
+        const prefillOpts = {
+          defaultStatus: params.get('defaultStatus') || (editStep === '3' ? '체결유지' : '기본가망'),
+          memo: params.get('prefillMemo') || ''
+        };
+        let _embedRevealed = false;
+        const revealEmbed = () => {
+          if (_embedRevealed) return;
+          _embedRevealed = true;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            document.documentElement.classList.add('embed-ready');
+          }));
+        };
+        setTimeout(revealEmbed, 2500);
+
+        const openStepInModal = (stepNum, autoAddIns, onDone) => {
+          setTimeout(() => {
+            try {
+              if (typeof window.switchCategoryTab === 'function') window.switchCategoryTab(stepNum);
+              else if (typeof window.showStep === 'function') window.showStep(stepNum);
+              if (autoAddIns && stepNum === 3) {
+                const area = document.getElementById('insurance-area');
+                if (area && area.querySelectorAll('.insurance-entry').length === 0 && typeof window.addInsuranceFields === 'function') {
+                  window.addInsuranceFields();
+                }
+              }
+            } catch (_) {}
+            if (typeof onDone === 'function') setTimeout(onDone, 60);
+          }, 130);
+        };
+        const openNewAndReveal = (nm, ph, gd) => {
+          window.openRealRegWithPrefill(nm, ph, gd, Object.assign({}, prefillOpts, { uid: params.get('prefillUid') || '' }), () => {
+            if (typeof window.hydrateCrmUnifiedInsights === 'function') {
+              window.hydrateCrmUnifiedInsights(params.get('prefillUid') || '', ph, nm, '');
+            }
+            if (editStep === '2') openStepInModal(2, false, revealEmbed);
+            else if (editStep === '3') openStepInModal(3, true, revealEmbed);
+            else revealEmbed();
+          });
+        };
+        const openExistingTarget = (targetId) => {
+          const matchedClient = liveList.find(c => String(c['고객번호'] || c['사업자번호'] || c['ID'] || '') === String(targetId));
+          const clientName = (matchedClient && (matchedClient['고객명'] || matchedClient['대표자명'])) || params.get('prefillName') || '';
+          const rootId = String(targetId || '').replace(/(-\d+)+$/, '');
+          if (crmAction === 'pdf' && typeof window.printCustomerReport === 'function') {
+            window.printCustomerReport(targetId);
+            setTimeout(revealEmbed, 120);
+            return;
+          }
+          if (crmAction === 'drive' && typeof window.openDriveFolder === 'function') {
+            window.openDriveFolder(targetId, clientName);
+            setTimeout(revealEmbed, 120);
+            return;
+          }
+          if (crmAction === 'upload' && typeof window.openUploadModalForClient === 'function') {
+            window.openUploadModalForClient(targetId, clientName);
+            setTimeout(revealEmbed, 120);
+            return;
+          }
+          if (crmAction === 'delete' && matchedClient && typeof window.executeDelete === 'function') {
+            revealEmbed();
+            Promise.resolve(window.executeDelete(matchedClient.rowNumber, clientName)).finally(() => {
+              setTimeout(() => { window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*'); }, 900);
+            });
+            return;
+          }
+          if (crmAction === 'family' && typeof window.openFamilyManageModal === 'function') {
+            window.openFamilyManageModal(rootId || targetId, clientName);
+            setTimeout(revealEmbed, 120);
+            return;
+          }
+          if ((editStep === '1' || editStep === '2' || editStep === '3') && typeof window.openEditMode === 'function') {
+            window.openEditMode(targetId, 'edit');
+            if (typeof window.hydrateCrmUnifiedInsights === 'function') {
+              const mc = matchedClient || {};
+              window.hydrateCrmUnifiedInsights(mc.UID || params.get('prefillUid') || '', mc['폰번호'] || openPhone || '', mc['고객명'] || clientName || '', mc['터치인사이트'] || '');
+            }
+            openStepInModal(Number(editStep), editStep === '3', revealEmbed);
+          } else if (typeof window.openProfile === 'function') {
+            window.openProfile(targetId);
+            setTimeout(revealEmbed, 80);
+          } else {
+            revealEmbed();
+          }
+        };
         if (regMode === 'smart' && typeof window.openSmartRegModal === 'function') {
           window.openSmartRegModal();
+          setTimeout(revealEmbed, 80);
         } else if (regMode === 'bulk' && typeof window.openBulkRegModal === 'function') {
           window.openBulkRegModal();
+          setTimeout(revealEmbed, 80);
         } else if (regMode === 'family') {
           window.openRegModal('new');
-          setTimeout(() => { if (typeof window.setWizardMode === 'function') window.setWizardMode('family'); }, 180);
+          setTimeout(() => {
+            if (typeof window.setWizardMode === 'function') window.setWizardMode('family');
+            revealEmbed();
+          }, 150);
         } else if (regMode === 'single') {
-          window.openRealRegWithPrefill('', '', '');
-        } else if (openId && typeof window.openProfile === 'function') {
-          window.openProfile(openId);
+          window.openRealRegWithPrefill('', '', '', { defaultStatus: '기본가망' }, () => {
+            if (typeof window.hydrateCrmUnifiedInsights === 'function') window.hydrateCrmUnifiedInsights('', '', '', '');
+            revealEmbed();
+          });
+        } else if (openId) {
+          const idMatch = liveList.find(c => String(c['고객번호'] || c['사업자번호'] || c['ID'] || '') === String(openId));
+          if (idMatch) {
+            openExistingTarget(openId);
+          } else if (openPhone) {
+            const byPh = findCrmByPhone(openPhone);
+            const phId = byPh && (byPh['고객번호'] || byPh['사업자번호'] || byPh['ID']);
+            if (phId) openExistingTarget(phId);
+            else openNewAndReveal(params.get('prefillName') || '', openPhone, params.get('prefillGender') || '');
+          } else {
+            openExistingTarget(openId);
+          }
         } else if (openPhone) {
           const found = findCrmByPhone(openPhone);
           const foundId = found && (found['고객번호'] || found['사업자번호'] || found['ID']);
-          if (foundId && typeof window.openProfile === 'function') {
-            window.openProfile(foundId);
+          if (foundId) {
+            openExistingTarget(foundId);
           } else {
-            window.openRealRegWithPrefill(params.get('prefillName') || '', openPhone, params.get('prefillGender') || '');
+            openNewAndReveal(params.get('prefillName') || '', openPhone, params.get('prefillGender') || '');
           }
         } else {
-          window.openRealRegWithPrefill(params.get('prefillName') || '', prefillPhone || '', params.get('prefillGender') || '');
+          openNewAndReveal(params.get('prefillName') || '', prefillPhone || '', params.get('prefillGender') || '');
         }
-        setTimeout(() => { document.documentElement.classList.add('embed-ready'); }, 140);
       };
       setTimeout(openEmbedTarget, 50);
     }
   });
 })();
 </script>
+
+<style>
+  .cui-card { background:#ffffff; border:1.5px solid #d7e8f9; border-radius:16px; padding:16px 18px; display:flex; flex-direction:column; gap:11px; }
+  .cui-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cui-hd h4 { margin:0; font-size:14px; font-weight:900; color:#0f172a; }
+  .cui-hd small { font-size:11.5px; font-weight:700; color:#64748b; }
+  .cui-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .cui-temp-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .cui-temp-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:9px 10px; border-radius:11px; border:1.5px solid #b8d8f8; background:linear-gradient(180deg,#f2f9ff 0%,#dff0fe 100%); color:#0c4a6e; font-family:inherit; font-size:12.5px; font-weight:900; cursor:pointer; }
+  .cui-temp-btn.on { background:linear-gradient(180deg,#38bdf8 0%,#0ea5e9 100%); border-color:#0284c7; color:#ffffff; }
+  .cui-subtabs { display:flex; gap:5px; flex-wrap:wrap; }
+  .cui-stab { padding:4.5px 10px; border-radius:8px; border:1px solid #cfe2f6; background:#f5faff; color:#475569; font-family:inherit; font-size:11.5px; font-weight:800; cursor:pointer; }
+  .cui-stab.on { background:#0ea5e9; border-color:#0284c7; color:#ffffff; }
+  .cui-picker { display:flex; flex-wrap:wrap; gap:5px; padding:10px; border-radius:12px; background:#f8fbff; border:1px solid #e2eefb; max-height:140px; overflow-y:auto; }
+  .cui-chip { padding:4.5px 10px; border-radius:8px; border:1px solid #c5dff7; background:#ffffff; color:#334155; font-family:inherit; font-size:11.5px; font-weight:800; cursor:pointer; }
+  .cui-chip.on { background:#0ea5e9; border-color:#0284c7; color:#ffffff; }
+  .cui-chip.on-rose { background:#f43f5e; border-color:#e11d48; color:#ffffff; }
+  .cui-tags { display:flex; flex-wrap:wrap; gap:5px; min-height:24px; align-items:center; }
+  .cui-tag { display:inline-flex; align-items:center; gap:4px; padding:3.5px 9px; border-radius:999px; font-size:11.5px; font-weight:800; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; }
+  .cui-tag.rose { background:#ffe4e6; color:#be123c; border-color:#fecdd3; }
+  .cui-tag button { border:none; background:transparent; color:inherit; cursor:pointer; font-weight:900; padding:0 1px; }
+  .cui-addrow { display:flex; gap:7px; }
+  .cui-addrow input { flex:1; height:36px; border:1.5px solid #c5dff7; border-radius:9px; padding:0 11px; font-family:inherit; font-size:12.5px; font-weight:600; outline:none; }
+  .cui-addrow input:focus { border-color:#0ea5e9; }
+  .cui-addrow button { height:36px; padding:0 14px; border-radius:9px; border:none; background:linear-gradient(180deg,#38bdf8 0%,#0ea5e9 100%); color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:900; cursor:pointer; white-space:nowrap; }
+  .cui-toggle { padding:4.5px 11px; border-radius:8px; border:1.5px solid #9bd0f9; background:linear-gradient(180deg,#f3faff 0%,#dff0fe 100%); color:#0c4a6e; font-family:inherit; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap; }
+  .cui-toggle.open { background:linear-gradient(180deg,#38bdf8 0%,#0ea5e9 100%); border-color:#0284c7; color:#ffffff; }
+  .cui-tpill { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; font-size:12.5px; font-weight:900; border:1.5px solid #bae6fd; background:#eff8ff; color:#0369a1; }
+  .cui-tpill.hot { background:#fff1f2; border-color:#fecdd3; color:#be123c; }
+  .cui-tpill.mint { background:#ecfdf5; border-color:#a7f3d0; color:#047857; }
+  .cui-tpill.amber { background:#fffbeb; border-color:#fde68a; color:#b45309; }
+  .cui-tpill.warn { background:#fff7ed; border-color:#fed7aa; color:#c2410c; }
+  .cui-tpill.unset { background:#f8fafc; border-color:#cbd5e1; color:#64748b; }
+
+  /* ===== Step-3 보험 가입 내역 — 아이스블루 디자인 통일 (내용·기능 100% 원형 유지) ===== */
+  #step-3 #default-add-button {
+    background: linear-gradient(180deg, #f3faff 0%, #e4f3fe 100%) !important;
+    border: 1.5px dashed #7dd3fc !important;
+    color: #0369a1 !important;
+    border-radius: 14px !important;
+    padding: 14px 18px !important;
+    font-size: 14.5px !important;
+    font-weight: 900 !important;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.07) !important;
+    transition: all 0.15s ease !important;
+  }
+  #step-3 #default-add-button:hover {
+    background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%) !important;
+    border-color: #0ea5e9 !important;
+    color: #0c4a6e !important;
+  }
+  #step-3 .insurance-entry {
+    background: #ffffff !important;
+    border: 1.5px solid #cfe3f8 !important;
+    border-radius: 16px !important;
+    padding: 18px 20px !important;
+    margin-bottom: 16px !important;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.05) !important;
+  }
+  #step-3 .ins-card-header {
+    border-bottom: 1.5px solid #e6f1fb !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 14px !important;
+  }
+  #step-3 .ins-card-header h5 {
+    font-size: 15.5px !important;
+    font-weight: 900 !important;
+    color: #0f172a !important;
+  }
+  #step-3 .modern-ins-toggle {
+    background: #eaf4fe !important;
+    border: 1px solid #c5dff7 !important;
+    border-radius: 10px !important;
+    padding: 3px !important;
+    gap: 3px !important;
+  }
+  #step-3 .modern-ins-toggle button {
+    border-radius: 7px !important;
+    padding: 5px 13px !important;
+    font-size: 12px !important;
+    font-weight: 900 !important;
+  }
+  #step-3 .del-ins-btn {
+    background: #fff1f2 !important;
+    color: #e11d48 !important;
+    border: 1px solid #fecdd3 !important;
+    border-radius: 8px !important;
+    padding: 5px 12px !important;
+    font-weight: 800 !important;
+  }
+  #step-3 .del-ins-btn:hover { background: #ffe4e6 !important; }
+  /* Sub-tabs (기본 정보 | 계약 및 납부 상세 | 알릴의무) -> S1 아이스블루 알약 세그먼트 탭 통일 */
+  #step-3 div:has(> .ins-tab-btn) {
+    display: inline-flex !important;
+    gap: 4px !important;
+    padding: 4px !important;
+    background: #eaf4fe !important;
+    border: 1px solid #c5dff7 !important;
+    border-radius: 11px !important;
+    border-bottom: 1px solid #c5dff7 !important;
+    margin-bottom: 14px !important;
+  }
+  #step-3 .ins-tab-btn {
+    padding: 7px 15px !important;
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    background: transparent !important;
+    color: #475569 !important;
+    border: none !important;
+    border-radius: 8px !important;
+    margin-left: 0 !important;
+    transition: all 0.14s ease !important;
+  }
+  #step-3 .ins-tab-btn:hover { color: #0284c7 !important; background: rgba(255,255,255,0.7) !important; }
+  #step-3 .ins-tab-btn.active {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    color: #ffffff !important;
+    font-weight: 900 !important;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.28) !important;
+  }
+  #step-3 .insured-person-card {
+    background: #f7fbff !important;
+    border: 1px solid #d7e8f9 !important;
+    border-radius: 13px !important;
+    padding: 13px 15px !important;
+    margin-bottom: 14px !important;
+  }
+  #step-3 .ins-pill-btn {
+    border: 1.5px solid #b8d8f8 !important;
+    background: #ffffff !important;
+    color: #0c4a6e !important;
+    border-radius: 999px !important;
+    font-weight: 800 !important;
+  }
+  #step-3 .ins-pill-btn.active {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(14, 165, 233, 0.24) !important;
+  }
+  #step-3 input[type="text"],
+  #step-3 select {
+    height: 37px !important;
+    padding: 0 10px !important;
+    border: 1.5px solid #cbd9e8 !important;
+    border-radius: 9px !important;
+    font-family: inherit !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+  }
+  #step-3 input[type="text"]:focus,
+  #step-3 select:focus {
+    border-color: #0ea5e9 !important;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.12) !important;
+  }
+  #step-3 .input-field > label {
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    color: #475569 !important;
+    margin-bottom: 5px !important;
+  }
+  /* 가입내역(특약) 20개 칩 -> 아이스블루 I1 칩 스타일 통일 */
+  #step-3 .insurance-pill-container {
+    background: #f8fbff !important;
+    border: 1px solid #e2eefb !important;
+    border-radius: 12px !important;
+    padding: 10px !important;
+    gap: 6px !important;
+  }
+  #step-3 .insurance-pill-container label {
+    padding: 5px 11px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    border: 1px solid #c5dff7 !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    transition: all 0.13s ease !important;
+  }
+  #step-3 .insurance-pill-container label:hover {
+    border-color: #38bdf8 !important;
+    background: #eff8ff !important;
+  }
+  #step-3 .insurance-pill-container label:has(input:checked) {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(14, 165, 233, 0.22) !important;
+  }
+  #step-3 button[onclick*="openUploadModalFromReg"],
+  #step-3 .alril-btn {
+    background: linear-gradient(180deg, #f3faff 0%, #dff0fe 100%) !important;
+    border: 1.5px solid #9bd0f9 !important;
+    color: #0c4a6e !important;
+    border-radius: 9px !important;
+    padding: 7px 14px !important;
+    font-weight: 900 !important;
+    font-size: 12.5px !important;
+  }
+  #step-3 button[onclick*="openUploadModalFromReg"]:hover,
+  #step-3 .alril-btn:hover {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+  }
+
+  /* Micro-polish: single clean box for 계약자/피보험자, 결제 정보, 알릴의무 행 */
+  #step-3 .insured-person-card > div {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+  #step-3 .detail-content > div:has(> h6) {
+    background: #f7fbff !important;
+    border: 1px solid #d7e8f9 !important;
+    border-radius: 13px !important;
+    padding: 15px 16px !important;
+  }
+  #step-3 .detail-content > div > h6 {
+    color: #0c4a6e !important;
+    font-weight: 900 !important;
+  }
+  #step-3 .alril-row,
+  #step-3 .alril-container > div {
+    background: #f7fbff !important;
+    border: 1px solid #d7e8f9 !important;
+    border-radius: 13px !important;
+  }
+
+  /* ===== #regModal 레이아웃 라인·가족탭 아이스블루 정렬 통일 ===== */
+  #regModalHeader {
+    padding: 15px 24px !important;
+  }
+  /* 상단 가족 탭 바 (#tier-1-tabs): 파란 굵은선·중복 X버튼 제거, 아이스블루 알약 탭 + 깔끔한 1px 라인 */
+  #regModal #tier-1-tabs.family-tabs {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 24px !important;
+    margin: 0 !important;
+    background: #f4f9fe !important;
+    border-top: none !important;
+    border-bottom: 1px solid #d7e8f9 !important;
+    box-sizing: border-box !important;
+  }
+  #regModal #tier-1-tabs.family-tabs > button[onclick*="closeRegModal"] {
+    display: none !important;
+  }
+  #regModal #tier-1-tabs .fam-tab {
+    border-radius: 10px !important;
+    padding: 8px 16px !important;
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    border: 1.5px solid #cfe3f8 !important;
+    transition: all 0.14s ease !important;
+  }
+  #regModal #tier-1-tabs .fam-tab:hover {
+    background: #eaf5ff !important;
+    border-color: #7dd3fc !important;
+    color: #0284c7 !important;
+  }
+  #regModal #tier-1-tabs .fam-tab.active {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    color: #ffffff !important;
+    border: 1.5px solid #0284c7 !important;
+    font-weight: 900 !important;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.28) !important;
+  }
+  #regModal #tier-1-tabs .fam-tab.fam-tab-add {
+    background: #ffffff !important;
+    color: #0284c7 !important;
+    border: 1.5px dashed #7dd3fc !important;
+    font-weight: 800 !important;
+  }
+  #regModal #tier-1-tabs .fam-tab.fam-tab-add::before {
+    content: '+ ';
+    font-weight: 900;
+  }
+  #regModal #tier-1-tabs .fam-tab.fam-tab-add:hover {
+    background: #e0f2fe !important;
+    border-color: #0ea5e9 !important;
+    color: #0369a1 !important;
+  }
+
+  /* 중앙 컨테이너 (.sian-container): 떠 있던 외곽선·하단 30px 공백 완전 제거 */
+  #regModal .sian-main-wrapper {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  #regModal .sian-container {
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* 좌측 사이드바 (#tier-2-tabs): 상하 15px 틈·하단 2px 가로선 제거, 상단~하단 일직선 세로 라인 통일 */
+  #regModal #tier-2-tabs {
+    width: 212px !important;
+    min-width: 212px !important;
+    margin: 0 !important;
+    padding: 16px 12px !important;
+    background: #f9fcff !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-bottom: none !important;
+    border-right: 1px solid #d7e8f9 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+  }
+  #regModal #tier-2-tabs .nav-item {
+    padding: 11px 14px !important;
+    margin: 0 !important;
+    border-radius: 10px !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    color: #475569 !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    transition: all 0.14s ease !important;
+  }
+  #regModal #tier-2-tabs .nav-item:hover {
+    background: #eef7ff !important;
+    color: #0284c7 !important;
+  }
+  #regModal #tier-2-tabs .nav-item.active {
+    background: linear-gradient(180deg, #e6f4ff 0%, #d8eeff 100%) !important;
+    color: #0284c7 !important;
+    border: 1px solid #bae0fc !important;
+    font-weight: 900 !important;
+    box-shadow: 0 2px 6px rgba(14, 165, 233, 0.10) !important;
+  }
+  #regModal #tier-2-tabs .nav-item.active i {
+    color: #0284c7 !important;
+  }
+
+  /* 우측 폼 영역 & 하단 저장 바: 직각 T자 교차, 어긋난 둥근 모서리·그림자 제거 */
+  #regModal .sian-container > .content {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+  #regModal #crmRegForm .modal-body {
+    padding: 20px 28px 28px !important;
+    background: #ffffff !important;
+  }
+  #regModal #crmRegBottomBar {
+    border-radius: 0 !important;
+    border-top: 1px solid #d7e8f9 !important;
+    box-shadow: 0 -2px 10px rgba(2, 132, 199, 0.04) !important;
+    background: #ffffff !important;
+    padding: 12px 24px !important;
+    margin: 0 !important;
+  }
+  #regModal #crmRegBottomBar button[type="button"] {
+    background: #f4f9fe !important;
+    border: 1.5px solid #cfe3f8 !important;
+    color: #334155 !important;
+    border-radius: 9px !important;
+    font-weight: 800 !important;
+  }
+  #regModal #crmRegBottomBar button[type="button"]:hover {
+    background: #e6f3fe !important;
+    border-color: #7dd3fc !important;
+    color: #0c4a6e !important;
+  }
+
+  /* 가족 일괄등록 위자드 (#regSetupWizard) 카드·버튼 아이스블루 톤 정렬 */
+  #regSetupWizard {
+    background: #f6faff !important;
+  }
+  #regSetupWizard #family-setup-area {
+    border: 1.5px solid #cfe3f8 !important;
+    box-shadow: 0 6px 20px rgba(2, 132, 199, 0.06) !important;
+  }
+  #regSetupWizard button[onclick*="addWizardFamilyRow"] {
+    background: linear-gradient(180deg, #f3faff 0%, #dff0fe 100%) !important;
+    color: #0369a1 !important;
+    border: 1.5px solid #9bd0f9 !important;
+    border-radius: 9px !important;
+    font-weight: 900 !important;
+  }
+  #regSetupWizard button[onclick*="addWizardFamilyRow"]:hover {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+  }
+  #regSetupWizard button[onclick*="executeWizardStart"] {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%) !important;
+    border: none !important;
+    box-shadow: 0 3px 10px rgba(14, 165, 233, 0.28) !important;
+  }
+
+  /* 모바일 대응 보정 유지 */
+  @media (max-width: 768px) {
+    #regModal #tier-2-tabs {
+      width: 100% !important;
+      min-width: 0 !important;
+      flex-direction: row !important;
+      border-right: none !important;
+      border-bottom: 1px solid #d7e8f9 !important;
+      padding: 8px 10px !important;
+    }
+  }
+
+
+
+  @media (max-width:860px) { .cui-grid2, .cui-temp-grid { grid-template-columns:1fr 1fr; } .cui-grid2 { grid-template-columns:1fr; } }
+</style>
+<script>
+(function() {
+  const CUI_TEMP = [
+    { id: 'A', label: '상품 제안 가능', lvl: 4, col: '#e11d48', cls: 'hot' },
+    { id: 'B', label: '보험 상담 가능', lvl: 3, col: '#059669', cls: 'mint' },
+    { id: 'C', label: '관계 쌓기 우선', lvl: 2, col: '#d97706', cls: 'amber' },
+    { id: 'D', label: '거절 주의', lvl: 1, col: '#ea580c', cls: 'warn' }
+  ];
+  const CUI_CUSTOMER_TABS = [
+    { id: 'family', label: '가족 · 가구', items: ['미혼','결혼예정','신혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','임신/출산예정','영유아','초등','중·고등','성인/취업','건강하심','편찮으심/간병이슈','부모님부양중','함께거주'] },
+    { id: 'job', label: '직업 · 사업', items: ['직장인(사무)','공무원/교사','프리랜서','아르바이트','자영업','법인대표','식당/고기집','카페/베이커리','술집/포차','배달전문','미용실/네일/피부','편의점/소매점','학원/과외','헬스/필라테스','병원/약국','세무/법무','부동산','차량정비/세차','인테리어/설비','건설/현장직','화물/택시/버스','배달/라이더','영업직(외근)'] },
+    { id: 'asset', label: '자산 · 보험', items: ['자가','전세','월세','부모님집','아파트','빌라/다세대','단독주택','오피스텔','이사예정','신규입주','내집마련','대출있음','저축/예적금관심','연금/노후관심','주식/부동산관심','절세/비과세관심','목돈마련중','보험있음','보험없음','모름(확인필요)','실손있음','실손없음','모름','담당설계사있음','관리못받음(방치)','가족이들어줌','다이렉트/홈쇼핑','관심많음','무관심/귀찮음','거부감있음(보험싫어함)'] },
+    { id: 'relation', label: '인맥 · 관계', items: ['핵심지인(VIP)','가끔연락','오랜연락없음','얼굴만아는사이','동창(초/중/고/대)','전·현직장','모임/동호회','이웃/학부모','거래처','카톡선호','전화선호','만남선호','읽씹/소극적','마당발(인맥넓음)','모임총무/회장','결정은배우자가','부모님과상의'] }
+  ];
+  const CUI_LIFE_TABS = [
+    { id: 'drive', label: '운전 · 반려', items: ['자가용운전','영업용운전','초보운전','장롱면허/비운전','오토바이(출퇴근/배달)','전동킥보드/자전거','강아지','고양이','기타반려동물'] },
+    { id: 'hobby', label: '취미 · 일상', items: ['등산','캠핑','낚시','스키/보드','테니스/배드민턴','러닝/헬스','수영','맛집/카페','여행','육아/교육','패션/뷰티','건강관리/영양제','해외여행자주','해외출장잦음','해외거주/유학'] },
+    { id: 'health', label: '건강 · 습관', items: ['암가족력','심장/뇌혈관가족력','고혈압/당뇨가족력','치매가족력','혈압/당뇨약복용','갑상선','디스크/관절','수술이력있음','병원자주감','건강함/운동맨','치과자주감/치주질환','임플란트고민/예정','치아건강','애주가(자주)','가끔음주','비음주','흡연','비흡연'] }
+  ];
+  const CUI_TOUCH_TABS = [
+    { id: 'health', label: '건강 · 의료 (14)', items: ['종합','진단비','주요치료비','수술비','실손','입원','간병','치매','장기요양','어무디','고당대통','치아','후유장해','기타'] },
+    { id: 'life', label: '라이프 (6)', items: ['자동차','운전자','바이크','골프','펫보험','태아보험'] },
+    { id: 'asset', label: '노후 · 자산 (7)', items: ['연금','재테크','종신','정기','생활비','주택화재','재물보험'] }
+  ];
+  const TOUCH_SET = new Set(CUI_TOUCH_TABS.flatMap(g => g.items));
+  const CUST_SET = new Set(CUI_CUSTOMER_TABS.flatMap(g => g.items));
+  const LIFE_SET = new Set(CUI_LIFE_TABS.flatMap(g => g.items));
+  const GRADE_PREFIX = ['공략등급:A','공략등급:B','공략등급:C','공략등급:D','영업온도:A','영업온도:B','영업온도:C','영업온도:D'];
+  const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const normPh = p => String(p || '').replace(/[^0-9]/g, '');
+
+  const cuiState = {
+    probGrade: '',
+    tags: new Set(),
+    customPool: [],
+    custTab: 'family',
+    lifeTab: 'drive',
+    touchTab: 'health',
+    openSec: '',
+    dirty: false
+  };
+
+  function syncHiddenTouchPills() {
+    const selectedTouch = Array.from(cuiState.tags).filter(t => TOUCH_SET.has(t));
+    document.querySelectorAll('.insight-pill input[type="checkbox"]').forEach(cb => {
+      cb.checked = selectedTouch.includes(cb.value);
+    });
+    const hid = document.getElementById('form-insight-data');
+    if (hid) hid.value = selectedTouch.join(', ');
+  }
+
+  function renderCuiPanel() {
+    const host = document.getElementById('crmUnifiedInsightPanel');
+    if (!host) return;
+    const renderMeter = (lvl, col, active) => [5, 8, 11, 14].map((h, i) => {
+      const lit = i < lvl;
+      const bg = lit ? (active ? '#ffffff' : col) : (active ? 'rgba(255,255,255,0.32)' : '#cbd5e1');
+      return '<span style="display:inline-block;width:3.5px;height:' + h + 'px;border-radius:2px;background:' + bg + ';"></span>';
+    }).join('');
+
+    const curTouchList = Array.from(cuiState.tags).filter(t => TOUCH_SET.has(t));
+    const curCustList = Array.from(cuiState.tags).filter(t => !TOUCH_SET.has(t) && CUST_SET.has(t));
+    const curLifeList = Array.from(cuiState.tags).filter(t => !TOUCH_SET.has(t) && !CUST_SET.has(t) && LIFE_SET.has(t));
+    const curCustomList = Array.from(cuiState.tags).filter(t => !TOUCH_SET.has(t) && !CUST_SET.has(t) && !LIFE_SET.has(t) && t !== '보장분석완료' && t !== '보장분석예정' && !t.startsWith('공략등급:') && !t.startsWith('영업온도:'));
+
+    const activeCustGroup = CUI_CUSTOMER_TABS.find(g => g.id === cuiState.custTab) || CUI_CUSTOMER_TABS[0];
+    const activeLifeGroup = CUI_LIFE_TABS.find(g => g.id === cuiState.lifeTab) || CUI_LIFE_TABS[0];
+    const activeTouchGroup = CUI_TOUCH_TABS.find(g => g.id === cuiState.touchTab) || CUI_TOUCH_TABS[0];
+    const allCustomNames = Array.from(new Set([...cuiState.customPool, ...curCustomList]));
+    const curTemp = CUI_TEMP.find(x => x.id === cuiState.probGrade);
+    const os = cuiState.openSec || '';
+
+    host.innerHTML = `
+      <div class="cui-card" style="${os === 'temp' ? 'border-color:#38bdf8;' : ''}">
+        <div class="cui-hd">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h4>영업 온도</h4>
+            ${curTemp
+              ? `<span class="cui-tpill ${curTemp.cls}"><span style="display:inline-flex;align-items:flex-end;gap:2px;height:14px;">${renderMeter(curTemp.lvl, curTemp.col, false)}</span>${curTemp.label}</span>`
+              : '<span class="cui-tpill unset">미지정</span>'}
+          </div>
+          <button type="button" class="cui-toggle ${os === 'temp' ? 'open' : ''}" onclick="cuiToggleSec('temp')">${os === 'temp' ? '닫기 ▲' : '변경'}</button>
+        </div>
+        ${os === 'temp' ? `<div class="cui-temp-grid">
+          ${CUI_TEMP.map(opt => {
+            const on = cuiState.probGrade === opt.id;
+            return `<button type="button" class="cui-temp-btn ${on ? 'on' : ''}" onclick="cuiSetGrade('${opt.id}')">
+              <span style="display:inline-flex;align-items:flex-end;gap:2px;height:15px;">${renderMeter(opt.lvl, opt.col, on)}</span>
+              <span>${opt.label}</span>
+            </button>`;
+          }).join('')}
+        </div>` : ''}
+      </div>
+
+      <div class="cui-grid2">
+        <div class="cui-card" style="${os === 'cust' ? 'border-color:#38bdf8;' : ''}">
+          <div class="cui-hd">
+            <h4>고객 유형 <span style="color:#0284c7;margin-left:4px;">${curCustList.length}</span></h4>
+            <button type="button" class="cui-toggle ${os === 'cust' ? 'open' : ''}" onclick="cuiToggleSec('cust')">${os === 'cust' ? '선택 닫기 ▲' : '+ 선택'}</button>
+          </div>
+          <div class="cui-tags">${curCustList.length ? curCustList.map(t => `<span class="cui-tag">${esc(t)}<button type="button" onclick="cuiToggleTag('${esc(t).replace(/'/g,"\\'")}')">×</button></span>`).join('') : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 고객 유형 없음</span>'}</div>
+          ${os === 'cust' ? `
+            <div class="cui-subtabs">${CUI_CUSTOMER_TABS.map(g => `<button type="button" class="cui-stab ${cuiState.custTab === g.id ? 'on' : ''}" onclick="cuiSetTab('custTab','${g.id}')">${g.label}</button>`).join('')}</div>
+            <div class="cui-picker">${activeCustGroup.items.map(item => {
+              const on = cuiState.tags.has(item);
+              return `<button type="button" class="cui-chip ${on ? 'on' : ''}" onclick="cuiToggleTag('${esc(item).replace(/'/g,"\\'")}')">${on ? '✓ ' : '+ '}${esc(item)}</button>`;
+            }).join('')}</div>` : ''}
+        </div>
+
+        <div class="cui-card" style="${os === 'life' ? 'border-color:#38bdf8;' : ''}">
+          <div class="cui-hd">
+            <h4>생활 유형 <span style="color:#0284c7;margin-left:4px;">${curLifeList.length}</span></h4>
+            <button type="button" class="cui-toggle ${os === 'life' ? 'open' : ''}" onclick="cuiToggleSec('life')">${os === 'life' ? '선택 닫기 ▲' : '+ 선택'}</button>
+          </div>
+          <div class="cui-tags">${curLifeList.length ? curLifeList.map(t => `<span class="cui-tag">${esc(t)}<button type="button" onclick="cuiToggleTag('${esc(t).replace(/'/g,"\\'")}')">×</button></span>`).join('') : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 생활 유형 없음</span>'}</div>
+          ${os === 'life' ? `
+            <div class="cui-subtabs">${CUI_LIFE_TABS.map(g => `<button type="button" class="cui-stab ${cuiState.lifeTab === g.id ? 'on' : ''}" onclick="cuiSetTab('lifeTab','${g.id}')">${g.label}</button>`).join('')}</div>
+            <div class="cui-picker">${activeLifeGroup.items.map(item => {
+              const on = cuiState.tags.has(item);
+              return `<button type="button" class="cui-chip ${on ? 'on' : ''}" onclick="cuiToggleTag('${esc(item).replace(/'/g,"\\'")}')">${on ? '✓ ' : '+ '}${esc(item)}</button>`;
+            }).join('')}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="cui-grid2">
+        <div class="cui-card" style="${os === 'touch' ? 'border-color:#38bdf8;' : ''}">
+          <div class="cui-hd">
+            <h4>터치인사이트 <span style="color:#0284c7;margin-left:4px;">${curTouchList.length}</span></h4>
+            <button type="button" class="cui-toggle ${os === 'touch' ? 'open' : ''}" onclick="cuiToggleSec('touch')">${os === 'touch' ? '선택 닫기 ▲' : '+ 선택'}</button>
+          </div>
+          <div class="cui-tags">${curTouchList.length ? curTouchList.map(t => `<span class="cui-tag">${esc(t)}<button type="button" onclick="cuiToggleTag('${esc(t).replace(/'/g,"\\'")}')">×</button></span>`).join('') : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 터치인사이트 없음</span>'}</div>
+          ${os === 'touch' ? `
+            <div class="cui-subtabs">${CUI_TOUCH_TABS.map(g => `<button type="button" class="cui-stab ${cuiState.touchTab === g.id ? 'on' : ''}" onclick="cuiSetTab('touchTab','${g.id}')">${g.label}</button>`).join('')}</div>
+            <div class="cui-picker">${activeTouchGroup.items.map(item => {
+              const on = cuiState.tags.has(item);
+              return `<button type="button" class="cui-chip ${on ? 'on' : ''}" onclick="cuiToggleTag('${esc(item).replace(/'/g,"\\'")}')">${on ? '✓ ' : '+ '}${esc(item)}</button>`;
+            }).join('')}</div>` : ''}
+        </div>
+
+        <div class="cui-card" style="${os === 'custom' ? 'border-color:#38bdf8;' : ''}">
+          <div class="cui-hd">
+            <h4>나만의 인사이트 <span style="color:#e11d48;margin-left:4px;">${curCustomList.length}</span></h4>
+            <button type="button" class="cui-toggle ${os === 'custom' ? 'open' : ''}" onclick="cuiToggleSec('custom')">${os === 'custom' ? '닫기 ▲' : '+ 추가'}</button>
+          </div>
+          <div class="cui-tags">${curCustomList.length ? curCustomList.map(t => `<span class="cui-tag rose">${esc(t)}<button type="button" onclick="cuiToggleTag('${esc(t).replace(/'/g,"\\'")}')">×</button></span>`).join('') : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 나만의 인사이트 없음</span>'}</div>
+          ${os === 'custom' ? `
+            <div class="cui-addrow">
+              <input type="text" id="cuiNewCustomInp" placeholder="새 나만의 인사이트 입력 (예: 골프모임, 소개고객)..." onkeydown="if(event.key==='Enter'){event.preventDefault();cuiAddCustom();}" />
+              <button type="button" onclick="cuiAddCustom()">+ 추가</button>
+            </div>
+            ${allCustomNames.length ? `<div class="cui-picker">${allCustomNames.map(nm => {
+              const on = cuiState.tags.has(nm);
+              return `<button type="button" class="cui-chip ${on ? 'on-rose' : ''}" onclick="cuiToggleTag('${esc(nm).replace(/'/g,"\\'")}')">${on ? '✓ ' : '+ '}${esc(nm)}</button>`;
+            }).join('')}</div>` : ''}` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  window.cuiSetGrade = function(g) {
+    cuiState.probGrade = (cuiState.probGrade === g) ? '' : g;
+    cuiState.dirty = true;
+    renderCuiPanel();
+  };
+  window.cuiToggleSec = function(sec) {
+    cuiState.openSec = (cuiState.openSec === sec) ? '' : sec;
+    renderCuiPanel();
+  };
+  window.cuiSetTab = function(key, val) {
+    cuiState[key] = val;
+    renderCuiPanel();
+  };
+  window.cuiToggleTag = function(tag) {
+    if (!tag) return;
+    if (cuiState.tags.has(tag)) cuiState.tags.delete(tag);
+    else cuiState.tags.add(tag);
+    cuiState.dirty = true;
+    syncHiddenTouchPills();
+    renderCuiPanel();
+  };
+  window.cuiAddCustom = function() {
+    const inp = document.getElementById('cuiNewCustomInp');
+    if (!inp) return;
+    const v = inp.value.trim();
+    if (!v) { inp.focus(); return; }
+    if (!cuiState.customPool.includes(v)) cuiState.customPool.push(v);
+    cuiState.tags.add(v);
+    cuiState.dirty = true;
+    syncHiddenTouchPills();
+    renderCuiPanel();
+  };
+
+  window.hydrateCrmUnifiedInsights = function(uid, phone, name, crmTouchStr) {
+    cuiState.probGrade = '';
+    cuiState.tags = new Set();
+    cuiState.openSec = '';
+    cuiState.dirty = false;
+    const metaArr = Array.isArray(window._parentInsightsMeta) ? window._parentInsightsMeta : [];
+    cuiState.customPool = metaArr
+      .map(m => (m && m.name) ? String(m.name).trim() : '')
+      .filter(n => n && !TOUCH_SET.has(n) && !CUST_SET.has(n) && !LIFE_SET.has(n) && n !== '보장분석완료' && n !== '보장분석예정');
+
+    const contacts = Array.isArray(window.crmContactsData) ? window.crmContactsData : [];
+    const ph = normPh(phone);
+    const match = contacts.find(c =>
+      (uid && c.uid && String(c.uid) === String(uid)) ||
+      (ph && normPh(c.phone || '') === ph) ||
+      (name && c.name && String(c.name).trim() === String(name).trim())
+    );
+    if (match) {
+      if (match.probGrade) cuiState.probGrade = String(match.probGrade);
+      const list = Array.isArray(match.insights) ? match.insights : [];
+      list.forEach(t => {
+        const s = String(t || '').trim();
+        if (!s || s === '보장분석완료' || s === '보장분석예정') return;
+        const mG = s.match(/^(?:공략등급|영업온도):([ABCD])$/);
+        if (mG) { cuiState.probGrade = mG[1]; return; }
+        cuiState.tags.add(s);
+      });
+    }
+    String(crmTouchStr || '').split(/[,/|]/).map(s => s.trim()).filter(Boolean).forEach(t => {
+      if (TOUCH_SET.has(t)) cuiState.tags.add(t);
+    });
+    syncHiddenTouchPills();
+    renderCuiPanel();
+  };
+
+  window.emitCrmUnifiedInsightsToParent = function(clientObj) {
+    if (!window.parent || window.parent === window) return;
+    const c = clientObj || {};
+    const selectedAll = Array.from(cuiState.tags).filter(t => t && t !== '보장분석완료' && t !== '보장분석예정');
+    const customOnly = Array.from(new Set([...cuiState.customPool, ...selectedAll.filter(t => !TOUCH_SET.has(t) && !CUST_SET.has(t) && !LIFE_SET.has(t))]));
+    window.parent.postMessage({
+      type: 'WERACLE_INSIGHT_SYNC',
+      uid: c['UID'] || '',
+      crmId: c['고객번호'] || '',
+      phone: c['폰번호'] || '',
+      name: c['고객명'] || '',
+      probGrade: cuiState.probGrade || '',
+      insights: selectedAll,
+      customMeta: customOnly
+    }, '*');
+  };
+})();
+</script>
 </body>
+
 </html>

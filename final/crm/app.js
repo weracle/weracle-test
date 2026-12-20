@@ -130,7 +130,7 @@ function getGlobalInsuranceList(client, includeInsured = false) {
         } catch (e) {}
         d = { ...slotData, ...d };
 
-        if (client['보험' + i + '_사명'] || client['보험' + i + '_상품명'] || client['차_보험사'] || client['차_상품명'] || d['보험사명'] || d['상품명'] || d['차_보험사명'] || d['차_상품명'] || d['company'] || d['product']) {
+        if (client['보험' + i + '_사명'] || client['보험' + i + '_상품명'] || client['차_보험사'] || client['차_상품명'] || d['보험사명'] || d['상품명'] || d['차_보험사명'] || d['차_상품명'] || d['company'] || d['product'] || d['차종'] || d['차량번호'] || d['차_차량번호']) {
             const rawC = String(d['계약자'] || d['차_계약자'] || client['보험' + i + '_계약자'] || client['계약자'] || '').trim();
             const rawI = String(d['피보험자'] || d['차_피보험자'] || d['기본피보험자'] || d['차_기본피보험자'] || client['보험' + i + '_피보험자'] || client['피보험자'] || '').trim();
             
@@ -3039,14 +3039,20 @@ async function saveClientToServer(clientObj, insRows) {
             curEditId = myCustId;
         }
 
+        const incomingUid = String(clientObj["UID"] || window._prefillUid || "").trim();
         let targetIdx = -1;
-        // Priority 1: Match strictly by the specific customer ID being saved
-        if (myCustId) {
-            targetIdx = globalCustomerData.findIndex(c => String(c["고객번호"] || c["사업자번호"] || "").trim() === myCustId);
+        // Priority 1: Match strictly by UID (prevents overwriting a different customer when 고객번호 collides)
+        if (incomingUid) {
+            targetIdx = globalCustomerData.findIndex(c => c["UID"] && String(c["UID"]).trim() === incomingUid);
         }
-        // Priority 2: Match by UID (prevents duplicate append if ID refreshed during tab save)
-        if (targetIdx === -1 && clientObj["UID"]) {
-            targetIdx = globalCustomerData.findIndex(c => c["UID"] && c["UID"] === clientObj["UID"]);
+        // Priority 2: Match by 고객번호 ONLY when UIDs do not conflict
+        if (targetIdx === -1 && myCustId) {
+            targetIdx = globalCustomerData.findIndex(c => {
+                if (String(c["고객번호"] || c["사업자번호"] || "").trim() !== myCustId) return false;
+                const rowUid = String(c["UID"] || "").trim();
+                if (incomingUid && rowUid && rowUid !== incomingUid) return false;
+                return true;
+            });
         }
         // Priority 3: Safety net against duplicate append for identical person (exact 13-digit RRN, or same Name + 9+ digit Phone)
         if (targetIdx === -1) {
@@ -3076,6 +3082,40 @@ async function saveClientToServer(clientObj, insRows) {
         }
         const sName = (targetIdx !== -1 && globalCustomerData[targetIdx] && globalCustomerData[targetIdx].sheetName) ? globalCustomerData[targetIdx].sheetName : (window.targetSheetName || "weraclecrm");
         const insSheetName = "보험관리";
+        // [고객번호 중복 원천 차단 가드] 신규 추가 시 실제 시트 A열의 기존 고객번호와 겹치면 자동으로 다음 고유번호 발급
+        if (!curEditMode && !isDemoMode && typeof gapi !== 'undefined' && gapi.client && gapi.client.sheets) {
+            try {
+                const existingIdsSet = new Set();
+                let maxBaseNum = 0;
+                const registerId = (raw) => {
+                    const s = String(raw || "").trim();
+                    if (!s || s === "고객번호") return;
+                    existingIdsSet.add(s);
+                    const n = parseInt(s.split("-")[0].replace(/[^0-9]/g, ""), 10);
+                    if (!isNaN(n) && n > maxBaseNum) maxBaseNum = n;
+                };
+                (globalCustomerData || []).forEach(c => registerId(c["고객번호"] || c["사업자번호"]));
+                const colAResp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId, range: `'${sName}'!A2:A` });
+                ((colAResp && colAResp.result && colAResp.result.values) || []).forEach(r => registerId(r && r[0]));
+                const curIdVal = String(clientObj["고객번호"] || "").trim();
+                if (!curIdVal || existingIdsSet.has(curIdVal)) {
+                    const nextUniqueId = String(maxBaseNum + 1);
+                    const oldTempId = curIdVal;
+                    clientObj["고객번호"] = nextUniqueId;
+                    if (Array.isArray(insRows) && insRows.length > 0 && oldTempId) {
+                        insRows.forEach(ins => {
+                            if (String(ins["계약자_id"] || "").trim() === oldTempId) ins["계약자_id"] = nextUniqueId;
+                            if (String(ins["피보험자_id"] || "").trim() === oldTempId) ins["피보험자_id"] = nextUniqueId;
+                            if (String(ins["차_계약자_id"] || "").trim() === oldTempId) ins["차_계약자_id"] = nextUniqueId;
+                            if (String(ins["차_피보험자_id"] || "").trim() === oldTempId) ins["차_피보험자_id"] = nextUniqueId;
+                        });
+                        if (Array.isArray(clientObj["보험가입리스트"]) && clientObj["보험가입리스트"].length > 0) {
+                            clientObj["가입내역"] = JSON.stringify(clientObj["보험가입리스트"]);
+                        }
+                    }
+                }
+            } catch (_idGuardErr) { console.warn("[Unique 고객번호 Guard]", _idGuardErr); }
+        }
         
         // [UID 철통 보장 가드 1] 고객 등록/수정 어떤 경로로 들어오든 UID가 없거나 빈칸이면 즉시 자동 발급/보존
         if (!clientObj["UID"] || !String(clientObj["UID"]).trim()) {
@@ -3286,10 +3326,12 @@ async function saveClientToServer(clientObj, insRows) {
                 allInsRows = allInsRows.filter(row => {
                     const rowId = String(row[0] || "").trim();
                     const rowUid = uidColIdxInIns >= 0 ? String(row[uidColIdxInIns] || "").trim() : "";
+                    // If BOTH customer and policy row have UIDs, isolate STRICTLY by UID (prevents touching another customer)
+                    if (targetCustUid && rowUid) {
+                        if (rowUid === targetCustUid || rowUid.startsWith(targetCustUid + "_")) return false;
+                        return true;
+                    }
                     if (targetCustId && rowId && rowId === targetCustId) return false;
-                    // ONLY remove rows where this customer is the CONTRACTOR (prefix match).
-                    // NEVER delete rows where this customer is only the insured (_UID suffix), because familyTabsLogic renders contractor-owned policies read-only on the insured's tab!
-                    if (targetCustUid && rowUid && (rowUid === targetCustUid || rowUid.startsWith(targetCustUid + "_"))) return false;
                     return true;
                 });
             }
@@ -3563,14 +3605,25 @@ endIndex: rowIndex + 1
 ]
 }
 });
-if (targetDelClient) {
-    globalCustomerData = globalCustomerData.filter(c => c !== targetDelClient);
-    window.globalCustomerData = globalCustomerData;
-    try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
-    if (window.parent && window.parent !== window) { window.parent.postMessage({ type: 'syncData', data: globalCustomerData, _fromDelete: true }, '*'); }
-    if (typeof window.forceSyncInsuranceSheet === 'function') {
-        try { await window.forceSyncInsuranceSheet(); } catch (_) {}
-    }
+const delUid = String((targetDelClient && targetDelClient["UID"]) || "").trim();
+const delCid = String((targetDelClient && (targetDelClient["고객번호"] || targetDelClient["사업자번호"])) || "").trim();
+const delName = String(name || (targetDelClient && (targetDelClient["고객명"] || targetDelClient["대표자명"])) || "").trim();
+globalCustomerData = (Array.isArray(globalCustomerData) ? globalCustomerData : []).filter(c => {
+    if (!c) return false;
+    if (targetDelClient && c === targetDelClient) return false;
+    const cUid = String(c["UID"] || "").trim();
+    const cCid = String(c["고객번호"] || c["사업자번호"] || "").trim();
+    const cName = String(c["고객명"] || c["대표자명"] || "").trim();
+    if (delUid && cUid && cUid === delUid) return false;
+    if (c.rowNumber === rowNumber && (!delName || cName === delName)) return false;
+    if (delCid && cCid && cCid === delCid && (!delName || cName === delName)) return false;
+    return true;
+});
+window.globalCustomerData = globalCustomerData;
+try { localStorage.setItem('weracle_crm_customers_cache', JSON.stringify(globalCustomerData)); } catch (_) {}
+if (window.parent && window.parent !== window) { window.parent.postMessage({ type: 'syncData', data: globalCustomerData, _fromDelete: true }, '*'); }
+if (typeof window.forceSyncInsuranceSheet === 'function') {
+    try { await window.forceSyncInsuranceSheet(); } catch (_) {}
 }
 showCustomAlert(" 삭제 완료", `고객 [${name}] 님의 정보가 구글 시트에서 안전하게 영구 삭제되었습니다.`);
 await window.forceReloadCRMData();

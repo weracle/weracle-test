@@ -430,7 +430,7 @@ html.is-desktop-device .container {
     height: 100vh !important;
     background: rgba(15, 23, 42, 0.5) !important;
     backdrop-filter: blur(4px) !important;
-    z-index: 2000 !important;
+    z-index: 25000 !important;
     display: none;
     align-items: center !important;
     justify-content: center !important;
@@ -2018,6 +2018,17 @@ html.is-desktop-device .container {
     .crm-s2-ti-btn.cat-asset .crm-s2-ti-fill { background: linear-gradient(90deg, #818cf8, #6366f1); }
 }
 </style>
+<style id="weracle-modal-zindex-hierarchy">
+  /* Unified Modal Stacking Order (later/action modals & alerts ALWAYS appear on top) */
+  #masterModal { z-index: 10000 !important; }
+  #profileModal { z-index: 12000 !important; }
+  #family-manage-modal { z-index: 15000 !important; }
+  #regModal { z-index: 25000 !important; }
+  #smartRegModal, #bulkRegModal, #uploadModal, #quickEditModal, #pickGeneralModal { z-index: 26000 !important; }
+  #family-add-modal { z-index: 35000 !important; }
+  #customConfirmModal, #customPromptModal, #changeIdModal { z-index: 900000 !important; }
+  #customAlertModal { z-index: 950000 !important; }
+</style>
 </head>
 <body style="background:#f8fafc; font-family: Pretendard, -apple-system, sans-serif;">
 
@@ -2868,7 +2879,7 @@ html.is-desktop-device .container {
     </div>
 </div>
 
-<div class="modal-overlay" id="profileModal" style="z-index: 100005;">
+<div class="modal-overlay" id="profileModal" style="z-index: 12000;">
     <div class="modal-content" style="max-width: 1400px; width: 92%; background: #f8fafc; padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: 95vh;">
         <!-- Modal Header -->
         <div style="background: white; padding: 16px 24px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;">
@@ -2908,7 +2919,7 @@ html.is-desktop-device .container {
     </div>
 </div>
 <!-- Edit Modal (V2 Design with Perfect V1 Structure) -->
-<div class="modal-overlay" id="regModal" style="z-index: 2000;">
+<div class="modal-overlay" id="regModal" style="z-index: 25000;">
     <div class="modal-content" style="max-width: 1600px; width: 98%; height: 94vh; max-height: calc(100vh - 24px); display: flex; flex-direction: column; margin: auto; box-sizing: border-box;">
         
         <!--  통합된 시안 8-5 상단 가족 탭 영역 (V1과 완벽 호환) -->
@@ -3809,7 +3820,7 @@ function addFamilyRow(rel='', name='', birth='', job='') {
 
 
 <!-- Custom Alert Modal (위라클 기본 모달 디자인 통일) -->
-<div class="modal-overlay" id="customAlertModal" style="z-index: 99999; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(2.5px); -webkit-backdrop-filter: blur(2.5px);">
+<div class="modal-overlay" id="customAlertModal" style="z-index: 950000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(2.5px); -webkit-backdrop-filter: blur(2.5px);">
     <div class="modal-content" style="width: 400px; max-width: 92%; margin: 0; padding: 24px 22px 20px 22px; text-align: center; border-radius: 16px; background: #ffffff; box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05); font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;">
         <div id="alertIconWrap" style="width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 14px auto; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center;">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
@@ -4403,7 +4414,7 @@ function execDaumPostcode(targetId) {
     inset: 0 !important;
     background: rgba(15, 23, 42, 0.65) !important;
     backdrop-filter: blur(4px) !important;
-    z-index: 200005 !important;
+    z-index: 15000 !important;
     display: none;
     align-items: center;
     justify-content: center;
@@ -4875,7 +4886,7 @@ function execDaumPostcode(targetId) {
         }
 </style>
 
-<div id="family-manage-modal" class="modal-overlay" style="display:none; z-index:200005;" onclick="if(event.target===this) window.closeFamilyManageModal()">
+<div id="family-manage-modal" class="modal-overlay" style="display:none; z-index:15000;" onclick="if(event.target===this) window.closeFamilyManageModal()">
     <div class="modal-card is-two-col" id="mainModalCard" onclick="event.stopPropagation()">
         
         <!-- 1. 헤더 -->
@@ -6997,6 +7008,70 @@ window.addEventListener('resize', function() {
             window.parent.postMessage({ type: 'WERACLE_CRM_CLOSE_POPUP' }, '*');
           }, 180);
         };
+        const EMBED_WATCH_MODAL_IDS = [
+          "regModal", "profileModal", "smartRegModal", "bulkRegModal",
+          "family-manage-modal", "family-add-modal", "uploadModal",
+          "quickEditModal", "pickGeneralModal", "changeIdModal",
+          "customAlertModal", "customConfirmModal", "customPromptModal"
+        ];
+        const isAnyEmbedModalVisible = () => {
+          return EMBED_WATCH_MODAL_IDS.some(id => {
+            const el = document.getElementById(id);
+            if (!el) return false;
+            const st = window.getComputedStyle(el);
+            return st.display !== "none" && st.visibility !== "hidden" && st.opacity !== "0";
+          });
+        };
+        let _embedIdleCloseTimer = null;
+        const scheduleEmbedCloseIfIdle = (delayMs = 200) => {
+          clearTimeout(_embedIdleCloseTimer);
+          _embedIdleCloseTimer = setTimeout(() => {
+            if (!document.documentElement.classList.contains("embed-ready")) return;
+            if (!isAnyEmbedModalVisible()) {
+              window.parent.postMessage({ type: "WERACLE_CRM_CLOSE_POPUP" }, "*");
+            }
+          }, delayMs);
+        };
+        if (typeof window.closeFamilyManageModal === "function" && !window.closeFamilyManageModal._embedWrapped) {
+          const origCloseFam = window.closeFamilyManageModal;
+          window.closeFamilyManageModal = function() {
+            const res = origCloseFam.apply(this, arguments);
+            scheduleEmbedCloseIfIdle(180);
+            return res;
+          };
+          window.closeFamilyManageModal._embedWrapped = true;
+        }
+        if (typeof window.closeUploadModal === "function" && !window.closeUploadModal._embedWrapped) {
+          const origCloseUp = window.closeUploadModal;
+          window.closeUploadModal = function() {
+            const res = origCloseUp.apply(this, arguments);
+            scheduleEmbedCloseIfIdle(180);
+            return res;
+          };
+          window.closeUploadModal._embedWrapped = true;
+        }
+        if (typeof window.closeCustomAlert === "function" && !window.closeCustomAlert._embedWrapped) {
+          const origCloseAl = window.closeCustomAlert;
+          window.closeCustomAlert = function() {
+            const res = origCloseAl.apply(this, arguments);
+            scheduleEmbedCloseIfIdle(160);
+            return res;
+          };
+          window.closeCustomAlert._embedWrapped = true;
+        }
+        if (!window._embedBlankScreenObserver && typeof MutationObserver !== "undefined") {
+          let _everSawModal = false;
+          const obs = new MutationObserver(() => {
+            if (isAnyEmbedModalVisible()) { _everSawModal = true; return; }
+            if (_everSawModal) scheduleEmbedCloseIfIdle(220);
+          });
+          EMBED_WATCH_MODAL_IDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) obs.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
+          });
+          if (isAnyEmbedModalVisible()) _everSawModal = true;
+          window._embedBlankScreenObserver = obs;
+        }
         document.querySelectorAll('#bulkRegModal button').forEach(btn => {
           if (!btn._embedCloseBound && (btn.innerHTML.includes('fa-xmark') || btn.textContent.trim() === '취소' || btn.textContent.trim() === '닫기')) {
             btn._embedCloseBound = true;

@@ -4978,7 +4978,8 @@ if (event.data && event.data.type === 'syncData') {
     const wf = document.getElementById('workerFrame');
     return !!(wf && wf.contentWindow && event.source === wf.contentWindow);
   })();
-  if (Array.isArray(event.data.data) && (event.data.data.length > 0 || isFromWorker || event.data._authoritative || !window.globalCustomerData || window.globalCustomerData.length === 0)) {
+  const isDelSync = Boolean(event.data._fromDelete || event.data._isDelete);
+  if (Array.isArray(event.data.data) && (event.data.data.length > 0 || isFromWorker || event.data._authoritative || isDelSync || !window.globalCustomerData || window.globalCustomerData.length === 0)) {
     window.globalCustomerData = event.data.data;
   }
   if (Array.isArray(event.data.targetData) && (event.data.targetData.length > 0 || isFromWorker || event.data._authoritative || !window.globalTargetData || window.globalTargetData.length === 0)) {
@@ -4990,7 +4991,7 @@ if (event.data && event.data.type === 'syncData') {
   if (Array.isArray(event.data.blacklist) && (event.data.blacklist.length > 0 || isFromWorker || event.data._authoritativeContacts || !window.crmBlacklistData || window.crmBlacklistData.length === 0)) {
     window.crmBlacklistData = event.data.blacklist;
   }
-  const isAuthSync = Boolean(isFromWorker || event.data._authoritative);
+  const isAuthSync = Boolean(isFromWorker || event.data._authoritative || isDelSync);
   const isAuthContacts = Boolean(isFromWorker || event.data._authoritativeContacts || event.data._authoritative);
   try {
     if (window.globalCustomerData && (window.globalCustomerData.length > 0 || isAuthSync)) {
@@ -5010,7 +5011,7 @@ if (event.data && event.data.type === 'syncData') {
     _authoritative: isAuthSync,
     _authoritativeContacts: isAuthContacts
   });
-  if (!isFromWorker && Array.isArray(window.globalCustomerData) && window.globalCustomerData.length > 0) {
+  if (!isFromWorker && Array.isArray(window.globalCustomerData) && (window.globalCustomerData.length > 0 || isDelSync)) {
     const wfUpd = document.getElementById('workerFrame');
     if (wfUpd && wfUpd.contentWindow) {
       try { wfUpd.contentWindow.postMessage({ type: 'UPDATE_WORKER_CRM_CACHE', data: window.globalCustomerData }, '*'); } catch (_) {}
@@ -6599,37 +6600,53 @@ const status = client['상태'] || client['고객상태'] || '';
 if (status.includes('체결') || status.includes('계약')) contracted++; 
 else if (status.includes('관심') || status.includes('가망')) prospect++;
 
-const insStr = String(client['가입내역'] || '');
-if (!insStr.trim()) return;
-
-// 파싱 로직 (가입내역에서 보험료, 체결일, 분류 등 추출)
-// 예: [체결일: 2023-10-15] [분류: 생명보험] [보험료: 100000]
-// 줄바꿈이나 콤마로 구분된 항목들을 파싱
-const records = insStr.split('\n');
-records.forEach(record => {
-    if(!record.trim()) return;
-    
-    // 체결일 추출 (예: 2026-09-10)
-    let recordDate = '';
-    const dateMatch = record.match(/20\d{2}-\d{2}-\d{2}/);
-    if(dateMatch) recordDate = dateMatch[0].substring(0, 7);
-    
-    // 보험료 추출
-    let premium = 0;
-    const premMatch = record.match(/([0-9,]+)원?/);
-    if(premMatch) premium = parseInt(premMatch[1].replace(/,/g, '')) || 0;
-    
-    const isLife = record.includes('생명') || record.includes('종신') || record.includes('연금');
-    
-    if (recordDate === currentMonthStr) {
-        if(isLife) lifeAmount += premium;
-        else nonLifeAmount += premium;
-        achievedCountThisMonth++;
-    } else if (recordDate === prevMonthStr) {
-        if(isLife) prevLife += premium;
-        else prevNonLife += premium;
+let parsedPolicies = [];
+if (Array.isArray(client['보험가입리스트']) && client['보험가입리스트'].length > 0) {
+    parsedPolicies = client['보험가입리스트'];
+} else {
+    const rawIns = String(client['가입내역'] || '').trim();
+    if (rawIns.startsWith('[')) {
+        try { const arr = JSON.parse(rawIns); if (Array.isArray(arr)) parsedPolicies = arr; } catch (_) {}
     }
-});
+}
+if (parsedPolicies.length > 0) {
+    parsedPolicies.forEach(pol => {
+        if (!pol || typeof pol !== 'object') return;
+        const rawDt = String(pol['체결일'] || pol['책임개시일'] || '').trim();
+        const dm = rawDt.match(/20\d{2}-\d{2}/);
+        const recordDate = dm ? dm[0] : '';
+        const rawPrem = String(pol['보험료'] || pol['차_보험료'] || pol['총보험료'] || '').replace(/[^0-9]/g, '');
+        const premium = parseInt(rawPrem, 10) || 0;
+        const cls = String(pol['보험분류'] || pol['보험사명'] || pol['상품명'] || '');
+        const isLife = cls.includes('생명') || cls.includes('종신') || cls.includes('연금');
+        if (recordDate === currentMonthStr) {
+            if (isLife) lifeAmount += premium; else nonLifeAmount += premium;
+            achievedCountThisMonth++;
+        } else if (recordDate === prevMonthStr) {
+            if (isLife) prevLife += premium; else prevNonLife += premium;
+        }
+    });
+} else {
+    const insStr = String(client['가입내역'] || '');
+    if (!insStr.trim()) return;
+    const records = insStr.split('\n');
+    records.forEach(record => {
+        if(!record.trim()) return;
+        let recordDate = '';
+        const dateMatch = record.match(/20\d{2}-\d{2}-\d{2}/);
+        if(dateMatch) recordDate = dateMatch[0].substring(0, 7);
+        let premium = 0;
+        const premMatch = record.match(/([0-9,]+)원?/);
+        if(premMatch) premium = parseInt(premMatch[1].replace(/,/g, '')) || 0;
+        const isLife = record.includes('생명') || record.includes('종신') || record.includes('연금');
+        if (recordDate === currentMonthStr) {
+            if(isLife) lifeAmount += premium; else nonLifeAmount += premium;
+            achievedCountThisMonth++;
+        } else if (recordDate === prevMonthStr) {
+            if(isLife) prevLife += premium; else prevNonLife += premium;
+        }
+    });
+}
 });
 
 let targetObj = targetData.find(t => t['기준월'] === currentMonthStr) || { '손보_목표': 1000000, '생보_목표': 1000000, '목표건수': 10, '이번달_다짐': '화이팅!' };

@@ -11758,9 +11758,9 @@ window.addEventListener('message', async function(e) {
                         });
                         await gapi.client.sheets.spreadsheets.values.update({
                             spreadsheetId: targetSpreadsheetId,
-                            range: 'CRM_Contacts!A1:J1',
-                            valueInputOption: 'USER_ENTERED',
-                            resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모']] }
+                            range: 'CRM_Contacts!A1:K1',
+                            valueInputOption: 'RAW',
+                            resource: { values: [['등록일시', '고객명', '전화번호', '출처', '태그', '상태', '성별', '연령대', '인사이트', '메모', 'UID']] }
                         });
                     }
                     

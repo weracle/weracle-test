@@ -227,11 +227,14 @@ async function loadUwRequestList(isManual = false) {
 
         const hasActivePending = list.some(item => item.status === 'pending_auth' || item.status === 'analyzing');
         const syncTxt = document.getElementById('uwQueueAutoSyncText');
+        const syncDot = document.getElementById('uwSyncDot');
         if (hasActivePending) {
             if (syncTxt) syncTxt.innerText = '실시간 대기 감지 중 (8초 갱신)';
+            if (syncDot) syncDot.classList.add('polling');
             startUwPolling();
         } else {
-            if (syncTxt) syncTxt.innerText = '최신 상태 동기화됨';
+            if (syncTxt) syncTxt.innerText = '7일 보관 후 자동 파기';
+            if (syncDot) syncDot.classList.remove('polling');
             stopUwPolling();
         }
 
@@ -2225,30 +2228,33 @@ function copyUwText(mode) {
 }
 
 // ========================================================
-// 5. 요약 브리핑 보드, AI 캐시 연동 및 유병자 예외질환 자동 매칭
+// 5. 초심플 3단 요약 브리핑, AI 캐시 연동 및 유병자 예외질환 2줄 결론 UI
 // ========================================================
-function renderExecutiveActionBoard(fullEval, aiData = null) {
+function renderExecutiveActionBoard(fullEval, aiData = null, counts = {}) {
     const board = document.getElementById('uwExecutiveBoard');
     if (!board) return;
 
     const { stdEval, simEval, headlineVerdict, compactRiskBadges, groupedDrug30ByDx } = fullEval;
     const finalTitle = aiData?.finalHeadline || headlineVerdict;
     const finalWhy = aiData?.whyThisTrack || simEval.desc;
+    const medCnt = counts.medCount ?? (window._currentHospitalVisitList || []).length;
+    const drugCnt = counts.drugCount ?? (window._currentDrugList || []).length;
+    const cnt5yAll = stdEval.hospItems5y.length + stdEval.surgItems5y.length + stdEval.treat7dItems.length + groupedDrug30ByDx.length;
 
-    const makePassChip = (txt = '전산 조회 내역 없음') =>
-        `<span class="exec-chip" style="background:#ecfdf5; border-color:#a7f3d0; color:#047857; font-weight:700;">✓ ${escapeSafeHtml(txt)}</span>`;
+    const makePassChip = (txt = '해당 없음') =>
+        `<span class="exec-chip" style="background:#ecfdf5; border-color:#bbf7d0; color:#047857;">✓ ${escapeSafeHtml(txt)}</span>`;
 
     const chips3m1y = [];
     stdEval.episodes3m.forEach(ep => {
-        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-Visit3m">3개월</span> ${escapeSafeHtml(shortYm(ep.lastDate))} <b>[${escapeSafeHtml(ep.code)}]</b> ${escapeSafeHtml(ep.name)} · ${ep.isHosp ? '입원' : '통원'} ${ep.visitDays}일${ep.maxDrugDays ? `·약${ep.maxDrugDays}일` : ''}</span>`);
+        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-Visit3m">3개월</span> ${escapeSafeHtml(shortYm(ep.lastDate))} <b>[${escapeSafeHtml(ep.code)}]</b> ${escapeSafeHtml(ep.name)} · ${ep.isHosp ? '입원' : '통원'} ${ep.visitDays}일</span>`);
     });
     stdEval.specialDrugs3m.forEach(dr => {
-        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-special">5대약물(${escapeSafeHtml(dr.specialCategory)})</span> <b>[${escapeSafeHtml(dr.dxCode)}]</b> ${escapeSafeHtml(dr.shortMedName)} (${dr.totalDosingDays}일)</span>`);
+        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-special">5대약물</span> ${escapeSafeHtml(dr.specialCategory)} · ${escapeSafeHtml(dr.shortMedName)} (${dr.totalDosingDays}일)</span>`);
     });
     stdEval.items1y.forEach(ex => {
-        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-treat7">1년검사</span> ${escapeSafeHtml(shortYm(ex.treatmentStartDate))} <b>[${escapeSafeHtml(ex.dxCode)}]</b> ${escapeSafeHtml(ex.dxName)} (${escapeSafeHtml(ex.examSummary)})</span>`);
+        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-treat7">1년검사</span> ${escapeSafeHtml(shortYm(ex.treatmentStartDate))} <b>[${escapeSafeHtml(ex.dxCode)}]</b> ${escapeSafeHtml(ex.dxName)}</span>`);
     });
-    if (chips3m1y.length === 0) chips3m1y.push(makePassChip('최근 3개월 진료 및 1년 추가검사 전산내역 없음'));
+    if (chips3m1y.length === 0) chips3m1y.push(makePassChip('3개월 진료·1년 추가검사 없음'));
 
     const chipsHospSurg = [];
     stdEval.hospItems5y.forEach(h => {
@@ -2257,7 +2263,7 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
     stdEval.surgItems5y.forEach(s => {
         chipsHospSurg.push(`<span class="exec-chip"><span class="uw-badge b-surg">수술</span> ${escapeSafeHtml(shortYm(s.treatmentStartDate))} ${s.dxCode !== '-' ? `<b>[${escapeSafeHtml(s.dxCode)}]</b> ` : ''}${escapeSafeHtml(s.codeName)}</span>`);
     });
-    if (chipsHospSurg.length === 0) chipsHospSurg.push(makePassChip('5년 내 입원 · 수술 없음'));
+    if (chipsHospSurg.length === 0) chipsHospSurg.push(makePassChip('5년 내 입원·수술 없음'));
 
     const chipsLong = [];
     stdEval.treat7dItems.forEach(t => {
@@ -2265,9 +2271,9 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
     });
     groupedDrug30ByDx.forEach(g => {
         const badgeCls = g.isSensitive ? 'b-special' : 'b-drug30';
-        chipsLong.push(`<span class="exec-chip"><span class="uw-badge ${badgeCls}">30일투약</span> <b>[${escapeSafeHtml(g.dxCode)}]</b> ${escapeSafeHtml(g.dxName)} · ${escapeSafeHtml(g.drugLabel)} (${g.maxDays}일)</span>`);
+        chipsLong.push(`<span class="exec-chip"><span class="uw-badge ${badgeCls}">30일투약</span> <b>[${escapeSafeHtml(g.dxCode)}]</b> ${escapeSafeHtml(g.dxName)} (${g.maxDays}일)</span>`);
     });
-    if (chipsLong.length === 0) chipsLong.push(makePassChip('7일 이상 치료 · 30일 이상 투약 없음'));
+    if (chipsLong.length === 0) chipsLong.push(makePassChip('7일 치료·30일 투약 없음'));
 
     const chips11Dis = [];
     stdEval.dis11Items.forEach(d => {
@@ -2276,68 +2282,85 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
     stdEval.dis11IndemnityOnly.forEach(d => {
         chips11Dis.push(`<span class="exec-chip"><span class="uw-badge b-indem">실손만</span> ${escapeSafeHtml(shortYm(d.treatmentStartDate))} <b>[${escapeSafeHtml(d.primaryDxCode)}]</b> ${escapeSafeHtml(d.primaryDxName)}</span>`);
     });
-    if (chips11Dis.length === 0) chips11Dis.push(makePassChip('11대 중대질병(암·뇌·심·고혈압·당뇨 등) 없음'));
+    if (chips11Dis.length === 0) chips11Dis.push(makePassChip('11대 중대질병 없음'));
+
+    const recTrack = simEval.pass && !stdEval.pass ? simEval.grade : (stdEval.pass ? '건강체(표준체)' : simEval.grade);
 
     board.innerHTML = `
-        <div class="exec-board-card">
-            <div class="exec-head">
-                <div>
-                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                        <span class="uw-badge b-special">AI 심사 전략 브리핑</span>
-                        <span class="point-tag tag-pass" style="font-size:11.5px;">추천 트랙: ${escapeSafeHtml(simEval.pass && !stdEval.pass ? simEval.grade : (stdEval.pass ? '건강체(표준체)' : simEval.grade))}</span>
-                    </div>
-                    <div class="exec-verdict-line" id="execVerdictTitle">${escapeSafeHtml(finalTitle)}</div>
-                    <div class="exec-reason-line" id="execVerdictReason">${escapeSafeHtml(finalWhy)}</div>
-                </div>
-                <div class="no-print" style="display:flex; gap:7px; flex-wrap:wrap;">
-                    <button type="button" class="btn-sgez" onclick="copyUwText('standard')">
-                        <i class="fa-regular fa-copy"></i> 일반심사 고지문 복사
-                    </button>
-                    <button type="button" class="btn-sgez btn-navy" onclick="copyUwText('simple')">
-                        <i class="fa-solid fa-bolt" style="color:#00e6f6;"></i> 간편심사 고지문 복사
-                    </button>
-                </div>
+        <!-- 1단: 핵심 결론 + 4대 수치 1줄 스트립 -->
+        <div class="verdict-hero-card">
+            <div class="verdict-top-label">
+                <span class="verdict-track-pill">추천 트랙 · ${escapeSafeHtml(recTrack)}</span>
             </div>
+            <div class="verdict-headline" id="execVerdictTitle">${escapeSafeHtml(finalTitle)}</div>
+            <div class="verdict-reason" id="execVerdictReason">${escapeSafeHtml(finalWhy)}</div>
 
             ${compactRiskBadges.length > 0 ? `
-                <div class="exec-risk-strip">
-                    <strong style="color:#b45309;">⚠️ 일반심사 참고 포인트:</strong>
-                    ${compactRiskBadges.map(b => `<span style="background:#ffffff; border:1px solid #fcd34d; padding:2px 9px; border-radius:999px; font-weight:700;">${escapeSafeHtml(b)}</span>`).join('')}
+                <div class="verdict-risk-note">
+                    <span>⚠️ 참고:</span>
+                    ${compactRiskBadges.map(b => `<span>· ${escapeSafeHtml(b)}</span>`).join('')}
                 </div>
             ` : ''}
 
-            <!-- 유병자 예외질환 보험사 초심플 요약 바 (매칭 있을 때만 자동 노출 · PDF 제외) -->
-            <div id="uwExceptionSummarySlot" class="no-print" style="display:none;"></div>
+            <div class="kpi-inline-strip">
+                <div class="kpi-inline-item" onclick="switchMainTab('tabStandard')">
+                    <div class="kpi-inline-label"><span>건강체 (일반)</span><span>→</span></div>
+                    <div class="kpi-inline-val" style="color:${stdEval.pass ? '#047857' : '#dc2626'};">${stdEval.pass ? '표준체 가능' : '고지 필요'}</div>
+                    <div class="kpi-inline-sub">3개월 ${stdEval.hasAny3m ? stdEval.total3mCount + '건' : '없음'} · 5년 ${cnt5yAll}건</div>
+                </div>
+                <div class="kpi-inline-item" onclick="switchMainTab('tabSimple')">
+                    <div class="kpi-inline-label"><span>유병자 (간편)</span><span>→</span></div>
+                    <div class="kpi-inline-val" style="color:${simEval.pass ? '#047857' : '#dc2626'};">${escapeSafeHtml(simEval.grade)}</div>
+                    <div class="kpi-inline-sub">입원·수술 ${simEval.hospSurg5y}건 · 6대질병 ${simEval.dis6Items.length}건</div>
+                </div>
+                <div class="kpi-inline-item" onclick="switchMainTab('tabAllMedical')">
+                    <div class="kpi-inline-label"><span>전체 진료</span><span>→</span></div>
+                    <div class="kpi-inline-val">${medCnt}건</div>
+                    <div class="kpi-inline-sub">1년 검사 ${stdEval.items1y.length + stdEval.followup1y.length}회</div>
+                </div>
+                <div class="kpi-inline-item" onclick="switchMainTab('tabAllDrugs')">
+                    <div class="kpi-inline-label"><span>전체 투약</span><span>→</span></div>
+                    <div class="kpi-inline-val">${drugCnt}건</div>
+                    <div class="kpi-inline-sub">30일+ 투약 ${groupedDrug30ByDx.length}건</div>
+                </div>
+            </div>
+        </div>
 
+        <!-- 2단: 유병자 예외질환 2줄 결론 카드 (경과 충족 회사 있을 때만 표시 · PDF 제외) -->
+        <div id="uwExceptionSummarySlot" class="no-print" style="display:none;"></div>
+
+        <!-- 3단: 계약전 알릴의무 4대 요약 -->
+        <div class="simple-4check-card">
+            <div class="simple-4check-title">계약전 알릴의무 4대 핵심 요약</div>
             <div class="exec-grid-checklist">
                 <div class="exec-check-item">
                     <div class="exec-check-top">
                         <span class="exec-check-title">1. 최근 3개월 진료·투약 & 1년 검사</span>
-                        <span class="point-tag ${(stdEval.hasAny3m || stdEval.items1y.length > 0) ? 'tag-warn' : 'tag-pass'}">${(stdEval.hasAny3m || stdEval.items1y.length > 0) ? '고지 확인' : '전산내역 없음'}</span>
+                        <span class="point-tag ${(stdEval.hasAny3m || stdEval.items1y.length > 0) ? 'tag-warn' : 'tag-pass'}">${(stdEval.hasAny3m || stdEval.items1y.length > 0) ? '고지 확인' : '없음'}</span>
                     </div>
                     <div class="exec-chip-list">${chips3m1y.join('')}</div>
                 </div>
 
                 <div class="exec-check-item">
                     <div class="exec-check-top">
-                        <span class="exec-check-title">2. 최근 5년 입원 · 수술 (제왕절개 포함)</span>
-                        <span class="point-tag ${(stdEval.hospItems5y.length + stdEval.surgItems5y.length) > 0 ? 'tag-warn' : 'tag-pass'}">${(stdEval.hospItems5y.length + stdEval.surgItems5y.length) > 0 ? `총 ${stdEval.hospItems5y.length + stdEval.surgItems5y.length}건` : '해당 없음'}</span>
+                        <span class="exec-check-title">2. 최근 5년 입원 · 수술</span>
+                        <span class="point-tag ${(stdEval.hospItems5y.length + stdEval.surgItems5y.length) > 0 ? 'tag-warn' : 'tag-pass'}">${(stdEval.hospItems5y.length + stdEval.surgItems5y.length) > 0 ? `총 ${stdEval.hospItems5y.length + stdEval.surgItems5y.length}건` : '없음'}</span>
                     </div>
                     <div class="exec-chip-list">${chipsHospSurg.join('')}</div>
                 </div>
 
                 <div class="exec-check-item">
                     <div class="exec-check-top">
-                        <span class="exec-check-title">3. 최근 5년 계속 7일치료 · 30일투약 (상병매칭)</span>
-                        <span class="point-tag ${(stdEval.treat7dItems.length + groupedDrug30ByDx.length) > 0 ? 'tag-warn' : 'tag-pass'}">${(stdEval.treat7dItems.length + groupedDrug30ByDx.length) > 0 ? '일반심사 고지' : '해당 없음'}</span>
+                        <span class="exec-check-title">3. 5년 계속 7일치료 · 30일투약</span>
+                        <span class="point-tag ${(stdEval.treat7dItems.length + groupedDrug30ByDx.length) > 0 ? 'tag-warn' : 'tag-pass'}">${(stdEval.treat7dItems.length + groupedDrug30ByDx.length) > 0 ? '일반심사 고지' : '없음'}</span>
                     </div>
                     <div class="exec-chip-list">${chipsLong.join('')}</div>
                 </div>
 
                 <div class="exec-check-item">
                     <div class="exec-check-top">
-                        <span class="exec-check-title">4. 최근 5년 11대 중대질병 (고혈압·당뇨·실손항문)</span>
-                        <span class="point-tag ${stdEval.dis11Items.length > 0 ? 'tag-warn' : 'tag-pass'}">${stdEval.dis11Items.length > 0 ? '고지 필수' : '해당 없음'}</span>
+                        <span class="exec-check-title">4. 5년 11대 중대질병</span>
+                        <span class="point-tag ${stdEval.dis11Items.length > 0 ? 'tag-warn' : 'tag-pass'}">${stdEval.dis11Items.length > 0 ? '고지 필수' : '없음'}</span>
                     </div>
                     <div class="exec-chip-list">${chips11Dis.join('')}</div>
                 </div>
@@ -2354,7 +2377,6 @@ function applyAiBriefingToHero(ai, payload) {
     const simSummary = document.getElementById('aiSimSummary');
     const simDetails = document.getElementById('aiSimDetails');
 
-    // TAB 1 요약브리핑 헤드라인도 AI 응답 즉시 동기화!
     if (ai && ai.finalHeadline) {
         const execTitle = document.getElementById('execVerdictTitle');
         if (execTitle) execTitle.innerText = ai.finalHeadline;
@@ -2366,7 +2388,7 @@ function applyAiBriefingToHero(ai, payload) {
 
     if (stdStatus) {
         stdStatus.className = payload.standard.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
-        stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '일반심사 고지 필요';
+        stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '고지 필요';
     }
     if (simStatus) {
         simStatus.className = payload.simple.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
@@ -2394,7 +2416,7 @@ function applyAiBriefingToHero(ai, payload) {
             : '선택 플랜 기준 별도 고지 질환 없음';
         simDetails.style.display = 'block';
         simDetails.innerHTML = `
-            <div>• <b>검토 가능 상품군:</b> <span style="color:#059669; font-weight:800;">${plans}</span></div>
+            <div>• <b>검토 가능 상품군:</b> <span style="color:#047857; font-weight:800;">${plans}</span></div>
             <div>• <b>청약 고지 포인트:</b> <span style="color:#dc2626; font-weight:700;">${disTxt}</span></div>
         `;
     }
@@ -2408,8 +2430,8 @@ async function requestAiUnderwritingBriefing(payload, options = {}) {
 
     const stdStatus = document.getElementById('aiStdStatus');
     const simStatus = document.getElementById('aiSimStatus');
-    if (stdStatus) { stdStatus.className = 'point-tag tag-pass'; stdStatus.innerText = 'AI 정밀 요약 중...'; }
-    if (simStatus) { simStatus.className = 'point-tag tag-pass'; simStatus.innerText = 'AI 플랜 매칭 중...'; }
+    if (stdStatus) { stdStatus.className = 'point-tag tag-pass'; stdStatus.innerText = 'AI 요약 중...'; }
+    if (simStatus) { simStatus.className = 'point-tag tag-pass'; simStatus.innerText = 'AI 분석 중...'; }
 
     try {
         const res = await callUnderwritingApi({
@@ -2421,14 +2443,14 @@ async function requestAiUnderwritingBriefing(payload, options = {}) {
     } catch (err) {
         if (stdStatus) {
             stdStatus.className = payload.standard.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
-            stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '고지항목 확인';
+            stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '고지 확인';
         }
         if (simStatus) simStatus.innerText = payload.simple.grade;
     }
 }
 
 // ========================================================
-// 5-2. 유병자(간편심사) 26개 보험사 예외질환 자동 매칭 UI
+// 5-2. 유병자(간편심사) 예외질환 2줄 결론 UI (고객 경과기간 자동 대조)
 // ========================================================
 function makeExcItemKey(code, name) {
     const c = String(code || '').trim().toUpperCase().replace(/\./g, '');
@@ -2436,24 +2458,50 @@ function makeExcItemKey(code, name) {
     return `${c || 'NOCODE'}|${n}`;
 }
 
+function formatElapsedHuman(days) {
+    if (typeof days !== 'number' || isNaN(days) || days < 0) return '';
+    if (days < 30) return `${days}일 경과`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months}개월 경과`;
+    const yrs = Math.floor(months / 12);
+    const remM = months % 12;
+    return remM > 0 ? `${yrs}년 ${remM}개월 경과` : `${yrs}년 경과`;
+}
+
 function collectSimpleDisclosureItemsForException(simEval) {
+    const now = new Date();
     const map = new Map();
-    const pushOne = (code, name, catLabel) => {
+    const pushOne = (code, name, catLabel, refDateStr, detailTag, hasHospOrSurg) => {
         const cleanC = (code && code !== '-' && code !== '상병확인') ? String(code).trim() : '';
         const cleanN = String(name || '').trim();
         if (!cleanC && cleanN.length < 2) return;
         const key = makeExcItemKey(cleanC, cleanN);
-        if (!map.has(key)) {
-            map.set(key, { key, code: cleanC, name: cleanN, catLabel });
+        const dt = parseUwDate(refDateStr);
+        const elapsedDays = dt ? Math.max(0, Math.round((now - dt) / 86400000)) : null;
+        const elapsedText = elapsedDays !== null ? formatElapsedHuman(elapsedDays) : '';
+        const metaLabel = [detailTag, elapsedText].filter(Boolean).join(' · ');
+
+        // 같은 질병이 여러 번 잡히면 가장 최근(경과일수가 짧은) 건을 보수적으로 기준으로 사용
+        const prev = map.get(key);
+        if (!prev || (elapsedDays !== null && (prev.elapsedDays === null || elapsedDays < prev.elapsedDays))) {
+            map.set(key, {
+                key,
+                code: cleanC,
+                name: cleanN,
+                catLabel,
+                elapsedDays,
+                metaLabel: metaLabel || catLabel,
+                hasHospOrSurg: Boolean(hasHospOrSurg)
+            });
         }
     };
 
-    (simEval.hosp3m || []).forEach(h => pushOne(h.cleanCode, h.cleanDxName, '3개월 입원'));
-    (simEval.surg3m || []).forEach(s => pushOne(s.dxCode, s.dxName || conciseSurgName(s.codeName), '3개월 수술'));
-    (simEval.retest3m || []).forEach(r => pushOne(r.dxCode, r.dxName, '3개월 재검'));
-    (simEval.hospItems5y || []).forEach(h => pushOne(h.cleanCode, h.cleanDxName, '5년 입원'));
-    (simEval.surgItems5y || []).forEach(s => pushOne(s.dxCode, s.dxName || s.codeName, '5년 수술'));
-    (simEval.dis6Items || []).forEach(d => pushOne(d.primaryDxCode, d.primaryDxName, '6대 질병'));
+    (simEval.hosp3m || []).forEach(h => pushOne(h.cleanCode, h.cleanDxName, '3개월 입원', h.endDate || h.treatmentStartDate, `입원 ${h.totalDays}일`, true));
+    (simEval.surg3m || []).forEach(s => pushOne(s.dxCode, s.dxName || conciseSurgName(s.codeName), '3개월 수술', s.treatmentStartDate, '수술', true));
+    (simEval.retest3m || []).forEach(r => pushOne(r.dxCode, r.dxName, '3개월 재검', r.treatmentStartDate, '정밀검사', false));
+    (simEval.hospItems5y || []).forEach(h => pushOne(h.cleanCode, h.cleanDxName, '5년 입원', h.endDate || h.treatmentStartDate, `입원 ${h.totalDays}일`, true));
+    (simEval.surgItems5y || []).forEach(s => pushOne(s.dxCode, s.dxName || s.codeName, '5년 수술', s.endDate || s.treatmentStartDate, '수술', true));
+    (simEval.dis6Items || []).forEach(d => pushOne(d.primaryDxCode, d.primaryDxName, '6대 질병', d.treatmentStartDate, d.diseaseCategory, true));
 
     return Array.from(map.values());
 }
@@ -2476,12 +2524,18 @@ async function requestExceptionDiseaseLookup(simEval) {
     const items = collectSimpleDisclosureItemsForException(simEval);
     if (items.length === 0) return;
 
-    if (statusBadge) statusBadge.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 유병자 예외보험사 대조 중...';
+    if (statusBadge) statusBadge.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 예외인수 보험사 대조 중...';
 
     try {
         const res = await callUnderwritingApi({
             action: 'uw_lookup_exceptions',
-            items: items.map(i => ({ key: i.key, code: i.code, name: i.name }))
+            items: items.map(i => ({
+                key: i.key,
+                code: i.code,
+                name: i.name,
+                elapsedDays: i.elapsedDays,
+                hasHospOrSurg: i.hasHospOrSurg
+            }))
         });
         if (seq !== window._excLookupSeq) return;
 
@@ -2501,17 +2555,69 @@ async function requestExceptionDiseaseLookup(simEval) {
         injectExceptionBadgesIntoSimpleTable();
         renderExceptionSummaryStrip();
 
-        const matchedDiseaseCnt = items.filter(it => (window._currentExcState.results[it.key]?.totalInsurers || 0) > 0).length;
+        const eligibleCnt = items.filter(it => (window._currentExcState.results[it.key]?.eligibleInsurers || 0) > 0).length;
         if (statusBadge) {
-            statusBadge.innerText = matchedDiseaseCnt > 0
-                ? `🛡️ 예외인수 기준표 매칭 완료 (${window._currentExcState.sourceDate} 기준)`
+            statusBadge.innerText = eligibleCnt > 0
+                ? `💡 경과 충족 예외보험사 자동 대조 완료 (${window._currentExcState.sourceDate} 기준)`
                 : '';
         }
     } catch (err) {
         if (seq !== window._excLookupSeq) return;
-        // 예외질환 조회 실패 시 기존 언더라이팅 기능에 영향 없도록 조용히 숨김
         if (statusBadge) statusBadge.innerText = '';
     }
+}
+
+// 질병 1건에 대한 초직관 2줄 결론 블록 HTML (전담보 가능 / 일부 담보 제한 — 회사 클릭 시 단건 상세 팝업!)
+function buildTwoLineConclusionHtml(itemMeta, itemRes, options = {}) {
+    const insurers = itemRes?.insurers || [];
+    const fullList = insurers.filter(i => i.tier === 'full');
+    const limitedList = insurers.filter(i => i.tier === 'limited');
+    const waitingCnt = insurers.filter(i => i.tier === 'waiting').length;
+    const silsonCnt = insurers.filter(i => i.rules.some(r => r.isSilsonOnly)).length;
+    const safeKey = escapeSafeHtml(itemMeta.key);
+
+    if (fullList.length === 0 && limitedList.length === 0) {
+        const subMsg = waitingCnt > 0
+            ? `예외 기준표에 등록된 ${waitingCnt}개사 모두 현재 경과기간 미달 상태입니다.`
+            : (silsonCnt > 0 ? `건강보험 예외는 없으나 유병자실손 예외 ${silsonCnt}개사가 있습니다.` : '현재 조건을 충족하는 예외인수 보험사가 없습니다.');
+        return `<div style="font-size:12px; color:#64748b; padding:4px 0;">${subMsg}</div>`;
+    }
+
+    const fullHtml = fullList.length > 0 ? `
+        <div class="exc-tier-line">
+            <span class="exc-tier-label full">✅ 전담보 가능 (${fullList.length})</span>
+            <div class="exc-tier-pills">
+                ${fullList.map(ins => `
+                    <button type="button" class="exc-co-pill full" data-exckey="${safeKey}" data-insurer="${escapeSafeHtml(ins.insurer)}" onclick="openSingleInsurerExcModal(this)">
+                        ${escapeSafeHtml(ins.insurer)}
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+    ` : '';
+
+    const limitedHtml = limitedList.length > 0 ? `
+        <div class="exc-tier-line">
+            <span class="exc-tier-label limited">⚠️ 일부 담보 제한 (${limitedList.length})</span>
+            <div class="exc-tier-pills">
+                ${limitedList.map(ins => `
+                    <button type="button" class="exc-co-pill limited" data-exckey="${safeKey}" data-insurer="${escapeSafeHtml(ins.insurer)}" onclick="openSingleInsurerExcModal(this)">
+                        ${escapeSafeHtml(ins.insurer)} <small>(${escapeSafeHtml(ins.shortRestriction || '제한확인')})</small>
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+    ` : '';
+
+    const extraHints = [];
+    if (waitingCnt > 0) extraHints.push(`경과 미달 ${waitingCnt}개사 제외됨`);
+    if (silsonCnt > 0) extraHints.push(`유병자실손 별도 ${silsonCnt}개사`);
+
+    return `
+        ${fullHtml}
+        ${limitedHtml}
+        ${options.showHintLine && extraHints.length > 0 ? `<div style="margin-top:7px; font-size:11px; color:#94a3b8;">${extraHints.join(' · ')} · 회사명을 누르면 상세 조건 1줄이 열립니다.</div>` : ''}
+    `;
 }
 
 function buildExcRulesTableHtml(insurers, filterType = 'all') {
@@ -2523,7 +2629,7 @@ function buildExcRulesTableHtml(insurers, filterType = 'all') {
     });
 
     if (filtered.length === 0) {
-        return `<div style="padding:16px; text-align:center; font-size:12px; color:#64748b;">선택하신 보종에 해당하는 예외인수 조건이 없습니다.</div>`;
+        return `<div style="padding:14px; text-align:center; font-size:12px; color:#64748b;">해당 조건의 보험사가 없습니다.</div>`;
     }
 
     const rowsHtml = [];
@@ -2533,19 +2639,17 @@ function buildExcRulesTableHtml(insurers, filterType = 'all') {
             : (filterType === 'sonbo' || filterType === 'saengbo' ? ins.rules.filter(r => !r.isSilsonOnly) : ins.rules);
 
         visibleRules.forEach((rule, idx) => {
-            const typeBadge = ins.insurerType === '손보'
-                ? `<span style="font-size:10px; font-weight:800; color:#1d4ed8; background:#eff6ff; padding:1px 5px; border-radius:4px;">손보</span>`
-                : `<span style="font-size:10px; font-weight:800; color:#047857; background:#ecfdf5; padding:1px 5px; border-radius:4px;">생보</span>`;
             const silsonTag = rule.isSilsonOnly ? `<span class="exc-silson-tag">유병자실손</span>` : '';
-            const warnTag = rule.hasRestriction ? `<span class="exc-warn-tag">담보제한 확인</span>` : '';
+            const warnTag = rule.hasRestriction ? `<span class="exc-warn-tag">제한확인</span>` : '';
+            const metTag = rule.elapsedMet
+                ? `<span style="color:#047857; font-weight:800;">${escapeSafeHtml(rule.minElapsed)} ✓</span>`
+                : `<span style="color:#94a3b8;">${escapeSafeHtml(rule.minElapsed)} (경과미달)</span>`;
 
             rowsHtml.push(`
                 <tr>
-                    <td style="font-weight:800; white-space:nowrap;">
-                        ${idx === 0 ? `${escapeSafeHtml(ins.insurer)} ${typeBadge}` : `<span style="color:#94a3b8; font-weight:500;">└ 동일사</span>`}
-                    </td>
+                    <td style="font-weight:800; white-space:nowrap;">${idx === 0 ? escapeSafeHtml(ins.insurer) : '<span style="color:#cbd5e1;">└</span>'}</td>
                     <td><b>${escapeSafeHtml(rule.productGroup)}</b>${silsonTag}</td>
-                    <td style="font-weight:700; color:#047857;">${escapeSafeHtml(rule.minElapsed)}</td>
+                    <td>${metTag}</td>
                     <td>${escapeSafeHtml(rule.treatPeriod)}</td>
                     <td>${escapeSafeHtml(rule.surgeryCond)}</td>
                     <td style="color:#475569; font-size:11.5px;">${escapeSafeHtml(rule.note || '-')}${warnTag}</td>
@@ -2558,11 +2662,11 @@ function buildExcRulesTableHtml(insurers, filterType = 'all') {
         <table class="exc-mini-tbl">
             <thead>
                 <tr>
-                    <th style="width:130px;">보험사</th>
+                    <th style="width:110px;">보험사</th>
                     <th style="width:165px;">가능 상품군</th>
-                    <th style="width:140px;">최소경과</th>
-                    <th style="width:105px;">치료기간</th>
-                    <th style="width:105px;">수술조건</th>
+                    <th style="width:130px;">최소경과</th>
+                    <th style="width:95px;">치료기간</th>
+                    <th style="width:95px;">수술조건</th>
                     <th>비고 · 제한담보</th>
                 </tr>
             </thead>
@@ -2580,17 +2684,17 @@ function injectExceptionBadgesIntoSimpleTable() {
         const key = slot.getAttribute('data-exckey');
         const drawerId = slot.getAttribute('data-drawerid');
         const data = state.results[key];
-        if (!data || !data.totalInsurers) {
+        if (!data || !data.eligibleInsurers) {
             slot.innerHTML = '';
             return;
         }
-        const cntLabel = data.healthInsurers > 0
-            ? `예외인수 ${data.healthInsurers}개사${data.totalInsurers > data.healthInsurers ? ` (+실손)` : ''}`
-            : `유병자실손 예외 ${data.totalInsurers}개사`;
+        const label = data.fullCount > 0
+            ? `지금 예외 가능 ${data.eligibleInsurers}개사 (전담보 ${data.fullCount})`
+            : `예외 가능 ${data.eligibleInsurers}개사 (담보제한)`;
 
         slot.innerHTML = `
             <button type="button" class="btn-exc-toggle no-print" data-drawerid="${escapeSafeHtml(drawerId)}" data-exckey="${escapeSafeHtml(key)}" onclick="toggleExcDrawer(this)">
-                <i class="fa-solid fa-shield-halved"></i> ${cntLabel} <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i>
+                <i class="fa-solid fa-shield-halved"></i> ${label} <i class="fa-solid fa-chevron-down" style="font-size:9px;"></i>
             </button>
         `;
     });
@@ -2612,34 +2716,25 @@ function toggleExcDrawer(btn) {
 
     const state = window._currentExcState;
     const itemData = state.results[key];
+    const itemMeta = (state.queriedItems || []).find(i => i.key === key) || { key, code: itemData?.code || '', name: itemData?.name || '', metaLabel: '' };
     if (!itemData) return;
 
-    const insurers = itemData.insurers || [];
-    const cntAll = insurers.length;
-    const cntSonbo = insurers.filter(i => i.insurerType === '손보' && !i.isSilsonOnlyAll).length;
-    const cntSaengbo = insurers.filter(i => i.insurerType === '생보' && !i.isSilsonOnlyAll).length;
-    const cntSilson = insurers.filter(i => i.rules.some(r => r.isSilsonOnly)).length;
-
     drawerRow.dataset.exckey = key;
+    const rawWrapId = `${drawerId}_raw`;
     drawerRow.innerHTML = `
         <td colspan="6">
             <div class="exc-drawer-box">
-                <div class="exc-drawer-head">
-                    <div style="font-size:12px; font-weight:900; color:#0f172a;">
-                        🛡️ [${escapeSafeHtml(itemData.code || '질환명')}] ${escapeSafeHtml(itemData.name)} — 유병자 예외인수 가능 보험사
-                    </div>
-                    <div class="exc-filter-tabs">
-                        <button type="button" class="exc-filter-btn active" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'all', this)">전체 ${cntAll}</button>
-                        <button type="button" class="exc-filter-btn" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'sonbo', this)">손보 ${cntSonbo}</button>
-                        <button type="button" class="exc-filter-btn" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'saengbo', this)">생보 ${cntSaengbo}</button>
-                        <button type="button" class="exc-filter-btn" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'silson', this)">유병자실손 ${cntSilson}</button>
-                    </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                    <span style="font-size:12.5px; font-weight:800; color:#065f46;">
+                        💡 [${escapeSafeHtml(itemMeta.code || '질환')}] ${escapeSafeHtml(itemMeta.name)} — 고객 경과(${escapeSafeHtml(itemMeta.metaLabel)}) 기준 지금 예외 가능한 회사
+                    </span>
+                    <button type="button" class="btn-sgez" style="padding:3px 9px; font-size:11px;" onclick="toggleDrawerRawTable('${escapeSafeHtml(drawerId)}', this)">
+                        원문 표 보기 ▾
+                    </button>
                 </div>
-                <div class="exc-drawer-tblwrap" id="${escapeSafeHtml(drawerId)}_tbl">
-                    ${buildExcRulesTableHtml(insurers, 'all')}
-                </div>
-                <div class="exc-drawer-foot">
-                    ※ ${escapeSafeHtml(state.sourceDate)} 유병자 예외질환 기준표 참고용 · 실제 인수 가능 여부 및 제외 담보는 보험사 사전심사를 통해 확정하세요.
+                ${buildTwoLineConclusionHtml(itemMeta, itemData, { showHintLine: true })}
+                <div id="${escapeSafeHtml(rawWrapId)}" style="display:none; margin-top:10px; border-top:1px solid #e2e8f0; padding-top:8px;">
+                    ${buildExcRulesTableHtml(itemData.insurers || [], 'all')}
                 </div>
             </div>
         </td>
@@ -2650,6 +2745,14 @@ function toggleExcDrawer(btn) {
     btn.classList.add('open');
 }
 
+function toggleDrawerRawTable(drawerId, btn) {
+    const el = document.getElementById(`${drawerId}_raw`);
+    if (!el) return;
+    const show = el.style.display === 'none';
+    el.style.display = show ? 'block' : 'none';
+    if (btn) btn.innerText = show ? '원문 표 접기 ▴' : '원문 표 보기 ▾';
+}
+
 function filterExcDrawer(drawerId, filterType, btn) {
     const drawerRow = document.getElementById(drawerId);
     if (!drawerRow) return;
@@ -2657,79 +2760,143 @@ function filterExcDrawer(drawerId, filterType, btn) {
     if (btn) btn.classList.add('active');
     const key = drawerRow.dataset.exckey || '';
     const itemData = window._currentExcState?.results?.[key];
-    const wrap = document.getElementById(`${drawerId}_tbl`);
+    const wrap = document.getElementById(`${drawerId}_raw`);
     if (wrap && itemData) {
         wrap.innerHTML = buildExcRulesTableHtml(itemData.insurers || [], filterType);
     }
 }
 
+// TAB 1 요약브리핑: 2단 유병자 예외질환 초직관 2줄 결론 카드!
 function renderExceptionSummaryStrip() {
     const slot = document.getElementById('uwExceptionSummarySlot');
     const state = window._currentExcState;
     if (!slot || !state || !state.available) return;
 
-    const summary = state.insurerSummary || [];
-    if (summary.length === 0) {
+    const eligibleItems = (state.queriedItems || []).filter(it => (state.results[it.key]?.eligibleInsurers || 0) > 0);
+    if (eligibleItems.length === 0) {
         slot.style.display = 'none';
         slot.innerHTML = '';
         return;
     }
 
-    const topList = summary.slice(0, 8);
-    const totalItems = topList[0]?.totalItems || 1;
+    // 2개 이상 질병이 걸렸을 때 "모두 예외로 받아주는 보험사" 한 줄 하이라이트
+    let commonHtml = '';
+    if (eligibleItems.length >= 2) {
+        const allCover = (state.insurerSummary || []).filter(s => s.matchedCount >= eligibleItems.length);
+        if (allCover.length > 0) {
+            commonHtml = `
+                <div class="exc-common-banner">
+                    <span>⭐ 걸린 ${eligibleItems.length}건 병력 모두 예외 인정:</span>
+                    <span>${allCover.slice(0, 8).map(c => escapeSafeHtml(c.insurer)).join(' · ')}${allCover.length > 8 ? ` 외 ${allCover.length - 8}개사` : ''}</span>
+                </div>
+            `;
+        }
+    }
 
-    const chipsHtml = topList.map(ins => {
-        const isAll = totalItems >= 2 && ins.matchedCount === totalItems;
-        const shortElapsed = String(ins.bestElapsed || '').length > 12
-            ? String(ins.bestElapsed).substring(0, 12) + '…'
-            : (ins.bestElapsed || '조건확인');
-        const cntText = totalItems >= 2 ? ` ${ins.matchedCount}/${totalItems}건` : '';
+    const blocksHtml = eligibleItems.map(it => {
+        const res = state.results[it.key];
         return `
-            <span class="exc-insurer-chip ${isAll ? 'all-match' : ''}" onclick="openExcCompareModal('${escapeSafeHtml(ins.insurer)}')">
-                ${escapeSafeHtml(ins.insurer)}
-                <span class="exc-chip-sub">· ${escapeSafeHtml(shortElapsed)}${cntText}</span>
-            </span>
+            <div class="exc-disease-block">
+                <div class="exc-disease-top">
+                    <span class="exc-disease-name">▸ ${it.code ? `[${escapeSafeHtml(it.code)}] ` : ''}${escapeSafeHtml(it.name)}</span>
+                    <span class="exc-disease-meta">${escapeSafeHtml(it.metaLabel)}</span>
+                </div>
+                ${buildTwoLineConclusionHtml(it, res, { showHintLine: false })}
+            </div>
         `;
     }).join('');
 
-    const moreCnt = summary.length > 8 ? ` 외 ${summary.length - 8}개사` : '';
     slot.style.display = 'block';
     slot.innerHTML = `
-        <div class="exc-summary-strip">
-            <div class="exc-summary-head">
-                <div class="exc-summary-title">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    <span>유병자 예외인수 참고 보험사 (${escapeSafeHtml(state.sourceDate)} 기준${moreCnt})</span>
+        <div class="exc-conclusion-card">
+            <div class="exc-card-head">
+                <div>
+                    <div class="exc-card-title">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <span>유병자 예외질환으로 '고지 완화 · 상위 플랜' 검토 가능한 보험사</span>
+                    </div>
+                    <div class="exc-card-sub">고객의 실제 경과기간과 대조해 <b>지금 조건이 맞는 회사만</b> 추렸습니다. 회사명을 누르면 상세 조건이 보입니다.</div>
                 </div>
-                <button type="button" class="btn-sgez" style="padding:4px 10px; font-size:11.5px;" onclick="openExcCompareModal('')">
-                    <i class="fa-solid fa-table-list"></i> 전체 조건 비교
+                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="openExcCompareModal('')">
+                    전체 원문 표
                 </button>
             </div>
-            <div class="exc-summary-chips">${chipsHtml}</div>
+            ${commonHtml}
+            ${blocksHtml}
+            <div class="exc-card-foot">
+                <span>※ ${escapeSafeHtml(state.sourceDate)} 유병자 예외기준표 참고 · 경과기간 미달 및 실손 전용은 제외됨</span>
+                <span>최종 인수 여부는 보험사 사전심사 필수</span>
+            </div>
         </div>
     `;
 }
 
+// 회사명 1개 클릭 시: 복잡한 전체 표 대신 "그 보험사 1곳의 조건만" 깔끔하게 보여줌!
+function openSingleInsurerExcModal(btn) {
+    const key = btn.getAttribute('data-exckey') || '';
+    const insurerName = btn.getAttribute('data-insurer') || '';
+    const state = window._currentExcState;
+    const modal = document.getElementById('uExcCompareModal');
+    const titleEl = document.getElementById('excModalTitle');
+    const subEl = document.getElementById('excModalSubtitle');
+    const body = document.getElementById('excModalBody');
+    if (!modal || !body || !state || !state.available) return;
+
+    const itemRes = state.results[key];
+    const itemMeta = (state.queriedItems || []).find(i => i.key === key) || { code: itemRes?.code || '', name: itemRes?.name || '', metaLabel: '' };
+    const insObj = (itemRes?.insurers || []).find(i => i.insurer === insurerName);
+    if (!insObj) return;
+
+    if (titleEl) titleEl.innerText = `${insurerName} — 예외인수 상세 조건`;
+    if (subEl) subEl.innerText = `[${itemMeta.code || '질환'}] ${itemMeta.name} (${itemMeta.metaLabel}) · ${state.sourceDate} 기준`;
+
+    const cardsHtml = (insObj.rules || []).map(rule => {
+        const statusPill = rule.isSilsonOnly
+            ? `<span class="exc-silson-tag">유병자실손 전용</span>`
+            : (rule.elapsedMet
+                ? (rule.hasRestriction ? `<span class="exc-warn-tag">일부 담보 제한</span>` : `<span class="point-tag tag-pass">경과 충족 · 전담보</span>`)
+                : `<span class="uw-badge b-muted">경과 미달</span>`);
+
+        return `
+            <div style="border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px; margin-bottom:10px; background:#ffffff;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                    <span style="font-size:14px; font-weight:900; color:#113f67;">${escapeSafeHtml(rule.productGroup)}</span>
+                    ${statusPill}
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; background:#f8fafc; border-radius:8px; padding:10px 12px; font-size:12.5px;">
+                    <div><div style="font-size:11px; color:#64748b; font-weight:700;">최소경과</div><div style="font-weight:800; color:#0f172a; margin-top:2px;">${escapeSafeHtml(rule.minElapsed)}</div></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:700;">치료기간 기준</div><div style="font-weight:800; color:#0f172a; margin-top:2px;">${escapeSafeHtml(rule.treatPeriod)}</div></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:700;">수술조건</div><div style="font-weight:800; color:#0f172a; margin-top:2px;">${escapeSafeHtml(rule.surgeryCond)}</div></div>
+                </div>
+                ${rule.note ? `<div style="margin-top:9px; font-size:12.5px; color:${rule.hasRestriction ? '#b45309' : '#334155'}; background:${rule.hasRestriction ? '#fffbeb' : '#f8fafc'}; padding:8px 11px; border-radius:7px; font-weight:600;">📌 비고: ${escapeSafeHtml(rule.note)}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+
+    body.innerHTML = cardsHtml;
+    modal.style.display = 'flex';
+}
+
 function openExcCompareModal(highlightInsurer = '') {
     const modal = document.getElementById('uExcCompareModal');
+    const titleEl = document.getElementById('excModalTitle');
     const body = document.getElementById('excModalBody');
     const subtitle = document.getElementById('excModalSubtitle');
     const state = window._currentExcState;
     if (!modal || !body || !state || !state.available) return;
 
+    if (titleEl) titleEl.innerText = '유병자 예외질환 원문 기준표 (전체 비교)';
     if (subtitle) {
-        subtitle.innerText = highlightInsurer
-            ? `${highlightInsurer} 중심 · 유병자 고지 대상 질환 예외인수 조건 (${state.sourceDate} 기준)`
-            : `유병자 고지 대상 질환별 26개 보험사 예외인수 참고 조건 (${state.sourceDate} 기준)`;
+        subtitle.innerText = `유병자 고지 대상 질환별 26개 보험사 원문 기준 (${state.sourceDate} 기준)`;
     }
 
     const sections = (state.queriedItems || []).map(it => {
         const res = state.results[it.key];
         if (!res || !res.totalInsurers) {
             return `
-                <div style="margin-bottom:14px; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; background:#f8fafc;">
-                    <div style="font-size:13px; font-weight:800; color:#475569;">
-                        [${escapeSafeHtml(it.code || '-')}] ${escapeSafeHtml(it.name)} <span style="font-size:11.5px; color:#94a3b8; font-weight:600;">(${escapeSafeHtml(it.catLabel)}) — 매칭되는 예외질환 없음</span>
+                <div style="margin-bottom:12px; border:1px solid #e2e8f0; border-radius:10px; padding:11px 14px; background:#f8fafc;">
+                    <div style="font-size:13px; font-weight:800; color:#64748b;">
+                        [${escapeSafeHtml(it.code || '-')}] ${escapeSafeHtml(it.name)} (${escapeSafeHtml(it.metaLabel)}) — 매칭되는 예외질환 없음
                     </div>
                 </div>
             `;
@@ -2742,11 +2909,11 @@ function openExcCompareModal(highlightInsurer = '') {
         }
         return `
             <div style="margin-bottom:16px; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden;">
-                <div style="padding:9px 13px; background:#eff6ff; border-bottom:1px solid #bfdbfe; display:flex; justify-content:space-between; align-items:center;">
-                    <span style="font-size:13px; font-weight:900; color:#113f67;">
-                        [${escapeSafeHtml(it.code || '질환명')}] ${escapeSafeHtml(it.name)} <span style="font-size:11.5px; color:#475569; font-weight:700;">(${escapeSafeHtml(it.catLabel)})</span>
+                <div style="padding:9px 13px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:13px; font-weight:900; color:#0f172a;">
+                        [${escapeSafeHtml(it.code || '질환')}] ${escapeSafeHtml(it.name)} <span style="font-size:11.5px; color:#64748b; font-weight:600;">(${escapeSafeHtml(it.metaLabel)})</span>
                     </span>
-                    <span class="point-tag tag-pass">${res.totalInsurers}개 보험사 매칭</span>
+                    <span class="point-tag tag-pass">지금 가능 ${res.eligibleInsurers}개사 / 전체 ${res.totalInsurers}개사</span>
                 </div>
                 ${buildExcRulesTableHtml(insurers, 'all')}
             </div>
@@ -2929,25 +3096,11 @@ function renderUnderwritingData(data, patientName, options = {}) {
         }
     };
 
-    // TAB 1 상단 4카드 업데이트 (3개월 건수 불일치 버그 패치!)
-    setElText('sumTileStdTitle', stdEval.pass ? '표준체 가능' : '고지항목 확인', stdEval.pass ? '#1d4ed8' : '#dc2626');
-    setElText('sumFact3m', stdEval.hasAny3m ? `${stdEval.total3mCount}건 확인` : '전산내역 없음', stdEval.hasAny3m ? '#dc2626' : '#059669');
-    const cnt5yAll = stdEval.hospItems5y.length + stdEval.surgItems5y.length + stdEval.treat7dItems.length + fullEval.groupedDrug30ByDx.length;
-    setElText('sumFact5y', cnt5yAll > 0 ? `총 ${cnt5yAll}건` : '해당 없음', cnt5yAll > 0 ? '#dc2626' : '#059669');
-
-    setElText('sumTileSimTitle', simEval.grade, simEval.pass ? '#059669' : '#dc2626');
-    setElText('sumFactSimHosp', simEval.hospSurg5y > 0 ? `${simEval.hospSurg5y}건 (경과반영)` : '없음', '#475569');
-    setElText('sumFactSim6Dis', simEval.dis6Items.length > 0 ? `${simEval.dis6Items.length}건` : '없음', simEval.dis6Items.length > 0 ? '#dc2626' : '#059669');
-
-    setElText('sumTileMedCount', `병·의원 ${hospitalBasicList.length}건`, '#113f67');
-    setElText('sumFact1yExam', (stdEval.items1y.length + stdEval.followup1y.length) > 0 ? `${stdEval.items1y.length + stdEval.followup1y.length}회` : '없음', '#475569');
-    setElText('sumFactAnorectal', stdEval.dis11IndemnityOnly.length > 0 ? `${stdEval.dis11IndemnityOnly.length}건(실손)` : '없음', '#475569');
-
-    setElText('sumTileDrugCount', `처방약 ${drugList.length}건`, '#113f67');
-    setElText('sumFact5MajorDrug', stdEval.specialDrugs3m.length > 0 ? `${stdEval.specialDrugs3m.length}건 강조` : '없음', stdEval.specialDrugs3m.length > 0 ? '#dc2626' : '#059669');
-    setElText('sumFact30dDrug', fullEval.groupedDrug30ByDx.length > 0 ? `${fullEval.groupedDrug30ByDx.length}건(상병매칭)` : '없음', '#475569');
-
-    renderExecutiveActionBoard(fullEval, options.cachedAiResult || null);
+    // TAB 1 초심플 3단 요약 보드 렌더링
+    renderExecutiveActionBoard(fullEval, options.cachedAiResult || null, {
+        medCount: hospitalBasicList.length,
+        drugCount: drugList.length
+    });
 
     // [TAB 2 건강체] 히어로 브리핑 렌더링
     setElText(
@@ -3523,13 +3676,19 @@ function ensurePdfModalsExist() {
             overflow: hidden !important;
             box-sizing: border-box !important;
         }
-        .a4-preview-page .exec-board-card { padding: 14px 16px; border-radius: 10px; box-shadow: none; }
-        .a4-preview-page .exec-verdict-line { font-size: 15px; }
-        .a4-preview-page .exec-reason-line { font-size: 11px; }
-        .a4-preview-page .exec-grid-checklist { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; margin-top: 10px !important; }
-        .a4-preview-page .exec-check-item { padding: 9px 11px; }
-        .a4-preview-page .exec-check-title { font-size: 11.5px; }
-        .a4-preview-page .exec-chip { font-size: 10px; padding: 3px 7px; }
+        .a4-preview-page .verdict-hero-card { padding: 13px 15px 11px; border-radius: 10px; box-shadow: none; margin-bottom: 10px; }
+        .a4-preview-page .verdict-headline { font-size: 14.5px; }
+        .a4-preview-page .verdict-reason { font-size: 10.5px; }
+        .a4-preview-page .kpi-inline-strip { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; margin-top: 10px !important; padding-top: 9px !important; }
+        .a4-preview-page .kpi-inline-item { padding: 6px 8px; }
+        .a4-preview-page .kpi-inline-val { font-size: 12px; }
+        .a4-preview-page .kpi-inline-sub { font-size: 9.5px; }
+        .a4-preview-page .simple-4check-card { padding: 11px 13px; border-radius: 10px; }
+        .a4-preview-page .simple-4check-title { font-size: 11.5px; margin-bottom: 8px; }
+        .a4-preview-page .exec-grid-checklist { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 7px !important; }
+        .a4-preview-page .exec-check-item { padding: 8px 10px; }
+        .a4-preview-page .exec-check-title { font-size: 10.5px; }
+        .a4-preview-page .exec-chip { font-size: 9.5px; padding: 2px 6px; }
         .a4-preview-page .tbl-box {
             width: 100% !important;
             max-width: 100% !important;
@@ -3961,7 +4120,9 @@ window.copyGeneratedLinkMessage = copyGeneratedLinkMessage;
 window.copyExistingAuthLink = copyExistingAuthLink;
 window.resendUwInvite = resendUwInvite;
 window.toggleExcDrawer = toggleExcDrawer;
+window.toggleDrawerRawTable = toggleDrawerRawTable;
 window.filterExcDrawer = filterExcDrawer;
+window.openSingleInsurerExcModal = openSingleInsurerExcModal;
 window.openExcCompareModal = openExcCompareModal;
 window.closeExcCompareModal = closeExcCompareModal;
 

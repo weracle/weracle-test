@@ -4310,6 +4310,7 @@
   }
 
   window.openT2AQuickAssign = function (mode) {
+    t2aState.quickVisibleLimit = 60;
     t2aState.quickMode = mode;
     quickSubgroupIdx = 0;
     if (mode === 'prob') quickProbTab = 'contactProb';
@@ -4397,11 +4398,13 @@
   };
 
   window.t2aQuickToggleUnset = function (flag) {
+    t2aState.quickVisibleLimit = 60;
     t2aState.quickOnlyUnset = flag;
     renderT2AQuickModal();
   };
 
   window.t2aQuickSetSubgroup = function (idx) {
+    t2aState.quickVisibleLimit = 60;
     quickSubgroupIdx = idx;
     renderT2AQuickModal();
   };
@@ -4475,9 +4478,9 @@
       if (mode === 'touch' && typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
       syncInsightMetaFromContacts();
     }
-    persistT2AContacts();
     renderT2AQuickModal();
-    renderAll();
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
   };
 
   window.renderT2AQuickModal = function () {
@@ -4581,7 +4584,12 @@
         body.innerHTML = `<div style="text-align:center;padding:38px;color:#64748b;font-size:13px;font-weight:700;">${blTab === 'black' ? '블랙리스트에 등록된 고객이 없습니다.' : '표시할 일반 고객이 없습니다.'}</div>`;
         return;
       }
-      body.innerHTML = filtered.map(c => {
+      const blLimit = q ? 100 : (t2aState.quickVisibleLimit || 60);
+      const shownBl = filtered.slice(0, blLimit);
+      const moreBlBtn = filtered.length > blLimit
+        ? `<div style="text-align:center;padding:14px 0 4px;"><button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;" onclick="t2aState.quickVisibleLimit=(t2aState.quickVisibleLimit||60)+60;renderT2AQuickModal()">+ 60명 더 보기 (현재 ${shownBl.length} / ${filtered.length}명)</button></div>`
+        : '';
+      body.innerHTML = shownBl.map(c => {
         const k = (c.key || '').replace(/'/g, "\\'");
         const sub = blTab === 'black'
           ? `차단일 ${escapeHtml(c.date || '-')} · ${escapeHtml(c.reason || '차단중')}`
@@ -4597,7 +4605,7 @@
           </div>
           <div class="t2a-q-acts" style="flex:1;justify-content:flex-end;">${acts}</div>
         </div>`;
-      }).join('');
+      }).join('') + moreBlBtn;
       return;
     }
 
@@ -4624,7 +4632,12 @@
       return;
     }
 
-    body.innerHTML = list.map(c => {
+    const qLimit = q ? 100 : (t2aState.quickVisibleLimit || 60);
+    const shownList = list.slice(0, qLimit);
+    const moreMainBtn = list.length > qLimit
+      ? `<div style="text-align:center;padding:14px 0 4px;"><button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;" onclick="t2aState.quickVisibleLimit=(t2aState.quickVisibleLimit||60)+60;renderT2AQuickModal()">+ 60명 더 보기 (현재 ${shownList.length} / ${list.length}명 · 위 검색창에 이름 입력 시 바로 표시)</button></div>`
+      : '';
+    body.innerHTML = shownList.map(c => {
       const k = c.key.replace(/'/g, "\\'");
       const insSet = new Set(c.insights || []);
       const pg = mode === 'prob' ? evaluateProbGrade(c) : null;
@@ -4693,7 +4706,7 @@
         </div>
         <div class="t2a-q-acts" style="flex:1;justify-content:flex-end;">${controls}</div>
       </div>`;
-    }).join('');
+    }).join('') + moreMainBtn;
   };
 
   // Keep user-created custom insights intact while filtering out system trait/status tokens

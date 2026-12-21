@@ -5679,7 +5679,10 @@
       };
     }
 
-    function persistContacts(syncSheet = true) {
+    let _localPersistTimer = null;
+    function _flushPersistContactsNow(syncSheet) {
+      clearTimeout(_localPersistTimer);
+      _localPersistTimer = null;
       const payload = state.contacts.map(toSheetContactPayload);
       try { localStorage.setItem(LS_CONTACTS, JSON.stringify(payload)); } catch (_) {}
       try {
@@ -5700,6 +5703,14 @@
         setSyncBadge('local', '로컬 저장됨');
       }
       persistInsightsMetaToSupabase();
+    }
+    function persistContacts(syncSheet = true) {
+      if (syncSheet) {
+        _flushPersistContactsNow(true);
+        return;
+      }
+      clearTimeout(_localPersistTimer);
+      _localPersistTimer = setTimeout(() => { _flushPersistContactsNow(false); }, 200);
     }
 
     function persistBlacklist(syncSheet = true) {
@@ -6601,6 +6612,11 @@
         syncContractedIntoGeneralList();
       }
       renderTopCounts();
+      if (window._t2aActiveWorkTab && window._t2aActiveWorkTab !== 'view' && state.mode !== 'blacklist') {
+        window._t2aViewDirty = true;
+        return;
+      }
+      window._t2aViewDirty = false;
       renderSidebar();
       renderSheetDropdown();
       renderTableArea();
@@ -7956,6 +7972,6 @@
   </div>
   <div class="t2a-copy-menu" id="t2aProfCopyMenu"></div>
 
-  <script src="t2a_studio.js?v=20261220_v1" charset="UTF-8"></script>
+  <script src="t2a_studio.js?v=20261221_v3" charset="UTF-8"></script>
 </body>
 </html>

@@ -282,6 +282,15 @@
     }
   }
   window.flushT2ASheetSync = flushT2ASheetSync;
+  let _bgRenderTimer = null;
+  function scheduleBackgroundRenderAll(skipT2aSync) {
+    clearTimeout(_bgRenderTimer);
+    _bgRenderTimer = setTimeout(() => {
+      _bgRenderTimer = null;
+      window._t2aSkipNextStudioSync = Boolean(skipT2aSync);
+      try { if (typeof renderAll === "function") renderAll(); } finally { window._t2aSkipNextStudioSync = false; }
+    }, 160);
+  }
 
   function persistT2AContacts() {
     if (typeof persistContacts !== 'function') return;
@@ -895,6 +904,7 @@
   window.switchT2AWorkTab = function (tab) {
     if (tab === 'contractReg') { tab = 'register'; t2aState.regSubTab = 'policy'; }
     t2aState.workTab = tab;
+    window._t2aActiveWorkTab = tab;
     if (tab === 'view') t2aState.viewSubTab = 'general';
     if (tab === 'control') t2aState.controlTab = 'home';
     if (tab === 'register' || tab === 'view' || tab === 'control') {
@@ -910,6 +920,11 @@
   };
 
   window.syncT2AStudioUI = function () {
+    window._t2aActiveWorkTab = t2aState.workTab;
+    if (t2aState.workTab === "view" && window._t2aViewDirty && typeof renderSidebar === "function" && typeof renderTableArea === "function") {
+      window._t2aViewDirty = false;
+      try { renderSidebar(); renderSheetDropdown(); renderTableArea(); } catch (_) {}
+    }
     const modeBar = document.getElementById('t2aModeBar');
     const landing = document.getElementById('t2aLandingHome');
     const viewSubBar = document.getElementById('t2aViewSubBar');
@@ -1937,9 +1952,9 @@
       const cur = evaluateProbGrade(c).id;
       applyProbGradeDirect(c, cur === val ? '' : val);
     }
-    persistT2AContacts();
-    renderAll();
     window.openT2AProfileView(key);
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
   };
 
   window.t2aProfSaveMemo = function (key) {
@@ -1971,9 +1986,9 @@
     if (idx >= 0) c.insights.splice(idx, 1);
     else c.insights.push(tag);
     if (isTouch && typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
-    persistT2AContacts();
-    renderAll();
     window.openT2AProfileView(key);
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
   };
 
   window.t2aProfSetTouchTab = function (key, tabId) {
@@ -1994,9 +2009,9 @@
     }
     c.insights = Array.isArray(c.insights) ? c.insights : [];
     if (!c.insights.includes(name)) c.insights.push(name);
-    persistT2AContacts();
-    renderAll();
     window.openT2AProfileView(key);
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
     if (typeof showToast === 'function') showToast(`'${name}' 인사이트가 추가되었습니다.`);
   };
 
@@ -3168,9 +3183,9 @@
     } else if (gradeId === 'D') {
       c.contactProb = '낮음'; c.signupProb = '낮음'; c.rejectProb = '높음';
     }
-    persistT2AContacts();
     renderT2ACharCoach(false);
-    renderAll();
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(true);
   };
 
   function getWizardSpeech(c, stepId) {
@@ -3284,9 +3299,9 @@
     else if (field === 'ageGroup') c.ageGroup = (c.ageGroup === val) ? '' : val;
     else if (field === 'analysis') setAnalysisVal(c, val);
     const nowReady = Boolean(c.gender && c.ageGroup);
-    persistT2AContacts();
     renderT2ACharCoach(field !== 'analysis');
-    renderAll();
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(true);
     if (!wasReady && nowReady && wizardStepIdx === 0) {
       showToast(`✨ ${c.ageGroup} ${c.gender} 캐릭터 변신 완료!`);
     }
@@ -3296,9 +3311,9 @@
     const c = getCoachContact();
     if (!c) return;
     c[field] = (c[field] === val) ? '' : val;
-    persistT2AContacts();
     renderT2ACharCoach(false);
-    renderAll();
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(true);
   };
 
   window.t2aCoachMemo = function (val) {
@@ -3322,9 +3337,9 @@
     toggleTagInContact(c, tag, excl);
     if (TOUCH_INSIGHT_SET.has(tag) && typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
     syncInsightMetaFromContacts();
-    persistT2AContacts();
     renderT2ACharCoach(false);
-    renderAll();
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(true);
   };
 
   window.t2aCoachSaveNext = function () {
@@ -4128,8 +4143,9 @@
     if (cat === 'touch' || cat === 'custom' || (cat && cat.startsWith('cat'))) {
       syncInsightMetaFromContacts();
     }
+    renderT2AAllBatch();
     persistT2AContacts();
-    renderAll();
+    scheduleBackgroundRenderAll(true);
     if (typeof showToast === 'function') {
       showToast(`${targets.length}명에게 [${label}] ${isRemoving ? '해제' : '적용'} 완료!`);
     }
@@ -4646,7 +4662,7 @@
       window.renderAll = function () {
         sanitizeCustomInsightsMeta();
         const res = orig.apply(this, arguments);
-        try { window.syncT2AStudioUI(); } catch (_) {}
+        if (!window._t2aSkipNextStudioSync) { try { window.syncT2AStudioUI(); } catch (_) {} }
         return res;
       };
       window.renderAll._t2aWrapped = true;

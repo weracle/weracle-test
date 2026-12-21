@@ -300,17 +300,76 @@ function buildDiseaseSearchTokens(rawName) {
     return Array.from(tokens);
 }
 
+function parseMinRequiredDays(minElapsed, hasHospOrSurg = true) {
+    const raw = String(minElapsed || '').trim();
+    if (!raw || /^(즉시|즉시인수|무관|치료종결\s*시\s*즉시|치료종결후)$/.test(raw)) return 0;
+
+    // 조건부 문구 예: "입원,수술:3개월 그외: 즉시" / "90일내통원:즉시 입원수술시:1개월"
+    let target = raw;
+    if (/입원|수술/.test(raw) && /그외|통원/.test(raw)) {
+        if (hasHospOrSurg) {
+            const m = raw.match(/(?:입원|수술)[^:]*:\s*([^\s/]+)/);
+            if (m) target = m[1];
+        } else {
+            const m = raw.match(/(?:그외|통원)[^:]*:\s*([^\s/]+)/);
+            if (m) target = m[1];
+        }
+    }
+
+    const candidates = [];
+    if (/즉시|무관/.test(target) && !/불가/.test(target)) candidates.push(0);
+    const matches = target.matchAll(/(\d+)\s*(년|개월|달|주|일)/g);
+    for (const m of matches) {
+        const n = Number(m[1] || 0);
+        const unit = m[2];
+        if (unit === '년') candidates.push(n * 365);
+        else if (unit === '개월' || unit === '달') candidates.push(n * 30);
+        else if (unit === '주') candidates.push(n * 7);
+        else candidates.push(n);
+    }
+    if (candidates.length === 0) return 0;
+    return Math.min(...candidates);
+}
+
+function summarizeShortProduct(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '간편공통';
+    if (/①.*②.*③/.test(s)) {
+        const nums = Array.from(new Set((s.match(/\d{3,4}/g) || [])));
+        if (nums.length >= 2) return nums.slice(0, 3).join('·') + (nums.length > 3 ? ' 등' : '');
+    }
+    return s.length > 18 ? s.substring(0, 18) + '…' : s;
+}
+
+function summarizeShortRestriction(note, minElapsed) {
+    const combined = [note, minElapsed].filter(Boolean).join(' ').trim();
+    if (!combined) return '';
+    const mNo = combined.match(/(?:단,\s*)?(?:불가|가입불가)\s*:\s*([^/*\n]+)/);
+    if (mNo) {
+        const clean = mNo[1].replace(/담보/g, '').replace(/\s+/g, ' ').trim();
+        return (clean.length > 14 ? clean.substring(0, 14) + '…' : clean) + ' 불가';
+    }
+    const mOnly = combined.match(/단,\s*([^/*\n]+?)\s*한해/);
+    if (mOnly) {
+        const clean = mOnly[1].replace(/담보/g, '').trim();
+        return (clean.length > 14 ? clean.substring(0, 14) + '…' : clean) + '만 가능';
+    }
+    if (/재발\s*시\s*불가/.test(combined)) return '재발 시 불가';
+    if (/원인질환\s*확인/.test(combined)) return '원인질환 확인';
+    if (/제한|제외|부담보|불가/.test(combined)) return '일부 담보 제한';
+    return '';
+}
+
 function elapsedRankScore(minElapsed) {
-    const s = String(minElapsed || '').trim();
-    if (!s || /즉시|무관|치료종결/.test(s)) return 0;
-    if (/7일|1주/.test(s)) return 1;
-    if (/1개월|30일/.test(s)) return 2;
-    if (/3개월|90일/.test(s)) return 3;
-    if (/6개월/.test(s)) return 4;
-    if (/1년/.test(s)) return 5;
-    if (/2년|3년/.test(s)) return 6;
-    if (/5년/.test(s)) return 7;
-    return 8;
+    const days = parseMinRequiredDays(minElapsed, true);
+    if (days <= 0) return 0;
+    if (days <= 7) return 1;
+    if (days <= 30) return 2;
+    if (days <= 90) return 3;
+    if (days <= 180) return 4;
+    if (days <= 365) return 5;
+    if (days <= 1095) return 6;
+    return 7;
 }
 
 async function loadNoCodeExceptionRows() {
@@ -341,6 +400,7 @@ async function lookupExceptionDiseases(rawItems) {
         const codeClean = rawCode.replace(/\./g, '').replace(/\s+/g, '');
         const validCode = /^[A-Z]\d{2,}/.test(codeClean) ? codeClean : '';
         const prefix3 = validCode ? validCode.substring(0, 3) : '';
+        const elapsedDays = (it && typeof it.elapsedDays === 'number' && !isNaN(it.elapsedDays)) ? it.elapsedDays : null;
         return {
             key: String((it && it.key) || validCode || ('item_' + idx)),
             code: rawCode,
@@ -348,7 +408,9 @@ async function lookupExceptionDiseases(rawItems) {
             prefix3,
             name: String((it && it.name) || '').trim(),
             nameNorm: normalizeDiseaseForMatch(it && it.name),
-            tokens: buildDiseaseSearchTokens(it && it.name)
+            tokens: buildDiseaseSearchTokens(it && it.name),
+            elapsedDays,
+            hasHospOrSurg: Boolean(it && it.hasHospOrSurg !== false)
         };
     }).filter(it => it.codeClean || it.nameNorm.length >= 2);
 
@@ -385,7 +447,6 @@ async function lookupExceptionDiseases(rawItems) {
         codeRows = Array.isArray(resCode) ? resCode : [];
         noCodeRows = Array.isArray(resNoCode) ? resNoCode : [];
     } catch (err) {
-        // 테이블 미생성(404/42P01) 또는 권한 미설정 시 기존 언더라이팅 기능에 영향 없도록 안전 폴백
         console.warn('[UW Exception Lookup Unavailable]', err.message);
         return { available: false, sourceDate: '', results: {}, insurerSummary: [] };
     }
@@ -404,12 +465,11 @@ async function lookupExceptionDiseases(rawItems) {
     }
 
     const results = {};
-    const insurerHitMap = new Map(); // insurer -> { insurer, insurerType, matchedKeys: Set, hasRestrictionCount, bestElapsed, bestElapsedRank, silsonOnlyAll }
+    const insurerHitMap = new Map();
 
     for (const it of items) {
-        const perInsurer = new Map(); // insurer -> { priority, rows: [] }
+        const perInsurer = new Map();
 
-        // 1) 정확 세부코드 매칭 (priority 3)
         if (it.codeClean && byCodeClean.has(it.codeClean)) {
             for (const r of byCodeClean.get(it.codeClean)) {
                 const prio = it.codeClean.length > 3 ? 3 : 2;
@@ -422,7 +482,6 @@ async function lookupExceptionDiseases(rawItems) {
             }
         }
 
-        // 2) 상위 3자리 포괄코드 매칭 (priority 2) — 같은 보험사에 세부코드가 없을 때만 적용
         if (it.prefix3 && it.prefix3 !== it.codeClean && byCodeClean.has(it.prefix3)) {
             for (const r of byCodeClean.get(it.prefix3)) {
                 const slot = perInsurer.get(r.insurer);
@@ -434,7 +493,6 @@ async function lookupExceptionDiseases(rawItems) {
             }
         }
 
-        // 3) 코드 없는 보험사(삼성화재·삼성생명·동양생명 등) 질환명 정밀 매칭 (priority 1)
         if (it.tokens.length > 0 && noCodeRows.length > 0) {
             for (const r of noCodeRows) {
                 if (perInsurer.has(r.insurer) && perInsurer.get(r.insurer).priority >= 2) continue;
@@ -443,10 +501,7 @@ async function lookupExceptionDiseases(rawItems) {
 
                 let matched = false;
                 for (const tk of it.tokens) {
-                    if (dNorm === tk) {
-                        matched = true;
-                        break;
-                    }
+                    if (dNorm === tk) { matched = true; break; }
                     if (tk.length >= 3 && dNorm.length >= 3 && (dNorm.includes(tk) || tk.includes(dNorm))) {
                         matched = true;
                         break;
@@ -454,11 +509,8 @@ async function lookupExceptionDiseases(rawItems) {
                 }
                 if (matched) {
                     const slot = perInsurer.get(r.insurer);
-                    if (!slot) {
-                        perInsurer.set(r.insurer, { priority: 1, rows: [r] });
-                    } else if (slot.priority === 1) {
-                        slot.rows.push(r);
-                    }
+                    if (!slot) perInsurer.set(r.insurer, { priority: 1, rows: [r] });
+                    else if (slot.priority === 1) slot.rows.push(r);
                 }
             }
         }
@@ -471,76 +523,109 @@ async function lookupExceptionDiseases(rawItems) {
                 const rk = [r.product_group, r.min_elapsed, r.treat_period, r.surgery_cond, r.note].join('|');
                 if (seenRule.has(rk)) continue;
                 seenRule.add(rk);
+                const reqDays = parseMinRequiredDays(r.min_elapsed, it.hasHospOrSurg);
+                const elapsedMet = it.elapsedDays === null ? true : (it.elapsedDays >= reqDays);
                 rules.push({
                     code: r.code_clean || '-',
                     diseaseName: r.disease_name,
                     minElapsed: r.min_elapsed || '확인필요',
+                    reqDays,
+                    elapsedMet,
                     treatPeriod: r.treat_period || '-',
                     surgeryCond: r.surgery_cond || '-',
                     productGroup: r.product_group || '간편공통',
+                    shortProduct: summarizeShortProduct(r.product_group),
                     isSilsonOnly: Boolean(r.is_silson_only),
                     note: r.note || '',
+                    shortRestriction: r.has_restriction ? summarizeShortRestriction(r.note, r.min_elapsed) : '',
                     hasRestriction: Boolean(r.has_restriction)
                 });
             }
 
             rules.sort((a, b) => {
                 if (a.isSilsonOnly !== b.isSilsonOnly) return a.isSilsonOnly ? 1 : -1;
-                return elapsedRankScore(a.minElapsed) - elapsedRankScore(b.minElapsed);
+                if (a.elapsedMet !== b.elapsedMet) return a.elapsedMet ? -1 : 1;
+                if (a.hasRestriction !== b.hasRestriction) return a.hasRestriction ? 1 : -1;
+                return a.reqDays - b.reqDays;
             });
 
             const firstRow = slot.rows[0];
-            const bestRule = rules[0];
-            const isSilsonOnlyAll = rules.every(x => x.isSilsonOnly);
-            const hasRestrictionAny = rules.some(x => x.hasRestriction);
-            const matchType = slot.priority === 3 ? 'exact' : (slot.priority === 2 ? 'prefix' : 'name');
+            const healthRules = rules.filter(x => !x.isSilsonOnly);
+            const isSilsonOnlyAll = healthRules.length === 0;
+            const metHealthRules = healthRules.filter(x => x.elapsedMet);
+            const bestRule = metHealthRules[0] || healthRules[0] || rules[0];
+
+            // 고객 실제 경과기간 기준 4단계 자동 분류: full(전담보 가능) / limited(일부 제한) / waiting(경과 미달) / silson(실손전용)
+            let tier = 'silson';
+            if (!isSilsonOnlyAll) {
+                if (metHealthRules.length === 0) {
+                    tier = 'waiting';
+                } else if (metHealthRules.some(x => !x.hasRestriction)) {
+                    tier = 'full';
+                } else {
+                    tier = 'limited';
+                }
+            }
+
+            const shortRestriction = tier === 'limited'
+                ? (bestRule.shortRestriction || '일부 담보 제한')
+                : '';
 
             matchedInsurers.push({
                 insurer,
                 insurerType: firstRow.insurer_type || '손보',
-                matchType,
+                matchType: slot.priority === 3 ? 'exact' : (slot.priority === 2 ? 'prefix' : 'name'),
+                tier,
                 isSilsonOnlyAll,
-                hasRestriction: hasRestrictionAny,
+                hasRestriction: tier === 'limited',
+                shortRestriction,
+                shortProduct: bestRule ? bestRule.shortProduct : '간편공통',
                 bestElapsed: bestRule ? bestRule.minElapsed : '-',
                 bestElapsedRank: bestRule ? elapsedRankScore(bestRule.minElapsed) : 9,
                 rules
             });
 
-            // 요약 집계 (유병자실손 전용만 있는 보험사는 별도 구분)
-            if (!isSilsonOnlyAll) {
+            if (tier === 'full' || tier === 'limited') {
                 let agg = insurerHitMap.get(insurer);
                 if (!agg) {
                     agg = {
                         insurer,
                         insurerType: firstRow.insurer_type || '손보',
                         matchedKeys: new Set(),
-                        bestElapsed: bestRule ? bestRule.minElapsed : '-',
-                        bestElapsedRank: bestRule ? elapsedRankScore(bestRule.minElapsed) : 9,
-                        hasRestriction: hasRestrictionAny
+                        fullCount: 0,
+                        limitedCount: 0
                     };
                     insurerHitMap.set(insurer, agg);
                 }
-                agg.matchedKeys.add(it.key);
-                if (hasRestrictionAny) agg.hasRestriction = true;
-                if (bestRule && elapsedRankScore(bestRule.minElapsed) < agg.bestElapsedRank) {
-                    agg.bestElapsedRank = elapsedRankScore(bestRule.minElapsed);
-                    agg.bestElapsed = bestRule.minElapsed;
+                if (!agg.matchedKeys.has(it.key)) {
+                    agg.matchedKeys.add(it.key);
+                    if (tier === 'full') agg.fullCount++;
+                    else agg.limitedCount++;
                 }
             }
         }
 
+        const tierOrder = { full: 0, limited: 1, waiting: 2, silson: 3 };
         matchedInsurers.sort((a, b) => {
-            if (a.isSilsonOnlyAll !== b.isSilsonOnlyAll) return a.isSilsonOnlyAll ? 1 : -1;
+            if (tierOrder[a.tier] !== tierOrder[b.tier]) return tierOrder[a.tier] - tierOrder[b.tier];
             if (a.bestElapsedRank !== b.bestElapsedRank) return a.bestElapsedRank - b.bestElapsedRank;
-            if (a.hasRestriction !== b.hasRestriction) return a.hasRestriction ? 1 : -1;
             return a.insurer.localeCompare(b.insurer, 'ko');
         });
+
+        const fullCnt = matchedInsurers.filter(m => m.tier === 'full').length;
+        const limitedCnt = matchedInsurers.filter(m => m.tier === 'limited').length;
+        const waitingCnt = matchedInsurers.filter(m => m.tier === 'waiting').length;
+        const silsonCnt = matchedInsurers.filter(m => m.rules.some(r => r.isSilsonOnly)).length;
 
         results[it.key] = {
             code: it.code,
             name: it.name,
             totalInsurers: matchedInsurers.length,
-            healthInsurers: matchedInsurers.filter(m => !m.isSilsonOnlyAll).length,
+            eligibleInsurers: fullCnt + limitedCnt,
+            fullCount: fullCnt,
+            limitedCount: limitedCnt,
+            waitingCount: waitingCnt,
+            silsonCount: silsonCnt,
             insurers: matchedInsurers
         };
     }
@@ -552,14 +637,13 @@ async function lookupExceptionDiseases(rawItems) {
             insurerType: a.insurerType,
             matchedCount: a.matchedKeys.size,
             totalItems: totalQueried,
-            bestElapsed: a.bestElapsed,
-            bestElapsedRank: a.bestElapsedRank,
-            hasRestriction: a.hasRestriction
+            fullCount: a.fullCount,
+            limitedCount: a.limitedCount,
+            allFull: a.fullCount === totalQueried
         }))
         .sort((a, b) => {
             if (b.matchedCount !== a.matchedCount) return b.matchedCount - a.matchedCount;
-            if (a.bestElapsedRank !== b.bestElapsedRank) return a.bestElapsedRank - b.bestElapsedRank;
-            if (a.hasRestriction !== b.hasRestriction) return a.hasRestriction ? 1 : -1;
+            if (b.fullCount !== a.fullCount) return b.fullCount - a.fullCount;
             return a.insurer.localeCompare(b.insurer, 'ko');
         });
 
@@ -1074,6 +1158,13 @@ const handler = async (req, res) => {
                         cleanPhone = String(savedPhone).replace(/[^0-9]/g, '');
                     }
                 } catch (e) {}
+            }
+
+            if (!cleanPhone || cleanPhone.length < 10) {
+                return res.status(400).json({
+                    success: false,
+                    error: '휴대폰 번호가 확인되지 않았습니다. [정보 수정]을 눌러 휴대폰 번호를 직접 입력해 주세요.'
+                });
             }
 
             if (dbFilter) {

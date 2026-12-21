@@ -1350,6 +1350,23 @@
     body.wls-drawer-open .nav-prev { left: 6px !important; }
     body.wls-drawer-open .nav-next { right: 6px !important; }
   }
+
+  /* 0-b) 상단 대메뉴 탭(오늘의 추천 타겟 · 이달의 추천 상품 · 라이프 인사이트)을 왼쪽 타이틀 바로 옆으로 이동해 한눈에 보이게 */
+  .theme-tabs {
+    justify-content: flex-start !important;
+    gap: 20px !important;
+  }
+  .w-seg-tabs {
+    padding: 4px !important;
+    gap: 4px !important;
+    background: #eef6ff !important;
+    border: 1px solid #cfe3f8 !important;
+  }
+  .w-seg-tabs .t-tab {
+    padding: 7px 17px !important;
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+  }
 </style>
 </head>
 <body>
@@ -2411,7 +2428,13 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                             else if (currentMenuType === 'product' || (currentMenuType === 'insight' && menuTitle === '라이프케어')) el.classList.add('a4-ratio');
                         }); 
 
-                        const filteredData = globalContents.filter(c => c.menu === menuTitle).sort((a,b) => a.num - b.num);
+                        const filteredData = globalContents
+                            .map((c, idx) => ({ ...c, _rowIdx: idx }))
+                            .filter(c => c.menu === menuTitle)
+                            .sort((a, b) => {
+                                const diff = (Number(b.num) || 0) - (Number(a.num) || 0);
+                                return diff !== 0 ? diff : b._rowIdx - a._rowIdx;
+                            });
                         
                         //  [유동성 로직 적용] 고정된 '4'를 지우고, 구글 시트에 있는 실제 콘텐츠 개수만큼만 슬라이드를 만듭니다!
                         if (menuTitle === '데일리뉴스') {

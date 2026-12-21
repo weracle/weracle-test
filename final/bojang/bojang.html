@@ -8,7 +8,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="bojang_bridge.js?v=20261218_v2" onerror="var s=document.createElement('script');s.src='bojang_bridge_v2.js?v=20261218_v2';s.onload=function(){if(window.WeracleBojangBridge)window.WeracleBojangBridge.init();};document.head.appendChild(s);"></script>
   <style>
     /* =====================================================================
@@ -490,9 +489,6 @@
     .btn-modal-undo { background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74; border-radius: 8px; padding: 7px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer; }
     .btn-modal-undo:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-modal-add { background: #f8fafc; color: var(--pb-navy); border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer; }
-    .btn-modal-excel { background: #047857; color: #fff; border: none; border-radius: 8px; padding: 8px 11px; font-size: 11.8px; font-weight: 800; cursor: pointer; }
-    .btn-modal-excel:hover { background: #065f46; }
-    .btn-modal-sheets { background: #f0fdf4; color: #15803d; border: 1.5px solid #86efac; border-radius: 8px; padding: 7px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer; }
     .btn-modal-pdf { background: var(--pb-navy); color: #fff; border: none; border-radius: 8px; padding: 8px 13px; font-size: 12px; font-weight: 800; cursor: pointer; }
     .btn-modal-pdf:hover { background: #1c3f60; }
     .btn-modal-close { background: #f1f5f9; color: var(--text); border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -1321,7 +1317,7 @@
           </div>
           <div class="vd-feat">
             <div class="vd-feat-ico">03</div>
-            <div><h4>PDF · 엑셀 · 자동보관</h4><p>편집 및 해지 시뮬레이션 결과를 PDF·엑셀(.xlsx)·구글시트로 즉시 저장</p></div>
+            <div><h4>직접 편집 · PDF · 자동보관</h4><p>팝업에서 문구 수정 및 해지 시뮬레이션 후 표지 결합 PDF로 즉시 저장</p></div>
           </div>
         </div>
       </main>
@@ -1386,8 +1382,6 @@
           <button type="button" class="btn-modal-filter" id="filterToggleBtn" onclick="toggleDiffOnlyFilter()">차이 항목만 보기</button>
           <button type="button" class="btn-modal-undo" id="undoBtn" onclick="undoStackAction()" disabled>되돌리기</button>
           <button type="button" class="btn-modal-add" onclick="appendPageToStack()">+ 페이지</button>
-          <button type="button" class="btn-modal-sheets" onclick="copyResultTablesForSheets()" title="구글시트에 바로 붙여넣기(Ctrl+V)">📋 시트 복사</button>
-          <button type="button" class="btn-modal-excel" onclick="exportResultToExcel()">📊 엑셀(.xlsx)</button>
           <button type="button" class="btn-modal-pdf" id="downloadBtn" onclick="downloadResultPdf()">📄 PDF 저장</button>
           <button type="button" class="btn-modal-close" onclick="closeResultModal()">닫기</button>
         </div>
@@ -1747,7 +1741,7 @@
             '기존 상품별 + 신규 제안별 병렬 매트릭스 (4열 이상 가로 A4)',
             '상품 해지 시 열 전체 취소선 / 특약 제외 시 해당 셀 취소선 반영',
             '실손 공제액 자동 제외 및 비례보상 중복 합산 방지',
-            '수정·시뮬레이션 상태 그대로 PDF·엑셀(.xlsx)·구글시트 출력'
+            '수정·시뮬레이션 상태 그대로 표지 결합 PDF 출력 및 자동 보관'
           ]
         }
       };
@@ -7883,135 +7877,7 @@ ${JSON.stringify(indexedPlans)}`;
     }
 
     // =========================================================================
-    // 6. 엑셀(.xlsx) 다운로드 & 구글시트용 클립보드 복사 (편집·시뮬레이션 최신본 반영)
-    // =========================================================================
-    function extractCleanTableMatrix(tableEl) {
-      const matrix = [];
-      const rows = Array.from(tableEl.querySelectorAll('tr')).filter(tr => !tr.classList.contains('filter-hidden'));
-      const activeSpans = []; // { remaining, text }
-
-      rows.forEach(tr => {
-        const rowData = [];
-        let colIdx = 0;
-        const cells = Array.from(tr.children).filter(el => el.tagName === 'TH' || el.tagName === 'TD');
-
-        const flushSpans = () => {
-          while (activeSpans[colIdx] && activeSpans[colIdx].remaining > 0) {
-            rowData.push(activeSpans[colIdx].text);
-            activeSpans[colIdx].remaining--;
-            colIdx++;
-          }
-        };
-
-        cells.forEach(cell => {
-          flushSpans();
-          const clone = cell.cloneNode(true);
-          clone.querySelectorAll('button').forEach(b => b.remove());
-          let txt = (clone.textContent || '').replace(/\s*\n\s*/g, ' / ').replace(/\s+/g, ' ').trim();
-          if (cell.classList.contains('cell-surrendered')) txt = `[해지] ${txt}`;
-          const colSpan = Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10));
-          const rowSpan = Math.max(1, parseInt(cell.getAttribute('rowspan') || '1', 10));
-          for (let c = 0; c < colSpan; c++) {
-            rowData.push(c === 0 ? txt : '');
-            if (rowSpan > 1) activeSpans[colIdx] = { remaining: rowSpan - 1, text: c === 0 ? txt : '' };
-            colIdx++;
-          }
-        });
-        flushSpans();
-        if (rowData.some(v => v !== '')) matrix.push(rowData);
-      });
-      return matrix;
-    }
-
-    function exportResultToExcel() {
-      if (typeof XLSX === 'undefined') return alert('엑셀 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해주세요.');
-      const pages = Array.from(document.querySelectorAll('#pages-stack .a4-page'));
-      if (!pages.length) return alert('내보낼 리포트가 없습니다.');
-
-      const wb = XLSX.utils.book_new();
-      const summaryRows = [
-        ['위라클랩 리포트 요약', document.getElementById('resultModalTitle')?.innerText || ''],
-        ['고객명', currentCustomerName],
-        ['생성일시', new Date().toLocaleString('ko-KR')],
-        []
-      ];
-
-      // 요약 카드 / 계약목록 / 체크포인트 텍스트 수집
-      pages[0].querySelectorAll('.spec-box, .comp-plan-card').forEach(box => {
-        const texts = Array.from(box.children).map(el => (el.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-        if (texts.length) summaryRows.push(texts);
-      });
-      pages[0].querySelectorAll('.plan-list-row').forEach(row => {
-        const texts = Array.from(row.children).map(el => (el.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-        if (texts.length) summaryRows.push(texts);
-      });
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), '01_요약');
-
-      // 각 테이블을 깔끔하게 시트별 또는 통합 시트로 구성
-      const sheetBuckets = new Map();
-      pages.forEach((pg, pIdx) => {
-        const title = (pg.querySelector('.p-title')?.innerText || `페이지${pIdx + 1}`).replace(/[\[\]\*\/\\?:]/g, '').trim();
-        const tables = Array.from(pg.querySelectorAll('table'));
-        tables.forEach((tbl, tIdx) => {
-          const aoa = extractCleanTableMatrix(tbl);
-          if (!aoa.length) return;
-          const baseName = tbl.classList.contains('ba-adjust-table')
-            ? '02_계약조정현황'
-            : (tbl.classList.contains('comp-table')
-              ? (currentReportMeta.subMode === 'compare' ? '02_상품비교표' : (currentReportMeta.subMode === 'before_after' ? '03_전후병렬비교' : '02_담보별진단'))
-              : '04_상세특약');
-          if (!sheetBuckets.has(baseName)) {
-            sheetBuckets.set(baseName, []);
-          }
-          const bucket = sheetBuckets.get(baseName);
-          if (bucket.length > 0) bucket.push([]);
-          bucket.push([`[${title}]`]);
-          aoa.forEach(r => bucket.push(r));
-        });
-      });
-
-      sheetBuckets.forEach((aoa, sName) => {
-        const ws = XLSX.utils.aoa_to_sheet(aoa);
-        const colWidths = [];
-        aoa.forEach(row => row.forEach((cell, i) => {
-          const len = String(cell || '').length;
-          colWidths[i] = Math.min(42, Math.max(colWidths[i] || 10, len + 4));
-        }));
-        ws['!cols'] = colWidths.map(w => ({ wch: w }));
-        XLSX.utils.book_append_sheet(wb, ws, sName.slice(0, 31));
-      });
-
-      const tag = currentReportMeta.subMode === 'before_after'
-        ? '전후비교'
-        : (currentReportMeta.subMode === 'analysis' ? '보장분석' : (currentReportMeta.subMode === 'compare' ? '상품비교' : '맞춤보장브리핑'));
-      XLSX.writeFile(wb, `${currentCustomerName}_${tag}.xlsx`);
-    }
-
-    async function copyResultTablesForSheets() {
-      const tables = Array.from(document.querySelectorAll('#pages-stack .a4-page table'));
-      if (!tables.length) return alert('복사할 표가 없습니다.');
-      const blocks = [];
-      tables.forEach(tbl => {
-        const aoa = extractCleanTableMatrix(tbl);
-        if (aoa.length) blocks.push(aoa.map(row => row.map(c => String(c || '').replace(/\t/g, ' ')).join('\t')).join('\n'));
-      });
-      const tsv = blocks.join('\n\n');
-      try {
-        await navigator.clipboard.writeText(tsv);
-        alert('✅ 표 데이터가 클립보드에 복사되었습니다!\n구글 시트나 엑셀에서 Ctrl+V로 바로 붙여넣으세요.');
-      } catch (e) {
-        const ta = document.createElement('textarea');
-        ta.value = tsv;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        alert('✅ 표 데이터가 클립보드에 복사되었습니다!\n구글 시트에서 Ctrl+V로 바로 붙여넣으세요.');
-      }
-    }
-
-    // =========================================================================
-    // 7. PDF 다운로드 (표지 1P 결합 + 세로/가로 A4 혼합 출력 + 메모리 해제)
+    // 6. PDF 다운로드 (표지 1P 결합 + 세로/가로 A4 혼합 출력 + 메모리 해제)
     // =========================================================================
     async function downloadResultPdf() {
       const statusEl = document.getElementById('status');

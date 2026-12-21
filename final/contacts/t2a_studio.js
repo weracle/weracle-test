@@ -839,7 +839,19 @@
       return;
     }
 
-    tbody.innerHTML = filtered.map(r => {
+    const _conByUid = new Map();
+    const _conByPh = new Map();
+    (state.contacts || []).forEach(c => {
+      if (c.uid) _conByUid.set(String(c.uid), c);
+      const p = normalizePhone(c.phone);
+      if (p && !_conByPh.has(p)) _conByPh.set(p, c);
+    });
+    const conLimit = (q || insQ) ? 120 : (t2aState.conVisibleLimit || 80);
+    const shownCon = filtered.slice(0, conLimit);
+    const moreConRow = filtered.length > conLimit
+      ? `<tr><td colspan="5" style="text-align:center;padding:14px;background:#f8fafc;"><button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;" onclick="t2aState.conVisibleLimit=(t2aState.conVisibleLimit||80)+100;renderT2AContractView()">+ 100명 더 보기 (현재 ${shownCon.length} / ${filtered.length}명)</button></td></tr>`
+      : '';
+    tbody.innerHTML = shownCon.map(r => {
       const insArr = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
       const monthlySum = insArr.reduce((sum, x) => {
         if (x['보험종류'] === '자동차보험') return sum;
@@ -854,9 +866,7 @@
           }).join('') + (monthlySum > 0 ? `<div><span class="t2a-con-prem">월 합계 ${monthlySum.toLocaleString()}원</span></div>` : '')
         : '<span style="font-size:12px;color:#cbd5e1;">등록된 보험 없음</span>';
 
-      const matched = (state.contacts || []).find(c =>
-        (r.UID && c.uid === r.UID) || (r['폰번호'] && normalizePhone(c.phone) === normalizePhone(r['폰번호']))
-      );
+      const matched = (r.UID && _conByUid.get(String(r.UID))) || (r['폰번호'] && _conByPh.get(normalizePhone(r['폰번호']))) || null;
       const safeKey = matched ? escapeHtml(matched.key).replace(/'/g, "\\'") : '';
       const crmId = escapeHtml(String(r['고객번호'] || r['사업자번호'] || r.ID || '')).replace(/'/g, "\\'");
       const safeName = escapeHtml(r['고객명'] || '').replace(/'/g, "\\'");
@@ -894,7 +904,7 @@
           </div>
         </td>
       </tr>`;
-    }).join('');
+    }).join('') + moreConRow;
   };
 
   function renderDesktopContractPreview() {
@@ -3917,7 +3927,7 @@
           const k = (c.key || '').replace(/'/g, "\\'");
           const checked = t2aState.abSelected.has(c.key);
           if (isBlView) {
-            return `<tr class="${checked ? 'chk' : ''}" onclick="t2aAbToggleRow('${k}')">
+            return `<tr data-abkey="${escapeHtml(c.key)}" class="${checked ? 'chk' : ''}" onclick="t2aAbToggleRow('${k}')">
               <td><input type="checkbox" class="t2a-ab-chk" ${checked ? 'checked' : ''} onclick="event.stopPropagation();t2aAbToggleRow('${k}')" /></td>
               <td>
                 <div style="font-weight:900;color:#0f172a;">${escapeHtml(c.name || '고객')}</div>
@@ -3976,7 +3986,7 @@
             statusHtml = parts.length ? parts.join(' ') : `<span class="t2a-ab-muted">-</span>`;
           }
 
-          return `<tr class="${checked ? 'chk' : ''}" onclick="t2aAbToggleRow('${k}')">
+          return `<tr data-abkey="${escapeHtml(c.key)}" class="${checked ? 'chk' : ''}" onclick="t2aAbToggleRow('${k}')">
             <td><input type="checkbox" class="t2a-ab-chk" ${checked ? 'checked' : ''} onclick="event.stopPropagation();t2aAbToggleRow('${k}')" /></td>
             <td>
               <button type="button" class="t2a-name-link" style="font-size:13px;" onclick="event.stopPropagation();openT2AProfileView('${k}')">${escapeHtml(c.name || '고객')}</button>
@@ -4063,9 +4073,27 @@
 
   window.t2aAbToggleRow = function (key) {
     if (!key) return;
-    if (t2aState.abSelected.has(key)) t2aState.abSelected.delete(key);
-    else t2aState.abSelected.add(key);
-    renderT2AAllBatch();
+    const prevCnt = t2aState.abSelected.size;
+    const nowChecked = !t2aState.abSelected.has(key);
+    if (nowChecked) t2aState.abSelected.add(key);
+    else t2aState.abSelected.delete(key);
+    const newCnt = t2aState.abSelected.size;
+    // Only do full ribbon refresh when selection transitions 0 <-> >0; otherwise O(1) DOM toggle!
+    if (prevCnt === 0 || newCnt === 0) {
+      renderT2AAllBatch();
+      return;
+    }
+    const tbody = document.getElementById("t2aAbTbody");
+    const tr = tbody ? Array.from(tbody.querySelectorAll("tr[data-abkey]")).find(el => el.getAttribute("data-abkey") === key) : null;
+    if (tr) {
+      tr.classList.toggle("chk", nowChecked);
+      const cb = tr.querySelector(".t2a-ab-chk");
+      if (cb) cb.checked = nowChecked;
+    }
+    const selPillEl = document.getElementById("t2aAbSelPill");
+    if (selPillEl) { selPillEl.textContent = `선택 ${newCnt}명`; selPillEl.classList.toggle("empty", newCnt === 0); }
+    const clrBtn = document.getElementById("t2aAbClearSelBtn");
+    if (clrBtn) clrBtn.style.display = newCnt > 0 ? "" : "none";
   };
 
   window.t2aAbToggleAllVisible = function (checked) {

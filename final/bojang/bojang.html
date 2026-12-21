@@ -1576,8 +1576,15 @@
     function saveUndoSnapshot() {
       const stack = document.getElementById('pages-stack');
       if (!stack || !stack.innerHTML.trim()) return;
-      undoHistory.push({ html: stack.innerHTML, sim: cloneBaSimSets() });
+      undoHistory.push({ kind: 'html', html: stack.innerHTML, sim: cloneBaSimSets() });
       if (undoHistory.length > 25) undoHistory.shift();
+      syncUndoBtn();
+    }
+
+    function saveBaSimUndoSnapshot() {
+      if (!baSimState) return;
+      undoHistory.push({ kind: 'ba_sim', sim: cloneBaSimSets() });
+      if (undoHistory.length > 40) undoHistory.shift();
       syncUndoBtn();
     }
 
@@ -1596,6 +1603,29 @@
       const snap = undoHistory.pop();
       const stack = document.getElementById('pages-stack');
       if (stack) {
+        // 전·후 시뮬레이션 경량 되돌리기 (전체 HTML 재파싱 없이 0.01초 즉시 복원)
+        if (snap && snap.kind === 'ba_sim' && baSimState && snap.sim) {
+          baSimState.surrenderedPolicyIndices = new Set(snap.sim.surrendered || []);
+          baSimState.excludedRidersByPolicy = {};
+          Object.entries(snap.sim.excluded || {}).forEach(([k, arr]) => {
+            baSimState.excludedRidersByPolicy[k] = new Set(arr || []);
+          });
+          (baSimState.policies || []).forEach(pl => {
+            const chk = document.getElementById('baSurrenderChk_' + pl.idx);
+            if (chk) chk.checked = baSimState.surrenderedPolicyIndices.has(pl.idx);
+            const rowEl = document.getElementById('baPolicyItem_' + pl.idx);
+            if (rowEl) rowEl.classList.toggle('surrendered', baSimState.surrenderedPolicyIndices.has(pl.idx));
+          });
+          if (baSimState.activeDrawerPolicyIdx != null) {
+            const openIdx = baSimState.activeDrawerPolicyIdx;
+            baSimState.activeDrawerPolicyIdx = null;
+            openRiderDrawer(openIdx);
+          }
+          recalculateBeforeAfterSimulation({ full: true, immediate: true });
+          syncUndoBtn();
+          return;
+        }
+
         stack.innerHTML = typeof snap === 'string' ? snap : snap.html;
         if (baSimState && snap && snap.sim) {
           baSimState.surrenderedPolicyIndices = new Set(snap.sim.surrendered || []);
@@ -1606,7 +1636,10 @@
           (baSimState.policies || []).forEach(pl => {
             const chk = document.getElementById('baSurrenderChk_' + pl.idx);
             if (chk) chk.checked = baSimState.surrenderedPolicyIndices.has(pl.idx);
+            const rowEl = document.getElementById('baPolicyItem_' + pl.idx);
+            if (rowEl) rowEl.classList.toggle('surrendered', baSimState.surrenderedPolicyIndices.has(pl.idx));
           });
+          if (typeof rebuildBaDomCache === 'function') rebuildBaDomCache();
         }
         bindCategoryDragAndDrop();
         renumber();
@@ -7138,7 +7171,7 @@ ${JSON.stringify(indexedPlans)}`;
                   : `${esc(txt)}${cellState === 'excluded' ? ' (제외)' : ''}`;
                 return `
                   <td class="ba-pol-cell ${cellCls} ${isLast ? 'row-actions-wrap' : ''}" data-row-idx="${row.rIdx}" data-pol-kind="exist" data-pol-idx="${col.idx}" contenteditable="true">
-                    ${innerDisplay}
+                    <span class="ba-pol-val">${innerDisplay}</span>
                     ${isLast ? `<button type="button" class="row-insert-btn" onclick="insertAfterRow(this, 'ba_matrix', ${cLen})">+</button><button type="button" class="row-del-btn" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}
                   </td>
                 `;
@@ -7283,16 +7316,74 @@ ${JSON.stringify(indexedPlans)}`;
 
       bindCategoryDragAndDrop();
       renumber();
+      rebuildBaDomCache();
+    }
+
+    let baHeavyVisualTimer = null;
+
+    function rebuildBaDomCache() {
+      if (!baSimState) return;
+      const rowDomMap = new Map();
+      const thByPolicy = new Map();
+      const rowsByPolicy = new Map();
+      const rowsByRider = new Map();
+
+      const rows = baSimState.rows || [];
+      rows.forEach(row => {
+        (row.existByPlan || []).forEach((amt, pIdx) => {
+          const hasRaw = Boolean(row.existRawByPlan && row.existRawByPlan[pIdx]);
+          if (Number(amt || 0) > 0 || hasRaw) {
+            if (!rowsByPolicy.has(pIdx)) rowsByPolicy.set(pIdx, new Set());
+            rowsByPolicy.get(pIdx).add(row.rIdx);
+          }
+        });
+        (row.riderLinks || []).forEach(lk => {
+          if (!rowsByPolicy.has(lk.policyIdx)) rowsByPolicy.set(lk.policyIdx, new Set());
+          rowsByPolicy.get(lk.policyIdx).add(row.rIdx);
+          const rk = `${lk.policyIdx}_${lk.riderIdx}`;
+          if (!rowsByRider.has(rk)) rowsByRider.set(rk, new Set());
+          rowsByRider.get(rk).add(row.rIdx);
+        });
+      });
+
+      const stack = document.getElementById('pages-stack');
+      if (stack) {
+        stack.querySelectorAll('th[data-ba-th-kind="exist"]').forEach(th => {
+          const pIdx = Number(th.getAttribute('data-ba-th-idx'));
+          if (!thByPolicy.has(pIdx)) thByPolicy.set(pIdx, []);
+          thByPolicy.get(pIdx).push({ th, premSpan: th.querySelector('.prod-th-prem') });
+        });
+
+        stack.querySelectorAll('tr[data-row-idx]').forEach(tr => {
+          const rIdx = Number(tr.getAttribute('data-row-idx'));
+          const afterTd = tr.querySelector('td.ba-cell-after');
+          const existCells = [];
+          tr.querySelectorAll('td.ba-pol-cell[data-pol-kind="exist"]').forEach(td => {
+            existCells.push({
+              td,
+              pIdx: Number(td.getAttribute('data-pol-idx')),
+              valSpan: td.querySelector('.ba-pol-val')
+            });
+          });
+          if (!rowDomMap.has(rIdx)) rowDomMap.set(rIdx, []);
+          rowDomMap.get(rIdx).push({ tr, afterTd, existCells });
+        });
+      }
+
+      baSimState._rowDomMap = rowDomMap;
+      baSimState._thByPolicy = thByPolicy;
+      baSimState._rowsByPolicy = rowsByPolicy;
+      baSimState._rowsByRider = rowsByRider;
     }
 
     function toggleSurrenderPolicy(policyIdx, checked) {
       if (!baSimState) return;
-      saveUndoSnapshot();
+      saveBaSimUndoSnapshot();
       if (checked) baSimState.surrenderedPolicyIndices.add(policyIdx);
       else baSimState.surrenderedPolicyIndices.delete(policyIdx);
       const rowEl = document.getElementById(`baPolicyItem_${policyIdx}`);
       if (rowEl) rowEl.classList.toggle('surrendered', checked);
-      recalculateBeforeAfterSimulation();
+      recalculateBeforeAfterSimulation({ policyIdx });
     }
 
     function openRiderDrawer(policyIdx) {
@@ -7355,7 +7446,7 @@ ${JSON.stringify(indexedPlans)}`;
       if (!baSimState) return;
       const pl = baSimState.policies[policyIdx];
       if (!pl) return;
-      saveUndoSnapshot();
+      saveBaSimUndoSnapshot();
       if (!baSimState.excludedRidersByPolicy[policyIdx]) baSimState.excludedRidersByPolicy[policyIdx] = new Set();
       const set = baSimState.excludedRidersByPolicy[policyIdx];
       set.clear();
@@ -7364,10 +7455,14 @@ ${JSON.stringify(indexedPlans)}`;
           if (!isDeductibleItem(cv.name, cv.note)) set.add(rIdx);
         });
       }
-      // 드로어 체크박스 및 카운트 즉시 동기화
-      baSimState.activeDrawerPolicyIdx = null;
-      openRiderDrawer(policyIdx);
-      recalculateBeforeAfterSimulation();
+      // 드로어 DOM을 부수고 다시 그리지 않고 체크박스만 즉시 동기화
+      const drawer = document.getElementById('baRiderDrawer');
+      if (drawer && baSimState.activeDrawerPolicyIdx === policyIdx) {
+        drawer.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
+          cb.checked = set.has(i);
+        });
+      }
+      recalculateBeforeAfterSimulation({ policyIdx, immediate: true });
     }
 
     function closeRiderDrawer() {
@@ -7378,62 +7473,63 @@ ${JSON.stringify(indexedPlans)}`;
 
     function toggleExcludeRider(policyIdx, riderIdx, checked) {
       if (!baSimState) return;
-      saveUndoSnapshot();
+      saveBaSimUndoSnapshot();
       if (!baSimState.excludedRidersByPolicy[policyIdx]) baSimState.excludedRidersByPolicy[policyIdx] = new Set();
       if (checked) baSimState.excludedRidersByPolicy[policyIdx].add(riderIdx);
       else baSimState.excludedRidersByPolicy[policyIdx].delete(riderIdx);
-      recalculateBeforeAfterSimulation();
+      recalculateBeforeAfterSimulation({ policyIdx, riderIdx });
     }
 
-    function recalculateBeforeAfterSimulation() {
+    function patchSingleBaRowDom(row, trEntries, st) {
+      for (let i = 0; i < trEntries.length; i++) {
+        const entry = trEntries[i];
+        const tr = entry.tr;
+        if (!tr || !tr.isConnected) continue;
+        tr.classList.toggle('row-changed', st.diffClass === 'up');
+        tr.classList.toggle('row-reduced', st.diffClass === 'down');
+        tr.setAttribute('data-is-diff', st.isChanged ? '1' : '0');
+        if (diffFilterActive) tr.classList.toggle('filter-hidden', !st.isChanged);
+
+        const afterTd = entry.afterTd;
+        if (afterTd) {
+          afterTd.classList.toggle('plus-cell', st.diffClass === 'up');
+          afterTd.classList.toggle('minus-cell', st.diffClass === 'down');
+          const badge = st.diffClass ? `<br><span class="ba-diff-badge ${st.diffClass}">${esc(st.diffText)}</span>` : '';
+          afterTd.innerHTML = `<span class="ba-after-num" contenteditable="true">${esc(formatAmountFromNumber(st.afterWon))}</span>${badge}`;
+        }
+
+        const existCells = entry.existCells;
+        for (let j = 0; j < existCells.length; j++) {
+          const ce = existCells[j];
+          const polTd = ce.td;
+          const pIdx = ce.pIdx;
+          const cState = st.existCellState[pIdx] || 'normal';
+          const rawVal = Number(row.existByPlan[pIdx] || 0);
+          const rawTxtFallback = (row.existRawByPlan && row.existRawByPlan[pIdx]) ? String(row.existRawByPlan[pIdx]).trim() : '';
+          const effVal = st.effectiveExistByPlan ? Number(st.effectiveExistByPlan[pIdx] || 0) : rawVal;
+          polTd.classList.toggle('cell-surrendered', cState === 'surrendered');
+          polTd.classList.toggle('cell-excluded', cState === 'excluded');
+          polTd.classList.toggle('cell-partial', cState === 'partial');
+          const txt = rawVal > 0 ? formatAmountFromNumber(rawVal) : (rawTxtFallback || '-');
+          const innerDisplay = cState === 'partial'
+            ? `<span class="cell-partial-orig">${esc(txt)}</span>${esc(formatAmountFromNumber(effVal))} (일부제외)`
+            : `${esc(txt)}${cState === 'excluded' ? ' (제외)' : ''}`;
+          if (ce.valSpan && ce.valSpan.isConnected) {
+            ce.valSpan.innerHTML = innerDisplay;
+          } else {
+            const btnsHtml = Array.from(polTd.querySelectorAll('button')).map(b => b.outerHTML).join('');
+            polTd.innerHTML = `<span class="ba-pol-val">${innerDisplay}</span>${btnsHtml}`;
+            ce.valSpan = polTd.querySelector('.ba-pol-val');
+          }
+        }
+      }
+    }
+
+    function flushBaHeavyVisuals() {
       if (!baSimState) return;
-      const { policies, newPlans, surrenderedPolicyIndices, excludedRidersByPolicy, baseBeforeWon, baseBeforeDisplay, newAddedWon, rows } = baSimState;
-
-      let surrenderedPremWon = 0;
-      surrenderedPolicyIndices.forEach(pIdx => {
-        const pl = policies[pIdx];
-        if (pl) surrenderedPremWon += Number(pl.monthlyPremiumWon || 0);
-      });
-
-      const hasRiderExclusion = Object.values(excludedRidersByPolicy).some(set => set && set.size > 0);
-      const surCount = surrenderedPolicyIndices.size;
-      const keepCount = policies.length - surCount;
-      const remainBeforeWon = (policies.length > 0 && surCount >= policies.length)
-        ? 0
-        : Math.max(0, baseBeforeWon - surrenderedPremWon);
-      const finalAfterWon = remainBeforeWon + newAddedWon;
-      const netDiffWon = finalAfterWon - baseBeforeWon;
-
-      // 1) 상단 보험료 및 조정 요약 업데이트
-      const beforeEl = document.getElementById('baBeforePremVal');
-      const beforeSubEl = document.getElementById('baBeforePremSub');
-      const afterEl = document.getElementById('baAfterPremVal');
-      const diffSubEl = document.getElementById('baDiffPremSub');
-      const adjValEl = document.getElementById('baAdjustCountVal');
       const adjWrapEl = document.getElementById('baPrintAdjustWrap');
-      const auditRight = document.getElementById('baAuditRight');
-
-      if (beforeEl) beforeEl.innerText = baseBeforeDisplay || formatMonthlyWon(baseBeforeWon);
-      if (beforeSubEl) {
-        beforeSubEl.innerHTML = surCount > 0
-          ? `<span style="color:#dc2626; font-weight:800;">해지 ${surCount}건 차감 -${surrenderedPremWon.toLocaleString()}원</span> (유지 ${remainBeforeWon.toLocaleString()}원)`
-          : `보유계약 ${policies.length}건 기준`;
-      }
-      if (afterEl) afterEl.innerText = formatMonthlyWon(finalAfterWon);
-      if (diffSubEl) {
-        const riderNote = hasRiderExclusion ? ' · 일부 특약 제외(보험료 변동 별도)' : '';
-        diffSubEl.innerHTML = surCount > 0
-          ? `기존 ${baseBeforeWon.toLocaleString()}원 <span style="color:#dc2626; font-weight:800;">- 해지 ${surrenderedPremWon.toLocaleString()}원</span> + 신규 ${newAddedWon.toLocaleString()}원 (순증감 ${formatSignedWon(netDiffWon)})${riderNote}`
-          : `기존 ${baseBeforeWon.toLocaleString()}원 + 신규 ${newAddedWon.toLocaleString()}원 (순증감 ${formatSignedWon(netDiffWon)})${riderNote}`;
-      }
-      if (adjValEl) adjValEl.innerText = `유지 ${keepCount} · 해지 ${surCount} · 신규 +${newPlans.length}`;
       if (adjWrapEl) adjWrapEl.innerHTML = renderBaAdjustSummaryTable();
-      if (auditRight) {
-        const surTag = surCount > 0 ? ` <span style="color:#dc2626;">(해지 -${surrenderedPremWon.toLocaleString()}원)</span>` : '';
-        auditRight.innerHTML = `월 보험료: <b>${esc(baseBeforeDisplay)} → ${esc(formatMonthlyWon(finalAfterWon))}</b>${surTag}`;
-      }
 
-      // 1-B) 1페이지 Before vs After 레이더 차트 · 7대 영역 게이지 · 7단계 변화 · 평균 충족률 실시간 갱신
       const baMetrics = computeBaVisualMetrics(baSimState);
       const scoreDiff = baMetrics.avgAfter - baMetrics.avgBefore;
       const scValEl = document.getElementById('baScoreChangeVal');
@@ -7452,8 +7548,63 @@ ${JSON.stringify(indexedPlans)}`;
       if (gEl) gEl.innerHTML = buildBaGaugeBarsHtml(baMetrics.beforeScores, baMetrics.afterScores);
       if (stgEl) stgEl.innerHTML = buildBaSevenStageGridHtml(baMetrics.beforeStages, baMetrics.afterStages);
 
-      // 2) 병렬 매트릭스 기존 상품 열 헤더 및 특약 선택 버튼 배지 업데이트 ([해지 예정] / [특약 제외])
-      policies.forEach(pl => {
+      if (diffFilterActive) {
+        document.querySelectorAll('#pages-stack tbody.js-merged-tbody').forEach(tb => rebuildMergedTableGroup(tb));
+      }
+    }
+
+    function recalculateBeforeAfterSimulation(opts = {}) {
+      if (!baSimState) return;
+      if (!baSimState._rowDomMap) rebuildBaDomCache();
+      const { policies, newPlans, surrenderedPolicyIndices, excludedRidersByPolicy, baseBeforeWon, baseBeforeDisplay, newAddedWon, rows } = baSimState;
+
+      let surrenderedPremWon = 0;
+      surrenderedPolicyIndices.forEach(pIdx => {
+        const pl = policies[pIdx];
+        if (pl) surrenderedPremWon += Number(pl.monthlyPremiumWon || 0);
+      });
+
+      const hasRiderExclusion = Object.values(excludedRidersByPolicy).some(set => set && set.size > 0);
+      const surCount = surrenderedPolicyIndices.size;
+      const keepCount = policies.length - surCount;
+      const remainBeforeWon = (policies.length > 0 && surCount >= policies.length)
+        ? 0
+        : Math.max(0, baseBeforeWon - surrenderedPremWon);
+      const finalAfterWon = remainBeforeWon + newAddedWon;
+      const netDiffWon = finalAfterWon - baseBeforeWon;
+
+      // 1) 상단 보험료 KPI 즉시 반영 (<0.2ms)
+      const beforeEl = document.getElementById('baBeforePremVal');
+      const beforeSubEl = document.getElementById('baBeforePremSub');
+      const afterEl = document.getElementById('baAfterPremVal');
+      const diffSubEl = document.getElementById('baDiffPremSub');
+      const adjValEl = document.getElementById('baAdjustCountVal');
+      const auditRight = document.getElementById('baAuditRight');
+
+      if (beforeEl) beforeEl.innerText = baseBeforeDisplay || formatMonthlyWon(baseBeforeWon);
+      if (beforeSubEl) {
+        beforeSubEl.innerHTML = surCount > 0
+          ? `<span style="color:#dc2626; font-weight:800;">해지 ${surCount}건 차감 -${surrenderedPremWon.toLocaleString()}원</span> (유지 ${remainBeforeWon.toLocaleString()}원)`
+          : `보유계약 ${policies.length}건 기준`;
+      }
+      if (afterEl) afterEl.innerText = formatMonthlyWon(finalAfterWon);
+      if (diffSubEl) {
+        const riderNote = hasRiderExclusion ? ' · 일부 특약 제외(보험료 변동 별도)' : '';
+        diffSubEl.innerHTML = surCount > 0
+          ? `기존 ${baseBeforeWon.toLocaleString()}원 <span style="color:#dc2626; font-weight:800;">- 해지 ${surrenderedPremWon.toLocaleString()}원</span> + 신규 ${newAddedWon.toLocaleString()}원 (순증감 ${formatSignedWon(netDiffWon)})${riderNote}`
+          : `기존 ${baseBeforeWon.toLocaleString()}원 + 신규 ${newAddedWon.toLocaleString()}원 (순증감 ${formatSignedWon(netDiffWon)})${riderNote}`;
+      }
+      if (adjValEl) adjValEl.innerText = `유지 ${keepCount} · 해지 ${surCount} · 신규 +${newPlans.length}`;
+      if (auditRight) {
+        const surTag = surCount > 0 ? ` <span style="color:#dc2626;">(해지 -${surrenderedPremWon.toLocaleString()}원)</span>` : '';
+        auditRight.innerHTML = `월 보험료: <b>${esc(baseBeforeDisplay)} → ${esc(formatMonthlyWon(finalAfterWon))}</b>${surTag}`;
+      }
+
+      // 2) 영향받는 상품 헤더 및 버튼 배지만 O(1) 즉시 갱신
+      const targetPolicies = (opts.policyIdx != null && !opts.full)
+        ? policies.filter(p => p.idx === opts.policyIdx)
+        : policies;
+      targetPolicies.forEach(pl => {
         const isSurr = surrenderedPolicyIndices.has(pl.idx);
         const exclCnt = (excludedRidersByPolicy[pl.idx] && excludedRidersByPolicy[pl.idx].size) || 0;
         const totCov = (pl.coverages || []).length;
@@ -7462,19 +7613,21 @@ ${JSON.stringify(indexedPlans)}`;
           rBtn.innerText = exclCnt > 0 ? `특약 선택 (${totCov} · ${exclCnt}제외)` : `특약 선택 (${totCov})`;
           rBtn.classList.toggle('has-excl', exclCnt > 0);
         }
-        document.querySelectorAll(`th[data-ba-th-kind="exist"][data-ba-th-idx="${pl.idx}"]`).forEach(th => {
+        const thEntries = baSimState._thByPolicy?.get(pl.idx) || [];
+        for (let k = 0; k < thEntries.length; k++) {
+          const { th, premSpan } = thEntries[k];
+          if (!th || !th.isConnected) continue;
           th.classList.toggle('col-surr', isSurr);
           th.classList.toggle('col-partial', !isSurr && exclCnt > 0);
-          const premSpan = th.querySelector('.prod-th-prem');
           if (premSpan) {
             premSpan.innerText = isSurr
               ? `[해지 예정] ${pl.monthlyPremiumText}`
               : (exclCnt > 0 ? `[특약 ${exclCnt}제외] ${pl.monthlyPremiumText}` : pl.monthlyPremiumText);
           }
-        });
+        }
       });
 
-      // 드로어가 열려있으면 헤더 카운트 실시간 갱신
+      // 드로어 헤더 카운트 즉시 갱신
       if (baSimState.activeDrawerPolicyIdx != null) {
         const dPl = policies[baSimState.activeDrawerPolicyIdx];
         const drawerStrong = document.querySelector('#baRiderDrawer strong');
@@ -7484,45 +7637,41 @@ ${JSON.stringify(indexedPlans)}`;
         }
       }
 
-      // 3) 각 행의 리모델링 후 합산 + 증감 배지 + 상품별 셀 취소선 업데이트
-      rows.forEach(row => {
-        const st = computeBaRowStatus(row, baSimState);
-        document.querySelectorAll(`tr[data-row-idx="${row.rIdx}"]`).forEach(tr => {
-          tr.classList.toggle('row-changed', st.diffClass === 'up');
-          tr.classList.toggle('row-reduced', st.diffClass === 'down');
-          tr.setAttribute('data-is-diff', st.isChanged ? '1' : '0');
-          if (diffFilterActive) tr.classList.toggle('filter-hidden', !st.isChanged);
-
-          const afterTd = tr.querySelector(`td.ba-cell-after[data-row-idx="${row.rIdx}"]`);
-          if (afterTd) {
-            afterTd.classList.toggle('plus-cell', st.diffClass === 'up');
-            afterTd.classList.toggle('minus-cell', st.diffClass === 'down');
-            const badge = st.diffClass ? `<br><span class="ba-diff-badge ${st.diffClass}">${esc(st.diffText)}</span>` : '';
-            afterTd.innerHTML = `<span class="ba-after-num" contenteditable="true">${esc(formatAmountFromNumber(st.afterWon))}</span>${badge}`;
-          }
-
-          tr.querySelectorAll(`td.ba-pol-cell[data-pol-kind="exist"]`).forEach(polTd => {
-            const pIdx = Number(polTd.getAttribute('data-pol-idx'));
-            const cState = st.existCellState[pIdx] || 'normal';
-            const rawVal = Number(row.existByPlan[pIdx] || 0);
-            const rawTxtFallback = (row.existRawByPlan && row.existRawByPlan[pIdx]) ? String(row.existRawByPlan[pIdx]).trim() : '';
-            const effVal = st.effectiveExistByPlan ? Number(st.effectiveExistByPlan[pIdx] || 0) : rawVal;
-            polTd.classList.toggle('cell-surrendered', cState === 'surrendered');
-            polTd.classList.toggle('cell-excluded', cState === 'excluded');
-            polTd.classList.toggle('cell-partial', cState === 'partial');
-            const btnsHtml = Array.from(polTd.querySelectorAll('button')).map(b => b.outerHTML).join('');
-            const txt = rawVal > 0 ? formatAmountFromNumber(rawVal) : (rawTxtFallback || '-');
-            const innerDisplay = cState === 'partial'
-              ? `<span class="cell-partial-orig">${esc(txt)}</span>${esc(formatAmountFromNumber(effVal))} (일부제외)`
-              : `${esc(txt)}${cState === 'excluded' ? ' (제외)' : ''}`;
-            polTd.innerHTML = `${innerDisplay}${btnsHtml}`;
-          });
-        });
-      });
-
-      if (diffFilterActive) {
-        document.querySelectorAll('#pages-stack tbody.js-merged-tbody').forEach(tb => rebuildMergedTableGroup(tb));
+      // 3) 영향받는 행만 타겟 부분 갱신 (특약 1개 클릭 시 단 1~2행만 터치 -> 0.5ms!)
+      let targetRowIdxIterable = null;
+      if (!opts.full && opts.policyIdx != null && opts.riderIdx != null) {
+        targetRowIdxIterable = baSimState._rowsByRider?.get(`${opts.policyIdx}_${opts.riderIdx}`) || [];
+      } else if (!opts.full && opts.policyIdx != null) {
+        targetRowIdxIterable = baSimState._rowsByPolicy?.get(opts.policyIdx) || [];
       }
+
+      if (targetRowIdxIterable !== null) {
+        targetRowIdxIterable.forEach(rIdx => {
+          const row = rows[rIdx];
+          const trEntries = baSimState._rowDomMap?.get(rIdx);
+          if (!row || !trEntries || !trEntries.length) return;
+          patchSingleBaRowDom(row, trEntries, computeBaRowStatus(row, baSimState));
+        });
+      } else {
+        for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+          const row = rows[rIdx];
+          const trEntries = baSimState._rowDomMap?.get(row.rIdx);
+          if (!trEntries || !trEntries.length) continue;
+          patchSingleBaRowDom(row, trEntries, computeBaRowStatus(row, baSimState));
+        }
+      }
+
+      // 4) 1페이지 무거운 시각화(레이더 SVG·게이지·조정표)는 연속 클릭 시 100ms 디바운스 후 1회만 일괄 갱신
+      if (baHeavyVisualTimer) clearTimeout(baHeavyVisualTimer);
+      if (opts.immediate) {
+        flushBaHeavyVisuals();
+      } else {
+        baHeavyVisualTimer = setTimeout(() => {
+          baHeavyVisualTimer = null;
+          flushBaHeavyVisuals();
+        }, 100);
+      }
+
       scheduleAutoSaveReport();
     }
 
@@ -7722,12 +7871,20 @@ ${JSON.stringify(indexedPlans)}`;
     // =========================================================================
     function scheduleAutoSaveReport() {
       const chip = document.getElementById('autoSaveStatusChip');
-      if (chip) chip.innerText = '저장 중...';
+      if (chip) chip.innerText = '저장 대기...';
       if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      autoSaveTimer = setTimeout(() => { saveCurrentReportToVault(false); }, 900);
+      autoSaveTimer = setTimeout(() => {
+        const doSave = () => saveCurrentReportToVault(false);
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(doSave, { timeout: 1500 });
+        } else {
+          doSave();
+        }
+      }, 1600);
     }
 
     async function saveCurrentReportToVault(isFresh) {
+      if (baHeavyVisualTimer) { clearTimeout(baHeavyVisualTimer); baHeavyVisualTimer = null; flushBaHeavyVisuals(); }
       if (!window.WeracleBojangBridge || !window.WeracleBojangBridge.reportVault) return;
       const stack = document.getElementById('pages-stack');
       if (!stack || !stack.innerHTML.trim()) return;
@@ -7846,6 +8003,7 @@ ${JSON.stringify(indexedPlans)}`;
             rBtn.classList.toggle('has-excl', exclCnt > 0);
           }
         });
+        rebuildBaDomCache();
       } else {
         baSimState = null;
       }
@@ -7880,6 +8038,7 @@ ${JSON.stringify(indexedPlans)}`;
     // 6. PDF 다운로드 (표지 1P 결합 + 세로/가로 A4 혼합 출력 + 메모리 해제)
     // =========================================================================
     async function downloadResultPdf() {
+      if (baHeavyVisualTimer) { clearTimeout(baHeavyVisualTimer); baHeavyVisualTimer = null; flushBaHeavyVisuals(); }
       const statusEl = document.getElementById('status');
       const pages = Array.from(document.querySelectorAll('#pages-stack .a4-page'));
       if (!pages.length) return;

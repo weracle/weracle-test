@@ -163,9 +163,19 @@ const SUPABASE_KEY =
     process.env.SUPABASE_KEY ||
     'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
 const UW_TABLE = 'underwriting_requests';
+const EXC_TABLE = 'uw_exception_diseases';
 
-async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'return=representation') {
-    const url = SUPABASE_URL + '/rest/v1/' + UW_TABLE + queryPath;
+// 불필요한 8초마다 DELETE 호출 방지 (서버 인스턴스당 10분에 1회만 자동 파기)
+let _lastPurgeAt = 0;
+const PURGE_INTERVAL_MS = 10 * 60 * 1000;
+
+// 코드 없는 보험사(삼성화재·삼성생명·동양생명 등 ~1,608건) 메모리 캐시 (10분 TTL)
+let _noCodeExcCache = null;
+let _noCodeExcCacheAt = 0;
+const NOCODE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+async function sbTableRequest(tableName, method, queryPath, bodyObj = null, preferHeader = 'return=representation') {
+    const url = SUPABASE_URL + '/rest/v1/' + tableName + queryPath;
     const headers = {
         'apikey': SUPABASE_KEY,
         'Authorization': 'Bearer ' + SUPABASE_KEY,
@@ -181,14 +191,23 @@ async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'retu
     try { parsed = txt ? JSON.parse(txt) : null; } catch (e) { parsed = txt; }
     if (!resp.ok) {
         const msg = (parsed && (parsed.message || parsed.error || parsed.details)) || ('Supabase 오류 (' + resp.status + ')');
-        throw new Error(msg);
+        const err = new Error(msg);
+        err.status = resp.status;
+        throw err;
     }
     return parsed;
 }
 
-async function purgeExpiredRecords() {
+async function sbRequest(method, queryPath, bodyObj = null, preferHeader = 'return=representation') {
+    return sbTableRequest(UW_TABLE, method, queryPath, bodyObj, preferHeader);
+}
+
+async function purgeExpiredRecords(force = false) {
+    const nowMs = Date.now();
+    if (!force && nowMs - _lastPurgeAt < PURGE_INTERVAL_MS) return;
+    _lastPurgeAt = nowMs;
     try {
-        const nowIso = encodeURIComponent(new Date().toISOString());
+        const nowIso = encodeURIComponent(new Date(nowMs).toISOString());
         await sbRequest('DELETE', '?expires_at=lt.' + nowIso, null, 'return=minimal');
     } catch (e) {
         console.warn('[UW Purge Warning]', e.message);
@@ -197,6 +216,359 @@ async function purgeExpiredRecords() {
 
 function generateShortToken() {
     return crypto.randomBytes(12).toString('hex');
+}
+
+// ============================================================================
+// 유병자 예외질환 매칭 헬퍼 (KCD 정확·상위3자리 매칭 + 코드없는 보험사 질환명 매칭)
+// ============================================================================
+const EXC_SELECT_COLS = 'insurer,insurer_type,code_clean,code_prefix3,disease_name,disease_norm,min_elapsed,treat_period,surgery_cond,product_group,is_silson_only,note,has_restriction,source_date';
+
+const DISEASE_SYNONYM_GROUPS = [
+    ['복막염', '범복막염', '국소복막염', '골반복막염'],
+    ['충수염', '맹장염', '급성충수염'],
+    ['치핵', '치질', '내치핵', '외치핵'],
+    ['치루', '항문누공'],
+    ['치열', '항문열구'],
+    ['역류성식도염', '위식도역류병', '위식도역류질환'],
+    ['추간판장애', '추간판탈출증', '디스크', '허리디스크', '목디스크'],
+    ['요로결석', '신장결석', '요관결석', '신결석'],
+    ['담석증', '담낭결석', '담석'],
+    ['급성장염', '위장염', '장염', '감염성위장염'],
+    ['위염', '급성위염', '만성위염', '미란성위염', '표재성위염'],
+    ['위궤양', '십이지장궤양', '소화성궤양'],
+    ['대장용종', '결장용종', '대장폴립', '결장의양성신생물'],
+    ['위용종', '위폴립', '위의양성신생물'],
+    ['갑상선결절', '갑상샘결절', '갑상선양성신생물'],
+    ['자궁근종', '자궁평활근종'],
+    ['난소낭종', '난소물혹'],
+    ['유방섬유선종', '유방양성신생물', '유방결절'],
+    ['백내장', '노년백내장'],
+    ['중이염', '급성중이염', '삼출성중이염'],
+    ['축농증', '부비동염', '급성부비동염', '만성부비동염'],
+    ['편도염', '급성편도염', '편도선염'],
+    ['비염', '알레르기비염', '혈관운동성비염'],
+    ['폐렴', '기관지폐렴'],
+    ['기관지염', '급성기관지염'],
+    ['천식', '기관지천식'],
+    ['방광염', '급성방광염'],
+    ['신우신염', '급성신우신염'],
+    ['대상포진', '헤르페스'],
+    ['두드러기', '알레르기두드러기'],
+    ['관절염', '퇴행성관절염', '골관절염', '관절증'],
+    ['오십견', '유착성관절낭염', '회전근개'],
+    ['염좌', '삠', '긴장'],
+    ['골절', '폐쇄성골절'],
+    ['탈장', '서혜부탈장', '배꼽탈장'],
+    ['고혈압', '본태성고혈압'],
+    ['당뇨병', '제2형당뇨병', '인슐린비의존당뇨병'],
+    ['고지혈증', '이상지질혈증', '고콜레스테롤혈증'],
+    ['지방간', '비알코올성지방간'],
+    ['우울증', '우울에피소드'],
+    ['공황장애', '불안장애'],
+    ['불면증', '수면장애']
+];
+
+const GENERIC_DISEASE_STOPWORDS = new Set([
+    '기타', '상세불명', '질환', '질병', '증상', '소견', '이상', '수술', '검사', '처치',
+    '염증', '장애', '신생물', '양성신생물', '감염', '상병미기재', '상병확인', '원외처방조제'
+]);
+
+function normalizeDiseaseForMatch(raw) {
+    return String(raw || '')
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/상세불명의|기타 및 상세불명의|상세불명 부위의|달리 분류되지 않은/g, '')
+        .replace(/[^가-힣a-z0-9]/g, '')
+        .trim();
+}
+
+function buildDiseaseSearchTokens(rawName) {
+    const tokens = new Set();
+    const full = normalizeDiseaseForMatch(rawName);
+    if (full.length >= 2 && !GENERIC_DISEASE_STOPWORDS.has(full)) {
+        tokens.add(full);
+    }
+    const stripped = full.replace(/^(급성|만성|단순|상세불명|기타|일차성|이차성|원발성|속발성|재발성)/, '');
+    if (stripped.length >= 2 && !GENERIC_DISEASE_STOPWORDS.has(stripped)) {
+        tokens.add(stripped);
+    }
+    for (const grp of DISEASE_SYNONYM_GROUPS) {
+        if (grp.some(term => full.includes(term) || term === full)) {
+            grp.forEach(term => tokens.add(term));
+        }
+    }
+    return Array.from(tokens);
+}
+
+function elapsedRankScore(minElapsed) {
+    const s = String(minElapsed || '').trim();
+    if (!s || /즉시|무관|치료종결/.test(s)) return 0;
+    if (/7일|1주/.test(s)) return 1;
+    if (/1개월|30일/.test(s)) return 2;
+    if (/3개월|90일/.test(s)) return 3;
+    if (/6개월/.test(s)) return 4;
+    if (/1년/.test(s)) return 5;
+    if (/2년|3년/.test(s)) return 6;
+    if (/5년/.test(s)) return 7;
+    return 8;
+}
+
+async function loadNoCodeExceptionRows() {
+    const nowMs = Date.now();
+    if (_noCodeExcCache && (nowMs - _noCodeExcCacheAt < NOCODE_CACHE_TTL_MS)) {
+        return _noCodeExcCache;
+    }
+    const all = [];
+    const pageSize = 1000;
+    for (let offset = 0; offset < 5000; offset += pageSize) {
+        const batch = await sbTableRequest(
+            EXC_TABLE,
+            'GET',
+            '?code_clean=eq.&select=' + EXC_SELECT_COLS + '&order=id.asc&limit=' + pageSize + '&offset=' + offset
+        );
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+    }
+    _noCodeExcCache = all;
+    _noCodeExcCacheAt = nowMs;
+    return all;
+}
+
+async function lookupExceptionDiseases(rawItems) {
+    const items = (Array.isArray(rawItems) ? rawItems : []).slice(0, 40).map((it, idx) => {
+        const rawCode = String(it && it.code || '').trim().toUpperCase();
+        const codeClean = rawCode.replace(/\./g, '').replace(/\s+/g, '');
+        const validCode = /^[A-Z]\d{2,}/.test(codeClean) ? codeClean : '';
+        const prefix3 = validCode ? validCode.substring(0, 3) : '';
+        return {
+            key: String((it && it.key) || validCode || ('item_' + idx)),
+            code: rawCode,
+            codeClean: validCode,
+            prefix3,
+            name: String((it && it.name) || '').trim(),
+            nameNorm: normalizeDiseaseForMatch(it && it.name),
+            tokens: buildDiseaseSearchTokens(it && it.name)
+        };
+    }).filter(it => it.codeClean || it.nameNorm.length >= 2);
+
+    if (items.length === 0) {
+        return { available: true, sourceDate: '', results: {}, insurerSummary: [] };
+    }
+
+    const codeSet = new Set();
+    items.forEach(it => {
+        if (it.codeClean) codeSet.add(it.codeClean);
+        if (it.prefix3) codeSet.add(it.prefix3);
+    });
+    const codeArr = Array.from(codeSet);
+
+    let codeRows = [];
+    let noCodeRows = [];
+    try {
+        const promises = [];
+        if (codeArr.length > 0) {
+            const inClause = encodeURIComponent('(' + codeArr.join(',') + ')');
+            promises.push(
+                sbTableRequest(
+                    EXC_TABLE,
+                    'GET',
+                    '?code_clean=in.' + inClause + '&select=' + EXC_SELECT_COLS + '&limit=2000'
+                )
+            );
+        } else {
+            promises.push(Promise.resolve([]));
+        }
+        promises.push(loadNoCodeExceptionRows());
+
+        const [resCode, resNoCode] = await Promise.all(promises);
+        codeRows = Array.isArray(resCode) ? resCode : [];
+        noCodeRows = Array.isArray(resNoCode) ? resNoCode : [];
+    } catch (err) {
+        // 테이블 미생성(404/42P01) 또는 권한 미설정 시 기존 언더라이팅 기능에 영향 없도록 안전 폴백
+        console.warn('[UW Exception Lookup Unavailable]', err.message);
+        return { available: false, sourceDate: '', results: {}, insurerSummary: [] };
+    }
+
+    const byCodeClean = new Map();
+    let latestSourceDate = '';
+    for (const r of codeRows) {
+        if (r.source_date && r.source_date > latestSourceDate) latestSourceDate = r.source_date;
+        const c = r.code_clean || '';
+        if (!c) continue;
+        if (!byCodeClean.has(c)) byCodeClean.set(c, []);
+        byCodeClean.get(c).push(r);
+    }
+    for (const r of noCodeRows) {
+        if (r.source_date && r.source_date > latestSourceDate) latestSourceDate = r.source_date;
+    }
+
+    const results = {};
+    const insurerHitMap = new Map(); // insurer -> { insurer, insurerType, matchedKeys: Set, hasRestrictionCount, bestElapsed, bestElapsedRank, silsonOnlyAll }
+
+    for (const it of items) {
+        const perInsurer = new Map(); // insurer -> { priority, rows: [] }
+
+        // 1) 정확 세부코드 매칭 (priority 3)
+        if (it.codeClean && byCodeClean.has(it.codeClean)) {
+            for (const r of byCodeClean.get(it.codeClean)) {
+                const prio = it.codeClean.length > 3 ? 3 : 2;
+                const slot = perInsurer.get(r.insurer);
+                if (!slot || prio > slot.priority) {
+                    perInsurer.set(r.insurer, { priority: prio, rows: [r] });
+                } else if (prio === slot.priority) {
+                    slot.rows.push(r);
+                }
+            }
+        }
+
+        // 2) 상위 3자리 포괄코드 매칭 (priority 2) — 같은 보험사에 세부코드가 없을 때만 적용
+        if (it.prefix3 && it.prefix3 !== it.codeClean && byCodeClean.has(it.prefix3)) {
+            for (const r of byCodeClean.get(it.prefix3)) {
+                const slot = perInsurer.get(r.insurer);
+                if (!slot) {
+                    perInsurer.set(r.insurer, { priority: 2, rows: [r] });
+                } else if (slot.priority === 2) {
+                    slot.rows.push(r);
+                }
+            }
+        }
+
+        // 3) 코드 없는 보험사(삼성화재·삼성생명·동양생명 등) 질환명 정밀 매칭 (priority 1)
+        if (it.tokens.length > 0 && noCodeRows.length > 0) {
+            for (const r of noCodeRows) {
+                if (perInsurer.has(r.insurer) && perInsurer.get(r.insurer).priority >= 2) continue;
+                const dNorm = r.disease_norm || normalizeDiseaseForMatch(r.disease_name);
+                if (!dNorm || dNorm.length < 2 || GENERIC_DISEASE_STOPWORDS.has(dNorm)) continue;
+
+                let matched = false;
+                for (const tk of it.tokens) {
+                    if (dNorm === tk) {
+                        matched = true;
+                        break;
+                    }
+                    if (tk.length >= 3 && dNorm.length >= 3 && (dNorm.includes(tk) || tk.includes(dNorm))) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (matched) {
+                    const slot = perInsurer.get(r.insurer);
+                    if (!slot) {
+                        perInsurer.set(r.insurer, { priority: 1, rows: [r] });
+                    } else if (slot.priority === 1) {
+                        slot.rows.push(r);
+                    }
+                }
+            }
+        }
+
+        const matchedInsurers = [];
+        for (const [insurer, slot] of perInsurer.entries()) {
+            const seenRule = new Set();
+            const rules = [];
+            for (const r of slot.rows) {
+                const rk = [r.product_group, r.min_elapsed, r.treat_period, r.surgery_cond, r.note].join('|');
+                if (seenRule.has(rk)) continue;
+                seenRule.add(rk);
+                rules.push({
+                    code: r.code_clean || '-',
+                    diseaseName: r.disease_name,
+                    minElapsed: r.min_elapsed || '확인필요',
+                    treatPeriod: r.treat_period || '-',
+                    surgeryCond: r.surgery_cond || '-',
+                    productGroup: r.product_group || '간편공통',
+                    isSilsonOnly: Boolean(r.is_silson_only),
+                    note: r.note || '',
+                    hasRestriction: Boolean(r.has_restriction)
+                });
+            }
+
+            rules.sort((a, b) => {
+                if (a.isSilsonOnly !== b.isSilsonOnly) return a.isSilsonOnly ? 1 : -1;
+                return elapsedRankScore(a.minElapsed) - elapsedRankScore(b.minElapsed);
+            });
+
+            const firstRow = slot.rows[0];
+            const bestRule = rules[0];
+            const isSilsonOnlyAll = rules.every(x => x.isSilsonOnly);
+            const hasRestrictionAny = rules.some(x => x.hasRestriction);
+            const matchType = slot.priority === 3 ? 'exact' : (slot.priority === 2 ? 'prefix' : 'name');
+
+            matchedInsurers.push({
+                insurer,
+                insurerType: firstRow.insurer_type || '손보',
+                matchType,
+                isSilsonOnlyAll,
+                hasRestriction: hasRestrictionAny,
+                bestElapsed: bestRule ? bestRule.minElapsed : '-',
+                bestElapsedRank: bestRule ? elapsedRankScore(bestRule.minElapsed) : 9,
+                rules
+            });
+
+            // 요약 집계 (유병자실손 전용만 있는 보험사는 별도 구분)
+            if (!isSilsonOnlyAll) {
+                let agg = insurerHitMap.get(insurer);
+                if (!agg) {
+                    agg = {
+                        insurer,
+                        insurerType: firstRow.insurer_type || '손보',
+                        matchedKeys: new Set(),
+                        bestElapsed: bestRule ? bestRule.minElapsed : '-',
+                        bestElapsedRank: bestRule ? elapsedRankScore(bestRule.minElapsed) : 9,
+                        hasRestriction: hasRestrictionAny
+                    };
+                    insurerHitMap.set(insurer, agg);
+                }
+                agg.matchedKeys.add(it.key);
+                if (hasRestrictionAny) agg.hasRestriction = true;
+                if (bestRule && elapsedRankScore(bestRule.minElapsed) < agg.bestElapsedRank) {
+                    agg.bestElapsedRank = elapsedRankScore(bestRule.minElapsed);
+                    agg.bestElapsed = bestRule.minElapsed;
+                }
+            }
+        }
+
+        matchedInsurers.sort((a, b) => {
+            if (a.isSilsonOnlyAll !== b.isSilsonOnlyAll) return a.isSilsonOnlyAll ? 1 : -1;
+            if (a.bestElapsedRank !== b.bestElapsedRank) return a.bestElapsedRank - b.bestElapsedRank;
+            if (a.hasRestriction !== b.hasRestriction) return a.hasRestriction ? 1 : -1;
+            return a.insurer.localeCompare(b.insurer, 'ko');
+        });
+
+        results[it.key] = {
+            code: it.code,
+            name: it.name,
+            totalInsurers: matchedInsurers.length,
+            healthInsurers: matchedInsurers.filter(m => !m.isSilsonOnlyAll).length,
+            insurers: matchedInsurers
+        };
+    }
+
+    const totalQueried = items.length;
+    const insurerSummary = Array.from(insurerHitMap.values())
+        .map(a => ({
+            insurer: a.insurer,
+            insurerType: a.insurerType,
+            matchedCount: a.matchedKeys.size,
+            totalItems: totalQueried,
+            bestElapsed: a.bestElapsed,
+            bestElapsedRank: a.bestElapsedRank,
+            hasRestriction: a.hasRestriction
+        }))
+        .sort((a, b) => {
+            if (b.matchedCount !== a.matchedCount) return b.matchedCount - a.matchedCount;
+            if (a.bestElapsedRank !== b.bestElapsedRank) return a.bestElapsedRank - b.bestElapsedRank;
+            if (a.hasRestriction !== b.hasRestriction) return a.hasRestriction ? 1 : -1;
+            return a.insurer.localeCompare(b.insurer, 'ko');
+        });
+
+    return {
+        available: true,
+        sourceDate: latestSourceDate || '2026-12-04',
+        results,
+        insurerSummary
+    };
 }
 
 function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
@@ -246,7 +618,7 @@ function callHyphen(endpoint, payloadObj, timeoutMs = 240000) {
                 } catch (e) {
                     const is504 = res.statusCode === 504 || data.includes('504');
                     const isWafBlocked = /Web firewall security policies|Detect client IP/i.test(data);
-                    const ipMatch = data.match(/x-forward-fors*:s*([0-9a-fA-F.:]+)/i);
+                    const ipMatch = data.match(/x-forward(?:ed)?-for\s*:\s*([0-9a-fA-F.:]+)/i);
                     const detectedIp = ipMatch ? ipMatch[1] : '';
                     finish({
                         statusCode: res.statusCode || 502,
@@ -416,6 +788,23 @@ const handler = async (req, res) => {
     }
     const action = reqBody.action || '';
 
+    // [0] 유병자 예외질환 보험사 매칭 조회 (Supabase uw_exception_diseases)
+    if (action === 'uw_lookup_exceptions') {
+        try {
+            const lookup = await lookupExceptionDiseases(reqBody.items || []);
+            return res.status(200).json(Object.assign({ success: true }, lookup));
+        } catch (excErr) {
+            return res.status(200).json({
+                success: true,
+                available: false,
+                sourceDate: '',
+                results: {},
+                insurerSummary: [],
+                warning: excErr.message
+            });
+        }
+    }
+
     // [1] AI 브리핑 생성
     if (action === 'ai_analyze') {
         try {
@@ -429,7 +818,7 @@ const handler = async (req, res) => {
         }
     }
 
-    // [2] 심사 요청 건 생성 + 팝빌 알림톡/LMS 발송
+    // [2] 심사 요청 건 생성 + 팝빌 알림톡/LMS 발송 (설계사 사전입력: 생년월일 앞6자리·인증앱 지원)
     if (action === 'uw_create_request') {
         try {
             await purgeExpiredRecords();
@@ -440,6 +829,10 @@ const handler = async (req, res) => {
             const customerName = String(reqBody.customerName || '').trim();
             const rawCustomerPhone = String(reqBody.customerPhone || '').replace(/[^0-9]/g, '');
             const customerPhoneMasked = maskPhone(rawCustomerPhone);
+            const customerBirth6 = String(reqBody.customerBirth6 || '').replace(/[^0-9]/g, '').substring(0, 6);
+            const allowedOrgs = ['kakao', 'pass', 'toss', 'naver'];
+            const preferredOrgRaw = String(reqBody.preferredOrg || 'kakao').toLowerCase();
+            const preferredOrg = allowedOrgs.includes(preferredOrgRaw) ? preferredOrgRaw : 'kakao';
             const reqType = reqBody.requestType === 'direct' ? 'direct' : 'link';
             const sendNow = Boolean(reqBody.sendNow);
 
@@ -466,6 +859,11 @@ const handler = async (req, res) => {
             const now = new Date();
             const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
+            const summaryMeta = {};
+            if (rawCustomerPhone) summaryMeta.rawPhone = rawCustomerPhone;
+            if (customerBirth6.length === 6) summaryMeta.birth6 = customerBirth6;
+            if (preferredOrg) summaryMeta.preferredOrg = preferredOrg;
+
             const insertPayload = {
                 token,
                 planner_id: plannerId,
@@ -474,8 +872,9 @@ const handler = async (req, res) => {
                 planner_phone: plannerPhone,
                 customer_name: customerName,
                 customer_phone: customerPhoneMasked,
+                birth_info: customerBirth6.length === 6 ? customerBirth6 : null,
                 status: reqType === 'direct' ? 'analyzing' : 'pending_auth',
-                summary_meta: rawCustomerPhone ? { rawPhone: rawCustomerPhone } : {},
+                summary_meta: summaryMeta,
                 expires_at: expiresAt
             };
 
@@ -502,7 +901,7 @@ const handler = async (req, res) => {
         }
     }
 
-    // [2-2] 재발송
+    // [2-2] 재발송 (새 번호 입력 시 DB에도 반영하여 다음 재발송 시 재입력 방지)
     if (action === 'uw_resend_invite') {
         try {
             const reqId = String(reqBody.requestId || '').trim();
@@ -516,6 +915,14 @@ const handler = async (req, res) => {
             const targetPhone = overridePhone || (item.summary_meta && item.summary_meta.rawPhone) || '';
             if (!targetPhone || targetPhone.length < 10) {
                 return res.status(400).json({ success: false, needPhone: true, error: '저장된 휴대폰 번호가 없습니다. 번호를 입력해 발송해주세요.' });
+            }
+
+            if (overridePhone && overridePhone.length >= 10) {
+                const nextMeta = Object.assign({}, item.summary_meta || {}, { rawPhone: overridePhone });
+                sbRequest('PATCH', '?id=eq.' + encodeURIComponent(reqId), {
+                    customer_phone: maskPhone(overridePhone),
+                    summary_meta: nextMeta
+                }, 'return=minimal').catch(() => {});
             }
 
             const originUrl = String(reqBody.authBaseUrl || DEFAULT_UW_AUTH_URL).split('?')[0];
@@ -585,36 +992,53 @@ const handler = async (req, res) => {
         }
     }
 
-    // [6] 공개 토큰 조회
+    // [6] 공개 토큰 조회 (사전입력 메타 정보 안전 전달 — 원본 전화번호 미노출)
     if (action === 'uw_get_public_token') {
         try {
             await purgeExpiredRecords();
             const token = String(reqBody.token || '').trim();
             if (!token) return res.status(400).json({ success: false, error: '유효하지 않은 링크입니다.' });
 
-            const selectCols = 'id,token,planner_name,planner_company,planner_phone,customer_name,status,expires_at';
+            const selectCols = 'id,token,planner_name,planner_company,planner_phone,customer_name,customer_phone,birth_info,summary_meta,status,expires_at';
             const rows = await sbRequest('GET', '?token=eq.' + encodeURIComponent(token) + '&select=' + selectCols + '&limit=1');
-            const info = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+            const rawInfo = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 
-            if (!info) {
+            if (!rawInfo) {
                 return res.status(404).json({ success: false, error: '만료되었거나 존재하지 않는 심사 요청 링크입니다.' });
             }
-            if (new Date(info.expires_at) < new Date()) {
+            if (new Date(rawInfo.expires_at) < new Date()) {
                 return res.status(410).json({ success: false, error: '유효기간(7일)이 만료된 링크입니다. 담당 설계사님께 새 링크를 요청해주세요.' });
             }
+
+            const meta = rawInfo.summary_meta || {};
+            const info = {
+                id: rawInfo.id,
+                token: rawInfo.token,
+                planner_name: rawInfo.planner_name,
+                planner_company: rawInfo.planner_company,
+                planner_phone: rawInfo.planner_phone,
+                customer_name: rawInfo.customer_name,
+                customer_phone_masked: rawInfo.customer_phone || '',
+                has_saved_phone: Boolean(meta.rawPhone && String(meta.rawPhone).replace(/[^0-9]/g, '').length >= 10),
+                prefill_birth6: meta.birth6 || (rawInfo.birth_info ? String(rawInfo.birth_info).replace(/[^0-9]/g, '').substring(0, 6) : ''),
+                prefill_org: meta.preferredOrg || 'kakao',
+                status: rawInfo.status,
+                expires_at: rawInfo.expires_at
+            };
             return res.status(200).json({ success: true, info });
         } catch (err) {
             return res.status(500).json({ success: false, error: err.message });
         }
     }
 
-    // [7] 건보공단 / 홈택스 / 신정원 본 조회 (원본 Keep-Alive 스트리밍 100% 복원)
+    // [7] 건보공단(심평원) / 홈택스 / 신정원 본 조회 (원본 Keep-Alive 스트리밍 100% 보존)
     try {
         const body = reqBody;
         const {
             serviceType = 'hometax',
             name,
             mobileNo,
+            useSavedPhone,
             ssn1,
             ssn2,
             step,
@@ -630,7 +1054,7 @@ const handler = async (req, res) => {
         const isQuery = step === 'query' || step === 'data';
 
         const cleanName = String(name || '').trim();
-        const cleanPhone = mobileNo ? String(mobileNo).replace(/[^0-9]/g, '') : '';
+        let cleanPhone = mobileNo ? String(mobileNo).replace(/[^0-9]/g, '') : '';
         const cleanSsn1 = ssn1 ? String(ssn1).replace(/[^0-9]/g, '').substring(0, 6) : '';
         const cleanSsn2 = ssn2 ? String(ssn2).replace(/[^0-9]/g, '').substring(0, 7) : '';
         const fullSsn = cleanSsn1 + cleanSsn2;
@@ -640,6 +1064,17 @@ const handler = async (req, res) => {
             const dbFilter = requestId
                 ? ('?id=eq.' + encodeURIComponent(requestId))
                 : (token ? ('?token=eq.' + encodeURIComponent(token)) : '');
+
+            // 고객 링크 사전입력(useSavedPhone) 시 서버에 저장된 휴대폰 번호 안전 조회
+            if ((!cleanPhone || cleanPhone.length < 10) && useSavedPhone && dbFilter) {
+                try {
+                    const savedRows = await sbRequest('GET', dbFilter + '&select=summary_meta&limit=1');
+                    const savedPhone = savedRows && savedRows[0] && savedRows[0].summary_meta && savedRows[0].summary_meta.rawPhone;
+                    if (savedPhone) {
+                        cleanPhone = String(savedPhone).replace(/[^0-9]/g, '');
+                    }
+                } catch (e) {}
+            }
 
             if (dbFilter) {
                 const genderDigit = cleanSsn2 ? cleanSsn2.charAt(0) : '';
@@ -810,3 +1245,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
+

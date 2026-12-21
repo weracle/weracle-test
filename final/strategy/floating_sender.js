@@ -2563,11 +2563,31 @@
 
     // Always refresh unified all-customers pool from parent (preserving custom/touch insights, gender, ageGroup!)
     loadFallbackListsFromParent();
-    if (Array.isArray(msg.recommendedList)) {
-      state.lists.recommended = normalizeIncomingList(msg.recommendedList, state.menuTitle || '추천타겟');
-    } else {
-      state.lists.recommended = [];
+    const baseRec = Array.isArray(msg.recommendedList)
+      ? normalizeIncomingList(msg.recommendedList, state.menuTitle || '추천타겟')
+      : [];
+
+    // Also include CRM_Contacts + CRM customers matching touchInsightKeywords (for 추천상품 & 전략플랜!)
+    const kwList = Array.isArray(msg.touchInsightKeywords) ? msg.touchInsightKeywords.filter(Boolean) : [];
+    if (state.hasTargetingRules && kwList.length > 0) {
+      const seen = new Set(baseRec.map(c => c.key));
+      const kwLabel = kwList.slice(0, 2).join('/');
+      (state.lists.all || []).forEach(c => {
+        if (seen.has(c.key)) return;
+        const hit = (c.touchInsights || []).some(t => kwList.includes(t))
+          || (kwList.includes('펫보험') && matchWlsTargetPreset(c, 'pet'));
+        if (hit) {
+          seen.add(c.key);
+          baseRec.push({
+            ...c,
+            badge: '🎯 터치인사이트: ' + kwLabel,
+            badgeBg: '#e0f2fe',
+            badgeCol: '#0284c7'
+          });
+        }
+      });
     }
+    state.lists.recommended = baseRec;
 
     if (state.hasTargetingRules) {
       state.activeTab = 'target';
@@ -2578,8 +2598,8 @@
     } else {
       if (msg.resetSelection) {
         state.selectedMap.clear();
-      }
-      if (state.activeTab !== 'target' && state.activeTab !== 'all') {
+        state.activeTab = 'all';
+      } else if (state.activeTab !== 'target' && state.activeTab !== 'all') {
         state.activeTab = 'all';
       }
     }

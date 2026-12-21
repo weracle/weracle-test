@@ -3109,6 +3109,14 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                         source: 'target',
                         menuTitle: menuTitle || '',
                         hasTargetingRules: hasTargetingRules,
+                        touchInsightKeywords: (function(mt) {
+                            const s = String(mt || '');
+                            if (s.includes('연금')) return ['연금'];
+                            if (s.includes('간병') || s.includes('입원')) return ['간병', '입원', '치매'];
+                            if (s.includes('치료비') || s.includes('생활비') || s.includes('3대')) return ['주요치료비', '생활비', '진단비'];
+                            if (s.includes('운전자')) return ['운전자'];
+                            return [];
+                        })(menuTitle),
                         resetSelection: isMenuChanged,
                         recommendedList: recList,
                         crmList: cleanCrm.map(c => ({ name: c.name, originalName: c.originalName || c.name, phone: c.phone, badge: 'CRM' })),

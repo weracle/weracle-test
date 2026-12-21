@@ -2303,8 +2303,27 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                         if (menuTitle === '데일리뉴스') {
                             totalSlides = 1;
                         } else {
-                            // 데이터가 1~4개면 그 개수만큼만 생성하고, 아예 0개일 때만 빈 화면 1개를 띄웁니다.
-                            totalSlides = filteredData.length > 0 ? Math.min(filteredData.length, 4) : 1;
+                            // 시트에 등록된 실제 콘텐츠 개수만큼 제한 없이 모두 슬라이드 생성 (4개 제한 해제)
+                            totalSlides = filteredData.length > 0 ? filteredData.length : 1;
+                        }
+
+                        // 5개 이상 콘텐츠가 있을 때 #card-1을 복제해 동적으로 슬라이드 카드 생성
+                        const baseCard1 = document.getElementById('card-1');
+                        if (baseCard1 && baseCard1.parentNode) {
+                            for (let k = 2; k <= totalSlides; k++) {
+                                if (!document.getElementById(`card-${k}`)) {
+                                    const clone = baseCard1.cloneNode(true);
+                                    clone.id = `card-${k}`;
+                                    clone.classList.remove('active');
+                                    const imgSq = clone.querySelector('.img-square');
+                                    if (imgSq) {
+                                        imgSq.classList.remove('daily-ratio', 'a4-ratio');
+                                        if (menuTitle === '데일리뉴스') imgSq.classList.add('daily-ratio');
+                                        else if (currentMenuType === 'product' || (currentMenuType === 'insight' && menuTitle === '라이프케어')) imgSq.classList.add('a4-ratio');
+                                    }
+                                    baseCard1.parentNode.appendChild(clone);
+                                }
+                            }
                         }
 
                         currentSlide = 1;
@@ -2315,7 +2334,8 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                         document.getElementById('card-1').classList.add('active');
                         if (typeof syncVariantPills === 'function') syncVariantPills();
 
-                        for (let i = 1; i <= 4; i++) {
+                        const maxCardSlots = Math.max(4, totalSlides, document.querySelectorAll('.content-card[id^="card-"]').length);
+                        for (let i = 1; i <= maxCardSlots; i++) {
                             const cardEl = document.getElementById(`card-${i}`);
                             if (!cardEl) continue;
                             if (i <= totalSlides) {
@@ -3878,6 +3898,21 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
         }
 
         function syncVariantPills() {
+            const wrap = document.getElementById('wVariantPills');
+            if (wrap) {
+                const curBtns = wrap.querySelectorAll('.w-var-btn');
+                if (curBtns.length < totalSlides) {
+                    for (let k = curBtns.length + 1; k <= totalSlides; k++) {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'w-var-btn';
+                        b.setAttribute('data-slide', String(k));
+                        b.textContent = k <= 26 ? String.fromCharCode(64 + k) : String(k);
+                        b.onclick = () => goToSlide(k);
+                        wrap.appendChild(b);
+                    }
+                }
+            }
             const pills = document.querySelectorAll('#wVariantPills .w-var-btn');
             pills.forEach((btn, idx) => {
                 const n = idx + 1;

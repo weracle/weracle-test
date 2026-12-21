@@ -1147,6 +1147,97 @@
             .nav-next { right: 10px !important; top: 190px !important; }
         }
     </style>
+<style id="weracle-full-img-no-overlap">
+  /* 1) 하위 타겟 탭 100% 전부 표시 (보상청구 현황 체크 등 숨김/잘림 원천 제거) */
+  .w-subbar {
+    padding: 8px 18px !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+  .w-subbar .filter-list {
+    overflow: visible !important;
+    flex-wrap: wrap !important;
+  }
+  .w-subbar .cat-items {
+    flex-wrap: wrap !important;
+    gap: 5px 6px !important;
+  }
+  .w-subbar .filter-item {
+    padding: 4px 11px !important;
+    font-size: 12px !important;
+  }
+  /* 2) 모든 비율(1:1 정사각형 · A4 세로 · 데일리뉴스) 자동 비율 맞춤: 잘림 0% + 흰 띠 0% + 최대 크기 */
+  .w-showcase-stage {
+    flex: 1.35 !important;
+    padding: 10px 18px !important;
+    background: #f4f8fc !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .w-showcase-stage .img-square,
+  .w-showcase-stage .img-square.a4-ratio,
+  .w-showcase-stage .img-square.daily-ratio {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    aspect-ratio: auto !important;
+    border-radius: 14px !important;
+    border: none !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .w-showcase-stage .img-square img,
+  .w-showcase-stage .img-square.a4-ratio img,
+  .w-showcase-stage .img-square.daily-ratio img {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: calc(100vh - 178px) !important;
+    object-fit: contain !important;
+    border-radius: 14px !important;
+    display: block !important;
+  }
+  .w-showcase-stage .img-square.daily-ratio img,
+  .w-showcase-stage .img-square.a4-ratio img {
+    height: calc(100vh - 184px) !important;
+    max-height: 100% !important;
+  }
+  /* 3) 우측 화법 패널 비율 균형 + 하단 프로그램 버튼 겹침 방지 */
+  .w-side-panel {
+    flex: 1 !important;
+    min-width: 285px !important;
+    max-width: 440px !important;
+    padding: 18px 20px !important;
+  }
+  body:not(.wls-drawer-open) .workspace {
+    padding: 10px 16px 82px 16px !important;
+  }
+  /* 4) 전송 프로그램 창 열렸을 때 960px 이상 모든 PC에서 0% 겹침 */
+  @media (min-width: 960px) {
+    body.wls-drawer-open .workspace {
+      padding: 10px 452px 14px 12px !important;
+    }
+    body.wls-drawer-open .w-showcase-stage {
+      flex: 1.45 !important;
+      padding: 8px 14px !important;
+    }
+    body.wls-drawer-open .w-side-panel {
+      flex: 0.9 !important;
+      min-width: 245px !important;
+      max-width: 315px !important;
+      padding: 14px 16px !important;
+    }
+    body.wls-drawer-open .nav-prev { left: 8px !important; }
+    body.wls-drawer-open .nav-next { right: calc(38.5% + 8px) !important; }
+  }
+</style>
 </head>
 <body>
     <canvas id="hiddenNewsCanvas" width="1000" height="1414" style="display:none;"></canvas>

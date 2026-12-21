@@ -1,9 +1,9 @@
 /**
- * 위라클랩(WERACLE LAB) AI 언더라이팅 상용 심사 엔진 (v3.0 Final)
- * - 비동기 워크플로우: [고객 인증링크 발송] + [설계사 직접 조회(대기 0초 백그라운드)] + [심사 현황 리스트(Supabase 7일 보관·자동파기)]
- * - 최근 1~3개월 심평원·건보공단 청구 반영 지연 안내 전 구간 탑재
- * - 전 투약 내역 상병코드(진단명) 정밀 교차 매칭 & 병원명 제외 실전 카톡 고지문 복사
- * - A4(794×1123px) 비율 고정 실시간 미리보기 및 백지·잘림 없는 PDF 다운로드
+ * 위라클랩(WERACLE LAB) AI 언더라이팅 상용 심사 엔진 (v4.0 Enhanced)
+ * - 좌측 고정 컴팩트 심사 현황 사이드바 + 우측 프라이버시 초기 화면 / 리포트 2단 워크스페이스
+ * - 설계사 사전입력 고객 동의링크 + 고령 고객용 직접 조회(대기 0초 백그라운드)
+ * - 유병자(간편심사) 26개 보험사 예외인수 질환 자동 교차 매칭 (Supabase 연동 · 장애 시 안전 폴백)
+ * - 정확도 패치: 월말 날짜 계산, 다중병원 상병 매칭, 퇴원일 기준 경과기간, 당뇨약 11대질병 보완, 고지문 완치 문구 안전화
  */
 
 function notifyUser(message, alertType = 'info') {
@@ -16,8 +16,37 @@ function notifyUser(message, alertType = 'info') {
     alert(message);
 }
 
+// iframe 환경에서도 안전하게 동작하는 클립보드 복사 유틸
+function copyTextSafe(text) {
+    const str = String(text || '');
+    if (!str) return Promise.reject(new Error('복사할 내용이 없습니다.'));
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(str).catch(() => fallbackExecCopy(str));
+    }
+    return fallbackExecCopy(str);
+}
+
+function fallbackExecCopy(str) {
+    return new Promise((resolve, reject) => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = str;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed; top:-9999px; left:-9999px; opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) resolve();
+            else reject(new Error('클립보드 복사를 지원하지 않는 환경입니다.'));
+        } catch (e) {
+            reject(e);
+        }
+    });
+}
+
 // ========================================================
-// 0. 로그인 설계사 세션 동기화 & 현황 리스트 폴링 상태 관리
+// 0. 로그인 설계사 세션 동기화 & 상태 관리
 // ========================================================
 window._uwPlanner = {
     id: '',
@@ -26,12 +55,23 @@ window._uwPlanner = {
     phone: ''
 };
 window._uwQueueList = [];
+window._uwQueueFilter = 'all';
 window._activeRequestId = null;
 window._uwPollTimer = null;
+window._openReportSeq = 0;
+window._excLookupSeq = 0;
+window._currentExcState = {
+    available: false,
+    sourceDate: '',
+    results: {},
+    insurerSummary: [],
+    queriedItems: []
+};
+window._medFilterMode = 'all';
+window._drugFilterMode = 'all';
 
 function resolvePlannerSessionFromStorage() {
     try {
-        // 1순위: 부모 대시보드 직접 접근 (동일 도메인인 경우)
         if (window.parent && window.parent !== window && window.parent.currentUser) {
             const u = window.parent.currentUser;
             const p = window.parent.currentProfile || {};
@@ -44,7 +84,6 @@ function resolvePlannerSessionFromStorage() {
             return true;
         }
 
-        // 2순위: localStorage의 Supabase 토큰 및 cached_profile 확인
         let foundUser = null;
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
@@ -67,7 +106,6 @@ function resolvePlannerSessionFromStorage() {
             return Boolean(uid);
         }
 
-        // 3순위: 비로그인 테스트 폴백 고유 키
         let guestId = localStorage.getItem('weracle_uw_guest_id');
         if (!guestId) {
             guestId = 'planner_' + Math.random().toString(36).substring(2, 10);
@@ -101,20 +139,56 @@ window.addEventListener('message', (event) => {
 });
 
 // ========================================================
-// 1. 심사 진행 현황 리스트 & 고객 인증링크 발송 시스템
+// 1. 좌측 심사 현황 사이드바 & 고객 인증링크 발송 시스템
 // ========================================================
 function toggleUwQueuePanel() {
+    const ws = document.getElementById('uwWorkspace');
+    if (ws) {
+        ws.classList.toggle('sidebar-collapsed');
+        return;
+    }
     const panel = document.getElementById('uwQueuePanel');
-    if (!panel) return;
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    if (panel) panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+}
+
+function setQueueStatusFilter(filterKey, btn) {
+    window._uwQueueFilter = filterKey || 'all';
+    document.querySelectorAll('.uw-qfilter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    else {
+        const target = document.querySelector(`.uw-qfilter-btn[data-qfilter="${window._uwQueueFilter}"]`);
+        if (target) target.classList.add('active');
+    }
+    renderUwQueueList();
+}
+
+function showUwReportView() {
+    const landing = document.getElementById('uwLandingView');
+    const report = document.getElementById('uwReportContent');
+    if (landing) landing.style.display = 'none';
+    if (report) report.style.display = 'block';
+}
+
+function closeActiveUwReport() {
+    window._activeRequestId = null;
+    const landing = document.getElementById('uwLandingView');
+    const report = document.getElementById('uwReportContent');
+    if (landing) landing.style.display = 'block';
+    if (report) report.style.display = 'none';
+    document.title = 'AI 언더라이팅 심사 분석 리포트 - 위라클랩';
+    renderUwQueueList();
+}
+
+function calcRemainingDaysInfo(expiresAtIso) {
+    if (!expiresAtIso) return { label: 'D-7', days: 7, urgent: false };
+    const diffMs = new Date(expiresAtIso).getTime() - Date.now();
+    if (diffMs <= 0) return { label: '만료', days: 0, urgent: true };
+    const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    return { label: `D-${days}`, days, urgent: days <= 1 };
 }
 
 function calcRemainingDaysLabel(expiresAtIso) {
-    if (!expiresAtIso) return 'D-7';
-    const diffMs = new Date(expiresAtIso).getTime() - Date.now();
-    if (diffMs <= 0) return '만료';
-    const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-    return `D-${days}`;
+    return calcRemainingDaysInfo(expiresAtIso).label;
 }
 
 function formatShortDateTime(isoStr) {
@@ -129,7 +203,7 @@ function formatShortDateTime(isoStr) {
 }
 
 function escapeSafeHtml(str) {
-    return String(str || '').replace(/[&<>"']/g, m => ({
+    return String(str == null ? '' : str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[m]));
 }
@@ -151,11 +225,10 @@ async function loadUwRequestList(isManual = false) {
         window._uwQueueList = list;
         renderUwQueueList();
 
-        // 진행중(pending_auth / analyzing) 건이 있으면 8초 주기로 자동 폴링 유지
         const hasActivePending = list.some(item => item.status === 'pending_auth' || item.status === 'analyzing');
         const syncTxt = document.getElementById('uwQueueAutoSyncText');
         if (hasActivePending) {
-            if (syncTxt) syncTxt.innerText = '실시간 대기·분석 감지 중 (8초 자동갱신)';
+            if (syncTxt) syncTxt.innerText = '실시간 대기 감지 중 (8초 갱신)';
             startUwPolling();
         } else {
             if (syncTxt) syncTxt.innerText = '최신 상태 동기화됨';
@@ -167,7 +240,7 @@ async function loadUwRequestList(isManual = false) {
         console.warn('[UW Queue Load Warning]', err.message);
         const bodyEl = document.getElementById('uwQueueListBody');
         if (bodyEl && window._uwQueueList.length === 0) {
-            bodyEl.innerHTML = `<div style="text-align:center; padding:20px; font-size:12.5px; color:#64748b;">아직 등록된 심사 요청 내역이 없습니다. 우측 상단 버튼으로 새 심사를 요청해 보세요.</div>`;
+            bodyEl.innerHTML = `<div style="text-align:center; padding:22px 12px; font-size:12px; color:#64748b;">등록된 심사 내역이 없습니다.<br>상단 버튼으로 새 심사를 시작하세요.</div>`;
         }
     }
 }
@@ -189,94 +262,153 @@ function stopUwPolling() {
 function renderUwQueueList() {
     const badgeEl = document.getElementById('uwQueueCountBadge');
     const bodyEl = document.getElementById('uwQueueListBody');
-    const list = window._uwQueueList || [];
+    const hintEl = document.getElementById('landingQueueHint');
+    const allList = window._uwQueueList || [];
 
-    if (badgeEl) badgeEl.innerText = String(list.length);
+    if (badgeEl) badgeEl.innerText = String(allList.length);
+
+    const completedCnt = allList.filter(i => i.status === 'completed').length;
+    if (hintEl) {
+        hintEl.innerHTML = completedCnt > 0
+            ? `<i class="fa-solid fa-arrow-left"></i><span>좌측 심사 현황에 완료된 <b>${completedCnt}건</b>의 리포트가 보관 중입니다. 고객 이름을 클릭하면 바로 열립니다.</span>`
+            : `<i class="fa-solid fa-arrow-left"></i><span>좌측 심사 현황 리스트에서 완료된 고객을 선택하면 우측 화면에 리포트가 표시됩니다.</span>`;
+    }
+
     if (!bodyEl) return;
 
-    if (list.length === 0) {
-        bodyEl.innerHTML = `
-            <div style="text-align:center; padding:24px 16px; font-size:12.5px; color:#64748b;">
-                현재 보관 중인 심사 내역이 없습니다. <b>[고객 인증링크 발송]</b> 또는 <b>[직접 조회]</b>를 눌러 심사를 시작하세요.
-            </div>
-        `;
+    const searchQ = (document.getElementById('uwQueueSearchInput')?.value || '').trim().toLowerCase();
+    const filterKey = window._uwQueueFilter || 'all';
+
+    const filtered = allList.filter(item => {
+        if (filterKey === 'completed' && item.status !== 'completed') return false;
+        if (filterKey === 'pending' && item.status === 'completed') return false;
+        if (searchQ && !String(item.customer_name || '').toLowerCase().includes(searchQ)) return false;
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        bodyEl.innerHTML = allList.length === 0
+            ? `<div style="text-align:center; padding:28px 12px; font-size:12px; color:#64748b; line-height:1.6;">보관 중인 심사 내역이 없습니다.<br>상단 <b>[인증링크 발송]</b> 또는 <b>[직접 조회]</b>로 시작하세요.</div>`
+            : `<div style="text-align:center; padding:24px 12px; font-size:12px; color:#64748b;">조건에 맞는 심사 내역이 없습니다.</div>`;
         return;
     }
 
-    bodyEl.innerHTML = list.map(item => {
-        const dday = calcRemainingDaysLabel(item.expires_at);
+    // 프라이버시 안전 컴팩트 2줄 카드: 성명 + 상태 + 건수 + D-day (생년월일·전화번호 비노출)
+    bodyEl.innerHTML = filtered.map(item => {
+        const ddayInfo = calcRemainingDaysInfo(item.expires_at);
         const isSelected = window._activeRequestId === item.id;
+        const safeId = escapeSafeHtml(item.id);
+        const safeToken = escapeSafeHtml(item.token || '');
         const safeName = escapeSafeHtml(item.customer_name || '고객');
-        const safeBirth = item.birth_info ? ` · ${escapeSafeHtml(item.birth_info)}` : '';
-        const safePhone = item.customer_phone ? ` · ${escapeSafeHtml(item.customer_phone)}` : '';
         const metaInfo = item.summary_meta || {};
 
-        let statusBadge = '';
-        let actionBtns = '';
+        let dotCls = 'dot-pending';
+        let subLine = '';
+        let miniBtns = '';
+        let clickableCls = '';
+        let errLineHtml = '';
 
         if (item.status === 'completed') {
-            const subCnt = metaInfo.visitCount !== undefined ? ` (진료 ${metaInfo.visitCount}·투약 ${metaInfo.drugCount || 0})` : '';
-            statusBadge = `<span class="st-badge st-completed"><i class="fa-solid fa-check"></i> 심사완료${subCnt}</span>`;
-            actionBtns = `
-                <button type="button" class="btn-sgez btn-navy" style="padding:5px 11px; font-size:12px;" onclick="openSavedUwReport('${item.id}')">
-                    <i class="fa-regular fa-folder-open"></i> 리포트 열기
-                </button>
-            `;
+            dotCls = 'dot-completed';
+            clickableCls = 'is-clickable';
+            const cntTxt = metaInfo.visitCount !== undefined
+                ? `진료 ${metaInfo.visitCount} · 약 ${metaInfo.drugCount || 0}`
+                : '심사완료';
+            subLine = `<span style="color:#047857; font-weight:800;">완료</span> · ${cntTxt}`;
         } else if (item.status === 'analyzing') {
-            statusBadge = `<span class="st-badge st-analyzing"><i class="fa-solid fa-spinner fa-spin"></i> 인증·분석 진행중...</span>`;
-            actionBtns = `
-                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
-                    <i class="fa-solid fa-link"></i> 링크복사
+            dotCls = 'dot-analyzing';
+            subLine = `<span style="color:#1d4ed8; font-weight:800;">인증·분석중...</span> · ${formatShortDateTime(item.created_at)}`;
+            miniBtns = `
+                <button type="button" class="uw-icon-btn" data-qact="copy" data-token="${safeToken}" data-name="${safeName}" title="인증 링크 복사">
+                    <i class="fa-solid fa-link"></i>
                 </button>
             `;
         } else if (item.status === 'failed') {
-            const errTip = escapeSafeHtml(item.error_msg || '인증 시간 초과 또는 정보 불일치');
-            statusBadge = `<span class="st-badge st-failed" title="${errTip}"><i class="fa-solid fa-triangle-exclamation"></i> 재인증 필요</span>`;
-            actionBtns = `
-                <button type="button" class="btn-sgez" style="padding:5px 10px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
-                    <i class="fa-solid fa-paper-plane"></i> 재발송 링크복사
+            dotCls = 'dot-failed';
+            subLine = `<span style="color:#dc2626; font-weight:800;">재인증 필요</span> · ${formatShortDateTime(item.created_at)}`;
+            miniBtns = `
+                <button type="button" class="uw-icon-btn send" data-qact="resend" data-id="${safeId}" data-name="${safeName}" title="알림톡·문자 재발송">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+                <button type="button" class="uw-icon-btn" data-qact="copy" data-token="${safeToken}" data-name="${safeName}" title="재발송 링크 복사">
+                    <i class="fa-regular fa-copy"></i>
                 </button>
             `;
+            if (item.error_msg) {
+                errLineHtml = `<div class="uw-req-errline">${escapeSafeHtml(String(item.error_msg).substring(0, 48))}</div>`;
+            }
         } else {
-            statusBadge = `<span class="st-badge st-pending"><i class="fa-regular fa-clock"></i> 고객 인증대기</span>`;
-            
-            actionBtns = `
-                <button type="button" class="btn-sgez btn-primary" style="padding:5px 10px; font-size:11.5px;" onclick="resendUwInvite('${item.id}', '${safeName}')">
-                    <i class="fa-solid fa-paper-plane"></i> 톡·문자 발송
+            dotCls = 'dot-pending';
+            subLine = `<span style="color:#b45309; font-weight:800;">인증대기</span> · ${formatShortDateTime(item.created_at)}`;
+            miniBtns = `
+                <button type="button" class="uw-icon-btn send" data-qact="resend" data-id="${safeId}" data-name="${safeName}" title="알림톡·문자 재발송">
+                    <i class="fa-solid fa-paper-plane"></i>
                 </button>
-                <button type="button" class="btn-sgez" style="padding:5px 9px; font-size:11.5px;" onclick="copyExistingAuthLink('${item.token}', '${safeName}')">
-                    <i class="fa-regular fa-copy"></i> 복사
+                <button type="button" class="uw-icon-btn" data-qact="copy" data-token="${safeToken}" data-name="${safeName}" title="인증 링크 복사">
+                    <i class="fa-regular fa-copy"></i>
                 </button>
             `;
         }
 
         return `
-            <div class="uw-req-row ${isSelected ? 'active-selected' : ''}">
-                <div class="uw-req-left">
-                    ${statusBadge}
-                    <span class="uw-req-name">${safeName} 님</span>
-                    <span class="uw-req-meta">${formatShortDateTime(item.created_at)}${safeBirth}${safePhone}</span>
-                    <span class="uw-dday-pill" title="수집일로부터 7일 보관 후 자동 영구 파기됩니다.">보관 ${dday}</span>
-                    ${item.status === 'failed' && item.error_msg ? `<span style="font-size:11.5px; color:#dc2626; font-weight:600;">(${escapeSafeHtml(item.error_msg.substring(0, 42))})</span>` : ''}
+            <div class="uw-req-card ${clickableCls} ${isSelected ? 'active-selected' : ''}" data-card-id="${safeId}" data-card-status="${escapeSafeHtml(item.status)}">
+                <div class="uw-req-top">
+                    <div class="uw-req-name-wrap">
+                        <span class="uw-status-dot ${dotCls}"></span>
+                        <span class="uw-req-name">${safeName} 님</span>
+                    </div>
+                    <span class="uw-dday-pill ${ddayInfo.urgent ? 'urgent' : ''}" title="수집일로부터 7일 보관 후 자동 영구 파기">${ddayInfo.label}</span>
                 </div>
-                <div style="display:flex; align-items:center; gap:6px;">
-                    ${actionBtns}
-                    <button type="button" class="btn-sgez" style="padding:5px 9px; font-size:11.5px; color:#dc2626;" title="즉시 영구 파기" onclick="deleteUwRequestItem('${item.id}', '${safeName}')">
-                        <i class="fa-regular fa-trash-can"></i> 파기
-                    </button>
+                <div class="uw-req-bottom">
+                    <span class="uw-req-subinfo">${subLine}</span>
+                    <div class="uw-req-mini-actions">
+                        ${miniBtns}
+                        <button type="button" class="uw-icon-btn danger" data-qact="delete" data-id="${safeId}" data-name="${safeName}" title="즉시 영구 파기">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </div>
                 </div>
+                ${errLineHtml}
             </div>
         `;
     }).join('');
 }
 
-// 완료된 건 클릭 시 재인증 없이 0.1초 즉시 리포트 열람!
+// 좌측 현황 리스트 이벤트 위임 (인라인 onclick 따옴표 깨짐/XSS 원천 차단)
+function bindUwQueueEvents() {
+    const bodyEl = document.getElementById('uwQueueListBody');
+    if (!bodyEl || bodyEl.dataset.bound === '1') return;
+    bodyEl.dataset.bound = '1';
+    bodyEl.addEventListener('click', (ev) => {
+        const actBtn = ev.target.closest('button[data-qact]');
+        if (actBtn) {
+            ev.stopPropagation();
+            const act = actBtn.getAttribute('data-qact');
+            const id = actBtn.getAttribute('data-id') || '';
+            const token = actBtn.getAttribute('data-token') || '';
+            const name = actBtn.getAttribute('data-name') || '고객';
+            if (act === 'delete') deleteUwRequestItem(id, name);
+            else if (act === 'copy') copyExistingAuthLink(token, name);
+            else if (act === 'resend') resendUwInvite(id, name);
+            return;
+        }
+        const card = ev.target.closest('.uw-req-card[data-card-id]');
+        if (card && card.getAttribute('data-card-status') === 'completed') {
+            openSavedUwReport(card.getAttribute('data-card-id'));
+        }
+    });
+}
+
+// 완료된 건 클릭 시 재인증 없이 즉시 리포트 열람 (연타 Race Condition 방지 포함)
 async function openSavedUwReport(requestId) {
+    const seq = ++window._openReportSeq;
     try {
         const res = await callUnderwritingApi({
             action: 'uw_get_detail',
             requestId
         });
+        if (seq !== window._openReportSeq) return; // 더 최근 클릭이 있으면 이전 응답 무시
+
         const item = res.item;
         if (!item || !item.nhis_data) {
             notifyUser('아직 병력 데이터가 수집되지 않았거나 만료된 건입니다.', 'warning');
@@ -286,9 +418,8 @@ async function openSavedUwReport(requestId) {
         window._activeRequestId = item.id;
         renderUwQueueList();
 
-        // 공단 부분 누락(투약 0건 지연) 경고 감지 시 상단 알림 표시
         if (item.nhis_data._collectionMeta && item.nhis_data._collectionMeta.partialDrugWarning) {
-            notifyUser('주의: 조회 당시 건보공단 투약 서버 지연으로 처방약 목록이 0건으로 수신된 기록이 있습니다. 투약 이력이 있는 고객이라면 재조회를 권장합니다.', 'warning');
+            notifyUser('주의: 조회 당시 공단 투약 서버 지연으로 처방약 목록이 0건으로 수신된 기록이 있습니다. 투약 이력이 있는 고객이라면 재조회를 권장합니다.', 'warning');
         }
 
         renderUnderwritingData(item.nhis_data, item.customer_name, {
@@ -299,9 +430,12 @@ async function openSavedUwReport(requestId) {
 
         const metaEl = document.getElementById('uCustMeta');
         if (metaEl && item.expires_at) {
-            metaEl.innerText = `7일 안전 보관 리포트 (${calcRemainingDaysLabel(item.expires_at)} 후 자동 파기) · 클릭 즉시 열람됨`;
+            const dInfo = calcRemainingDaysInfo(item.expires_at);
+            metaEl.innerText = `7일 안전 보관 리포트 (${dInfo.label} 후 자동 파기)`;
         }
+        switchMainTab('tabSummary');
     } catch (err) {
+        if (seq !== window._openReportSeq) return;
         notifyUser('리포트 불러오기 실패: ' + err.message, 'error');
     }
 }
@@ -314,18 +448,28 @@ async function deleteUwRequestItem(requestId, custName) {
             requestId
         });
         window._uwQueueList = (window._uwQueueList || []).filter(r => r.id !== requestId);
-        if (window._activeRequestId === requestId) window._activeRequestId = null;
-        renderUwQueueList();
+        if (window._activeRequestId === requestId) {
+            closeActiveUwReport();
+        } else {
+            renderUwQueueList();
+        }
         notifyUser(`${custName} 님의 데이터가 영구 파기되었습니다.`, 'success');
     } catch (err) {
         notifyUser('삭제 중 오류 발생: ' + err.message, 'error');
     }
 }
 
-// 고객 전송용 링크 모달 제어
+// 고객 전송용 링크 모달 제어 (사전입력 필드 초기화 포함)
 function openLinkSendModal() {
-    document.getElementById('linkCustName').value = '';
-    document.getElementById('linkCustPhone').value = '';
+    const elName = document.getElementById('linkCustName');
+    const elPhone = document.getElementById('linkCustPhone');
+    const elBirth6 = document.getElementById('linkCustBirth6');
+    const elOrg = document.getElementById('linkCustOrg');
+    if (elName) elName.value = '';
+    if (elPhone) elPhone.value = '';
+    if (elBirth6) elBirth6.value = '';
+    if (elOrg) elOrg.value = 'kakao';
+
     document.getElementById('linkCreateInputWrap').style.display = 'block';
     document.getElementById('linkResultWrap').style.display = 'none';
     const btnSend = document.getElementById('btnSendAuthNow');
@@ -367,6 +511,8 @@ function buildKakaoInviteMessage(custName, authUrl) {
 async function createCustomerAuthLink(sendNow = true) {
     const custName = document.getElementById('linkCustName')?.value?.trim();
     const custPhone = document.getElementById('linkCustPhone')?.value?.trim().replace(/[^0-9]/g, '');
+    const custBirth6 = (document.getElementById('linkCustBirth6')?.value || '').trim().replace(/[^0-9]/g, '');
+    const preferredOrg = document.getElementById('linkCustOrg')?.value || 'kakao';
 
     if (!custName) {
         notifyUser('고객 성명을 입력해 주세요.', 'warning');
@@ -374,6 +520,10 @@ async function createCustomerAuthLink(sendNow = true) {
     }
     if (sendNow && custPhone.length < 10) {
         notifyUser('고객 휴대폰 번호를 숫자 10~11자리로 정확히 입력해 주세요.', 'warning');
+        return;
+    }
+    if (custBirth6 && custBirth6.length !== 6) {
+        notifyUser('생년월일을 입력하실 경우 앞 6자리(예: 851105)로 입력해 주세요.', 'warning');
         return;
     }
 
@@ -397,7 +547,9 @@ async function createCustomerAuthLink(sendNow = true) {
             plannerCompany: window._uwPlanner.company,
             plannerPhone: window._uwPlanner.phone,
             customerName: custName,
-            customerPhone: custPhone
+            customerPhone: custPhone,
+            customerBirth6: custBirth6,
+            preferredOrg
         });
 
         const row = res.request;
@@ -440,7 +592,7 @@ async function createCustomerAuthLink(sendNow = true) {
                 bannerEl.style.color = '#113f67';
                 bannerEl.innerText = '✓ 전용 보안 링크가 생성되었습니다. 우측 하단 [안내문 복사]를 눌러 전달하세요.';
             }
-            navigator.clipboard.writeText(finalMsg).catch(() => {});
+            copyTextSafe(finalMsg).catch(() => {});
             notifyUser('전용 인증 링크와 안내문이 클립보드에 자동 복사되었습니다!', 'success');
         }
 
@@ -459,21 +611,20 @@ async function createCustomerAuthLink(sendNow = true) {
 function copyGeneratedLinkMessage() {
     const msg = document.getElementById('generatedKakaoMsg')?.value || '';
     if (!msg) return;
-    navigator.clipboard.writeText(msg).then(() => {
+    copyTextSafe(msg).then(() => {
         notifyUser('안내문과 전용 인증 링크가 복사되었습니다!', 'success');
         closeLinkSendModal();
-    });
+    }).catch(err => notifyUser('복사 실패: ' + err.message, 'error'));
 }
 
 function copyExistingAuthLink(token, custName) {
     const authUrl = buildCustomerAuthLinkUrl(token);
     const msg = buildKakaoInviteMessage(custName, authUrl);
-    navigator.clipboard.writeText(msg).then(() => {
+    copyTextSafe(msg).then(() => {
         notifyUser(`${custName} 님 전용 안내문과 인증 링크가 복사되었습니다!`, 'success');
-    });
+    }).catch(err => notifyUser('복사 실패: ' + err.message, 'error'));
 }
 
-// 현황 리스트에서 1초 만에 다시 문자/알림톡 쏘기
 async function resendUwInvite(requestId, custName) {
     const authBaseUrl = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/auth.html');
     try {
@@ -488,7 +639,6 @@ async function resendUwInvite(requestId, custName) {
         const chLabel = res.sendResult?.channel === 'ALIMTALK' ? '카카오 알림톡' : '문자(LMS)';
         notifyUser(`${custName} 님께 ${chLabel} 재발송이 완료되었습니다!`, 'success');
     } catch (err) {
-        // 만약 번호 없이 생성했던 건이면 번호를 물어보고 즉시 발송!
         const inputPhone = prompt(`${custName} 님의 수신 휴대폰 번호를 입력해 주세요 (- 없이 숫자만):`);
         if (!inputPhone) return;
         const clean = inputPhone.replace(/[^0-9]/g, '');
@@ -513,10 +663,9 @@ async function resendUwInvite(requestId, custName) {
         }
     }
 }
-window.resendUwInvite = resendUwInvite;
 
 // ========================================================
-// 2. 메인 6대 탭 전환 및 날짜/문자열 헬퍼
+// 2. 메인 6대 탭 전환 및 날짜·문자열·약물 헬퍼
 // ========================================================
 function switchMainTab(paneId) {
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
@@ -544,6 +693,26 @@ function switchMainTab(paneId) {
     if (paneId === 'tabAllDrugs') filterDrugs('all');
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// 월말 오버플로우(예: 5월 31일 - 3개월 -> 3월 3일 밀림) 방지 안전 날짜 감산
+function subtractMonthsSafe(baseDate, months) {
+    const y = baseDate.getFullYear();
+    const m = baseDate.getMonth() - months;
+    const d = baseDate.getDate();
+    const targetFirst = new Date(y, m, 1);
+    const lastDay = new Date(targetFirst.getFullYear(), targetFirst.getMonth() + 1, 0).getDate();
+    return new Date(targetFirst.getFullYear(), targetFirst.getMonth(), Math.min(d, lastDay));
+}
+
+function subtractYearsSafe(baseDate, years) {
+    return subtractMonthsSafe(baseDate, years * 12);
+}
+
+function addDaysToDate(dt, days) {
+    const res = new Date(dt.getTime());
+    res.setDate(res.getDate() + days);
+    return res;
 }
 
 function parseUwDate(dateStr) {
@@ -716,7 +885,7 @@ function inferDrugPurpose(medName, compName, rawEfficacy) {
     const special = detectFiveMajorDrug({ medicineName: medName, componentName: compName });
     if (special) return special;
     const t = `${medName || ''} ${compName || ''}`.toLowerCase();
-    if (/metformin|glimepiride|empagliflozin|dapagliflozin|sitagliptin|linagliptin|당뇨|메트포르민/.test(t)) return '당뇨약';
+    if (/metformin|glimepiride|empagliflozin|dapagliflozin|sitagliptin|linagliptin|vildagliptin|gemigliptin|pioglitazone|insulin|당뇨|메트포르민|글리메피리드|다파글리플로진|엠파글리플로진|시타글립틴|인슐린/.test(t)) return '당뇨약';
     if (/oseltamivir|한미플루|타미플루/.test(t)) return '항바이러스제(독감)';
     if (/amoxicillin|cefaclor|cefuroxime|cefpodoxime|cefradine|cefazolin|cephazedone|clarithromycin|gentamicin|아목시실린|세파|클래리/.test(t)) return '항생제';
     if (/esomeprazole|rabeprazole|lansoprazole|dexlansoprazole|pantoprazole|famotidine|lafutidine|rebamipide|mosapride|almagate|alginate|sulglycotide|benexate|lactulose|넥시움|덱실란트|가스모틴|모사|레바|파모티딘|스토가|글립타이드|모티리톤|듀락칸|울굿/.test(t)) return '위장·식도염약';
@@ -898,7 +1067,7 @@ function findContinuousEpisodes(records, getDateFn, getDaysFn, minDays) {
     for (let i = 1; i < sorted.length; i++) {
         const prev = sorted[i - 1];
         const curr = sorted[i];
-        const allowedGap = Math.max(35, Math.min(95, prev.days + 15));
+        const allowedGap = Math.max(35, Math.min(185, prev.days + 15));
         const gapDays = Math.round((curr.dt - prev.dt) / 86400000);
         if (gapDays <= allowedGap) {
             cur.end = curr.dt;
@@ -914,8 +1083,18 @@ function findContinuousEpisodes(records, getDateFn, getDaysFn, minDays) {
     return episodes.filter(ep => ep.totalDays >= minDays);
 }
 
+// 같은 날 다중 병원 방문 시 정확한 병원 매칭으로 상병 찾기
+function lookupDxForVisit(dtStr, rawCenter, hospitalBasicList) {
+    const sameDay = hospitalBasicList.filter(b => b.treatmentStartDate === dtStr);
+    if (sameDay.length === 0) return null;
+    const exactHosp = sameDay.find(b => isSameHospital(b.medicalCenter, rawCenter) && b.cleanCode !== '-')
+        || sameDay.find(b => isSameHospital(b.medicalCenter, rawCenter));
+    if (exactHosp) return exactHosp;
+    return sameDay.find(b => b.cleanCode !== '-') || sameDay[0];
+}
+
 // ========================================================
-// 서브 탭 필터링
+// 서브 탭 필터링 + 검색·기간 통합 필터
 // ========================================================
 function filterStandard(key, btn) {
     const subPills = document.querySelectorAll('#tabStandard .sub-pill-bar .sub-pill');
@@ -923,8 +1102,30 @@ function filterStandard(key, btn) {
     if (btn) btn.classList.add('active');
     else if (subPills[0]) subPills[0].classList.add('active');
 
-    document.querySelectorAll('#stdTable tbody tr').forEach(r => {
-        if (key === 'all') { r.style.display = ''; return; }
+    const rows = Array.from(document.querySelectorAll('#stdTable tbody tr'));
+    if (key === 'all') {
+        rows.forEach(r => { r.style.display = ''; });
+        return;
+    }
+    if (key === 'warn_only') {
+        // 고지 대상이 존재하는 섹션 헤더 + 고지 대상 행만 표시
+        const visibleGroups = new Set();
+        rows.forEach(r => {
+            if (!r.classList.contains('group-header-row') && r.getAttribute('data-disclosure') === '1') {
+                visibleGroups.add(r.getAttribute('data-period'));
+            }
+        });
+        rows.forEach(r => {
+            if (r.classList.contains('group-header-row')) {
+                r.style.display = visibleGroups.has(r.getAttribute('data-period-group')) ? '' : 'none';
+            } else {
+                r.style.display = r.getAttribute('data-disclosure') === '1' ? '' : 'none';
+            }
+        });
+        return;
+    }
+
+    rows.forEach(r => {
         const isGroupHeader = r.classList.contains('group-header-row');
         const rowGroup = r.getAttribute('data-period-group');
         const rowPeriod = r.getAttribute('data-period');
@@ -940,6 +1141,12 @@ function filterSimple(key, btn) {
     else if (subPills[0]) subPills[0].classList.add('active');
 
     document.querySelectorAll('#simTable tbody tr').forEach(r => {
+        if (r.classList.contains('exc-drawer-row')) {
+            const parentCat = r.getAttribute('data-cat');
+            const isOpen = r.getAttribute('data-open') === '1';
+            r.style.display = isOpen && (key === 'all' || parentCat === key) ? '' : 'none';
+            return;
+        }
         if (key === 'all') { r.style.display = ''; return; }
         const isGroupHeader = r.classList.contains('group-header-row');
         const rowGroup = r.getAttribute('data-period-group');
@@ -963,70 +1170,141 @@ function filterDental(key, btn) {
     });
 }
 
+function getPeriodCutoffDate(periodVal) {
+    const now = new Date();
+    if (periodVal === '3m') return subtractMonthsSafe(now, 3);
+    if (periodVal === '1y') return subtractYearsSafe(now, 1);
+    if (periodVal === '3y') return subtractYearsSafe(now, 3);
+    return null;
+}
+
 function filterDrugs(key, btn) {
-    if (btn && btn.parentElement) {
-        btn.parentElement.querySelectorAll('.sub-pill').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
+    window._drugFilterMode = key || 'all';
+    document.querySelectorAll('#tabAllDrugs .sub-pill').forEach(p => p.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    else {
+        const target = document.querySelector(`#tabAllDrugs .sub-pill[data-drugkey="${window._drugFilterMode}"]`);
+        if (target) target.classList.add('active');
     }
-    const drugList = window._currentDrugList || [];
+    applyDrugFilters();
+}
+
+function applyDrugFilters() {
+    const key = window._drugFilterMode || 'all';
+    const q = (document.getElementById('drugSearchInput')?.value || '').trim().toLowerCase();
+    const periodVal = document.getElementById('drugPeriodFilter')?.value || 'all';
+    const cutoff = getPeriodCutoffDate(periodVal);
+
     const dataRows = Array.from(document.querySelectorAll('#drugTable tbody tr')).filter(r => r.id !== 'drugNoWarnRow');
     const emptyRow = document.getElementById('drugNoWarnRow');
 
-    if (key === 'all') {
-        dataRows.forEach(r => { r.style.display = ''; });
-        if (emptyRow) emptyRow.style.display = drugList.length === 0 ? '' : 'none';
-    } else {
-        let shown = 0;
-        dataRows.forEach(r => {
-            const isWarn = r.getAttribute('data-warn') === '1';
-            r.style.display = isWarn ? '' : 'none';
-            if (isWarn) shown++;
-        });
-        if (emptyRow) {
-            emptyRow.style.display = shown === 0 ? '' : 'none';
-            const td = emptyRow.querySelector('td');
-            if (td) td.innerText = '5대 특별약물 또는 30일 이상 투약 내역이 없습니다.';
+    let shown = 0;
+    dataRows.forEach(r => {
+        let ok = true;
+        if (key === 'warn_only' && r.getAttribute('data-warn') !== '1') ok = false;
+        if (ok && cutoff) {
+            const dt = parseUwDate(r.getAttribute('data-date'));
+            if (!dt || dt < cutoff) ok = false;
+        }
+        if (ok && q) {
+            const txt = (r.textContent || '').toLowerCase();
+            if (!txt.includes(q)) ok = false;
+        }
+        r.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+    });
+
+    if (emptyRow) {
+        emptyRow.style.display = shown === 0 ? '' : 'none';
+        const td = emptyRow.querySelector('td');
+        if (td) {
+            td.innerText = (q || periodVal !== 'all' || key === 'warn_only')
+                ? '검색·필터 조건에 해당하는 처방·투약 내역이 없습니다.'
+                : '조회된 처방·투약 내역이 없습니다.';
         }
     }
 }
 
 function filterAllMedical(key, btn) {
-    if (btn && btn.parentElement) {
-        btn.parentElement.querySelectorAll('.sub-pill').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
+    window._medFilterMode = key || 'all';
+    document.querySelectorAll('#tabAllMedical .sub-pill').forEach(p => p.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    else {
+        const target = document.querySelector(`#tabAllMedical .sub-pill[data-medkey="${window._medFilterMode}"]`);
+        if (target) target.classList.add('active');
     }
-    const basicCount = (window._currentHospitalVisitList || []).length;
+    applyMedicalFilters();
+}
+
+function applyMedicalFilters() {
+    const key = window._medFilterMode || 'all';
+    const q = (document.getElementById('medSearchInput')?.value || '').trim().toLowerCase();
+    const periodVal = document.getElementById('medPeriodFilter')?.value || 'all';
+    const cutoff = getPeriodCutoffDate(periodVal);
+
     const metricEl = document.getElementById('medResMetricNum');
     const secOrgs = document.getElementById('secMedOrgs');
     const boxOrgs = document.getElementById('medOrgs');
 
-    if (key === 'all') {
-        if (metricEl) metricEl.innerText = `병·의원 ${basicCount}건`;
-        document.querySelectorAll('#medBasic tbody tr, #medDetail tbody tr').forEach(r => { r.style.display = ''; });
-        if (secOrgs) secOrgs.style.display = '';
-        if (boxOrgs) boxOrgs.style.display = '';
-    } else {
-        let warnCnt = 0;
-        document.querySelectorAll('#medBasic tbody tr, #medDetail tbody tr').forEach(r => {
-            const isWarn = r.getAttribute('data-warn') === '1';
-            r.style.display = isWarn ? '' : 'none';
-            if (isWarn) warnCnt++;
-        });
-        if (metricEl) metricEl.innerText = `주요확인 ${warnCnt}건`;
-        if (secOrgs) secOrgs.style.display = 'none';
-        if (boxOrgs) boxOrgs.style.display = 'none';
+    let shownBasic = 0;
+    let shownDetail = 0;
+
+    document.querySelectorAll('#medBasic tbody tr').forEach(r => {
+        if (!r.hasAttribute('data-date')) return;
+        let ok = true;
+        if (key === 'warn_only' && r.getAttribute('data-warn') !== '1') ok = false;
+        if (ok && cutoff) {
+            const dt = parseUwDate(r.getAttribute('data-date'));
+            if (!dt || dt < cutoff) ok = false;
+        }
+        if (ok && q && !(r.textContent || '').toLowerCase().includes(q)) ok = false;
+        r.style.display = ok ? '' : 'none';
+        if (ok) shownBasic++;
+    });
+
+    document.querySelectorAll('#medDetail tbody tr').forEach(r => {
+        if (!r.hasAttribute('data-date')) return;
+        let ok = true;
+        if (key === 'warn_only' && r.getAttribute('data-warn') !== '1') ok = false;
+        if (ok && cutoff) {
+            const dt = parseUwDate(r.getAttribute('data-date'));
+            if (!dt || dt < cutoff) ok = false;
+        }
+        if (ok && q && !(r.textContent || '').toLowerCase().includes(q)) ok = false;
+        r.style.display = ok ? '' : 'none';
+        if (ok) shownDetail++;
+    });
+
+    const isFiltered = key !== 'all' || Boolean(q) || periodVal !== 'all';
+    if (metricEl) {
+        metricEl.innerText = isFiltered
+            ? `필터 결과: 진료 ${shownBasic}건 · 세부 ${shownDetail}건`
+            : `병·의원 ${(window._currentHospitalVisitList || []).length}건`;
     }
+    if (secOrgs) secOrgs.style.display = isFiltered ? 'none' : '';
+    if (boxOrgs) boxOrgs.style.display = isFiltered ? 'none' : '';
 }
 
 // ========================================================
 // 3. 설계사 직접 조회 (대기시간 0초! 백그라운드 비동기 전송)
 // ========================================================
+function clearAuthModalInputs() {
+    ['uAuthName', 'uAuthSsn1', 'uAuthSsn2', 'uAuthPhone'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    const org = document.getElementById('uAuthOrgCd');
+    if (org) org.value = 'kakao';
+}
+
 function openAuthModal() {
+    clearAuthModalInputs();
     const modal = document.getElementById('uAuthModal');
     if (modal) modal.style.display = 'flex';
 }
 
 function closeAuthModal() {
+    clearAuthModalInputs();
     const modal = document.getElementById('uAuthModal');
     if (modal) modal.style.display = 'none';
 }
@@ -1056,8 +1334,6 @@ async function callUnderwritingApi(payload) {
     return resData;
 }
 
-// ★ 핵심: 요청 버튼을 누르면 즉시 DB 행을 만들고 모달을 닫아 대기시간을 0초로 만듦!
-// 백그라운드에서 공단 응답이 오면 리스트 갱신 및 현재 화면 자동 오픈까지 완벽 처리!
 async function requestNhisAuth() {
     const name = document.getElementById('uAuthName')?.value?.trim();
     const ssn1 = document.getElementById('uAuthSsn1')?.value?.trim();
@@ -1076,7 +1352,6 @@ async function requestNhisAuth() {
     if (btnReq) { btnReq.disabled = true; btnReq.innerText = '요청 등록 중...'; }
 
     try {
-        // 1) 먼저 현황판 DB에 'analyzing' 상태로 즉시 등록
         const createdRes = await callUnderwritingApi({
             action: 'uw_create_request',
             requestType: 'direct',
@@ -1085,24 +1360,24 @@ async function requestNhisAuth() {
             plannerCompany: window._uwPlanner.company,
             plannerPhone: window._uwPlanner.phone,
             customerName: name,
-            customerPhone: phone
+            customerPhone: phone,
+            customerBirth6: ssn1,
+            preferredOrg: orgCd
         });
         const reqRow = createdRes.request;
 
-        // 민감 입력 필드 즉시 비우기 & 모달 즉시 닫기 (설계사 대기시간 0초!)
-        document.getElementById('uAuthSsn2').value = '';
+        // 모든 입력 민감정보 즉시 초기화 & 모달 닫기
         closeAuthModal();
 
-        const panel = document.getElementById('uwQueuePanel');
-        if (panel) panel.style.display = 'block';
+        const ws = document.getElementById('uwWorkspace');
+        if (ws) ws.classList.remove('sidebar-collapsed');
         await loadUwRequestList(false);
 
         notifyUser(
-            `${name} 님 스마트폰(${orgCd.toUpperCase()})으로 인증 요청을 발송했습니다!\n기다리실 필요 없이 다른 업무를 보셔도 고객 인증 즉시 리스트에 자동 저장됩니다.`,
+            `${name} 님 스마트폰(${orgCd.toUpperCase()})으로 인증 요청을 발송했습니다!\n고객이 앱에서 [인증하기]를 누르면 좌측 현황판에 자동 완료됩니다.`,
             'success'
         );
 
-        // 2) 백그라운드 비동기 호출 (설계사가 다른 탭으로 가더라도 서버가 끝까지 Supabase에 저장!)
         fetch(getUnderwritingApiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1121,7 +1396,7 @@ async function requestNhisAuth() {
                 loadUwRequestList(false);
                 const trimmed = String(raw || '').trim();
                 if (!trimmed) {
-                    notifyUser(`${name} 님의 공단 조회 연결이 시간 초과로 중단되었습니다. 잠시 후 다시 요청해 주세요.`, 'warning');
+                    notifyUser(`${name} 님의 조회 연결이 시간 초과로 중단되었습니다. 잠시 후 다시 요청해 주세요.`, 'warning');
                     return;
                 }
                 try {
@@ -1139,12 +1414,11 @@ async function requestNhisAuth() {
                         ) {
                             dataObj = dataObj.data;
                         }
-                        // 현재 다른 고객 리포트를 보고 있지 않다면 방금 완료된 리포트를 자동으로 펼쳐줌
-                        if (!window._lastFullEval || window._activeRequestId === reqRow.id) {
+                        if (!window._activeRequestId || window._activeRequestId === reqRow.id) {
                             window._activeRequestId = reqRow.id;
                             renderUnderwritingData(dataObj, name, { requestId: reqRow.id });
                         }
-                        notifyUser(`${name} 님의 AI 언더라이팅 분석이 완료되어 리스트에 저장되었습니다!`, 'success');
+                        notifyUser(`${name} 님의 AI 언더라이팅 분석이 완료되어 좌측 리스트에 저장되었습니다!`, 'success');
                     } else {
                         const errMsg = common.errMsg || resData.error || '조회 중 오류가 발생했습니다.';
                         notifyUser(`${name} 님 조회 안내: ${errMsg}`, 'warning');
@@ -1169,17 +1443,12 @@ async function requestNhisAuth() {
 // ========================================================
 function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugList) {
     const now = new Date();
-    const d3m = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
-    const d1y = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
-    const d2y = new Date(now.getFullYear() - 2, now.getMonth(), now.getDate());
-    const d3y = new Date(now.getFullYear() - 3, now.getMonth(), now.getDate());
-    const d4y = new Date(now.getFullYear() - 4, now.getMonth(), now.getDate());
-    const d5y = new Date(now.getFullYear() - 5, now.getMonth(), now.getDate());
-
-    const dateDxLookup = new Map();
-    hospitalBasicList.forEach(b => {
-        if (!dateDxLookup.has(b.treatmentStartDate)) dateDxLookup.set(b.treatmentStartDate, b);
-    });
+    const d3m = subtractMonthsSafe(now, 3);
+    const d1y = subtractYearsSafe(now, 1);
+    const d2y = subtractYearsSafe(now, 2);
+    const d3y = subtractYearsSafe(now, 3);
+    const d4y = subtractYearsSafe(now, 4);
+    const d5y = subtractYearsSafe(now, 5);
 
     // [1] 최근 3개월 이내
     const visits3m = hospitalBasicList.filter(b => {
@@ -1192,8 +1461,16 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     detailList.forEach(d => {
         const dt = parseUwDate(d.treatmentStartDate);
         if (!dt || dt < d3m || dt > now || isDentalItem(d)) return;
-        if (isSurgeryDetailRecord(d)) surgeries3m.push(d);
-        else if (isExamDetailRecord(d)) exams3mRaw.push(d);
+        if (isSurgeryDetailRecord(d)) {
+            const dx = lookupDxForVisit(d.treatmentStartDate, d.medicalCenter, hospitalBasicList);
+            surgeries3m.push({
+                ...d,
+                dxCode: dx ? dx.cleanCode : '-',
+                dxName: dx ? dx.cleanDxName : ''
+            });
+        } else if (isExamDetailRecord(d)) {
+            exams3mRaw.push(d);
+        }
     });
 
     const exams3mMap = new Map();
@@ -1210,7 +1487,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     });
     const exams3m = Array.from(exams3mMap.values()).map(g => {
         const sum = summarizeExamNames(g.rawNames);
-        const dx = dateDxLookup.get(g.treatmentStartDate);
+        const dx = lookupDxForVisit(g.treatmentStartDate, g.medicalCenter, hospitalBasicList);
         return {
             treatmentStartDate: g.treatmentStartDate,
             medicalCenter: g.medicalCenter,
@@ -1261,7 +1538,10 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         const days = Number(dr.totalDosingDays || 1);
         let linked = false;
         ep3mMap.forEach(ep => {
-            if (ep.code === dr.dxCode || (dr.treatmentStartDate >= ep.firstDate && dr.treatmentStartDate <= ep.lastDate)) {
+            const sameCode = ep.code !== '-' && dr.dxCode !== '상병확인' && ep.code === dr.dxCode;
+            const sameHospAndDate = Array.from(ep.hospitals).some(h => isSameHospital(h, dr.medicalCenter))
+                && dr.treatmentStartDate >= ep.firstDate && dr.treatmentStartDate <= ep.lastDate;
+            if (sameCode || sameHospAndDate) {
                 ep.maxDrugDays = Math.max(ep.maxDrugDays, days);
                 ep.drugNames.add(dr.shortMedName);
                 linked = true;
@@ -1280,8 +1560,9 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     }));
 
     const hasAny3m = episodes3m.length > 0 || surgeries3m.length > 0 || exams3m.length > 0 || drugs3m.length > 0;
+    const total3mCount = episodes3m.length + surgeries3m.length + exams3m.length + specialDrugs3m.length + standaloneDrugs3m.length;
 
-    // [2] 최근 1년 이내 검사 전수 분류
+    // [2] 최근 1년 이내 검사 전수 분류 (병원+날짜 정밀 매칭으로 다중병원 오매칭 방지)
     const rawExams1y = detailList.filter(d => {
         const dt = parseUwDate(d.treatmentStartDate);
         if (!dt || dt < d1y || dt > now || isDentalItem(d)) return false;
@@ -1303,8 +1584,8 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
 
     const dxExamCount1y = {};
     Array.from(exams1yGroupMap.values()).forEach(g => {
-        const dx = dateDxLookup.get(g.treatmentStartDate);
-        const dxKey = dx ? dx.cleanCode.split('.')[0] : 'UNKNOWN';
+        const dx = lookupDxForVisit(g.treatmentStartDate, g.medicalCenter, hospitalBasicList);
+        const dxKey = (dx && dx.cleanCode !== '-') ? dx.cleanCode.split('.')[0] : 'UNKNOWN';
         dxExamCount1y[dxKey] = (dxExamCount1y[dxKey] || 0) + 1;
     });
 
@@ -1314,10 +1595,10 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     Array.from(exams1yGroupMap.values())
         .sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate))
         .forEach(g => {
-            const dx = dateDxLookup.get(g.treatmentStartDate);
+            const dx = lookupDxForVisit(g.treatmentStartDate, g.medicalCenter, hospitalBasicList);
             const dxCode = dx ? dx.cleanCode : '-';
             const dxName = dx ? dx.cleanDxName : '진찰·검사';
-            const dxBase = dxCode.split('.')[0];
+            const dxBase = dxCode !== '-' ? dxCode.split('.')[0] : 'UNKNOWN';
             const sum = summarizeExamNames(g.rawNames);
             const isAcuteInfection = /^J0|^J1[0-1]|^J20|^A09/.test(dxCode.replace(/\./g, ''));
             const isSuspicionOrAbnormal = /^R[0-9]|의심|이상소견/.test(`${dxCode} ${dxName}`);
@@ -1340,9 +1621,13 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         });
 
     // [3] 최근 5년 이내 입원 · 수술 · 계속 7일치료 · 계속 30일투약
+    // 입원일수 기반 퇴원예정일(dischargeDate) 반영하여 장기입원 병합 및 경과기간 정확도 확보
     const rawHosp5y = hospitalBasicList.filter(b => {
         const dt = parseUwDate(b.treatmentStartDate);
-        if (!dt || dt < d5y || dt > now || isDentalItem(b)) return false;
+        if (!dt || dt > now || isDentalItem(b)) return false;
+        const days = Math.max(1, Number(b.numberVisitDays || 1));
+        const endDt = addDaysToDate(dt, days - 1);
+        if (endDt < d5y) return false;
         return b.inOutpatient.includes('입원') || b.diagDept.includes('입원');
     });
 
@@ -1350,17 +1635,18 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     const mergedHosp5y = [];
     sortedHosp.forEach(h => {
         const dt = parseUwDate(h.treatmentStartDate);
-        const days = Number(h.numberVisitDays || 0);
+        const days = Math.max(1, Number(h.numberVisitDays || 1));
+        const currDischarge = addDaysToDate(dt, days - 1);
         const prev = mergedHosp5y[mergedHosp5y.length - 1];
         if (prev) {
-            const prevEndDt = parseUwDate(prev.endDate);
-            const gap = Math.round((dt - prevEndDt) / 86400000);
+            const prevDischargeDt = parseUwDate(prev.endDate);
+            const gap = Math.round((dt - prevDischargeDt) / 86400000);
             const sameEpisode = gap <= 14 && (
                 isSameHospital(prev.medicalCenter, h.medicalCenter) ||
                 (prev.cleanCode !== '-' && prev.cleanCode.split('.')[0] === h.cleanCode.split('.')[0])
             );
             if (sameEpisode) {
-                prev.endDate = h.treatmentStartDate;
+                if (currDischarge > prevDischargeDt) prev.endDate = formatLocalDate(currDischarge);
                 prev.medicalCenter = pickCleanerHospitalName(prev.medicalCenter, h.medicalCenter);
                 prev.totalDays = Math.max(1, prev.totalDays + days);
                 return;
@@ -1368,15 +1654,15 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         }
         mergedHosp5y.push({
             treatmentStartDate: h.treatmentStartDate,
-            endDate: h.treatmentStartDate,
+            endDate: formatLocalDate(currDischarge),
             medicalCenter: cleanHospitalDisplay(h.medicalCenter),
             diagDept: h.diagDept,
             cleanCode: h.cleanCode,
             cleanDxName: h.cleanDxName,
-            totalDays: Math.max(1, days)
+            totalDays: days
         });
     });
-    mergedHosp5y.sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
+    mergedHosp5y.sort((a, b) => b.endDate.localeCompare(a.endDate));
 
     const rawSurg5y = detailList.filter(d => {
         const dt = parseUwDate(d.treatmentStartDate);
@@ -1399,10 +1685,11 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
                 return;
             }
         }
-        const matchedBasic = hospitalBasicList.find(b =>
-            isSameHospital(b.medicalCenter, s.medicalCenter) &&
-            Math.abs((parseUwDate(b.treatmentStartDate) - dt) / 86400000) <= 10
-        );
+        const matchedBasic = lookupDxForVisit(s.treatmentStartDate, s.medicalCenter, hospitalBasicList)
+            || hospitalBasicList.find(b =>
+                isSameHospital(b.medicalCenter, s.medicalCenter) &&
+                Math.abs((parseUwDate(b.treatmentStartDate) - dt) / 86400000) <= 10
+            );
         mergedSurg5y.push({
             treatmentStartDate: s.treatmentStartDate,
             endDate: s.treatmentStartDate,
@@ -1416,12 +1703,13 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     const finalSurgList5y = mergedSurg5y
         .map(s => ({
             treatmentStartDate: s.treatmentStartDate,
+            endDate: s.endDate,
             medicalCenter: s.medicalCenter,
             codeName: Array.from(s.surgNames).join(' · '),
             dxCode: s.dxCode,
             dxName: s.dxName
         }))
-        .sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
+        .sort((a, b) => b.endDate.localeCompare(a.endDate));
 
     const diseaseGroups = {};
     hospitalBasicList.forEach(b => {
@@ -1563,7 +1851,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         })
         .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
-    // [4] 최근 5년 이내 11대 중대질병
+    // [4] 최근 5년 이내 11대 중대질병 (고혈압 + 당뇨병 약물 보완 탐지 포함)
     const critical11Defs = [
         { id: 'leukemia', label: '백혈병', regex: /^C9[1-5]/, indemnityOnly: false },
         { id: 'cancer', label: '암', regex: /^(C[0-9]{2}|D0[0-9])/, indemnityOnly: false },
@@ -1625,9 +1913,27 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
                 treatmentStartDate: htnDrug.treatmentStartDate,
                 diseaseId: 'htn',
                 diseaseCategory: '고혈압(혈압약 확인)',
-                primaryDxCode: htnDrug.dxCode || 'I10',
+                primaryDxCode: (htnDrug.dxCode && htnDrug.dxCode !== '상병확인') ? htnDrug.dxCode : 'I10',
                 primaryDxName: `${htnDrug.shortMedName} 처방`,
                 medicalCenter: cleanHospitalDisplay(htnDrug.medicalCenter),
+                indemnityOnly: false
+            });
+        }
+    }
+
+    if (!dis11General.some(d => d.diseaseId === 'diabetes')) {
+        const dmDrug = dedupDrugList.find(dr => {
+            const dt = parseUwDate(dr.treatmentStartDate);
+            return dt && dt >= d5y && dr.purpose === '당뇨약';
+        });
+        if (dmDrug) {
+            dis11General.push({
+                treatmentStartDate: dmDrug.treatmentStartDate,
+                diseaseId: 'diabetes',
+                diseaseCategory: '당뇨병(당뇨약 확인)',
+                primaryDxCode: (dmDrug.dxCode && dmDrug.dxCode !== '상병확인') ? dmDrug.dxCode : 'E11',
+                primaryDxName: `${dmDrug.shortMedName} 처방`,
+                medicalCenter: cleanHospitalDisplay(dmDrug.medicalCenter),
                 indemnityOnly: false
             });
         }
@@ -1659,13 +1965,13 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     );
 
     // [6] 유병자(간편심사 3/N/5) 경과기간 및 플랜 매칭
-    const hosp3m = mergedHosp5y.filter(h => parseUwDate(h.treatmentStartDate) >= d3m);
+    const hosp3m = mergedHosp5y.filter(h => parseUwDate(h.endDate || h.treatmentStartDate) >= d3m);
     const retest3m = additionalRetest1y.filter(r => parseUwDate(r.treatmentStartDate) >= d3m && r.isMajor);
     const findings3m = hosp3m.length + surgeries3m.length + retest3m.length;
 
     const hasHospSurgIn = (sinceDate) =>
         mergedHosp5y.some(h => parseUwDate(h.endDate || h.treatmentStartDate) >= sinceDate) ||
-        finalSurgList5y.some(s => parseUwDate(s.treatmentStartDate) >= sinceDate);
+        finalSurgList5y.some(s => parseUwDate(s.endDate || s.treatmentStartDate) >= sinceDate);
 
     const hs5y = hasHospSurgIn(d5y);
     const hs4y = hasHospSurgIn(d4y);
@@ -1677,12 +1983,12 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     const dis6Items = dis11General.filter(d => sixIds.has(d.diseaseId));
 
     let simGrade = '3.5.5 가능';
-    let simReasonShort = '3개월 소견 · 5년 입원/수술 · 6대질병 해당 없음';
+    let simReasonShort = '3개월 소견 · 5년 입원/수술 · 6대질병 해당 없음 (※ 6~10년 무사고 시 3.6.5~3.10.5 검토 가능)';
     let simPass = true;
 
     if (findings3m > 0) {
         simGrade = '3개월 경과 확인';
-        simReasonShort = '최근 3개월 내 입원·수술·정밀재검 존재 (치료종결 및 경과 확인)';
+        simReasonShort = '최근 3개월 내 입원·수술·정밀재검 존재 (치료종결 및 예외인수 보험사 확인)';
         simPass = false;
     } else if (dis6Items.length > 0) {
         simGrade = '3/N/5 고지심사';
@@ -1693,33 +1999,33 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         simPass = true;
     } else if (!hs4y) {
         simGrade = '3.4.5 / 3.3.5 가능';
-        simReasonShort = '3.5.5는 5년내 입원·수술 고지심사 / 3.4.5·3.3.5는 만 4년 경과로 무고지 통과 가능';
+        simReasonShort = '3.5.5는 5년내 입원·수술 고지심사(예외질환 확인) / 3.4.5·3.3.5는 만 4년 경과 무고지 가능';
         simPass = true;
     } else if (!hs3y) {
         simGrade = '3.3.5 / 3.2.5 가능';
-        simReasonShort = '3.4.5 이상은 입원·수술 고지심사 / 3.3.5·3.2.5는 무고지 통과 가능';
+        simReasonShort = '3.4.5 이상은 입원·수술 고지심사(예외질환 확인) / 3.3.5·3.2.5는 무고지 가능';
         simPass = true;
     } else if (!hs2y) {
         simGrade = '3.2.5 가능';
-        simReasonShort = '3.3.5 이상은 입원·수술 고지심사 / 3.2.5는 무고지 통과 가능';
+        simReasonShort = '3.3.5 이상은 입원·수술 고지심사(예외질환 확인) / 3.2.5는 무고지 가능';
         simPass = true;
     } else if (!hs1y) {
         simGrade = '3.1.5 가능';
-        simReasonShort = '최근 1~2년 사이 입원·수술 존재 → 3.2.5 고지심사 또는 3.1.5 무고지 가능';
+        simReasonShort = '최근 1~2년 입원·수술 존재 → 예외인수 보험사 확인 또는 3.1.5 무고지 가능';
         simPass = true;
     } else {
-        simGrade = '3.0.5 / 고지심사';
-        simReasonShort = '최근 1년 내 입원·수술 존재 → 입원·수술 고지심사 또는 3.0.5 검토';
+        simGrade = '3.0.5 / 예외심사';
+        simReasonShort = '최근 1년 내 입원·수술 존재 → 유병자 예외인수 보험사 확인 또는 3.0.5 검토';
         simPass = false;
     }
 
     const headlineVerdict = stdPass
         ? '건강체(표준체) 무고지 청약 가능 (※최근 3개월 미반영 내역만 재확인)'
         : (simPass && (mergedHosp5y.length > 0 || finalSurgList5y.length > 0 || sensitiveLongDrugs.length > 0 || drug30d5y.length >= 2))
-            ? `간편심사 [${simGrade}] 유리 (3.5.5 고지심사 후 플랜 조율 가능)`
+            ? `간편심사 [${simGrade}] 유리 (예외인수 보험사 병행 검토)`
             : `건강체 고지심사 vs 간편심사 [${simGrade}] 비교 추천`;
 
-    // [7] 카톡 전송용 실전 고지문 생성 (병원명 제외 + 상병코드 포함)
+    // [7] 카톡 전송용 실전 고지문 생성 (병원명 제외 + 완치/치료중 안전 표기)
     const calcYrsElapsed = (dStr) => {
         const dt = parseUwDate(dStr);
         if (!dt) return '';
@@ -1734,11 +2040,10 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         } else {
             stdLines.push('■ 3개월 내 진료/검사/투약');
             episodes3m.forEach(ep => {
-                stdLines.push(`- ${shortYm(ep.lastDate)} [${ep.code}] ${ep.name} : ${ep.isHosp ? '입원' : '통원'} ${ep.visitDays}일${ep.maxDrugDays ? ` · 투약 ${ep.maxDrugDays}일(${ep.drugSampleLabel})` : ''} (완치)`);
+                stdLines.push(`- ${shortYm(ep.lastDate)} [${ep.code}] ${ep.name} : ${ep.isHosp ? '입원' : '통원'} ${ep.visitDays}일${ep.maxDrugDays ? ` · 투약 ${ep.maxDrugDays}일(${ep.drugSampleLabel})` : ''} (완치/치료중 확인)`);
             });
             surgeries3m.forEach(s => {
-                const dx = dateDxLookup.get(s.treatmentStartDate);
-                stdLines.push(`- ${shortYm(s.treatmentStartDate)} [${dx ? dx.cleanCode : '수술'}] 수술(${conciseSurgName(s.codeName)})`);
+                stdLines.push(`- ${shortYm(s.treatmentStartDate)} [${s.dxCode && s.dxCode !== '-' ? s.dxCode : '수술'}] 수술(${conciseSurgName(s.codeName)})`);
             });
             specialDrugs3m.forEach(dr => {
                 stdLines.push(`- [5대약물/${dr.specialCategory}] ${shortYm(dr.treatmentStartDate)} [${dr.dxCode}] ${dr.dxName} : ${dr.shortMedName} (${dr.totalDosingDays}일분)`);
@@ -1763,7 +2068,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             stdLines.push('■ 5년 내 입원/수술');
             mergedHosp5y.forEach(h => {
                 const matchS = finalSurgList5y.find(s => Math.abs((parseUwDate(s.treatmentStartDate) - parseUwDate(h.treatmentStartDate)) / 86400000) <= 14);
-                stdLines.push(`- ${shortYm(h.treatmentStartDate)} [${h.cleanCode}] ${h.cleanDxName} : 입원 ${h.totalDays}일${matchS ? ` · 수술(${matchS.codeName})` : ''} (치료종결)`);
+                stdLines.push(`- ${shortYm(h.treatmentStartDate)} [${h.cleanCode}] ${h.cleanDxName} : 입원 ${h.totalDays}일${matchS ? ` · 수술(${matchS.codeName})` : ''} (치료종결 여부 확인)`);
             });
             finalSurgList5y.forEach(s => {
                 const already = mergedHosp5y.some(h => Math.abs((parseUwDate(s.treatmentStartDate) - parseUwDate(h.treatmentStartDate)) / 86400000) <= 14);
@@ -1797,7 +2102,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             dis11General.forEach(d => stdLines.push(`- [${d.diseaseCategory}] ${shortYm(d.treatmentStartDate)} [${d.primaryDxCode}] ${d.primaryDxName}`));
             dis11IndemnityOnly.forEach(d => stdLines.push(`- [실손만 해당] ${shortYm(d.treatmentStartDate)} [${d.primaryDxCode}] ${d.primaryDxName}`));
         }
-        stdLines.push('※ 심평원 반영 시차로 최근 1~3개월 내 미반영 병원·비급여 이력은 별도 확인 필요');
+        stdLines.push('※ 심평원 반영 시차로 최근 1~3개월 내 미반영 병원·비급여 이력 및 완치 여부는 고객 확인 필수');
 
         const simLines = [`[${custName}님 간편심사(3/N/5) 고지사항]`];
         if (findings3m === 0) {
@@ -1811,8 +2116,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             simLines.push('■ 3개월 내 입원·수술·추가검사 소견');
             hosp3m.forEach(h => simLines.push(`- ${shortYm(h.treatmentStartDate)} [${h.cleanCode}] ${h.cleanDxName} : 입원 ${h.totalDays}일`));
             surgeries3m.forEach(s => {
-                const dx = dateDxLookup.get(s.treatmentStartDate);
-                simLines.push(`- ${shortYm(s.treatmentStartDate)} [${dx ? dx.cleanCode : '수술'}] 수술(${conciseSurgName(s.codeName)})`);
+                simLines.push(`- ${shortYm(s.treatmentStartDate)} [${s.dxCode && s.dxCode !== '-' ? s.dxCode : '수술'}] 수술(${conciseSurgName(s.codeName)})`);
             });
             retest3m.forEach(r => simLines.push(`- ${shortYm(r.treatmentStartDate)} [${r.dxCode}] ${r.dxName} : ${r.examSummary}`));
         }
@@ -1823,12 +2127,12 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             simLines.push('■ 5년 내 입원/수술 이력 (3/N/5 플랜별 고지대상)');
             mergedHosp5y.forEach(h => {
                 const matchS = finalSurgList5y.find(s => Math.abs((parseUwDate(s.treatmentStartDate) - parseUwDate(h.treatmentStartDate)) / 86400000) <= 14);
-                simLines.push(`- ${shortYm(h.treatmentStartDate)} (${calcYrsElapsed(h.treatmentStartDate)}) [${h.cleanCode}] ${h.cleanDxName} : 입원 ${h.totalDays}일${matchS ? ` · 수술(${matchS.codeName})` : ''} (완치)`);
+                simLines.push(`- ${shortYm(h.treatmentStartDate)} (${calcYrsElapsed(h.endDate || h.treatmentStartDate)}) [${h.cleanCode}] ${h.cleanDxName} : 입원 ${h.totalDays}일${matchS ? ` · 수술(${matchS.codeName})` : ''} (완치/치료중 확인)`);
             });
             finalSurgList5y.forEach(s => {
                 const already = mergedHosp5y.some(h => Math.abs((parseUwDate(s.treatmentStartDate) - parseUwDate(h.treatmentStartDate)) / 86400000) <= 14);
                 if (!already) {
-                    simLines.push(`- ${shortYm(s.treatmentStartDate)} (${calcYrsElapsed(s.treatmentStartDate)}) [${s.dxCode}] ${s.dxName || '수술'} : 수술(${s.codeName})`);
+                    simLines.push(`- ${shortYm(s.treatmentStartDate)} (${calcYrsElapsed(s.endDate || s.treatmentStartDate)}) [${s.dxCode}] ${s.dxName || '수술'} : 수술(${s.codeName})`);
                 }
             });
         }
@@ -1840,7 +2144,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             dis6Items.forEach(d => simLines.push(`- [${d.diseaseCategory}] ${shortYm(d.treatmentStartDate)} [${d.primaryDxCode}] ${d.primaryDxName}`));
         }
         simLines.push(`▶ 심사 가이드 : ${simReasonShort}`);
-        simLines.push('※ 심평원 반영 시차로 최근 1~3개월 내 미반영 병원 이력은 별도 확인 필요');
+        simLines.push('※ 심평원 반영 시차로 최근 1~3개월 내 미반영 병원 이력 및 완치 여부는 고객 확인 필수');
 
         return {
             stdText: stdLines.join('\n'),
@@ -1876,6 +2180,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         stdEval: {
             pass: stdPass,
             hasAny3m,
+            total3mCount,
             episodes3m,
             surgeries3m,
             exams3m,
@@ -1914,13 +2219,13 @@ function copyUwText(mode) {
         notifyUser('먼저 심사 완료된 고객 리포트를 열어주세요.', 'warning');
         return;
     }
-    navigator.clipboard.writeText(text).then(() => {
+    copyTextSafe(text).then(() => {
         notifyUser(`${mode === 'simple' ? '간편심사(3/N/5) 고지문' : '일반심사 고지문'}이 복사되었습니다!`, 'success');
-    });
+    }).catch(err => notifyUser('복사 실패: ' + err.message, 'error'));
 }
 
 // ========================================================
-// 5. 요약 브리핑 보드 및 AI 캐시 연동
+// 5. 요약 브리핑 보드, AI 캐시 연동 및 유병자 예외질환 자동 매칭
 // ========================================================
 function renderExecutiveActionBoard(fullEval, aiData = null) {
     const board = document.getElementById('uwExecutiveBoard');
@@ -1930,45 +2235,46 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
     const finalTitle = aiData?.finalHeadline || headlineVerdict;
     const finalWhy = aiData?.whyThisTrack || simEval.desc;
 
-    const makePassChip = (txt = '전산 조회 내역 없음') => `<span class="exec-chip" style="background:#ecfdf5; border-color:#a7f3d0; color:#047857; font-weight:700;">✓ ${txt}</span>`;
+    const makePassChip = (txt = '전산 조회 내역 없음') =>
+        `<span class="exec-chip" style="background:#ecfdf5; border-color:#a7f3d0; color:#047857; font-weight:700;">✓ ${escapeSafeHtml(txt)}</span>`;
 
     const chips3m1y = [];
     stdEval.episodes3m.forEach(ep => {
-        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-Visit3m">3개월</span> ${shortYm(ep.lastDate)} <b>[${ep.code}]</b> ${ep.name} · ${ep.isHosp ? '입원' : '통원'} ${ep.visitDays}일${ep.maxDrugDays ? `·약${ep.maxDrugDays}일` : ''}</span>`);
+        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-Visit3m">3개월</span> ${escapeSafeHtml(shortYm(ep.lastDate))} <b>[${escapeSafeHtml(ep.code)}]</b> ${escapeSafeHtml(ep.name)} · ${ep.isHosp ? '입원' : '통원'} ${ep.visitDays}일${ep.maxDrugDays ? `·약${ep.maxDrugDays}일` : ''}</span>`);
     });
     stdEval.specialDrugs3m.forEach(dr => {
-        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-special">5대약물(${dr.specialCategory})</span> <b>[${dr.dxCode}]</b> ${dr.shortMedName} (${dr.totalDosingDays}일)</span>`);
+        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-special">5대약물(${escapeSafeHtml(dr.specialCategory)})</span> <b>[${escapeSafeHtml(dr.dxCode)}]</b> ${escapeSafeHtml(dr.shortMedName)} (${dr.totalDosingDays}일)</span>`);
     });
     stdEval.items1y.forEach(ex => {
-        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-treat7">1년검사</span> ${shortYm(ex.treatmentStartDate)} <b>[${ex.dxCode}]</b> ${ex.dxName} (${ex.examSummary})</span>`);
+        chips3m1y.push(`<span class="exec-chip"><span class="uw-badge b-treat7">1년검사</span> ${escapeSafeHtml(shortYm(ex.treatmentStartDate))} <b>[${escapeSafeHtml(ex.dxCode)}]</b> ${escapeSafeHtml(ex.dxName)} (${escapeSafeHtml(ex.examSummary)})</span>`);
     });
     if (chips3m1y.length === 0) chips3m1y.push(makePassChip('최근 3개월 진료 및 1년 추가검사 전산내역 없음'));
 
     const chipsHospSurg = [];
     stdEval.hospItems5y.forEach(h => {
-        chipsHospSurg.push(`<span class="exec-chip"><span class="uw-badge b-hosp">입원 ${h.totalDays}일</span> ${shortYm(h.treatmentStartDate)} <b>[${h.cleanCode}]</b> ${h.cleanDxName}</span>`);
+        chipsHospSurg.push(`<span class="exec-chip"><span class="uw-badge b-hosp">입원 ${h.totalDays}일</span> ${escapeSafeHtml(shortYm(h.treatmentStartDate))} <b>[${escapeSafeHtml(h.cleanCode)}]</b> ${escapeSafeHtml(h.cleanDxName)}</span>`);
     });
     stdEval.surgItems5y.forEach(s => {
-        chipsHospSurg.push(`<span class="exec-chip"><span class="uw-badge b-surg">수술</span> ${shortYm(s.treatmentStartDate)} ${s.dxCode !== '-' ? `<b>[${s.dxCode}]</b> ` : ''}${s.codeName}</span>`);
+        chipsHospSurg.push(`<span class="exec-chip"><span class="uw-badge b-surg">수술</span> ${escapeSafeHtml(shortYm(s.treatmentStartDate))} ${s.dxCode !== '-' ? `<b>[${escapeSafeHtml(s.dxCode)}]</b> ` : ''}${escapeSafeHtml(s.codeName)}</span>`);
     });
     if (chipsHospSurg.length === 0) chipsHospSurg.push(makePassChip('5년 내 입원 · 수술 없음'));
 
     const chipsLong = [];
     stdEval.treat7dItems.forEach(t => {
-        chipsLong.push(`<span class="exec-chip"><span class="uw-badge b-treat7">7일치료</span> ${shortYm(t.startDate)} <b>[${t.code}]</b> ${t.name} (${t.continuousDays}일)</span>`);
+        chipsLong.push(`<span class="exec-chip"><span class="uw-badge b-treat7">7일치료</span> ${escapeSafeHtml(shortYm(t.startDate))} <b>[${escapeSafeHtml(t.code)}]</b> ${escapeSafeHtml(t.name)} (${t.continuousDays}일)</span>`);
     });
     groupedDrug30ByDx.forEach(g => {
         const badgeCls = g.isSensitive ? 'b-special' : 'b-drug30';
-        chipsLong.push(`<span class="exec-chip"><span class="uw-badge ${badgeCls}">30일투약</span> <b>[${g.dxCode}]</b> ${g.dxName} · ${g.drugLabel} (${g.maxDays}일)</span>`);
+        chipsLong.push(`<span class="exec-chip"><span class="uw-badge ${badgeCls}">30일투약</span> <b>[${escapeSafeHtml(g.dxCode)}]</b> ${escapeSafeHtml(g.dxName)} · ${escapeSafeHtml(g.drugLabel)} (${g.maxDays}일)</span>`);
     });
     if (chipsLong.length === 0) chipsLong.push(makePassChip('7일 이상 치료 · 30일 이상 투약 없음'));
 
     const chips11Dis = [];
     stdEval.dis11Items.forEach(d => {
-        chips11Dis.push(`<span class="exec-chip"><span class="uw-badge b-hosp">${d.diseaseCategory}</span> ${shortYm(d.treatmentStartDate)} <b>[${d.primaryDxCode}]</b> ${d.primaryDxName}</span>`);
+        chips11Dis.push(`<span class="exec-chip"><span class="uw-badge b-hosp">${escapeSafeHtml(d.diseaseCategory)}</span> ${escapeSafeHtml(shortYm(d.treatmentStartDate))} <b>[${escapeSafeHtml(d.primaryDxCode)}]</b> ${escapeSafeHtml(d.primaryDxName)}</span>`);
     });
     stdEval.dis11IndemnityOnly.forEach(d => {
-        chips11Dis.push(`<span class="exec-chip"><span class="uw-badge b-indem">실손만</span> ${shortYm(d.treatmentStartDate)} <b>[${d.primaryDxCode}]</b> ${d.primaryDxName}</span>`);
+        chips11Dis.push(`<span class="exec-chip"><span class="uw-badge b-indem">실손만</span> ${escapeSafeHtml(shortYm(d.treatmentStartDate))} <b>[${escapeSafeHtml(d.primaryDxCode)}]</b> ${escapeSafeHtml(d.primaryDxName)}</span>`);
     });
     if (chips11Dis.length === 0) chips11Dis.push(makePassChip('11대 중대질병(암·뇌·심·고혈압·당뇨 등) 없음'));
 
@@ -1978,12 +2284,12 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
                 <div>
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                         <span class="uw-badge b-special">AI 심사 전략 브리핑</span>
-                        <span class="point-tag tag-pass" style="font-size:12px;">추천 트랙: ${simEval.pass && !stdEval.pass ? simEval.grade : (stdEval.pass ? '건강체(표준체)' : simEval.grade)}</span>
+                        <span class="point-tag tag-pass" style="font-size:11.5px;">추천 트랙: ${escapeSafeHtml(simEval.pass && !stdEval.pass ? simEval.grade : (stdEval.pass ? '건강체(표준체)' : simEval.grade))}</span>
                     </div>
-                    <div class="exec-verdict-line">${finalTitle}</div>
-                    <div class="exec-reason-line">${finalWhy}</div>
+                    <div class="exec-verdict-line" id="execVerdictTitle">${escapeSafeHtml(finalTitle)}</div>
+                    <div class="exec-reason-line" id="execVerdictReason">${escapeSafeHtml(finalWhy)}</div>
                 </div>
-                <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <div class="no-print" style="display:flex; gap:7px; flex-wrap:wrap;">
                     <button type="button" class="btn-sgez" onclick="copyUwText('standard')">
                         <i class="fa-regular fa-copy"></i> 일반심사 고지문 복사
                     </button>
@@ -1996,9 +2302,12 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
             ${compactRiskBadges.length > 0 ? `
                 <div class="exec-risk-strip">
                     <strong style="color:#b45309;">⚠️ 일반심사 참고 포인트:</strong>
-                    ${compactRiskBadges.map(b => `<span style="background:#ffffff; border:1px solid #fcd34d; padding:2px 9px; border-radius:999px; font-weight:700;">${b}</span>`).join('')}
+                    ${compactRiskBadges.map(b => `<span style="background:#ffffff; border:1px solid #fcd34d; padding:2px 9px; border-radius:999px; font-weight:700;">${escapeSafeHtml(b)}</span>`).join('')}
                 </div>
             ` : ''}
+
+            <!-- 유병자 예외질환 보험사 초심플 요약 바 (매칭 있을 때만 자동 노출 · PDF 제외) -->
+            <div id="uwExceptionSummarySlot" class="no-print" style="display:none;"></div>
 
             <div class="exec-grid-checklist">
                 <div class="exec-check-item">
@@ -2007,7 +2316,6 @@ function renderExecutiveActionBoard(fullEval, aiData = null) {
                         <span class="point-tag ${(stdEval.hasAny3m || stdEval.items1y.length > 0) ? 'tag-warn' : 'tag-pass'}">${(stdEval.hasAny3m || stdEval.items1y.length > 0) ? '고지 확인' : '전산내역 없음'}</span>
                     </div>
                     <div class="exec-chip-list">${chips3m1y.join('')}</div>
-                    <div style="margin-top:8px; font-size:11.5px; color:#b45309; font-weight:700;">※ 최근 1~3개월 심평원 미반영 내원·비급여 여부 고객 필수 재확인</div>
                 </div>
 
                 <div class="exec-check-item">
@@ -2046,6 +2354,16 @@ function applyAiBriefingToHero(ai, payload) {
     const simSummary = document.getElementById('aiSimSummary');
     const simDetails = document.getElementById('aiSimDetails');
 
+    // TAB 1 요약브리핑 헤드라인도 AI 응답 즉시 동기화!
+    if (ai && ai.finalHeadline) {
+        const execTitle = document.getElementById('execVerdictTitle');
+        if (execTitle) execTitle.innerText = ai.finalHeadline;
+    }
+    if (ai && ai.whyThisTrack) {
+        const execReason = document.getElementById('execVerdictReason');
+        if (execReason) execReason.innerText = ai.whyThisTrack;
+    }
+
     if (stdStatus) {
         stdStatus.className = payload.standard.pass ? 'point-tag tag-pass' : 'point-tag tag-warn';
         stdStatus.innerText = payload.standard.pass ? '표준체 가능' : '일반심사 고지 필요';
@@ -2057,9 +2375,9 @@ function applyAiBriefingToHero(ai, payload) {
     if (stdSummary && ai.standardSummary) stdSummary.innerText = ai.standardSummary;
     if (stdDetails) {
         const detailLines = [
-            ai.threeMonthsNote ? `<div>• <b>[최근 3개월]:</b> ${ai.threeMonthsNote}</div>` : '',
-            ai.oneYearNote ? `<div>• <b>[최근 1년]:</b> ${ai.oneYearNote}</div>` : '',
-            ai.fiveYearsNote ? `<div>• <b>[최근 5년]:</b> ${ai.fiveYearsNote}</div>` : ''
+            ai.threeMonthsNote ? `<div>• <b>[최근 3개월]:</b> ${escapeSafeHtml(ai.threeMonthsNote)}</div>` : '',
+            ai.oneYearNote ? `<div>• <b>[최근 1년]:</b> ${escapeSafeHtml(ai.oneYearNote)}</div>` : '',
+            ai.fiveYearsNote ? `<div>• <b>[최근 5년]:</b> ${escapeSafeHtml(ai.fiveYearsNote)}</div>` : ''
         ].filter(Boolean).join('');
         if (detailLines) {
             stdDetails.style.display = 'block';
@@ -2069,10 +2387,10 @@ function applyAiBriefingToHero(ai, payload) {
     if (simSummary && ai.simpleSummary) simSummary.innerText = ai.simpleSummary;
     if (simDetails) {
         const plans = Array.isArray(ai.simpleCandidatePlans) && ai.simpleCandidatePlans.length > 0
-            ? ai.simpleCandidatePlans.join(' / ')
-            : payload.simple.grade;
+            ? ai.simpleCandidatePlans.map(escapeSafeHtml).join(' / ')
+            : escapeSafeHtml(payload.simple.grade);
         const disTxt = Array.isArray(ai.simpleDisclosureDiseases) && ai.simpleDisclosureDiseases.length > 0
-            ? ai.simpleDisclosureDiseases.join(', ')
+            ? ai.simpleDisclosureDiseases.map(escapeSafeHtml).join(', ')
             : '선택 플랜 기준 별도 고지 질환 없음';
         simDetails.style.display = 'block';
         simDetails.innerHTML = `
@@ -2110,13 +2428,364 @@ async function requestAiUnderwritingBriefing(payload, options = {}) {
 }
 
 // ========================================================
+// 5-2. 유병자(간편심사) 26개 보험사 예외질환 자동 매칭 UI
+// ========================================================
+function makeExcItemKey(code, name) {
+    const c = String(code || '').trim().toUpperCase().replace(/\./g, '');
+    const n = String(name || '').trim().replace(/\s+/g, '');
+    return `${c || 'NOCODE'}|${n}`;
+}
+
+function collectSimpleDisclosureItemsForException(simEval) {
+    const map = new Map();
+    const pushOne = (code, name, catLabel) => {
+        const cleanC = (code && code !== '-' && code !== '상병확인') ? String(code).trim() : '';
+        const cleanN = String(name || '').trim();
+        if (!cleanC && cleanN.length < 2) return;
+        const key = makeExcItemKey(cleanC, cleanN);
+        if (!map.has(key)) {
+            map.set(key, { key, code: cleanC, name: cleanN, catLabel });
+        }
+    };
+
+    (simEval.hosp3m || []).forEach(h => pushOne(h.cleanCode, h.cleanDxName, '3개월 입원'));
+    (simEval.surg3m || []).forEach(s => pushOne(s.dxCode, s.dxName || conciseSurgName(s.codeName), '3개월 수술'));
+    (simEval.retest3m || []).forEach(r => pushOne(r.dxCode, r.dxName, '3개월 재검'));
+    (simEval.hospItems5y || []).forEach(h => pushOne(h.cleanCode, h.cleanDxName, '5년 입원'));
+    (simEval.surgItems5y || []).forEach(s => pushOne(s.dxCode, s.dxName || s.codeName, '5년 수술'));
+    (simEval.dis6Items || []).forEach(d => pushOne(d.primaryDxCode, d.primaryDxName, '6대 질병'));
+
+    return Array.from(map.values());
+}
+
+async function requestExceptionDiseaseLookup(simEval) {
+    const seq = ++window._excLookupSeq;
+    const statusBadge = document.getElementById('simExcStatusBadge');
+    const summarySlot = document.getElementById('uwExceptionSummarySlot');
+
+    window._currentExcState = {
+        available: false,
+        sourceDate: '',
+        results: {},
+        insurerSummary: [],
+        queriedItems: []
+    };
+    if (summarySlot) { summarySlot.style.display = 'none'; summarySlot.innerHTML = ''; }
+    if (statusBadge) statusBadge.innerText = '';
+
+    const items = collectSimpleDisclosureItemsForException(simEval);
+    if (items.length === 0) return;
+
+    if (statusBadge) statusBadge.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 유병자 예외보험사 대조 중...';
+
+    try {
+        const res = await callUnderwritingApi({
+            action: 'uw_lookup_exceptions',
+            items: items.map(i => ({ key: i.key, code: i.code, name: i.name }))
+        });
+        if (seq !== window._excLookupSeq) return;
+
+        if (!res || !res.available) {
+            if (statusBadge) statusBadge.innerText = '';
+            return;
+        }
+
+        window._currentExcState = {
+            available: true,
+            sourceDate: res.sourceDate || '2026-12-04',
+            results: res.results || {},
+            insurerSummary: Array.isArray(res.insurerSummary) ? res.insurerSummary : [],
+            queriedItems: items
+        };
+
+        injectExceptionBadgesIntoSimpleTable();
+        renderExceptionSummaryStrip();
+
+        const matchedDiseaseCnt = items.filter(it => (window._currentExcState.results[it.key]?.totalInsurers || 0) > 0).length;
+        if (statusBadge) {
+            statusBadge.innerText = matchedDiseaseCnt > 0
+                ? `🛡️ 예외인수 기준표 매칭 완료 (${window._currentExcState.sourceDate} 기준)`
+                : '';
+        }
+    } catch (err) {
+        if (seq !== window._excLookupSeq) return;
+        // 예외질환 조회 실패 시 기존 언더라이팅 기능에 영향 없도록 조용히 숨김
+        if (statusBadge) statusBadge.innerText = '';
+    }
+}
+
+function buildExcRulesTableHtml(insurers, filterType = 'all') {
+    const filtered = (insurers || []).filter(ins => {
+        if (filterType === 'sonbo') return ins.insurerType === '손보' && !ins.isSilsonOnlyAll;
+        if (filterType === 'saengbo') return ins.insurerType === '생보' && !ins.isSilsonOnlyAll;
+        if (filterType === 'silson') return ins.rules.some(r => r.isSilsonOnly);
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        return `<div style="padding:16px; text-align:center; font-size:12px; color:#64748b;">선택하신 보종에 해당하는 예외인수 조건이 없습니다.</div>`;
+    }
+
+    const rowsHtml = [];
+    filtered.forEach(ins => {
+        const visibleRules = filterType === 'silson'
+            ? ins.rules.filter(r => r.isSilsonOnly)
+            : (filterType === 'sonbo' || filterType === 'saengbo' ? ins.rules.filter(r => !r.isSilsonOnly) : ins.rules);
+
+        visibleRules.forEach((rule, idx) => {
+            const typeBadge = ins.insurerType === '손보'
+                ? `<span style="font-size:10px; font-weight:800; color:#1d4ed8; background:#eff6ff; padding:1px 5px; border-radius:4px;">손보</span>`
+                : `<span style="font-size:10px; font-weight:800; color:#047857; background:#ecfdf5; padding:1px 5px; border-radius:4px;">생보</span>`;
+            const silsonTag = rule.isSilsonOnly ? `<span class="exc-silson-tag">유병자실손</span>` : '';
+            const warnTag = rule.hasRestriction ? `<span class="exc-warn-tag">담보제한 확인</span>` : '';
+
+            rowsHtml.push(`
+                <tr>
+                    <td style="font-weight:800; white-space:nowrap;">
+                        ${idx === 0 ? `${escapeSafeHtml(ins.insurer)} ${typeBadge}` : `<span style="color:#94a3b8; font-weight:500;">└ 동일사</span>`}
+                    </td>
+                    <td><b>${escapeSafeHtml(rule.productGroup)}</b>${silsonTag}</td>
+                    <td style="font-weight:700; color:#047857;">${escapeSafeHtml(rule.minElapsed)}</td>
+                    <td>${escapeSafeHtml(rule.treatPeriod)}</td>
+                    <td>${escapeSafeHtml(rule.surgeryCond)}</td>
+                    <td style="color:#475569; font-size:11.5px;">${escapeSafeHtml(rule.note || '-')}${warnTag}</td>
+                </tr>
+            `);
+        });
+    });
+
+    return `
+        <table class="exc-mini-tbl">
+            <thead>
+                <tr>
+                    <th style="width:130px;">보험사</th>
+                    <th style="width:165px;">가능 상품군</th>
+                    <th style="width:140px;">최소경과</th>
+                    <th style="width:105px;">치료기간</th>
+                    <th style="width:105px;">수술조건</th>
+                    <th>비고 · 제한담보</th>
+                </tr>
+            </thead>
+            <tbody>${rowsHtml.join('')}</tbody>
+        </table>
+    `;
+}
+
+function injectExceptionBadgesIntoSimpleTable() {
+    const state = window._currentExcState;
+    if (!state || !state.available) return;
+
+    const slots = document.querySelectorAll('#simTableTbody .exc-btn-slot[data-exckey]');
+    slots.forEach(slot => {
+        const key = slot.getAttribute('data-exckey');
+        const drawerId = slot.getAttribute('data-drawerid');
+        const data = state.results[key];
+        if (!data || !data.totalInsurers) {
+            slot.innerHTML = '';
+            return;
+        }
+        const cntLabel = data.healthInsurers > 0
+            ? `예외인수 ${data.healthInsurers}개사${data.totalInsurers > data.healthInsurers ? ` (+실손)` : ''}`
+            : `유병자실손 예외 ${data.totalInsurers}개사`;
+
+        slot.innerHTML = `
+            <button type="button" class="btn-exc-toggle no-print" data-drawerid="${escapeSafeHtml(drawerId)}" data-exckey="${escapeSafeHtml(key)}" onclick="toggleExcDrawer(this)">
+                <i class="fa-solid fa-shield-halved"></i> ${cntLabel} <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i>
+            </button>
+        `;
+    });
+}
+
+function toggleExcDrawer(btn) {
+    const drawerId = btn.getAttribute('data-drawerid');
+    const key = btn.getAttribute('data-exckey');
+    const drawerRow = document.getElementById(drawerId);
+    if (!drawerRow) return;
+
+    const isOpen = drawerRow.getAttribute('data-open') === '1';
+    if (isOpen) {
+        drawerRow.setAttribute('data-open', '0');
+        drawerRow.style.display = 'none';
+        btn.classList.remove('open');
+        return;
+    }
+
+    const state = window._currentExcState;
+    const itemData = state.results[key];
+    if (!itemData) return;
+
+    const insurers = itemData.insurers || [];
+    const cntAll = insurers.length;
+    const cntSonbo = insurers.filter(i => i.insurerType === '손보' && !i.isSilsonOnlyAll).length;
+    const cntSaengbo = insurers.filter(i => i.insurerType === '생보' && !i.isSilsonOnlyAll).length;
+    const cntSilson = insurers.filter(i => i.rules.some(r => r.isSilsonOnly)).length;
+
+    drawerRow.dataset.exckey = key;
+    drawerRow.innerHTML = `
+        <td colspan="6">
+            <div class="exc-drawer-box">
+                <div class="exc-drawer-head">
+                    <div style="font-size:12px; font-weight:900; color:#0f172a;">
+                        🛡️ [${escapeSafeHtml(itemData.code || '질환명')}] ${escapeSafeHtml(itemData.name)} — 유병자 예외인수 가능 보험사
+                    </div>
+                    <div class="exc-filter-tabs">
+                        <button type="button" class="exc-filter-btn active" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'all', this)">전체 ${cntAll}</button>
+                        <button type="button" class="exc-filter-btn" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'sonbo', this)">손보 ${cntSonbo}</button>
+                        <button type="button" class="exc-filter-btn" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'saengbo', this)">생보 ${cntSaengbo}</button>
+                        <button type="button" class="exc-filter-btn" onclick="filterExcDrawer('${escapeSafeHtml(drawerId)}', 'silson', this)">유병자실손 ${cntSilson}</button>
+                    </div>
+                </div>
+                <div class="exc-drawer-tblwrap" id="${escapeSafeHtml(drawerId)}_tbl">
+                    ${buildExcRulesTableHtml(insurers, 'all')}
+                </div>
+                <div class="exc-drawer-foot">
+                    ※ ${escapeSafeHtml(state.sourceDate)} 유병자 예외질환 기준표 참고용 · 실제 인수 가능 여부 및 제외 담보는 보험사 사전심사를 통해 확정하세요.
+                </div>
+            </div>
+        </td>
+    `;
+
+    drawerRow.setAttribute('data-open', '1');
+    drawerRow.style.display = '';
+    btn.classList.add('open');
+}
+
+function filterExcDrawer(drawerId, filterType, btn) {
+    const drawerRow = document.getElementById(drawerId);
+    if (!drawerRow) return;
+    drawerRow.querySelectorAll('.exc-filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const key = drawerRow.dataset.exckey || '';
+    const itemData = window._currentExcState?.results?.[key];
+    const wrap = document.getElementById(`${drawerId}_tbl`);
+    if (wrap && itemData) {
+        wrap.innerHTML = buildExcRulesTableHtml(itemData.insurers || [], filterType);
+    }
+}
+
+function renderExceptionSummaryStrip() {
+    const slot = document.getElementById('uwExceptionSummarySlot');
+    const state = window._currentExcState;
+    if (!slot || !state || !state.available) return;
+
+    const summary = state.insurerSummary || [];
+    if (summary.length === 0) {
+        slot.style.display = 'none';
+        slot.innerHTML = '';
+        return;
+    }
+
+    const topList = summary.slice(0, 8);
+    const totalItems = topList[0]?.totalItems || 1;
+
+    const chipsHtml = topList.map(ins => {
+        const isAll = totalItems >= 2 && ins.matchedCount === totalItems;
+        const shortElapsed = String(ins.bestElapsed || '').length > 12
+            ? String(ins.bestElapsed).substring(0, 12) + '…'
+            : (ins.bestElapsed || '조건확인');
+        const cntText = totalItems >= 2 ? ` ${ins.matchedCount}/${totalItems}건` : '';
+        return `
+            <span class="exc-insurer-chip ${isAll ? 'all-match' : ''}" onclick="openExcCompareModal('${escapeSafeHtml(ins.insurer)}')">
+                ${escapeSafeHtml(ins.insurer)}
+                <span class="exc-chip-sub">· ${escapeSafeHtml(shortElapsed)}${cntText}</span>
+            </span>
+        `;
+    }).join('');
+
+    const moreCnt = summary.length > 8 ? ` 외 ${summary.length - 8}개사` : '';
+    slot.style.display = 'block';
+    slot.innerHTML = `
+        <div class="exc-summary-strip">
+            <div class="exc-summary-head">
+                <div class="exc-summary-title">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>유병자 예외인수 참고 보험사 (${escapeSafeHtml(state.sourceDate)} 기준${moreCnt})</span>
+                </div>
+                <button type="button" class="btn-sgez" style="padding:4px 10px; font-size:11.5px;" onclick="openExcCompareModal('')">
+                    <i class="fa-solid fa-table-list"></i> 전체 조건 비교
+                </button>
+            </div>
+            <div class="exc-summary-chips">${chipsHtml}</div>
+        </div>
+    `;
+}
+
+function openExcCompareModal(highlightInsurer = '') {
+    const modal = document.getElementById('uExcCompareModal');
+    const body = document.getElementById('excModalBody');
+    const subtitle = document.getElementById('excModalSubtitle');
+    const state = window._currentExcState;
+    if (!modal || !body || !state || !state.available) return;
+
+    if (subtitle) {
+        subtitle.innerText = highlightInsurer
+            ? `${highlightInsurer} 중심 · 유병자 고지 대상 질환 예외인수 조건 (${state.sourceDate} 기준)`
+            : `유병자 고지 대상 질환별 26개 보험사 예외인수 참고 조건 (${state.sourceDate} 기준)`;
+    }
+
+    const sections = (state.queriedItems || []).map(it => {
+        const res = state.results[it.key];
+        if (!res || !res.totalInsurers) {
+            return `
+                <div style="margin-bottom:14px; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; background:#f8fafc;">
+                    <div style="font-size:13px; font-weight:800; color:#475569;">
+                        [${escapeSafeHtml(it.code || '-')}] ${escapeSafeHtml(it.name)} <span style="font-size:11.5px; color:#94a3b8; font-weight:600;">(${escapeSafeHtml(it.catLabel)}) — 매칭되는 예외질환 없음</span>
+                    </div>
+                </div>
+            `;
+        }
+        let insurers = res.insurers || [];
+        if (highlightInsurer) {
+            const pinned = insurers.filter(i => i.insurer === highlightInsurer);
+            const rest = insurers.filter(i => i.insurer !== highlightInsurer);
+            insurers = [...pinned, ...rest];
+        }
+        return `
+            <div style="margin-bottom:16px; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden;">
+                <div style="padding:9px 13px; background:#eff6ff; border-bottom:1px solid #bfdbfe; display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:13px; font-weight:900; color:#113f67;">
+                        [${escapeSafeHtml(it.code || '질환명')}] ${escapeSafeHtml(it.name)} <span style="font-size:11.5px; color:#475569; font-weight:700;">(${escapeSafeHtml(it.catLabel)})</span>
+                    </span>
+                    <span class="point-tag tag-pass">${res.totalInsurers}개 보험사 매칭</span>
+                </div>
+                ${buildExcRulesTableHtml(insurers, 'all')}
+            </div>
+        `;
+    });
+
+    body.innerHTML = sections.join('') || '<div style="text-align:center; padding:24px; color:#64748b;">매칭된 예외질환 정보가 없습니다.</div>';
+    modal.style.display = 'flex';
+}
+
+function closeExcCompareModal() {
+    const modal = document.getElementById('uExcCompareModal');
+    if (modal) modal.style.display = 'none';
+}
+
+// ========================================================
 // 6. 전체 화면 렌더링
 // ========================================================
 function renderUnderwritingData(data, patientName, options = {}) {
     if (!data) return;
 
+    showUwReportView();
+
     const cleanName = patientName || '고객';
     window._currentPatientName = cleanName;
+
+    // 이전 고객 AI 상세 요약 및 검색 필터 잔류 완전 초기화!
+    const prevStdDetails = document.getElementById('aiStdDetails');
+    const prevSimDetails = document.getElementById('aiSimDetails');
+    if (prevStdDetails) { prevStdDetails.style.display = 'none'; prevStdDetails.innerHTML = ''; }
+    if (prevSimDetails) { prevSimDetails.style.display = 'none'; prevSimDetails.innerHTML = ''; }
+    const medSearchEl = document.getElementById('medSearchInput');
+    const drugSearchEl = document.getElementById('drugSearchInput');
+    const medPerEl = document.getElementById('medPeriodFilter');
+    const drugPerEl = document.getElementById('drugPeriodFilter');
+    if (medSearchEl) medSearchEl.value = '';
+    if (drugSearchEl) drugSearchEl.value = '';
+    if (medPerEl) medPerEl.value = 'all';
+    if (drugPerEl) drugPerEl.value = 'all';
 
     const elName = document.getElementById('uCustName');
     const elAvatar = document.getElementById('uCustAvatar');
@@ -2128,6 +2797,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
 
     const rawBasic = data.basicMedicalTreatmentInfoList || data.resBasicTreatList || [];
     const pharmacyDxMap = new Map();
+    const parseMoney = (v) => Number(String(v || 0).replace(/[^0-9-]/g, '')) || 0;
 
     const allNormalizedBasic = rawBasic.map(item => {
         const rawCode = item.primaryDxCode || item.resDiseaseCode || item.diseaseCode || '-';
@@ -2140,9 +2810,9 @@ function renderUnderwritingData(data, patientName, options = {}) {
             cleanCode: normalizeKcdCode(rawCode),
             cleanDxName: conciseDxName(rawDxName),
             numberVisitDays: String(item.numberVisitDays ?? item.resTreatDays ?? '1').trim(),
-            medicalExpensesIPaid: item.medicalExpensesIPaid || item.resUserShareAmount || '0',
-            amtBenefited: item.amtBenefited || item.resPublicShareAmount || '0',
-            totalMedicalExpenses: item.totalMedicalExpenses || item.resTotalAmount || '0'
+            medicalExpensesIPaid: parseMoney(item.medicalExpensesIPaid || item.resUserShareAmount || 0),
+            amtBenefited: parseMoney(item.amtBenefited || item.resPublicShareAmount || 0),
+            totalMedicalExpenses: parseMoney(item.totalMedicalExpenses || item.resTotalAmount || 0)
         };
         if (isPharmacyRecord(norm) && norm.cleanCode !== '-') {
             pharmacyDxMap.set(`${norm.treatmentStartDate}|${hospitalMatchKey(norm.medicalCenter)}`, norm);
@@ -2151,6 +2821,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
         return norm;
     });
 
+    // 동일 날짜·병원·상병 중복 병합 시 진료비도 정확히 합산!
     const hospMap = new Map();
     allNormalizedBasic.filter(b => !isPharmacyRecord(b)).forEach(b => {
         const dxDistinction = b.cleanCode !== '-' ? b.cleanCode : `${b.cleanDxName}_${b.diagDept}`;
@@ -2161,6 +2832,9 @@ function renderUnderwritingData(data, patientName, options = {}) {
             const prev = hospMap.get(key);
             prev.medicalCenter = pickCleanerHospitalName(prev.medicalCenter, b.medicalCenter);
             prev.numberVisitDays = String(Number(prev.numberVisitDays || 0) + Number(b.numberVisitDays || 0));
+            prev.medicalExpensesIPaid += b.medicalExpensesIPaid;
+            prev.amtBenefited += b.amtBenefited;
+            prev.totalMedicalExpenses += b.totalMedicalExpenses;
         }
     });
     const hospitalBasicList = Array.from(hospMap.values()).sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
@@ -2255,23 +2929,23 @@ function renderUnderwritingData(data, patientName, options = {}) {
         }
     };
 
-    // TAB 1 상단 4카드 업데이트
+    // TAB 1 상단 4카드 업데이트 (3개월 건수 불일치 버그 패치!)
     setElText('sumTileStdTitle', stdEval.pass ? '표준체 가능' : '고지항목 확인', stdEval.pass ? '#1d4ed8' : '#dc2626');
-    setElText('sumFact3m', stdEval.hasAny3m ? `${stdEval.episodes3m.length + stdEval.surgeries3m.length}건 확인` : '전산내역 없음', stdEval.hasAny3m ? '#dc2626' : '#059669');
+    setElText('sumFact3m', stdEval.hasAny3m ? `${stdEval.total3mCount}건 확인` : '전산내역 없음', stdEval.hasAny3m ? '#dc2626' : '#059669');
     const cnt5yAll = stdEval.hospItems5y.length + stdEval.surgItems5y.length + stdEval.treat7dItems.length + fullEval.groupedDrug30ByDx.length;
     setElText('sumFact5y', cnt5yAll > 0 ? `총 ${cnt5yAll}건` : '해당 없음', cnt5yAll > 0 ? '#dc2626' : '#059669');
 
     setElText('sumTileSimTitle', simEval.grade, simEval.pass ? '#059669' : '#dc2626');
-    setElText('sumFactSimHosp', simEval.hospSurg5y > 0 ? `${simEval.hospSurg5y}건 (경과반영)` : '없음');
+    setElText('sumFactSimHosp', simEval.hospSurg5y > 0 ? `${simEval.hospSurg5y}건 (경과반영)` : '없음', '#475569');
     setElText('sumFactSim6Dis', simEval.dis6Items.length > 0 ? `${simEval.dis6Items.length}건` : '없음', simEval.dis6Items.length > 0 ? '#dc2626' : '#059669');
 
     setElText('sumTileMedCount', `병·의원 ${hospitalBasicList.length}건`, '#113f67');
-    setElText('sumFact1yExam', (stdEval.items1y.length + stdEval.followup1y.length) > 0 ? `${stdEval.items1y.length + stdEval.followup1y.length}회` : '없음');
-    setElText('sumFactAnorectal', stdEval.dis11IndemnityOnly.length > 0 ? `${stdEval.dis11IndemnityOnly.length}건(실손)` : '없음');
+    setElText('sumFact1yExam', (stdEval.items1y.length + stdEval.followup1y.length) > 0 ? `${stdEval.items1y.length + stdEval.followup1y.length}회` : '없음', '#475569');
+    setElText('sumFactAnorectal', stdEval.dis11IndemnityOnly.length > 0 ? `${stdEval.dis11IndemnityOnly.length}건(실손)` : '없음', '#475569');
 
     setElText('sumTileDrugCount', `처방약 ${drugList.length}건`, '#113f67');
     setElText('sumFact5MajorDrug', stdEval.specialDrugs3m.length > 0 ? `${stdEval.specialDrugs3m.length}건 강조` : '없음', stdEval.specialDrugs3m.length > 0 ? '#dc2626' : '#059669');
-    setElText('sumFact30dDrug', fullEval.groupedDrug30ByDx.length > 0 ? `${fullEval.groupedDrug30ByDx.length}건(상병매칭)` : '없음');
+    setElText('sumFact30dDrug', fullEval.groupedDrug30ByDx.length > 0 ? `${fullEval.groupedDrug30ByDx.length}건(상병매칭)` : '없음', '#475569');
 
     renderExecutiveActionBoard(fullEval, options.cachedAiResult || null);
 
@@ -2293,7 +2967,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
             </span>
         `;
         stdHeroStats.innerHTML = [
-            makePill('3개월 진료·투약', stdEval.episodes3m.length + stdEval.surgeries3m.length + stdEval.standaloneDrugs3m.length, '#e11d48'),
+            makePill('3개월 진료·검사·투약', stdEval.total3mCount - stdEval.specialDrugs3m.length, '#e11d48'),
             makePill('3개월 5대약물', stdEval.specialDrugs3m.length, '#113f67'),
             makePill('1년 추가·재검', stdEval.items1y.length, '#d97706'),
             makePill('5년 입원', stdEval.hospItems5y.length, '#dc2626'),
@@ -2308,104 +2982,104 @@ function renderUnderwritingData(data, patientName, options = {}) {
     if (stdTableTbody) {
         let html = '';
 
-        html += `<tr class="group-header-row" data-period-group="3m"><td colspan="6">1. [최근 3개월 이내] 진찰 · 검사(검진포함) · 확정진단 · 의심소견 · 치료 · 입원 · 수술(제왕절개포함) · 투약 및 ★5대 특별약물</td></tr>`;
+        html += `<tr class="group-header-row" data-period-group="3m"><td colspan="6">1. [최근 3개월 이내] 진찰 · 검사 · 확정진단 · 의심소견 · 치료 · 입원 · 수술 · 투약 및 ★5대 특별약물</td></tr>`;
         if (!stdEval.hasAny3m) {
-            html += `<tr data-period="3m"><td colspan="6" class="clean-pass-td">전산 조회된 최근 3개월 이내 의료행위 기록이 없습니다. (※ 단, 최근 1~3개월 미청구 병원·비급여 방문 여부는 고객 직접 확인 필수)</td></tr>`;
+            html += `<tr data-period="3m" data-disclosure="0"><td colspan="6" class="clean-pass-td">전산 조회된 최근 3개월 이내 의료행위 기록이 없습니다. (※ 미청구·비급여 방문 여부는 고객 직접 확인)</td></tr>`;
         } else {
             stdEval.episodes3m.forEach(ep => {
                 const badgeCls = ep.isHosp ? 'b-hosp' : 'b-Visit3m';
                 const rowCls = ep.isHosp ? 'row-hosp' : '';
                 html += `
-                    <tr data-period="3m" class="${rowCls}">
-                        <td style="font-weight:700;">${ep.dateLabel}</td>
-                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${ep.code}</span><b>${ep.name}</b>${ep.drugSampleLabel ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">처방약: ${ep.drugSampleLabel}</div>` : ''}</td>
-                        <td><span class="uw-badge ${badgeCls}">${ep.actType}</span></td>
+                    <tr data-period="3m" data-disclosure="1" class="${rowCls}">
+                        <td style="font-weight:700;">${escapeSafeHtml(ep.dateLabel)}</td>
+                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(ep.code)}</span><b>${escapeSafeHtml(ep.name)}</b>${ep.drugSampleLabel ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">처방약: ${escapeSafeHtml(ep.drugSampleLabel)}</div>` : ''}</td>
+                        <td><span class="uw-badge ${badgeCls}">${escapeSafeHtml(ep.actType)}</span></td>
                         <td style="text-align:center; font-weight:700;">${ep.visitDays}일${ep.maxDrugDays ? `<div style="font-size:11px; color:#64748b;">(약 ${ep.maxDrugDays}일)</div>` : ''}</td>
-                        <td>${ep.hospitalLabel}</td>
+                        <td>${escapeSafeHtml(ep.hospitalLabel)}</td>
                         <td style="text-align:center;"><span class="point-tag tag-warn">3개월 고지</span></td>
                     </tr>
                 `;
             });
             stdEval.surgeries3m.forEach(s => {
                 html += `
-                    <tr data-period="3m" class="row-surg">
-                        <td style="font-weight:700;">${s.treatmentStartDate}</td>
-                        <td style="font-weight:700;">${conciseSurgName(s.codeName)}</td>
+                    <tr data-period="3m" data-disclosure="1" class="row-surg">
+                        <td style="font-weight:700;">${escapeSafeHtml(s.treatmentStartDate)}</td>
+                        <td style="font-weight:700;">${escapeSafeHtml(conciseSurgName(s.codeName))}</td>
                         <td><span class="uw-badge b-surg">3개월내 수술</span></td>
                         <td style="text-align:center; font-weight:700;">1회</td>
-                        <td>${s.medicalCenter}</td>
+                        <td>${escapeSafeHtml(s.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="point-tag tag-warn">고지필수</span></td>
                     </tr>
                 `;
             });
             stdEval.exams3m.forEach(ex => {
                 html += `
-                    <tr data-period="3m" class="row-treat7">
-                        <td style="font-weight:700;">${ex.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${ex.dxCode}</span><b>${ex.dxName}</b> — <span style="color:#475569;">${ex.examSummary}</span></td>
+                    <tr data-period="3m" data-disclosure="1" class="row-treat7">
+                        <td style="font-weight:700;">${escapeSafeHtml(ex.treatmentStartDate)}</td>
+                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(ex.dxCode)}</span><b>${escapeSafeHtml(ex.dxName)}</b> — <span style="color:#475569;">${escapeSafeHtml(ex.examSummary)}</span></td>
                         <td><span class="uw-badge b-treat7">3개월내 검사</span></td>
                         <td style="text-align:center;">1회</td>
-                        <td>${ex.medicalCenter}</td>
+                        <td>${escapeSafeHtml(ex.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="point-tag tag-warn">3개월 고지</span></td>
                     </tr>
                 `;
             });
             stdEval.specialDrugs3m.forEach(dr => {
                 html += `
-                    <tr data-period="3m" class="row-special">
-                        <td style="font-weight:700;">${dr.treatmentStartDate}</td>
+                    <tr data-period="3m" data-disclosure="1" class="row-special">
+                        <td style="font-weight:700;">${escapeSafeHtml(dr.treatmentStartDate)}</td>
                         <td>
-                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${dr.dxCode}</span><b>${dr.dxName}</b></div>
-                            <div style="font-size:12px; color:#113f67; font-weight:700; margin-top:3px;">투약약물: ${dr.shortMedName} (${dr.componentName.split('(')[0]})</div>
+                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(dr.dxCode)}</span><b>${escapeSafeHtml(dr.dxName)}</b></div>
+                            <div style="font-size:12px; color:#113f67; font-weight:700; margin-top:3px;">투약약물: ${escapeSafeHtml(dr.shortMedName)} (${escapeSafeHtml(dr.componentName.split('(')[0])})</div>
                         </td>
-                        <td><span class="uw-badge b-special">★ 5대약물: ${dr.specialCategory}</span></td>
+                        <td><span class="uw-badge b-special">★ 5대약물: ${escapeSafeHtml(dr.specialCategory)}</span></td>
                         <td style="text-align:center; font-weight:700;">${dr.totalDosingDays}일분</td>
-                        <td>${dr.medicalCenter}</td>
+                        <td>${escapeSafeHtml(dr.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-special">추가고지 강조</span></td>
                     </tr>
                 `;
             });
             stdEval.standaloneDrugs3m.forEach(dr => {
                 html += `
-                    <tr data-period="3m" class="row-drug30">
-                        <td>${dr.treatmentStartDate}</td>
+                    <tr data-period="3m" data-disclosure="1" class="row-drug30">
+                        <td>${escapeSafeHtml(dr.treatmentStartDate)}</td>
                         <td>
-                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${dr.dxCode}</span><b>${dr.dxName}</b></div>
-                            <div style="font-size:12px; color:#475569; margin-top:2px;">투약약물: ${dr.shortMedName} (${dr.purpose})</div>
+                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(dr.dxCode)}</span><b>${escapeSafeHtml(dr.dxName)}</b></div>
+                            <div style="font-size:12px; color:#475569; margin-top:2px;">투약약물: ${escapeSafeHtml(dr.shortMedName)} (${escapeSafeHtml(dr.purpose)})</div>
                         </td>
                         <td><span class="uw-badge b-drug30">3개월내 투약</span></td>
                         <td style="text-align:center;">${dr.totalDosingDays}일분</td>
-                        <td>${dr.medicalCenter}</td>
+                        <td>${escapeSafeHtml(dr.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="point-tag tag-warn">3개월 고지</span></td>
                     </tr>
                 `;
             });
         }
 
-        html += `<tr class="group-header-row" data-period-group="1y"><td colspan="6">2. [최근 1년 이내] 검사 내역 전수 분류 (이상소견 추가·재검사 고지 vs 정기검사·단순검사 제외 구분)</td></tr>`;
+        html += `<tr class="group-header-row" data-period-group="1y"><td colspan="6">2. [최근 1년 이내] 검사 내역 전수 분류 (추가·재검사 확인 vs 정기·단순검사 제외)</td></tr>`;
         if (stdEval.items1y.length === 0 && stdEval.followup1y.length === 0) {
-            html += `<tr data-period="1y"><td colspan="6" class="clean-pass-td">최근 1년 이내 시행된 검사 내역이 없습니다. (통과)</td></tr>`;
+            html += `<tr data-period="1y" data-disclosure="0"><td colspan="6" class="clean-pass-td">최근 1년 이내 시행된 검사 내역이 없습니다. (통과)</td></tr>`;
         } else {
             stdEval.items1y.forEach(ex => {
                 html += `
-                    <tr data-period="1y" class="row-treat7">
-                        <td style="font-weight:700;">${ex.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${ex.dxCode}</span><b>${ex.dxName}</b> — ${ex.examSummary}</td>
+                    <tr data-period="1y" data-disclosure="1" class="row-treat7">
+                        <td style="font-weight:700;">${escapeSafeHtml(ex.treatmentStartDate)}</td>
+                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(ex.dxCode)}</span><b>${escapeSafeHtml(ex.dxName)}</b> — ${escapeSafeHtml(ex.examSummary)}</td>
                         <td><span class="uw-badge b-treat7">추가·재검사 확인</span></td>
                         <td style="text-align:center;">1회</td>
-                        <td>${ex.medicalCenter}</td>
+                        <td>${escapeSafeHtml(ex.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="point-tag tag-warn">재검여부 확인</span></td>
                     </tr>
                 `;
             });
             stdEval.followup1y.forEach(ex => {
                 html += `
-                    <tr data-period="1y">
-                        <td>${ex.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${ex.dxCode}</span>${ex.dxName} — <span style="color:#64748b;">${ex.examSummary}</span></td>
+                    <tr data-period="1y" data-disclosure="0">
+                        <td>${escapeSafeHtml(ex.treatmentStartDate)}</td>
+                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(ex.dxCode)}</span>${escapeSafeHtml(ex.dxName)} — <span style="color:#64748b;">${escapeSafeHtml(ex.examSummary)}</span></td>
                         <td><span class="uw-badge b-muted">일반/정기·추적검사</span></td>
                         <td style="text-align:center;">1회</td>
-                        <td>${ex.medicalCenter}</td>
+                        <td>${escapeSafeHtml(ex.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-muted">정기검진 제외</span></td>
                     </tr>
                 `;
@@ -2414,16 +3088,16 @@ function renderUnderwritingData(data, patientName, options = {}) {
 
         html += `<tr class="group-header-row" data-period-group="5y_hosp"><td colspan="6">3-1. [최근 5년 이내] 입원 이력</td></tr>`;
         if (stdEval.hospItems5y.length === 0) {
-            html += `<tr data-period="5y_hosp"><td colspan="6" class="clean-pass-td">최근 5년 이내 입원 이력이 없습니다. (통과)</td></tr>`;
+            html += `<tr data-period="5y_hosp" data-disclosure="0"><td colspan="6" class="clean-pass-td">최근 5년 이내 입원 이력이 없습니다. (통과)</td></tr>`;
         } else {
             stdEval.hospItems5y.forEach(h => {
                 html += `
-                    <tr data-period="5y_hosp" class="row-hosp">
-                        <td style="font-weight:700;">${h.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-hosp" style="margin-right:5px;">${h.cleanCode}</span><b>${h.cleanDxName}</b></td>
-                        <td><span class="uw-badge b-hosp">5년내 입원 (${h.diagDept})</span></td>
+                    <tr data-period="5y_hosp" data-disclosure="1" class="row-hosp">
+                        <td style="font-weight:700;">${escapeSafeHtml(h.treatmentStartDate)}</td>
+                        <td><span class="uw-badge b-hosp" style="margin-right:5px;">${escapeSafeHtml(h.cleanCode)}</span><b>${escapeSafeHtml(h.cleanDxName)}</b></td>
+                        <td><span class="uw-badge b-hosp">5년내 입원 (${escapeSafeHtml(h.diagDept)})</span></td>
                         <td style="text-align:center; font-weight:800; color:#dc2626;">입원 ${h.totalDays}일</td>
-                        <td>${h.medicalCenter}</td>
+                        <td>${escapeSafeHtml(h.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-hosp">고지필수</span></td>
                     </tr>
                 `;
@@ -2432,46 +3106,46 @@ function renderUnderwritingData(data, patientName, options = {}) {
 
         html += `<tr class="group-header-row" data-period-group="5y_surg"><td colspan="6">3-2. [최근 5년 이내] 수술 이력 (제왕절개 포함)</td></tr>`;
         if (stdEval.surgItems5y.length === 0) {
-            html += `<tr data-period="5y_surg"><td colspan="6" class="clean-pass-td">최근 5년 이내 수술(제왕절개 포함) 이력이 없습니다. (통과)</td></tr>`;
+            html += `<tr data-period="5y_surg" data-disclosure="0"><td colspan="6" class="clean-pass-td">최근 5년 이내 수술(제왕절개 포함) 이력이 없습니다. (통과)</td></tr>`;
         } else {
             stdEval.surgItems5y.forEach(s => {
                 html += `
-                    <tr data-period="5y_surg" class="row-surg">
-                        <td style="font-weight:700;">${s.treatmentStartDate}</td>
+                    <tr data-period="5y_surg" data-disclosure="1" class="row-surg">
+                        <td style="font-weight:700;">${escapeSafeHtml(s.treatmentStartDate)}</td>
                         <td>
-                            <div style="font-weight:700;">${s.codeName}</div>
-                            ${s.dxName ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">원인상병: <b>[${s.dxCode}]</b> ${s.dxName}</div>` : ''}
+                            <div style="font-weight:700;">${escapeSafeHtml(s.codeName)}</div>
+                            ${s.dxName ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">원인상병: <b>[${escapeSafeHtml(s.dxCode)}]</b> ${escapeSafeHtml(s.dxName)}</div>` : ''}
                         </td>
                         <td><span class="uw-badge b-surg">5년내 수술</span></td>
                         <td style="text-align:center; font-weight:700; color:#7c3aed;">수술 1건</td>
-                        <td>${s.medicalCenter}</td>
+                        <td>${escapeSafeHtml(s.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-surg">고지필수</span></td>
                     </tr>
                 `;
             });
         }
 
-        html += `<tr class="group-header-row" data-period-group="5y_treat7"><td colspan="6">3-3. [최근 5년 이내] 동일 원인으로 계속하여 7일 이상 치료 (실제 치료일수 합계)</td></tr>`;
+        html += `<tr class="group-header-row" data-period-group="5y_treat7"><td colspan="6">3-3. [최근 5년 이내] 동일 원인으로 계속하여 7일 이상 치료</td></tr>`;
         if (stdEval.treat7dItems.length === 0) {
-            html += `<tr data-period="5y_treat7"><td colspan="6" class="clean-pass-td">최근 5년 이내 동일 원인 계속 7일 이상 치료 이력이 없습니다. (통과)</td></tr>`;
+            html += `<tr data-period="5y_treat7" data-disclosure="0"><td colspan="6" class="clean-pass-td">최근 5년 이내 동일 원인 계속 7일 이상 치료 이력이 없습니다. (통과)</td></tr>`;
         } else {
             stdEval.treat7dItems.forEach(t => {
                 html += `
-                    <tr data-period="5y_treat7" class="row-treat7">
-                        <td style="font-weight:700;">${formatPeriodDisplay(t.startDate, t.lastDate)}</td>
-                        <td><span class="uw-badge b-treat7" style="margin-right:5px;">${t.code}</span><b>${t.name}</b></td>
+                    <tr data-period="5y_treat7" data-disclosure="1" class="row-treat7">
+                        <td style="font-weight:700;">${escapeSafeHtml(formatPeriodDisplay(t.startDate, t.lastDate))}</td>
+                        <td><span class="uw-badge b-treat7" style="margin-right:5px;">${escapeSafeHtml(t.code)}</span><b>${escapeSafeHtml(t.name)}</b></td>
                         <td><span class="uw-badge b-treat7">계속 7일이상 치료</span></td>
                         <td style="text-align:center; font-weight:800; color:#d97706;">총 ${t.continuousDays}일</td>
-                        <td>${t.hospital}</td>
+                        <td>${escapeSafeHtml(t.hospital)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-treat7">고지필수</span></td>
                     </tr>
                 `;
             });
         }
 
-        html += `<tr class="group-header-row" data-period-group="5y_drug30"><td colspan="6">3-4. [최근 5년 이내] 동일 원인으로 계속하여 30일 이상 투약 (원인 상병코드 + 투약 약물 매칭)</td></tr>`;
+        html += `<tr class="group-header-row" data-period-group="5y_drug30"><td colspan="6">3-4. [최근 5년 이내] 동일 원인으로 계속하여 30일 이상 투약</td></tr>`;
         if (stdEval.drug30dItems.length === 0) {
-            html += `<tr data-period="5y_drug30"><td colspan="6" class="clean-pass-td">최근 5년 이내 계속 30일 이상 투약 이력이 없습니다. (통과)</td></tr>`;
+            html += `<tr data-period="5y_drug30" data-disclosure="0"><td colspan="6" class="clean-pass-td">최근 5년 이내 계속 30일 이상 투약 이력이 없습니다. (통과)</td></tr>`;
         } else {
             stdEval.drug30dItems.forEach(dr => {
                 const isSens = Boolean(dr.sensitiveTag);
@@ -2479,45 +3153,45 @@ function renderUnderwritingData(data, patientName, options = {}) {
                 const badgeCls = isSens ? 'b-special' : 'b-drug30';
                 const periodTxt = formatPeriodDisplay(dr.startDate, dr.lastDate, `1회 ${dr.continuousDays}일분`);
                 html += `
-                    <tr data-period="5y_drug30" class="${rowCls}">
-                        <td style="font-weight:700;">${periodTxt}</td>
+                    <tr data-period="5y_drug30" data-disclosure="1" class="${rowCls}">
+                        <td style="font-weight:700;">${escapeSafeHtml(periodTxt)}</td>
                         <td>
-                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${dr.dxCode}</span><b>${dr.dxName}</b></div>
-                            <div style="font-size:12px; color:#2563eb; font-weight:700; margin-top:3px;">투약약물: ${dr.name} <span style="color:#64748b; font-weight:500;">(${dr.purpose})</span></div>
+                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(dr.dxCode)}</span><b>${escapeSafeHtml(dr.dxName)}</b></div>
+                            <div style="font-size:12px; color:#2563eb; font-weight:700; margin-top:3px;">투약약물: ${escapeSafeHtml(dr.name)} <span style="color:#64748b; font-weight:500;">(${escapeSafeHtml(dr.purpose)})</span></div>
                         </td>
-                        <td><span class="uw-badge ${badgeCls}">${isSens ? `★ 주의(${dr.sensitiveTag})` : '계속 30일이상 투약'}</span></td>
+                        <td><span class="uw-badge ${badgeCls}">${isSens ? `★ 주의(${escapeSafeHtml(dr.sensitiveTag)})` : '계속 30일이상 투약'}</span></td>
                         <td style="text-align:center; font-weight:800; color:${isSens ? '#113f67' : '#2563eb'};">총 ${dr.continuousDays}일</td>
-                        <td>${dr.hospital}</td>
+                        <td>${escapeSafeHtml(dr.hospital)}</td>
                         <td style="text-align:center;"><span class="uw-badge ${badgeCls}">고지필수</span></td>
                     </tr>
                 `;
             });
         }
 
-        html += `<tr class="group-header-row" data-period-group="5y_11dis"><td colspan="6">4. [최근 5년 이내] 11대 중대질병 (암·백혈병·고혈압·협심증·심근경색·심장판막증·간경화·뇌졸중·당뇨·HIV + ※실손 직장·항문질환)</td></tr>`;
+        html += `<tr class="group-header-row" data-period-group="5y_11dis"><td colspan="6">4. [최근 5년 이내] 11대 중대질병 (암·백혈병·고혈압·협심증·심근경색·심장판막증·간경화·뇌졸중·당뇨·HIV + ※실손 항문질환)</td></tr>`;
         if (stdEval.dis11Items.length === 0 && stdEval.dis11IndemnityOnly.length === 0) {
-            html += `<tr data-period="5y_11dis"><td colspan="6" class="clean-pass-td">최근 5년 이내 11대 중대질병 및 직장·항문 관련질환 이력이 없습니다. (통과)</td></tr>`;
+            html += `<tr data-period="5y_11dis" data-disclosure="0"><td colspan="6" class="clean-pass-td">최근 5년 이내 11대 중대질병 및 직장·항문 관련질환 이력이 없습니다. (통과)</td></tr>`;
         } else {
             stdEval.dis11Items.forEach(d => {
                 html += `
-                    <tr data-period="5y_11dis" class="row-hosp">
-                        <td style="font-weight:700;">${d.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-hosp" style="margin-right:5px;">${d.primaryDxCode}</span><b>[${d.diseaseCategory}] ${d.primaryDxName}</b></td>
+                    <tr data-period="5y_11dis" data-disclosure="1" class="row-hosp">
+                        <td style="font-weight:700;">${escapeSafeHtml(d.treatmentStartDate)}</td>
+                        <td><span class="uw-badge b-hosp" style="margin-right:5px;">${escapeSafeHtml(d.primaryDxCode)}</span><b>[${escapeSafeHtml(d.diseaseCategory)}] ${escapeSafeHtml(d.primaryDxName)}</b></td>
                         <td><span class="uw-badge b-hosp">11대 중대질병</span></td>
                         <td style="text-align:center;">-</td>
-                        <td>${d.medicalCenter}</td>
+                        <td>${escapeSafeHtml(d.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-hosp">고지필수</span></td>
                     </tr>
                 `;
             });
             stdEval.dis11IndemnityOnly.forEach(d => {
                 html += `
-                    <tr data-period="5y_11dis" class="row-indem">
-                        <td style="font-weight:700;">${d.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-indem" style="margin-right:5px;">${d.primaryDxCode}</span><b>${d.primaryDxName}</b></td>
+                    <tr data-period="5y_11dis" data-disclosure="1" class="row-indem">
+                        <td style="font-weight:700;">${escapeSafeHtml(d.treatmentStartDate)}</td>
+                        <td><span class="uw-badge b-indem" style="margin-right:5px;">${escapeSafeHtml(d.primaryDxCode)}</span><b>${escapeSafeHtml(d.primaryDxName)}</b></td>
                         <td><span class="uw-badge b-indem">직장·항문질환 (실손전용)</span></td>
                         <td style="text-align:center;">-</td>
-                        <td>${d.medicalCenter}</td>
+                        <td>${escapeSafeHtml(d.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-indem">실손만 고지</span></td>
                     </tr>
                 `;
@@ -2527,7 +3201,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
         stdTableTbody.innerHTML = html;
     }
 
-    // [TAB 3 유병자(간편심사)] 히어로 브리핑 업데이트
+    // [TAB 3 유병자(간편심사)] 히어로 브리핑 + 예외질환 드로어 슬롯 포함 렌더링
     setElText('aiSimSummary', `[추천: ${simEval.grade}] — ${simEval.desc}`, simEval.pass ? '#047857' : '#dc2626');
     const simHeroStats = document.getElementById('simHeroStats');
     if (simHeroStats) {
@@ -2548,55 +3222,79 @@ function renderUnderwritingData(data, patientName, options = {}) {
             return `약 ${((new Date() - dt) / (86400000 * 365.25)).toFixed(1)}년 경과`;
         };
 
+        let drawerIdx = 0;
+        const makeExcSlotAndDrawer = (cat, code, name) => {
+            const key = makeExcItemKey(code, name);
+            const drawerId = `excDrawer_${++drawerIdx}`;
+            return {
+                slotHtml: `<div class="exc-btn-slot no-print" data-exckey="${escapeSafeHtml(key)}" data-drawerid="${drawerId}"></div>`,
+                drawerRowHtml: `<tr id="${drawerId}" class="exc-drawer-row no-print" data-cat="${cat}" data-open="0" style="display:none;"></tr>`
+            };
+        };
+
         let sHtml = `<tr class="group-header-row" data-period-group="3m"><td colspan="6">1. 최근 3개월 이내 입원 · 수술 · 추가검사(재검사) 필요 소견 (※ 단순 통원·투약은 간편심사 무고지)</td></tr>`;
         if (simEval.findings3m === 0) {
-            sHtml += `<tr data-cat="3m"><td colspan="6" class="clean-pass-td">전산 조회된 최근 3개월 이내 입원·수술·정밀재검 소견이 없습니다. (※ 최근 3개월 미반영 내역만 고객 재확인)</td></tr>`;
+            sHtml += `<tr data-cat="3m"><td colspan="6" class="clean-pass-td">전산 조회된 최근 3개월 이내 입원·수술·정밀재검 소견이 없습니다.</td></tr>`;
         } else {
             [...simEval.hosp3m, ...simEval.surg3m, ...simEval.retest3m].forEach(it => {
                 const codeLbl = it.dxCode || it.cleanCode || '-';
-                const nameLbl = it.examSummary || conciseSurgName(it.codeName) || it.cleanDxName || '';
+                const dxNameLbl = it.dxName || it.cleanDxName || conciseSurgName(it.codeName) || '';
+                const titleLbl = it.examSummary ? `${dxNameLbl} — ${it.examSummary}` : (it.codeName ? conciseSurgName(it.codeName) : dxNameLbl);
+                const exc = makeExcSlotAndDrawer('3m', codeLbl, dxNameLbl);
                 sHtml += `
                     <tr data-cat="3m" class="row-treat7">
-                        <td style="font-weight:700;">${it.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-muted" style="margin-right:5px;">${codeLbl}</span><b>${nameLbl}</b></td>
+                        <td style="font-weight:700;">${escapeSafeHtml(it.treatmentStartDate)}</td>
+                        <td>
+                            <div><span class="uw-badge b-muted" style="margin-right:5px;">${escapeSafeHtml(codeLbl)}</span><b>${escapeSafeHtml(titleLbl)}</b></div>
+                            ${exc.slotHtml}
+                        </td>
                         <td><span class="uw-badge b-treat7">3개월 소견·수술·입원</span></td>
                         <td style="text-align:center;">확인필요</td>
-                        <td>${it.medicalCenter}</td>
+                        <td>${escapeSafeHtml(it.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="point-tag tag-warn">고지·경과확인</span></td>
                     </tr>
+                    ${exc.drawerRowHtml}
                 `;
             });
         }
 
-        sHtml += `<tr class="group-header-row" data-period-group="5y_hosp"><td colspan="6">2. 최근 5년 이내 입원 · 수술 이력 (3/N/5 고지심사 및 경과기간별 무고지 전환 기준)</td></tr>`;
+        sHtml += `<tr class="group-header-row" data-period-group="5y_hosp"><td colspan="6">2. 최근 5년 이내 입원 · 수술 이력 (퇴원일 기준 경과기간 · 3/N/5 고지 및 예외인수 확인)</td></tr>`;
         if (simEval.hospSurg5y === 0) {
             sHtml += `<tr data-cat="5y_hosp"><td colspan="6" class="clean-pass-td">최근 5년 이내 입원 및 수술 이력이 없습니다. (3.5.5 무고지 가능)</td></tr>`;
         } else {
             simEval.hospItems5y.forEach(h => {
+                const exc = makeExcSlotAndDrawer('5y_hosp', h.cleanCode, h.cleanDxName);
                 sHtml += `
                     <tr data-cat="5y_hosp" class="row-hosp">
-                        <td style="font-weight:700;">${h.treatmentStartDate}<div style="font-size:11px; color:#059669;">(${calcYearsAgo(h.treatmentStartDate)})</div></td>
-                        <td><span class="uw-badge b-hosp" style="margin-right:5px;">${h.cleanCode}</span><b>${h.cleanDxName}</b></td>
-                        <td><span class="uw-badge b-hosp">입원 (${h.diagDept})</span></td>
+                        <td style="font-weight:700;">${escapeSafeHtml(h.treatmentStartDate)}<div style="font-size:11px; color:#059669;">(${calcYearsAgo(h.endDate || h.treatmentStartDate)})</div></td>
+                        <td>
+                            <div><span class="uw-badge b-hosp" style="margin-right:5px;">${escapeSafeHtml(h.cleanCode)}</span><b>${escapeSafeHtml(h.cleanDxName)}</b></div>
+                            ${exc.slotHtml}
+                        </td>
+                        <td><span class="uw-badge b-hosp">입원 (${escapeSafeHtml(h.diagDept)})</span></td>
                         <td style="text-align:center; font-weight:700;">${h.totalDays}일</td>
-                        <td>${h.medicalCenter}</td>
-                        <td style="text-align:center;"><span class="point-tag tag-pass">${simEval.grade}</span></td>
+                        <td>${escapeSafeHtml(h.medicalCenter)}</td>
+                        <td style="text-align:center;"><span class="point-tag tag-pass">${escapeSafeHtml(simEval.grade)}</span></td>
                     </tr>
+                    ${exc.drawerRowHtml}
                 `;
             });
             simEval.surgItems5y.forEach(s => {
+                const exc = makeExcSlotAndDrawer('5y_hosp', s.dxCode, s.dxName || s.codeName);
                 sHtml += `
                     <tr data-cat="5y_hosp" class="row-surg">
-                        <td style="font-weight:700;">${s.treatmentStartDate}<div style="font-size:11px; color:#059669;">(${calcYearsAgo(s.treatmentStartDate)})</div></td>
+                        <td style="font-weight:700;">${escapeSafeHtml(s.treatmentStartDate)}<div style="font-size:11px; color:#059669;">(${calcYearsAgo(s.endDate || s.treatmentStartDate)})</div></td>
                         <td>
-                            <div style="font-weight:700;">${s.codeName}</div>
-                            ${s.dxCode !== '-' ? `<div style="font-size:11.5px; color:#64748b;">상병: [${s.dxCode}] ${s.dxName}</div>` : ''}
+                            <div style="font-weight:700;">${escapeSafeHtml(s.codeName)}</div>
+                            ${s.dxCode !== '-' ? `<div style="font-size:11.5px; color:#64748b;">상병: [${escapeSafeHtml(s.dxCode)}] ${escapeSafeHtml(s.dxName)}</div>` : ''}
+                            ${exc.slotHtml}
                         </td>
                         <td><span class="uw-badge b-surg">수술</span></td>
                         <td style="text-align:center;">1건</td>
-                        <td>${s.medicalCenter}</td>
-                        <td style="text-align:center;"><span class="point-tag tag-pass">${simEval.grade}</span></td>
+                        <td>${escapeSafeHtml(s.medicalCenter)}</td>
+                        <td style="text-align:center;"><span class="point-tag tag-pass">${escapeSafeHtml(simEval.grade)}</span></td>
                     </tr>
+                    ${exc.drawerRowHtml}
                 `;
             });
         }
@@ -2606,44 +3304,68 @@ function renderUnderwritingData(data, patientName, options = {}) {
             sHtml += `<tr data-cat="5y_6dis"><td colspan="6" class="clean-pass-td">최근 5년 이내 6대 중대질병 이력이 없습니다. (통과)</td></tr>`;
         } else {
             simEval.dis6Items.forEach(d => {
+                const exc = makeExcSlotAndDrawer('5y_6dis', d.primaryDxCode, d.primaryDxName);
                 sHtml += `
                     <tr data-cat="5y_6dis" class="row-hosp">
-                        <td style="font-weight:700;">${d.treatmentStartDate}</td>
-                        <td><span class="uw-badge b-hosp" style="margin-right:5px;">${d.primaryDxCode}</span><b>[${d.diseaseCategory}] ${d.primaryDxName}</b></td>
+                        <td style="font-weight:700;">${escapeSafeHtml(d.treatmentStartDate)}</td>
+                        <td>
+                            <div><span class="uw-badge b-hosp" style="margin-right:5px;">${escapeSafeHtml(d.primaryDxCode)}</span><b>[${escapeSafeHtml(d.diseaseCategory)}] ${escapeSafeHtml(d.primaryDxName)}</b></div>
+                            ${exc.slotHtml}
+                        </td>
                         <td><span class="uw-badge b-hosp">6대 중대질병</span></td>
                         <td style="text-align:center;">-</td>
-                        <td>${d.medicalCenter}</td>
+                        <td>${escapeSafeHtml(d.medicalCenter)}</td>
                         <td style="text-align:center;"><span class="uw-badge b-hosp">고지필수</span></td>
                     </tr>
+                    ${exc.drawerRowHtml}
                 `;
             });
         }
         simTableTbody.innerHTML = sHtml;
     }
 
-    // TAB 4 치아
+    // TAB 4 치아 요약 카드 동적 갱신 + 테이블 렌더링
+    const denSummaryEl = document.getElementById('denSummaryReport');
+    if (denSummaryEl) {
+        const dCnt = denEval.dentureItems.length;
+        const cCnt = denEval.cavityItems.length;
+        const pCnt = denEval.perioItems.length;
+        const denClean = dCnt === 0 && cCnt === 0 && pCnt === 0;
+        denSummaryEl.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <div style="font-weight:900; font-size:14.5px; color:#0f172a;">치아보험 3대 고지 점검 결과</div>
+                <span class="point-tag ${denClean ? 'tag-pass' : 'tag-warn'}">${denClean ? '치아 고지사항 없음' : `고지 확인 ${dCnt + cCnt + pCnt}건`}</span>
+            </div>
+            <div class="hero-stat-strip" style="margin-bottom:0;">
+                <span class="hero-stat-pill">틀니(의치) <b style="color:${dCnt > 0 ? '#dc2626' : '#059669'};">${dCnt}건</b></span>
+                <span class="hero-stat-pill">최근 1년 충치 <b style="color:${cCnt > 0 ? '#d97706' : '#059669'};">${cCnt}건</b></span>
+                <span class="hero-stat-pill">최근 5년 치주수술·발치 <b style="color:${pCnt > 0 ? '#7c3aed' : '#059669'};">${pCnt}건</b></span>
+            </div>
+        `;
+    }
+
     const denTableTbody = document.getElementById('denTableTbody');
     if (denTableTbody) {
         let dHtml = `<tr class="group-header-row" data-period-group="denture"><td colspan="6">1. 틀니(의치) 치료·착용 이력</td></tr>`;
         dHtml += denEval.dentureItems.length === 0
             ? `<tr data-cat="denture"><td colspan="6" class="clean-pass-td">틀니(의치) 기록이 없습니다.</td></tr>`
-            : denEval.dentureItems.map(i => `<tr data-cat="denture" class="row-hosp"><td>${i.treatmentStartDate}</td><td>[${i.cleanCode}] ${i.cleanDxName}</td><td><span class="uw-badge b-hosp">틀니</span></td><td style="text-align:center;">1일</td><td>${i.medicalCenter}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+            : denEval.dentureItems.map(i => `<tr data-cat="denture" class="row-hosp"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>[${escapeSafeHtml(i.cleanCode)}] ${escapeSafeHtml(i.cleanDxName)}</td><td><span class="uw-badge b-hosp">틀니</span></td><td style="text-align:center;">1일</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
 
         dHtml += `<tr class="group-header-row" data-period-group="cavity"><td colspan="6">2. 최근 1년 이내 충치(치아우식증) 치료</td></tr>`;
         dHtml += denEval.cavityItems.length === 0
             ? `<tr data-cat="cavity"><td colspan="6" class="clean-pass-td">최근 1년 이내 충치 치료 내역이 없습니다.</td></tr>`
-            : denEval.cavityItems.map(i => `<tr data-cat="cavity" class="row-treat7"><td>${i.treatmentStartDate}</td><td>[${i.cleanCode}] ${i.cleanDxName}</td><td><span class="uw-badge b-treat7">1년내 충치</span></td><td style="text-align:center;">${i.numberVisitDays}일</td><td>${i.medicalCenter}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+            : denEval.cavityItems.map(i => `<tr data-cat="cavity" class="row-treat7"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>[${escapeSafeHtml(i.cleanCode)}] ${escapeSafeHtml(i.cleanDxName)}</td><td><span class="uw-badge b-treat7">1년내 충치</span></td><td style="text-align:center;">${escapeSafeHtml(i.numberVisitDays)}일</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
 
         dHtml += `<tr class="group-header-row" data-period-group="perio"><td colspan="6">3. 최근 5년 이내 치주질환 수술·발치</td></tr>`;
         dHtml += denEval.perioItems.length === 0
             ? `<tr data-cat="perio"><td colspan="6" class="clean-pass-td">최근 5년 이내 치주수술 및 발치 내역이 없습니다.</td></tr>`
-            : denEval.perioItems.map(i => `<tr data-cat="perio" class="row-surg"><td>${i.treatmentStartDate}</td><td>${i.codeName}</td><td><span class="uw-badge b-surg">치주수술·발치</span></td><td style="text-align:center;">1회</td><td>${i.medicalCenter}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+            : denEval.perioItems.map(i => `<tr data-cat="perio" class="row-surg"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>${escapeSafeHtml(i.codeName)}</td><td><span class="uw-badge b-surg">치주수술·발치</span></td><td style="text-align:center;">1회</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
 
         denTableTbody.innerHTML = dHtml;
     }
 
-    // TAB 5 모든진료내역 & TAB 6 모든투약내역
-    const numFmt = (n) => Number(String(n || 0).replace(/[^0-9]/g, '') || 0).toLocaleString('ko-KR') + '원';
+    // TAB 5 모든진료내역 & TAB 6 모든투약내역 (data-date 부여로 기간필터 지원)
+    const numFmt = (n) => Number(String(n || 0).replace(/[^0-9-]/g, '') || 0).toLocaleString('ko-KR') + '원';
     setElText('medResMetricNum', `병·의원 ${hospitalBasicList.length}건`);
 
     const basicTbody = document.querySelector('#medBasic tbody');
@@ -2653,13 +3375,13 @@ function renderUnderwritingData(data, patientName, options = {}) {
             : hospitalBasicList.map(item => {
                 const isHosp = item.inOutpatient.includes('입원');
                 return `
-                    <tr data-warn="${isHosp ? '1' : '0'}" class="${isHosp ? 'row-hosp' : ''}">
-                        <td>${item.treatmentStartDate}</td>
-                        <td style="font-weight:600;">${item.medicalCenter}</td>
-                        <td>${isHosp ? `<span class="uw-badge b-hosp">입원(${item.diagDept})</span>` : item.diagDept}</td>
-                        <td><span class="uw-badge ${isHosp ? 'b-hosp' : 'b-muted'}">${item.cleanCode}</span></td>
-                        <td style="font-weight:600;">${item.cleanDxName}</td>
-                        <td style="text-align:center; font-weight:${isHosp ? '800' : '400'};">${item.numberVisitDays}일</td>
+                    <tr data-date="${escapeSafeHtml(item.treatmentStartDate)}" data-warn="${isHosp ? '1' : '0'}" class="${isHosp ? 'row-hosp' : ''}">
+                        <td>${escapeSafeHtml(item.treatmentStartDate)}</td>
+                        <td style="font-weight:600;">${escapeSafeHtml(item.medicalCenter)}</td>
+                        <td>${isHosp ? `<span class="uw-badge b-hosp">입원(${escapeSafeHtml(item.diagDept)})</span>` : escapeSafeHtml(item.diagDept)}</td>
+                        <td><span class="uw-badge ${isHosp ? 'b-hosp' : 'b-muted'}">${escapeSafeHtml(item.cleanCode)}</span></td>
+                        <td style="font-weight:600;">${escapeSafeHtml(item.cleanDxName)}</td>
+                        <td style="text-align:center; font-weight:${isHosp ? '800' : '400'};">${escapeSafeHtml(item.numberVisitDays)}일</td>
                         <td style="text-align:right; color:#2563eb;">${numFmt(item.medicalExpensesIPaid)}</td>
                         <td style="text-align:right; color:#64748b;">${numFmt(item.amtBenefited)}</td>
                         <td style="text-align:right; font-weight:700;">${numFmt(item.totalMedicalExpenses)}</td>
@@ -2679,14 +3401,14 @@ function renderUnderwritingData(data, patientName, options = {}) {
                     ? `<span class="uw-badge b-surg">수술</span>`
                     : (isEx ? `<span class="uw-badge b-treat7">검사</span>` : `<span class="uw-badge b-muted">처치/투약</span>`);
                 return `
-                    <tr data-warn="${(isSurg || isEx) ? '1' : '0'}" class="${isSurg ? 'row-surg' : ''}">
-                        <td>${item.treatmentStartDate}</td>
-                        <td style="font-weight:600;">${item.medicalCenter}</td>
+                    <tr data-date="${escapeSafeHtml(item.treatmentStartDate)}" data-warn="${(isSurg || isEx) ? '1' : '0'}" class="${isSurg ? 'row-surg' : ''}">
+                        <td>${escapeSafeHtml(item.treatmentStartDate)}</td>
+                        <td style="font-weight:600;">${escapeSafeHtml(item.medicalCenter)}</td>
                         <td>${badge}</td>
-                        <td style="font-weight:600;">${item.codeName}</td>
-                        <td style="text-align:center;">${item.singleDose}</td>
-                        <td style="text-align:center;">${item.singleDoseCount}</td>
-                        <td style="text-align:center;">${item.totalDosingDays}일</td>
+                        <td style="font-weight:600;">${escapeSafeHtml(item.codeName)}</td>
+                        <td style="text-align:center;">${escapeSafeHtml(item.singleDose)}</td>
+                        <td style="text-align:center;">${escapeSafeHtml(item.singleDoseCount)}</td>
+                        <td style="text-align:center;">${escapeSafeHtml(item.totalDosingDays)}일</td>
                     </tr>
                 `;
             }).join('');
@@ -2698,8 +3420,8 @@ function renderUnderwritingData(data, patientName, options = {}) {
             ? '<tr><td colspan="5" style="text-align:center; padding:32px; color:#94a3b8;">조회된 의료기관 내역이 없습니다.</td></tr>'
             : orgs.map(o => `
                 <tr>
-                    <td style="font-weight:600;">${cleanHospitalDisplay(o.medicalCenter)}</td>
-                    <td style="text-align:center; font-weight:600;">${formatOrgDaysLabel(o.daysHsptTrtm)}</td>
+                    <td style="font-weight:600;">${escapeSafeHtml(cleanHospitalDisplay(o.medicalCenter))}</td>
+                    <td style="text-align:center; font-weight:600;">${escapeSafeHtml(formatOrgDaysLabel(o.daysHsptTrtm))}</td>
                     <td style="text-align:right; color:#2563eb; font-weight:600;">${numFmt(o.medicalExpensesIPaid)}</td>
                     <td style="text-align:right; color:#64748b;">${numFmt(o.amtBenefited)}</td>
                     <td style="text-align:right; font-weight:700;">${numFmt(o.totalMedicalExpenses)}</td>
@@ -2720,24 +3442,24 @@ function renderUnderwritingData(data, patientName, options = {}) {
             const isWarn = days >= 30 || Boolean(specialCat) || Boolean(sensCat);
             let badgeHtml = `<span class="uw-badge b-muted">일반처방</span>`;
             let rowCls = '';
-            if (sensCat) { badgeHtml = `<span class="uw-badge b-special">주의(${sensCat})</span>`; rowCls = 'row-special'; }
-            else if (specialCat) { badgeHtml = `<span class="uw-badge b-Visit3m">5대약물(${specialCat})</span>`; }
+            if (sensCat) { badgeHtml = `<span class="uw-badge b-special">주의(${escapeSafeHtml(sensCat)})</span>`; rowCls = 'row-special'; }
+            else if (specialCat) { badgeHtml = `<span class="uw-badge b-Visit3m">5대약물(${escapeSafeHtml(specialCat)})</span>`; }
             else if (days >= 30) { badgeHtml = `<span class="uw-badge b-drug30">30일이상</span>`; rowCls = 'row-drug30'; }
 
             return `
-                <tr data-warn="${isWarn ? '1' : '0'}" class="${rowCls}">
-                    <td>${item.treatmentStartDate}</td>
+                <tr data-date="${escapeSafeHtml(item.treatmentStartDate)}" data-warn="${isWarn ? '1' : '0'}" class="${rowCls}">
+                    <td>${escapeSafeHtml(item.treatmentStartDate)}</td>
                     <td>
-                        <span class="uw-badge b-muted" style="margin-right:4px;">${item.dxCode}</span>
-                        <span style="font-weight:700;">${item.dxName}</span>
+                        <span class="uw-badge b-muted" style="margin-right:4px;">${escapeSafeHtml(item.dxCode)}</span>
+                        <span style="font-weight:700;">${escapeSafeHtml(item.dxName)}</span>
                     </td>
                     <td>
-                        <div style="font-weight:700;">${item.shortMedName}</div>
-                        <div style="font-size:11px; color:#64748b;">${item.componentName.split('(')[0]}</div>
+                        <div style="font-weight:700;">${escapeSafeHtml(item.shortMedName)}</div>
+                        <div style="font-size:11px; color:#64748b;">${escapeSafeHtml(item.componentName.split('(')[0])}</div>
                     </td>
-                    <td style="font-weight:600;">${item.purpose}</td>
+                    <td style="font-weight:600;">${escapeSafeHtml(item.purpose)}</td>
                     <td style="text-align:center; font-weight:700; ${days >= 30 ? 'color:#2563eb;' : ''}">${days}일</td>
-                    <td style="font-weight:600;">${item.medicalCenter}</td>
+                    <td style="font-weight:600;">${escapeSafeHtml(item.medicalCenter)}</td>
                     <td style="text-align:center;">${badgeHtml}</td>
                 </tr>
             `;
@@ -2745,6 +3467,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
         drugTbody.innerHTML = rowsHtml + `<tr id="drugNoWarnRow" style="display:${drugList.length === 0 ? '' : 'none'};"><td colspan="7" class="clean-pass-td">조회된 처방·투약 내역이 없습니다.</td></tr>`;
     }
 
+    // 비동기 병렬 호출: (1) AI 브리핑 요약, (2) 유병자 예외질환 26개 보험사 매칭
     requestAiUnderwritingBriefing({
         patientName: cleanName,
         strategicEngineVerdict: fullEval.headlineVerdict,
@@ -2768,6 +3491,8 @@ function renderUnderwritingData(data, patientName, options = {}) {
             dis6Items: simEval.dis6Items
         }
     }, options);
+
+    requestExceptionDiseaseLookup(simEval);
 }
 
 // =========================================================================
@@ -2941,7 +3666,7 @@ function openPdfPreviewModal() {
                 header.innerHTML = `
                     <div>
                         <div style="font-size:10px; font-weight:800; color:#113f67; letter-spacing:0.5px;">WERACLE LAB · AI UNDERWRITING REPORT</div>
-                        <div style="font-size:17.5px; font-weight:900; color:#0f172a; margin-top:2px;">${custName} 님 AI 언더라이팅 심사 분석 리포트</div>
+                        <div style="font-size:17.5px; font-weight:900; color:#0f172a; margin-top:2px;">${escapeSafeHtml(custName)} 님 AI 언더라이팅 심사 분석 리포트</div>
                     </div>
                     <div style="font-size:11px; color:#64748b; font-weight:700;">발행일: ${todayStr}</div>
                 `;
@@ -2957,7 +3682,7 @@ function openPdfPreviewModal() {
             footer.className = 'a4-page-footer';
             footer.style.cssText = 'width:100%; padding-top:7px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; font-size:10px; color:#64748b;';
             footer.innerHTML = `
-                <span>위라클랩 AI 언더라이팅 리포트 (${custName} 님)</span>
+                <span>위라클랩 AI 언더라이팅 리포트 (${escapeSafeHtml(custName)} 님)</span>
                 <span class="a4-pg-num"></span>
             `;
 
@@ -2978,6 +3703,10 @@ function openPdfPreviewModal() {
                 clone.querySelectorAll('.no-print').forEach(el => el.remove());
                 clone.style.marginBottom = '10px';
                 curContent.appendChild(clone);
+                if (curContent.offsetHeight > MAX_CONTENT_H) {
+                    // 요약 보드가 매우 길면 칩 크기를 살짝 압축해 1페이지 잘림 방지
+                    clone.style.zoom = '0.9';
+                }
             }
         }
 
@@ -2987,6 +3716,7 @@ function openPdfPreviewModal() {
 
             const thead = srcTbl.querySelector('thead');
             const allRows = Array.from(srcTbl.querySelectorAll('tbody > tr')).filter(tr => {
+                if (tr.classList.contains('no-print') || tr.classList.contains('exc-drawer-row')) return false;
                 if (tr.id === 'drugNoWarnRow' && (window._currentDrugList || []).length > 0) return false;
                 return true;
             });
@@ -3182,6 +3912,7 @@ async function savePreviewedPdfFile() {
 // ========================================================
 document.addEventListener('DOMContentLoaded', () => {
     resolvePlannerSessionFromStorage();
+    bindUwQueueEvents();
     try {
         if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'REQUEST_SESSION' }, '*');
@@ -3192,14 +3923,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 150);
 });
 
-// 전역 바인딩
+// 전역 바인딩 (기존 호환성 100% 유지 + 신규 함수 추가)
 window.switchMainTab = switchMainTab;
 window.filterStandard = filterStandard;
 window.selectStdPeriod = selectStdPeriod;
 window.filterSimple = filterSimple;
 window.filterDental = filterDental;
 window.filterDrugs = filterDrugs;
+window.applyDrugFilters = applyDrugFilters;
 window.filterAllMedical = filterAllMedical;
+window.applyMedicalFilters = applyMedicalFilters;
 window.openAuthModal = openAuthModal;
 window.closeAuthModal = closeAuthModal;
 window.getUnderwritingApiUrl = getUnderwritingApiUrl;
@@ -3216,6 +3949,8 @@ window.backToPdfOptions = backToPdfOptions;
 window.savePreviewedPdfFile = savePreviewedPdfFile;
 window.downloadUnderwritingPdf = openPdfSelectModal;
 window.toggleUwQueuePanel = toggleUwQueuePanel;
+window.setQueueStatusFilter = setQueueStatusFilter;
+window.closeActiveUwReport = closeActiveUwReport;
 window.loadUwRequestList = loadUwRequestList;
 window.openSavedUwReport = openSavedUwReport;
 window.deleteUwRequestItem = deleteUwRequestItem;
@@ -3224,3 +3959,9 @@ window.closeLinkSendModal = closeLinkSendModal;
 window.createCustomerAuthLink = createCustomerAuthLink;
 window.copyGeneratedLinkMessage = copyGeneratedLinkMessage;
 window.copyExistingAuthLink = copyExistingAuthLink;
+window.resendUwInvite = resendUwInvite;
+window.toggleExcDrawer = toggleExcDrawer;
+window.filterExcDrawer = filterExcDrawer;
+window.openExcCompareModal = openExcCompareModal;
+window.closeExcCompareModal = closeExcCompareModal;
+

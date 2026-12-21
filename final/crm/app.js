@@ -4434,7 +4434,7 @@ function loadCustomerForFamily(task) {
         insights = rawInsight.map(s => String(s).trim());
     } else if (rawInsight) {
         let clean = String(rawInsight).replace(/[\[\]"']/g, '');
-        insights = clean.split(/[,/]/).map(s => s.trim()).filter(Boolean);
+        insights = clean.split(/[,|]/).map(s => s.trim()).filter(Boolean);
     }
     document.querySelectorAll('.insight-pill input[type="checkbox"]').forEach(cb => {
         cb.checked = insights.some(item => item === cb.value || item.includes(cb.value) || cb.value.includes(item));
@@ -5020,10 +5020,12 @@ if (form.querySelector('[name="차량용도_업무용"]')?.checked) carTypesSele
 if (form.querySelector('[name="차량용도_영업용"]')?.checked) carTypesSelected.push("영업용");
 if (form.querySelector('[name="차량용도_바이크"]')?.checked) carTypesSelected.push("바이크");
 
+const hasInsightUi = Boolean(document.getElementById("crmUnifiedInsightPanel") || document.querySelector('.insight-pill input[type="checkbox"]'));
 const checkedPillVals = Array.from(document.querySelectorAll('.insight-pill input[type="checkbox"]:checked')).map(el => el.value);
+const rawFormTouch = formData.get("터치인사이트");
 const touchInsightVal = (checkedPillVals.length > 0)
     ? checkedPillVals.join(", ")
-    : (formData.get("터치인사이트") || (existingClient ? (existingClient["터치인사이트"] || "") : ""));
+    : (rawFormTouch ? String(rawFormTouch).trim() : (hasInsightUi ? "" : (existingClient ? (existingClient["터치인사이트"] || "") : "")));
 
 let normalizedStatus = (typeof window.normalizeCustomerStatus === "function")
     ? window.normalizeCustomerStatus(formData.get("상태") || (existingClient ? existingClient["상태"] : "기본가망"))

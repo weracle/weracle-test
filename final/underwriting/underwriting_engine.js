@@ -482,7 +482,11 @@ function openLinkSendModal() {
     if (btnOnly) btnOnly.style.display = 'inline-flex';
     if (btnCopy) btnCopy.style.display = 'none';
     const modal = document.getElementById('uLinkSendModal');
-    if (modal) modal.style.display = 'flex';
+    if (modal) {
+        modal.style.display = 'flex';
+        modal.scrollTop = 0;
+        if (window.innerWidth <= 640) window.scrollTo(0, 0);
+    }
 }
 
 function closeLinkSendModal() {
@@ -1303,7 +1307,11 @@ function clearAuthModalInputs() {
 function openAuthModal() {
     clearAuthModalInputs();
     const modal = document.getElementById('uAuthModal');
-    if (modal) modal.style.display = 'flex';
+    if (modal) {
+        modal.style.display = 'flex';
+        modal.scrollTop = 0;
+        if (window.innerWidth <= 640) window.scrollTo(0, 0);
+    }
 }
 
 function closeAuthModal() {

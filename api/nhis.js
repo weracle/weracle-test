@@ -1195,7 +1195,8 @@ const handler = async (req, res) => {
                 ssn2: cleanSsn2,
                 sdate: formatYmd(start5yDt),
                 edate: formatYmd(today),
-                diseaseItemYn: 'Y'
+                diseaseItemYn: 'Y',
+                sensitiveCondYn: 'Y'
             };
 
             res.statusCode = 200;

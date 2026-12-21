@@ -1147,6 +1147,7 @@
             .nav-next { right: 10px !important; top: 190px !important; }
         }
     </style>
+
 <style id="weracle-full-img-no-overlap">
   /* 0) 세로 100vh 고정 해제 — 노트북에서도 이미지가 축소되지 않고 시원하게 크게 표시 + 자연 스크롤 */
   html, body {
@@ -1174,25 +1175,25 @@
     overflow: visible !important;
   }
 
-  /* 1) 하위 타겟 탭 100% 전부 표시 */
+  /* 1) 하위 타겟 탭 100% 전부 표시 + 우측 ABCD 버튼 제거 (하단 숫자 페이지네이션으로 대체) */
   .w-subbar {
     padding: 8px 18px !important;
-    align-items: flex-start !important;
+    align-items: center !important;
     gap: 10px !important;
   }
   .w-subbar .filter-list { overflow: visible !important; flex-wrap: wrap !important; }
   .w-subbar .cat-items { flex-wrap: wrap !important; gap: 5px 6px !important; }
   .w-subbar .filter-item { padding: 4px 11px !important; font-size: 12px !important; }
+  #wVariantPills { display: none !important; }
 
-  /* 2) 노트북·와이드 PC 상관없이 이미지 가로/세로 여백 ZERO — 이미지에 틀이 딱 맞게! */
+  /* 2) 좌측 이미지 & 우측 화법/전송 카드 상·하단 라인 100% 딱 맞춤 */
   .content-card {
     height: auto !important;
-    align-items: flex-start !important;
+    align-items: stretch !important;
     justify-content: center !important;
     background: #f8fbff !important;
-    padding: 16px 20px 24px 20px !important;
+    padding: 18px 20px 14px 20px !important;
     gap: 20px !important;
-    border-radius: 0 0 24px 24px !important;
   }
   .w-showcase-stage {
     flex: 0 1 560px !important;
@@ -1237,7 +1238,7 @@
     display: block !important;
   }
 
-  /* 좌우 화살표를 화면 상단부 편한 높이에 고정 */
+  /* 좌우 화살표를 이미지 상단부 편한 높이에 고정 */
   .nav-btn {
     top: 260px !important;
     transform: none !important;
@@ -1245,34 +1246,84 @@
   .nav-prev { left: 16px !important; }
   .nav-next { right: 16px !important; }
 
-  /* 3) 우측 화법·로고·전송 패널: 스크롤 시 따라오는 sticky 카드 */
+  /* 3) 우측 화법·로고·전송 패널: 좌측 이미지 상·하단 라인과 100% 동일 높이, 텍스트 길면 내부 스크롤 */
   .w-side-panel {
-    position: sticky !important;
-    top: 16px !important;
-    align-self: flex-start !important;
+    position: relative !important;
+    top: auto !important;
+    align-self: stretch !important;
     flex: 1 1 340px !important;
     min-width: 300px !important;
     max-width: 520px !important;
     height: auto !important;
-    max-height: calc(100vh - 105px) !important;
-    padding: 20px 22px !important;
+    max-height: none !important;
+    padding: 22px 22px !important;
     background: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
-    border-radius: 16px !important;
+    border-radius: 14px !important;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
   }
   .w-side-panel .text-preview {
+    flex: 1 1 0 !important;
+    height: 0 !important;
     min-height: 160px !important;
-    max-height: calc(100vh - 330px) !important;
+    max-height: none !important;
+    overflow-y: auto !important;
   }
 
-  /* 4) 전송 프로그램 창 열렸을 때 960px 이상 모든 PC에서 0% 겹침 */
+  /* 4) 하단 일반 게시판형 숫자 페이지네이션 (< 1 2 3 4 ... >) */
+  .w-bottom-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 16px 18px 16px;
+    background: #f8fbff;
+    border-radius: 0 0 24px 24px;
+    flex-wrap: wrap;
+  }
+  .w-page-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .w-page-btn:hover:not(.active):not(:disabled) {
+    border-color: #93c5fd;
+    color: #0284c7;
+    background: #f0f9ff;
+  }
+  .w-page-btn.active {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28);
+  }
+  .w-page-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  /* 5) 전송 프로그램 창 열렸을 때 960px 이상 모든 PC에서 0% 겹침 */
   @media (min-width: 960px) {
     body.wls-drawer-open .workspace {
       padding: 12px 452px 24px 12px !important;
     }
     body.wls-drawer-open .content-card {
-      padding: 12px 14px 20px 14px !important;
+      padding: 14px 14px 12px 14px !important;
       gap: 14px !important;
     }
     body.wls-drawer-open .w-showcase-stage {
@@ -1291,12 +1342,13 @@
       flex: 1 1 250px !important;
       min-width: 240px !important;
       max-width: 340px !important;
-      padding: 14px 16px !important;
-      max-height: calc(100vh - 48px) !important;
+      padding: 16px 16px !important;
     }
     body.wls-drawer-open .w-side-panel .text-preview {
-      max-height: calc(100vh - 280px) !important;
+      min-height: 130px !important;
     }
+    body.wls-drawer-open .nav-prev { left: 6px !important; }
+    body.wls-drawer-open .nav-next { right: 6px !important; }
   }
 </style>
 </head>
@@ -1449,6 +1501,7 @@
                 <button onclick="openPcUploadModal()" style="padding: 16px 32px; background: var(--primary); color: white; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(17,63,103,0.2);">미리보기 및 콘텐츠 등록 </button>
             </div>
             
+            <div class="w-bottom-pagination" id="wBottomPagination"></div>
             <div class="carousel-indicators">
                 <div class="indicator active"></div><div class="indicator"></div><div class="indicator"></div><div class="indicator"></div>
             </div>
@@ -3959,27 +4012,38 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
         }
 
         function syncVariantPills() {
-            const wrap = document.getElementById('wVariantPills');
-            if (wrap) {
-                const curBtns = wrap.querySelectorAll('.w-var-btn');
-                if (curBtns.length < totalSlides) {
-                    for (let k = curBtns.length + 1; k <= totalSlides; k++) {
-                        const b = document.createElement('button');
-                        b.type = 'button';
-                        b.className = 'w-var-btn';
-                        b.setAttribute('data-slide', String(k));
-                        b.textContent = k <= 26 ? String.fromCharCode(64 + k) : String(k);
-                        b.onclick = () => goToSlide(k);
-                        wrap.appendChild(b);
-                    }
+            const pager = document.getElementById('wBottomPagination');
+            if (pager) {
+                pager.innerHTML = '';
+                const count = Math.max(1, totalSlides || 1);
+                const prev = document.createElement('button');
+                prev.type = 'button';
+                prev.className = 'w-page-btn';
+                prev.innerHTML = '&#8249;';
+                prev.title = '이전';
+                prev.disabled = count <= 1;
+                prev.onclick = () => moveSlide(-1);
+                pager.appendChild(prev);
+
+                for (let k = 1; k <= count; k++) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'w-page-btn' + (k === currentSlide ? ' active' : '');
+                    b.setAttribute('data-slide', String(k));
+                    b.textContent = String(k);
+                    b.onclick = () => goToSlide(k);
+                    pager.appendChild(b);
                 }
+
+                const next = document.createElement('button');
+                next.type = 'button';
+                next.className = 'w-page-btn';
+                next.innerHTML = '&#8250;';
+                next.title = '다음';
+                next.disabled = count <= 1;
+                next.onclick = () => moveSlide(1);
+                pager.appendChild(next);
             }
-            const pills = document.querySelectorAll('#wVariantPills .w-var-btn');
-            pills.forEach((btn, idx) => {
-                const n = idx + 1;
-                btn.style.display = (n <= totalSlides) ? '' : 'none';
-                btn.classList.toggle('active', n === currentSlide);
-            });
             const prevBtn = document.querySelector('.nav-prev');
             const nextBtn = document.querySelector('.nav-next');
             const showArrows = totalSlides > 1;

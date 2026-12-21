@@ -1047,6 +1047,14 @@ function summarizeExamNames(rawNames) {
     };
 }
 
+function parseDosingDays(val, fallback = 1) {
+    if (typeof val === 'number' && !isNaN(val)) return Math.max(0, Math.floor(val));
+    const cleaned = String(val ?? '').replace(/[^0-9]/g, '');
+    if (!cleaned) return fallback;
+    const n = parseInt(cleaned, 10);
+    return isNaN(n) ? fallback : n;
+}
+
 function findContinuousEpisodes(records, getDateFn, getDaysFn, minDays) {
     const byDateMap = new Map();
     records.forEach(r => {
@@ -1798,7 +1806,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
         findContinuousEpisodes(
             g.records,
             r => parseUwDate(r.treatmentStartDate),
-            r => Number(r.totalDosingDays || 1),
+            r => parseDosingDays(r.totalDosingDays, 1),
             30
         ).forEach(ep => {
             const validDxItem = ep.items.find(it => it.dxCode && it.dxCode !== '-' && it.dxCode !== '상병확인') || ep.items[0];
@@ -1826,6 +1834,93 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             });
         });
     });
+
+    // 동일 상병 내 약물 변경·복합처방 누적 30일 이상 투약 보완 탐지 (예: 정신과·만성질환 약물 교체)
+    const dxDrugGroups = {};
+    dedupDrugList.forEach(dr => {
+        const dt = parseUwDate(dr.treatmentStartDate);
+        if (!dt || dt < d5y || dt > now || isDentalItem(dr)) return;
+        const rawCode = String(dr.dxCode || '').trim().toUpperCase();
+        const baseCode = rawCode.split('.')[0];
+        if (!/^[A-Z][0-9]{2}$/.test(baseCode) || /^Z0[0-9]/.test(baseCode)) return;
+        const compKey = String(
+            dr.componentName && dr.componentName !== '-'
+                ? dr.componentName.toLowerCase().replace(/\(.*?\)/g, '').trim()
+                : dr.shortMedName
+        );
+        if (!compKey || /sodium chloride|dextrose|oxygen|simethicone|benoxinate/.test(compKey)) return;
+        if (!dxDrugGroups[baseCode]) {
+            dxDrugGroups[baseCode] = {
+                dxCode: rawCode,
+                dxName: dr.dxName || dr.purpose || rawCode,
+                records: []
+            };
+        }
+        dxDrugGroups[baseCode].records.push(dr);
+    });
+
+    Object.entries(dxDrugGroups).forEach(([baseCode, g]) => {
+        findContinuousEpisodes(
+            g.records,
+            r => parseUwDate(r.treatmentStartDate),
+            r => parseDosingDays(r.totalDosingDays, 1),
+            30
+        ).forEach(ep => {
+            const epStartStr = formatLocalDate(ep.start);
+            const epEndStr = formatLocalDate(ep.end);
+
+            const covered = drug30d5y.find(d => {
+                const dBase = String(d.dxCode || '').trim().toUpperCase().split('.')[0];
+                return dBase === baseCode && d.startDate <= epEndStr && d.lastDate >= epStartStr;
+            });
+
+            const epRecords = g.records.filter(r => {
+                const dStr = r.treatmentStartDate;
+                return dStr >= epStartStr && dStr <= epEndStr;
+            });
+            const medNames = [];
+            let epSensitiveTag = null;
+            let epPurpose = '';
+            const uniqHosp = [];
+
+            epRecords.forEach(it => {
+                if (it.shortMedName && !medNames.includes(it.shortMedName)) medNames.push(it.shortMedName);
+                if (!epSensitiveTag) epSensitiveTag = detectUnderwritingSensitiveDrug(it);
+                if (!epPurpose && it.purpose) epPurpose = it.purpose;
+                const h = cleanHospitalDisplay(it.prescribingHospital || it.medicalCenter);
+                if (!isPharmacyRecord({ medicalCenter: h }) && !uniqHosp.some(u => isSameHospital(u, h))) {
+                    uniqHosp.push(h);
+                }
+            });
+
+            if (covered) {
+                if (ep.totalDays > covered.continuousDays) {
+                    covered.continuousDays = ep.totalDays;
+                    if (epStartStr < covered.startDate) covered.startDate = epStartStr;
+                    if (epEndStr > covered.lastDate) covered.lastDate = epEndStr;
+                    if (!covered.sensitiveTag && epSensitiveTag) covered.sensitiveTag = epSensitiveTag;
+                }
+                return;
+            }
+
+            const combinedMedName = medNames.length <= 2
+                ? medNames.join('·')
+                : `${medNames.slice(0, 2).join('·')} 외 ${medNames.length - 2}종`;
+
+            drug30d5y.push({
+                name: combinedMedName || '처방약(동일상병 합산)',
+                purpose: epPurpose || g.dxName,
+                dxCode: g.dxCode,
+                dxName: g.dxName,
+                sensitiveTag: epSensitiveTag,
+                hospital: uniqHosp.slice(0, 2).join(', ') || cleanHospitalDisplay(ep.items[0]?.medicalCenter),
+                continuousDays: ep.totalDays,
+                startDate: epStartStr,
+                lastDate: epEndStr
+            });
+        });
+    });
+
     drug30d5y.sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
     const dxDrugEpisodeMap = new Map();
@@ -3037,7 +3132,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
             codeName,
             singleDose: item.singleDose || item.resOneDose || '1',
             singleDoseCount: item.singleDoseCount || item.resDailyDosesNumber || '1',
-            totalDosingDays: item.totalDosingDays || item.resTotalDosingdays || '1'
+            totalDosingDays: String(parseDosingDays(item.totalDosingDays ?? item.resTotalDosingdays ?? item.resTotalDosingDays, 1))
         });
     });
 
@@ -3050,7 +3145,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
         const medName = String(item.medicineName || item.resDrugName || '-').trim();
         const shortMed = conciseMedName(medName);
         const compName = String(item.componentName || item.resIngredients || '-').trim();
-        const days = Number(item.totalDosingDays || item.resTotalDosingdays || 1);
+        const days = parseDosingDays(item.totalDosingDays ?? item.resTotalDosingdays ?? item.resTotalDosingDays, 1);
         const filled = String(item.prescriptionFilled || '').trim();
 
         const dKey = `${dt}|${shortMed}`;
@@ -3058,7 +3153,7 @@ function renderUnderwritingData(data, patientName, options = {}) {
         const dxMatch = matchDiagnosisForDrug(dt, center, medName, compName, purpose, hospitalBasicList, pharmacyDxMap);
 
         const existing = dedupDrugMap.get(dKey);
-        if (!existing || days > Number(existing.totalDosingDays) || (filled === '처방조제' && days >= Number(existing.totalDosingDays))) {
+        if (!existing || days > parseDosingDays(existing.totalDosingDays, 1) || (filled === '처방조제' && days >= parseDosingDays(existing.totalDosingDays, 1))) {
             const finalDxCode = (dxMatch.dxCode !== '상병확인' || !existing) ? dxMatch.dxCode : existing.dxCode;
             const finalDxName = (dxMatch.dxCode !== '상병확인' || !existing) ? dxMatch.dxName : existing.dxName;
             const finalHosp = !isPharmacyRecord({ medicalCenter: center, prescriptionFilled: filled })
@@ -3081,6 +3176,46 @@ function renderUnderwritingData(data, patientName, options = {}) {
                 efficacy: purpose
             });
         }
+    });
+
+    // 원내조제 장기처방(정신건강의학과·종합병원 등 detailedMedicalTreatmentInfoList에만 기록된 7일 이상 투약) 보완 병합
+    detailList.forEach(d => {
+        const dDays = parseDosingDays(d.totalDosingDays, 0);
+        if (dDays < 7) return;
+        const detText = String(d.medicalDetails || '');
+        const medName = String(d.codeName || '').trim();
+        if (!medName || medName === '-') return;
+        if (!/(투약|원내|조제|의약품|내복|약제)/i.test(detText)) return;
+        if (/(검사|촬영|초음파|내시경|수술|처치|주사|수액|물리치료|도수|진찰|입원료|관리료|식대|재료)/i.test(detText)) return;
+        if (/(생리식염|포도당|주사액|주사$|수액|조영제|소독|거즈|주사기)/i.test(medName)) return;
+
+        const shortMed = conciseMedName(medName);
+        if (!shortMed || shortMed === '-') return;
+        const dKey = `${d.treatmentStartDate}|${shortMed}`;
+        const existing = dedupDrugMap.get(dKey);
+        if (existing && parseDosingDays(existing.totalDosingDays, 1) >= dDays) return;
+
+        const purpose = inferDrugPurpose(medName, '-', detText);
+        const directDx = lookupDxForVisit(d.treatmentStartDate, d.medicalCenter, hospitalBasicList);
+        const dxMatch = (directDx && directDx.cleanCode !== '-')
+            ? { dxCode: directDx.cleanCode, dxName: directDx.cleanDxName, matchedHospital: directDx.medicalCenter }
+            : matchDiagnosisForDrug(d.treatmentStartDate, d.medicalCenter, medName, '-', purpose, hospitalBasicList, pharmacyDxMap);
+
+        dedupDrugMap.set(dKey, {
+            treatmentStartDate: d.treatmentStartDate,
+            medicalCenter: d.medicalCenter,
+            prescribingHospital: d.medicalCenter,
+            dxCode: dxMatch.dxCode,
+            dxName: dxMatch.dxName,
+            medicineName: medName,
+            shortMedName: shortMed,
+            componentName: '-',
+            singleDose: d.singleDose || '1',
+            singleDoseCount: d.singleDoseCount || '1',
+            totalDosingDays: String(dDays),
+            purpose,
+            efficacy: purpose
+        });
     });
 
     const drugList = Array.from(dedupDrugMap.values()).sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));

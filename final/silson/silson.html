@@ -1,0 +1,3412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>위라클랩 | 실손 예상보험금 계산기</title>
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js for Multi-Page PDF Conversion & Preview -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+  <style>
+    /* =====================================================================
+       위라클랩(WERACLE LAB) 통합 워크스페이스 디자인 시스템
+       화이트 미니멀 + 아이스 스카이 블루 + 블루 그라데이션 (보장리포트 v2 통일)
+       ===================================================================== */
+    :root {
+      --brand-blue: #0284c7;
+      --brand-blue-dark: #0369a1;
+      --brand-royal: #2563eb;
+      --brand-soft: #f0f9ff;
+      --sky-pill-bg: #e0f2fe;
+      --sky-bdr: #bae6fd;
+      --slate: #475569;
+      --line: #cbd5e1;
+      --line-soft: #e2e8f0;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+
+      --text: #0f172a;
+      --sub: #526071;
+      --t-page-bg: #f4f7fb;
+      --t-hero-bg: #ffffff;
+      --t-hero-bdr: 1px solid #e2e8f0;
+      --t-hero-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+      --t-track-bg: #edf2f7;
+      --t-track-bdr: 1px solid #e2e8f0;
+      --t-track-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06);
+      --t-act-shadow: 0 8px 22px rgba(2, 132, 199, 0.14);
+      --t-act-ring: #0284c7;
+      --t-act-dot-bg: linear-gradient(135deg, #0284c7, #38bdf8);
+      --t-cta-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+      --t-cta-shadow: 0 8px 20px rgba(2, 132, 199, 0.24);
+      --t-drop-bg: #f8fafc;
+      --t-drop-bdr: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--t-page-bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    /* 페이지 셸 (위라클랩 상단 GNB 중복 없이 바로 워크스페이스 시작) */
+    .page-shell {
+      max-width: 1360px;
+      margin: 16px auto 0;
+      padding: 0 22px 52px;
+    }
+
+    /* =====================================================================
+       상단 일체형 히어로 박스 + 1~5세대 빅 세그먼트 탭
+       ===================================================================== */
+    .vd-hero-box {
+      background: var(--t-hero-bg);
+      border: var(--t-hero-bdr);
+      border-radius: 24px;
+      padding: 22px 26px 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--t-hero-shadow);
+      overflow: hidden;
+    }
+
+    .vd-hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: -22px -26px 16px;
+      padding: 20px 26px 17px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #eff7ff 65%, #e9f5ff 100%);
+      border-bottom: 1px solid #cbe3fa;
+      border-radius: 23px 23px 0 0;
+    }
+
+    .vd-hero-title-wrap { display: flex; flex-direction: column; gap: 4px; }
+
+    .vd-hero-top h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 900;
+      color: var(--text);
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .vd-hero-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #0284c7;
+      border: 1px solid #bae6fd;
+    }
+
+    .vd-hero-sub { margin: 0; font-size: 12.5px; font-weight: 600; color: #475569; }
+    .vd-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .vd-ghost-btn {
+      background: #ffffff;
+      color: #0369a1;
+      border: 1px solid #cfe4fa;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.06);
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .vd-ghost-btn:hover { background: #f0f9ff; border-color: #7dd3fc; }
+    .vd-ghost-btn.danger { color: #64748b; }
+    .vd-ghost-btn.danger:hover { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
+
+    /* 1~5세대 빅 세그먼트 트랙 */
+    .gen-seg-track {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      background: var(--t-track-bg);
+      border: var(--t-track-bdr);
+      border-radius: 20px;
+      padding: 7px;
+      box-shadow: var(--t-track-shadow);
+    }
+
+    .gen-seg-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: transparent;
+      opacity: 0.76;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: left;
+      cursor: pointer;
+    }
+    .gen-seg-btn:hover:not(.active) { opacity: 1; background: rgba(255, 255, 255, 0.62); }
+    .gen-seg-btn.active {
+      background: #ffffff;
+      opacity: 1;
+      box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act-ring);
+    }
+
+    .gen-seg-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .gen-seg-dot {
+      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 900; background: #cbd5e1; color: #475569; transition: all 0.2s ease;
+    }
+    .gen-seg-btn.active .gen-seg-dot {
+      background: var(--t-act-dot-bg); color: #ffffff; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+    }
+
+    .gen-seg-title { font-size: 14.5px; font-weight: 900; color: #334155; line-height: 1.2; white-space: nowrap; }
+    .gen-seg-btn.active .gen-seg-title { color: #0f172a; }
+    .gen-seg-sub { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px; white-space: nowrap; }
+
+    .gen-seg-pill {
+      font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+      background: rgba(100, 116, 139, 0.12); color: #64748b; white-space: nowrap; flex-shrink: 0;
+    }
+    .gen-seg-btn.active .gen-seg-pill { background: #e0f2fe; color: #0284c7; }
+    .gen-seg-btn .seg-on { display: none; }
+    .gen-seg-btn .seg-off { display: inline; }
+    .gen-seg-btn.active .seg-on { display: inline; }
+    .gen-seg-btn.active .seg-off { display: none; }
+
+    /* 히어로 하단 약관 요약 바 + 2세대 세부유형 토글 */
+    .gen-rule-strip {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 13px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gen-rule-text-wrap {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 12px; font-weight: 700; color: #334155;
+    }
+
+    .gen-rule-tag {
+      font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+      background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;
+    }
+
+    .gen2-sub-toggle {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #edf2f7; border: 1px solid #cbd5e1; border-radius: 9px; padding: 3px;
+    }
+    .gen2-sub-btn {
+      border: none; background: transparent; color: #475569; font-size: 11px; font-weight: 800;
+      padding: 4px 10px; border-radius: 7px; cursor: pointer; transition: 0.15s;
+    }
+    .gen2-sub-btn.active {
+      background: #0284c7; color: #ffffff; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.2);
+    }
+
+    /* =====================================================================
+       하단 2단 레이아웃
+       ===================================================================== */
+    .vd-layout {
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .vd-sidebar, .vd-main { display: flex; flex-direction: column; gap: 16px; }
+
+    .panel-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow: 0 12px 32px rgba(17, 63, 103, 0.05);
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: -20px -22px 16px;
+      padding: 15px 22px 13px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
+      border-bottom: 1px solid #cbe3fa;
+      border-radius: 21px 21px 0 0;
+    }
+
+    .panel-title {
+      margin: 0; font-size: 15.5px; font-weight: 900; color: #0f172a;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+
+    .panel-sub { font-size: 11.5px; color: #475569; font-weight: 600; margin-top: 3px; }
+
+    .count-pill {
+      font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+      background: #e0f2fe; color: #0284c7; white-space: nowrap;
+    }
+    .count-pill.lock-pill {
+      background: #fffbeb; color: #b45309; border: 1px solid #fde68a;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+
+    /* 좌측 상단: 수기 입력 카드 */
+    .editor-toolbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .editor-toolbar-label { font-size: 12px; font-weight: 800; color: #475569; }
+    .editor-add-group { display: flex; gap: 6px; }
+
+    .btn-add-hosp {
+      font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 9px;
+      background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; cursor: pointer; transition: 0.14s;
+    }
+    .btn-add-hosp:hover { background: #bae6fd; }
+
+    .btn-add-pharm {
+      font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 9px;
+      background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; cursor: pointer; transition: 0.14s;
+    }
+    .btn-add-pharm:hover { background: #d1fae5; }
+
+    .editor-list {
+      display: flex; flex-direction: column; gap: 10px;
+      max-height: 500px; overflow-y: auto; padding-right: 3px;
+    }
+
+    .edit-card {
+      padding: 13px; border-radius: 15px; border: 1px solid #e2e8f0;
+      background: #f8fafc; display: flex; flex-direction: column; gap: 9px;
+    }
+    .edit-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .edit-card-id-group { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+
+    .edit-type-pill { font-size: 10.5px; font-weight: 900; padding: 3px 7px; border-radius: 6px; flex-shrink: 0; }
+    .edit-type-pill.hosp { background: #e0f2fe; color: #0369a1; }
+    .edit-type-pill.pharm { background: #ecfdf5; color: #047857; }
+
+    .edit-input, .edit-select {
+      padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #ffffff; font-size: 12px; font-weight: 700; color: #0f172a; width: 100%;
+    }
+    .edit-input:focus, .edit-select:focus {
+      outline: none; border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.14);
+    }
+    .edit-input.date { width: 88px; text-align: center; flex-shrink: 0; }
+    .edit-input.money { text-align: right; font-weight: 800; }
+    .edit-input.warn { border-color: #fcd34d; background: #fffbeb; }
+
+    .edit-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .edit-grid-3 { display: grid; grid-template-columns: 1fr 1fr 78px; gap: 7px; }
+
+    .edit-field label { display: block; font-size: 10.5px; font-weight: 800; color: #475569; margin-bottom: 3px; }
+    .edit-field label.warn { color: #b45309; }
+
+    .edit-more-toggle {
+      background: none; border: none; padding: 2px 0; font-size: 11px; font-weight: 800;
+      color: #0284c7; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
+    }
+    .edit-more-toggle:hover { text-decoration: underline; }
+
+    .edit-checks { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 2px; }
+    .edit-check-label {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #334155; cursor: pointer;
+    }
+    .edit-check-label input { accent-color: #0284c7; width: 14px; height: 14px; }
+
+    .btn-del-item { border: none; background: none; color: #94a3b8; font-size: 11.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+    .btn-del-item:hover { color: #dc2626; }
+
+    /* 로컬 테스트용 수동 API 키 영역 */
+    .manual-api-box {
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .manual-api-box label { font-size: 11.5px; font-weight: 800; color: #92400e; }
+    .manual-api-row { display: flex; gap: 6px; }
+    .manual-api-box input {
+      flex: 1; padding: 8px 10px; border: 1.5px solid #fcd34d; border-radius: 9px; font-size: 12px; background: #fff; color: #0f172a;
+    }
+    .manual-api-save-btn {
+      padding: 8px 12px; border-radius: 9px; border: none; background: #b45309; color: #fff; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+
+    /* 서류 첨부 드롭존 */
+    .drop-hint-box {
+      background: var(--t-drop-bg); border: 2px dashed var(--t-drop-bdr); border-radius: 16px;
+      padding: 20px 16px; text-align: center; cursor: pointer; transition: all 0.16s ease;
+    }
+    .drop-hint-box:hover, .drop-hint-box.drag-over { border-color: #0284c7; background: #f0f9ff; }
+
+    .drop-icon-circle {
+      width: 42px; height: 42px; border-radius: 13px; background: #ffffff; border: 1px solid #bae6fd; color: #0284c7;
+      display: flex; align-items: center; justify-content: center; margin: 0 auto 9px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08);
+    }
+    .drop-title { margin: 0; font-size: 13px; font-weight: 900; color: #0f172a; }
+    .drop-desc { margin: 5px 0 0; font-size: 11.3px; font-weight: 600; color: #64748b; line-height: 1.45; }
+
+    .uploaded-list-wrap { margin-top: 12px; }
+    .uploaded-list-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+
+    .btn-mini-add {
+      font-size: 11.5px; font-weight: 800; padding: 5px 10px; border-radius: 8px;
+      background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-mini-clear { font-size: 11.5px; font-weight: 700; background: none; border: none; color: #dc2626; cursor: pointer; }
+
+    .uploaded-file-list {
+      border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; max-height: 220px; overflow-y: auto;
+    }
+    .uploaded-row {
+      padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 9px;
+      border-bottom: 1px solid #edf2f7; cursor: pointer; transition: background 0.14s;
+    }
+    .uploaded-row:last-child { border-bottom: none; }
+    .uploaded-row:hover { background: #f0f9ff; }
+    .uploaded-row-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .uploaded-idx {
+      width: 20px; height: 20px; border-radius: 6px; background: #e0f2fe; color: #0284c7;
+      font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .uploaded-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid #cbd5e1; background: #fff; flex-shrink: 0; }
+    .uploaded-name { font-size: 12px; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .uploaded-meta { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+    .uploaded-row-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    .doc-tag {
+      font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #ffffff; color: #475569;
+    }
+    .doc-tag.receipt { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .doc-tag.detail  { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+    .doc-tag.pharm   { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .doc-tag.diag    { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .doc-tag.err     { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+
+    .uploaded-del {
+      width: 22px; height: 22px; border-radius: 50%; border: none; background: transparent; color: #94a3b8; font-size: 12px; cursor: pointer;
+    }
+    .uploaded-del:hover { background: #fee2e2; color: #dc2626; }
+
+    .btn-primary {
+      margin-top: 12px; width: 100%; padding: 13px 20px; font-size: 14px; font-weight: 900;
+      border-radius: 13px; background: var(--t-cta-bg); color: #ffffff; border: none; cursor: pointer;
+      box-shadow: var(--t-cta-shadow); transition: 0.18s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* 진행률 표시 박스 (자동 분할 배치 프로그레스바 포함) */
+    .ai-progress-box {
+      margin-top: 10px; padding: 11px 13px; border-radius: 12px;
+      background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;
+      font-size: 12px; font-weight: 700; display: flex; flex-direction: column; gap: 8px;
+    }
+    .ai-progress-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ai-progress-msg-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ai-progress-pct { font-size: 11.5px; font-weight: 900; color: #0284c7; flex-shrink: 0; }
+    .ai-progress-bar-bg { width: 100%; height: 6px; border-radius: 999px; background: #dbeafe; overflow: hidden; }
+    .ai-progress-bar-fill {
+      width: 0%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7 0%, #2563eb 100%); transition: width 0.25s ease;
+    }
+
+    .spinner {
+      width: 15px; height: 15px; border: 2px solid #bae6fd; border-top-color: #0284c7;
+      border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* =====================================================================
+       우측 메인: 실손 예상 지급금 + 누락 검증 배너 + 정액담보 점검
+       ===================================================================== */
+    .empty-state-box {
+      border: 2px dashed #cbd5e1; border-radius: 18px; background: #f8fafc; padding: 46px 24px;
+      text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .empty-icon-box {
+      width: 52px; height: 52px; border-radius: 16px; background: #fff; border: 1px solid #bae6fd;
+      color: #0284c7; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(2, 132, 199, 0.08);
+    }
+    .empty-title { margin: 0; font-size: 15px; font-weight: 800; color: #1e293b; line-height: 1.55; }
+    .empty-gen-pill {
+      display: inline-block; padding: 2px 9px; border-radius: 7px; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 900;
+    }
+    .empty-sub { font-size: 12.5px; color: #64748b; font-weight: 600; }
+
+    /* 결과 요약 배너 (화이트 + 아이스 스카이 블루) */
+    .result-summary-card {
+      border-radius: 18px;
+      background: linear-gradient(135deg, #eff7ff 0%, #e2f1fe 55%, #eef6ff 100%);
+      border: 1.5px solid #bae6fd;
+      color: #0f172a;
+      padding: 20px 22px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.08);
+    }
+    .result-gen-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .result-gen-badge {
+      font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+      background: #ffffff; color: #0284c7; border: 1px solid #bae6fd;
+    }
+    .result-gen-caption { font-size: 12.5px; font-weight: 800; color: #334155; }
+    .result-big-amount { font-size: 34px; font-weight: 900; letter-spacing: -0.6px; line-height: 1.15; color: #0284c7; }
+    .result-sub-line { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: #475569; }
+    .result-sub-line strong.paid { color: #0f172a; font-weight: 800; }
+    .result-sub-line strong.ded  { color: #b45309; font-weight: 800; }
+
+    .result-action-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+
+    .btn-kakao-copy {
+      padding: 10px 16px; border-radius: 11px; border: none; background: var(--t-cta-bg); color: #ffffff;
+      font-size: 12.5px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      box-shadow: var(--t-cta-shadow); transition: 0.15s;
+    }
+    .btn-kakao-copy:hover { transform: translateY(-1px); filter: brightness(1.05); }
+
+    .btn-summary-ghost {
+      padding: 9px 13px; border-radius: 11px; border: 1px solid #bae6fd;
+      background: #ffffff; color: #0369a1; font-size: 12px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.06); transition: 0.15s;
+    }
+    .btn-summary-ghost:hover { background: #f0f9ff; border-color: #7dd3fc; }
+
+    /* 경고 & 누락 검증 배너 */
+    .warn-banner {
+      margin-top: 12px; padding: 11px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a;
+      color: #b45309; font-size: 12px; font-weight: 700; display: flex; flex-direction: column; gap: 6px; line-height: 1.5;
+    }
+    .warn-banner.danger {
+      background: #fff1f2; border-color: #fecdd3; color: #be123c;
+    }
+    .warn-row {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .warn-dismiss-btn {
+      border: none; background: rgba(180, 83, 9, 0.1); color: #b45309; border-radius: 6px;
+      padding: 2px 7px; font-size: 10.5px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    .warn-banner.danger .warn-dismiss-btn {
+      background: rgba(190, 18, 60, 0.1); color: #be123c;
+    }
+
+    /* 건별 산출 리스트 */
+    .result-list-head { margin: 18px 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .result-list-title { margin: 0; font-size: 14px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+    .result-item-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .result-row-card {
+      border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 15px; background: #ffffff;
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; transition: 0.15s;
+    }
+    .result-row-card:hover { border-color: #7dd3fc; background: #fbfdff; }
+    .result-row-card.zero { border-left-color: #cbd5e1; background: #f8fafc; }
+
+    .result-row-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .result-row-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .row-date-pill { font-size: 11.5px; font-weight: 900; padding: 2px 8px; border-radius: 6px; background: #e0f2fe; color: #0369a1; }
+    .row-org-name { font-size: 14px; font-weight: 900; color: #0f172a; }
+
+    .row-tag { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+    .row-tag.blue  { background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; }
+    .row-tag.mint  { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .row-tag.ind   { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .row-tag.amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .row-tag.rose  { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+    .row-tag.gray  { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+
+    .result-row-comp { font-size: 12px; color: #475569; }
+    .result-row-comp strong { color: #0f172a; font-weight: 800; }
+    .result-row-reason { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: #0369a1; }
+    .result-row-reason.zero { color: #64748b; }
+
+    .result-row-payout { text-align: right; flex-shrink: 0; }
+    .payout-label { display: block; font-size: 11px; font-weight: 700; color: #64748b; }
+    .payout-val { display: block; font-size: 18px; font-weight: 900; color: #0284c7; margin-top: 2px; }
+    .payout-val.zero { color: #94a3b8; }
+
+    /* =====================================================================
+       정액담보(수술비·진단비·입원일당) 추가 청구 점검 카드
+       ===================================================================== */
+    .fixed-benefit-panel {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 22px;
+      padding: 20px 22px; box-shadow: 0 12px 32px rgba(17, 63, 103, 0.05);
+    }
+
+    .fixed-benefit-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin: -20px -22px 16px; padding: 15px 22px 13px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
+      border-bottom: 1px solid #cbe3fa; color: #0f172a; border-radius: 21px 21px 0 0;
+    }
+
+    .fixed-benefit-head h3 {
+      margin: 0; font-size: 15.5px; font-weight: 900; color: #0f172a;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .fixed-head-sub { font-size: 11.5px; color: #475569; font-weight: 600; margin-top: 3px; }
+
+    .fixed-include-check {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      background: #ffffff; border: 1px solid #bae6fd; color: #0369a1; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.06);
+    }
+    .fixed-include-check input { accent-color: #0284c7; }
+
+    .fixed-benefit-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .fixed-alert-card {
+      border: 1px solid #e2e8f0; border-left: 4px solid #059669; border-radius: 14px;
+      background: #f8fafc; padding: 13px 15px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .fixed-alert-card.prob-check { border-left-color: #d97706; }
+
+    .fixed-alert-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .fixed-alert-title-wrap { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .fixed-alert-title { font-size: 13.5px; font-weight: 900; color: #0f172a; }
+
+    .fixed-prob-badge { font-size: 10.5px; font-weight: 900; padding: 3px 9px; border-radius: 999px; }
+    .fixed-prob-badge.high  { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .fixed-prob-badge.check { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+
+    .fixed-meta-line { font-size: 12px; color: #334155; font-weight: 600; line-height: 1.5; }
+    .fixed-chip-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .fixed-chip-label { font-size: 11px; font-weight: 800; color: #64748b; margin-right: 2px; }
+    .fixed-rider-chip {
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px;
+      background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;
+    }
+    .fixed-doc-chip {
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px;
+      background: #ffffff; color: #475569; border: 1px solid #cbd5e1;
+    }
+    .fixed-disclaimer { margin-top: 10px; font-size: 11px; color: #64748b; font-weight: 600; }
+
+    /* 하단 3단 피처 안내 스트립 */
+    .vd-feature-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .vd-feat {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 16px;
+      display: flex; align-items: flex-start; gap: 11px; box-shadow: 0 6px 18px rgba(17, 63, 103, 0.04);
+    }
+    .vd-feat-ico {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 900;
+      background: #eff6ff; color: #0284c7;
+    }
+    .vd-feat h4 { margin: 0 0 3px; font-size: 13px; font-weight: 800; color: #0f172a; }
+    .vd-feat p  { margin: 0; font-size: 11.3px; color: #64748b; line-height: 1.45; }
+
+    /* =====================================================================
+       모달 & 권한 안내 팝업 & 토스트
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card {
+      width: 100%; max-width: 540px; background: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0;
+      overflow: hidden; box-shadow: 0 22px 48px rgba(15, 23, 42, 0.22);
+    }
+    .modal-card.wide { max-width: 720px; }
+    .modal-card.narrow { max-width: 440px; }
+
+    .modal-head {
+      padding: 15px 20px;
+      background: linear-gradient(135deg, #e2f1fe 0%, #f0f8ff 100%);
+      border-bottom: 1px solid #cbe3fa;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-head h3 { margin: 0; font-size: 15px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+    .modal-close {
+      width: 30px; height: 30px; border-radius: 50%; border: 1px solid #cfe4fa; background: #ffffff; color: #475569;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-body { padding: 18px 20px; }
+    .modal-textarea {
+      width: 100%; border-radius: 14px; border: 1.5px solid #cbd5e1; background: #f8fafc;
+      padding: 13px 14px; font-size: 13px; line-height: 1.6; color: #0f172a; font-weight: 600; resize: vertical;
+    }
+    .modal-textarea:focus { outline: none; border-color: #0284c7; background: #ffffff; }
+    .modal-foot { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .btn-link-reset { background: none; border: none; color: #64748b; font-size: 12px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+    .btn-link-reset:hover { color: #0284c7; }
+    .modal-btn-group { display: flex; gap: 8px; }
+    .btn-modal-cancel {
+      padding: 9px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc;
+      color: #475569; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .btn-modal-confirm {
+      padding: 9px 16px; border-radius: 10px; border: none; background: var(--t-cta-bg); color: #ffffff;
+      font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+
+    .perm-icon-wrap {
+      width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 12px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #eff6ff 100%);
+      border: 1px solid #bae6fd; color: #0284c7; display: flex; align-items: center; justify-content: center;
+    }
+    .perm-title { text-align: center; margin: 0 0 8px; font-size: 17px; font-weight: 900; color: #0f172a; }
+    .perm-desc { text-align: center; margin: 0 0 14px; font-size: 12.5px; color: #475569; font-weight: 600; line-height: 1.55; }
+    .perm-benefit-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 13px; padding: 12px 14px; margin-bottom: 16px;
+      display: flex; flex-direction: column; gap: 7px; font-size: 12px; font-weight: 700; color: #1e293b;
+    }
+    .perm-benefit-row { display: flex; align-items: flex-start; gap: 7px; }
+    .perm-check { color: #0284c7; font-weight: 900; }
+
+    .doc-preview-body {
+      padding: 18px; background: #f4f7fb; max-height: 75vh; overflow: auto;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .doc-preview-body img { max-height: 68vh; max-width: 100%; border-radius: 12px; border: 1px solid #cbd5e1; background: #ffffff; }
+
+    .toast-container {
+      position: fixed; right: 20px; bottom: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto; padding: 11px 16px; border-radius: 13px; background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%); color: #ffffff;
+      font-size: 12.5px; font-weight: 800; box-shadow: 0 12px 28px rgba(2, 132, 199, 0.28);
+      display: flex; align-items: center; gap: 8px; transition: all 0.25s ease;
+    }
+    .toast-item.warn { background: #d97706; box-shadow: 0 12px 28px rgba(217, 119, 6, 0.24); }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0f2fe; flex-shrink: 0; }
+    .toast-item.warn .toast-dot { background: #fde68a; }
+
+    @media (max-width: 1100px) {
+      .gen-seg-track { grid-template-columns: repeat(3, 1fr); }
+      .vd-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .page-shell { padding: 0 12px 40px; }
+      .vd-hero-box { padding: 16px 16px 14px; }
+      .vd-hero-top { margin: -16px -16px 14px; padding: 16px; }
+      .gen-seg-track { grid-template-columns: repeat(2, 1fr); }
+      .vd-feature-strip { grid-template-columns: 1fr; }
+      .result-row-card { flex-direction: column; align-items: stretch; }
+      .result-row-payout { text-align: left; display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #edf2f7; padding-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toastContainer" class="toast-container"></div>
+
+  <div class="page-shell">
+    <!-- ================================================================== -->
+    <!-- 상단 일체형 히어로 박스 + 1~5세대 빅 세그먼트 탭                    -->
+    <!-- ================================================================== -->
+    <section class="vd-hero-box">
+      <div class="vd-hero-top">
+        <div class="vd-hero-title-wrap">
+          <h1>
+            <span>실손의료보험 예상 지급금 계산기</span>
+            <span class="vd-hero-badge">1세대 ~ 5세대 약관 반영</span>
+          </h1>
+          <p class="vd-hero-sub">금액만 바로 입력해 즉시 계산하거나, 병원·약국 서류를 한 번에 첨부해 실손과 수술·진단비 청구 가능 항목까지 누락 없이 점검하세요</p>
+        </div>
+        <div class="vd-hero-actions">
+          <button type="button" class="vd-ghost-btn" onclick="addManualItem('hospital')">
+            <i data-lucide="plus" style="width:14px;height:14px;"></i>
+            <span>병원 내역 추가</span>
+          </button>
+          <button type="button" class="vd-ghost-btn" onclick="addManualItem('pharmacy')">
+            <i data-lucide="pill" style="width:14px;height:14px;"></i>
+            <span>약국 내역 추가</span>
+          </button>
+          <button type="button" class="vd-ghost-btn danger" onclick="resetAllState()">
+            <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i>
+            <span>전체 초기화</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1~5세대 선택 빅 세그먼트 트랙 -->
+      <div class="gen-seg-track" role="tablist" aria-label="실손의료보험 세대 선택">
+        <button type="button" class="gen-seg-btn" data-gen="1" onclick="selectGeneration(1)">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">1</div>
+            <div>
+              <div class="gen-seg-title">1세대 구실손</div>
+              <div class="gen-seg-sub tabular-nums">~09.09</div>
+            </div>
+          </div>
+          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+        </button>
+
+        <button type="button" class="gen-seg-btn" data-gen="2" onclick="selectGeneration(2)">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">2</div>
+            <div>
+              <div class="gen-seg-title">2세대 표준화</div>
+              <div class="gen-seg-sub tabular-nums">09.10~17.03</div>
+            </div>
+          </div>
+          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+        </button>
+
+        <button type="button" class="gen-seg-btn active" data-gen="3" onclick="selectGeneration(3)">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">3</div>
+            <div>
+              <div class="gen-seg-title">3세대 착한실손</div>
+              <div class="gen-seg-sub tabular-nums">17.04~21.06</div>
+            </div>
+          </div>
+          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+        </button>
+
+        <button type="button" class="gen-seg-btn" data-gen="4" onclick="selectGeneration(4)">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">4</div>
+            <div>
+              <div class="gen-seg-title">4세대 실손</div>
+              <div class="gen-seg-sub tabular-nums">21.07~26.04</div>
+            </div>
+          </div>
+          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+        </button>
+
+        <button type="button" class="gen-seg-btn" data-gen="5" onclick="selectGeneration(5)">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">5</div>
+            <div>
+              <div class="gen-seg-title">5세대 신규</div>
+              <div class="gen-seg-sub tabular-nums">26.05~ 예정</div>
+            </div>
+          </div>
+          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+        </button>
+      </div>
+
+      <!-- 선택 세대 핵심 약관 요약 + 2세대 초기/후기 전환 -->
+      <div class="gen-rule-strip">
+        <div class="gen-rule-text-wrap">
+          <span id="selectedGenRuleTag" class="gen-rule-tag">3세대 (착한실손)</span>
+          <span id="selectedGenRuleHint">기본형(급여90%·전액본인/일반비급여80% 합산, 종별 1~2만 공제) · 3대비급여 특약별 70%(2만) · 입원 급여 연200만 상한</span>
+        </div>
+        <div id="gen2SubTypeWrap" class="gen2-sub-toggle hidden">
+          <button type="button" id="gen2BtnLate" class="gen2-sub-btn active" onclick="setGen2SubType('late')">후기 선택형Ⅱ (급여90%·비급여80%)</button>
+          <button type="button" id="gen2BtnEarly" class="gen2-sub-btn" onclick="setGen2SubType('early')">초기 표준화 (급여·비급여 90%)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 하단 2단 레이아웃: 좌측(수기입력 + 서류첨부) / 우측(산출 & 점검)    -->
+    <!-- ================================================================== -->
+    <div class="vd-layout">
+      <!-- LEFT SIDEBAR -->
+      <aside class="vd-sidebar">
+        <!-- Card 1: 빠른 수기 입력 (기본 열림 · AI 미호출 · 권한 불필요) -->
+        <div id="leftManualCard" class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">
+                <span>진료·약제비 직접 입력</span>
+                <span id="manualItemCountPill" class="count-pill tabular-nums">1건</span>
+              </h2>
+              <div class="panel-sub">서류 없이 급여·비급여 금액만 넣으면 즉시 산출됩니다</div>
+            </div>
+          </div>
+
+          <div class="editor-toolbar">
+            <span class="editor-toolbar-label">일자·기관별 내역 (자동 임시저장)</span>
+            <div class="editor-add-group">
+              <button type="button" class="btn-add-hosp" onclick="addManualItem('hospital')">+ 병원 추가</button>
+              <button type="button" class="btn-add-pharm" onclick="addManualItem('pharmacy')">+ 약국 추가</button>
+            </div>
+          </div>
+
+          <div id="itemEditorList" class="editor-list"></div>
+        </div>
+
+        <!-- Card 2: 병원·약국 청구서류 일괄 첨부 & AI 분석 (최대 30장 자동 압축·분할·교차병합) -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">
+                <span>청구서류 일괄 첨부 · AI 분석</span>
+                <span id="fileCountPill" class="count-pill tabular-nums">0장</span>
+              </h2>
+              <div class="panel-sub">최대 30장 일괄 업로드 · 자동 압축·분할 분석 후 영수증↔세부내역서 교차 병합</div>
+            </div>
+          </div>
+
+          <!-- 로컬 테스트 전용 API 키 입력 (웹 배포 시 /api/gemini 자동 연동) -->
+          <div id="manualApiKeyWrap" class="manual-api-box hidden">
+            <label for="manualApiKeyInput">🔑 AI 키 수동 입력 (로컬 테스트 전용 · 웹 배포 시 서버 공용 키 자동 연동)</label>
+            <div class="manual-api-row">
+              <input type="password" id="manualApiKeyInput" placeholder="Gemini API 키 입력 (브라우저 로컬 저장)" />
+              <button type="button" class="manual-api-save-btn" onclick="saveManualApiKey()">저장</button>
+            </div>
+          </div>
+
+          <input type="file" id="bulkFileInput" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple class="hidden" onchange="onFilesPicked(event)" />
+
+          <div id="bulkDropZone" class="drop-hint-box" onclick="onUploadAreaClick()">
+            <div class="drop-icon-circle">
+              <i data-lucide="folder-up" style="width:20px;height:20px;"></i>
+            </div>
+            <p class="drop-title">영수증·세부내역서·약국·진단서·수술확인서 한 번에 올리기</p>
+            <p class="drop-desc">JPG · PNG · WEBP 여러 장 또는 다중 페이지 PDF (최대 30장 자동 경량화)<br />대량 서류도 자동 분할 분석 후 중복 합산·누락 없이 교차 검증합니다</p>
+          </div>
+
+          <!-- 업로드 서류 목록 -->
+          <div id="uploadedListWrap" class="uploaded-list-wrap hidden">
+            <div class="uploaded-list-bar">
+              <button type="button" class="btn-mini-add" onclick="onUploadAreaClick()">
+                <i data-lucide="plus" style="width:13px;height:13px;"></i>
+                <span>서류 추가</span>
+              </button>
+              <button type="button" class="btn-mini-clear" onclick="clearUploadedDocsOnly()">서류만 비우기</button>
+            </div>
+            <div id="uploadedFileList" class="uploaded-file-list"></div>
+          </div>
+
+          <!-- AI 분석 CTA -->
+          <button id="aiAnalyzeBtn" type="button" class="btn-primary" onclick="analyzeAllDocumentsWithAI()">
+            <i data-lucide="sparkles" style="width:16px;height:16px;"></i>
+            <span id="aiAnalyzeBtnText">AI 서류 분석하기 (실손 + 수술·진단비 점검)</span>
+          </button>
+
+          <div id="aiProgressBox" class="ai-progress-box hidden">
+            <div class="ai-progress-top">
+              <div class="ai-progress-msg-wrap">
+                <span class="spinner"></span>
+                <span id="aiProgressMsg">첨부 서류를 통합 분석하고 있습니다...</span>
+              </div>
+              <span id="aiProgressPct" class="ai-progress-pct tabular-nums">0%</span>
+            </div>
+            <div class="ai-progress-bar-bg">
+              <div id="aiProgressBarFill" class="ai-progress-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT MAIN WORKSPACE -->
+      <main class="vd-main">
+        <!-- 우측 카드 1: 세대별 실손 예상 지급금 & 건별 산출 리스트 -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">
+                <span>세대별 실손 예상 지급금 &amp; 건별 산출 내역</span>
+                <span id="listCountLabel" class="count-pill tabular-nums">0건</span>
+              </h2>
+              <div class="panel-sub">상단 1~5세대 탭을 전환하면 동일 금액 기준으로 세대별 수령액이 즉시 비교됩니다</div>
+            </div>
+          </div>
+
+          <!-- [A] Empty State -->
+          <div id="rightEmptyState" class="empty-state-box">
+            <div class="empty-icon-box">
+              <i data-lucide="calculator" style="width:26px;height:26px;"></i>
+            </div>
+            <p class="empty-title">
+              현재 <span id="emptySelectedGenLabel" class="empty-gen-pill">3세대 (착한실손)</span> 기준으로 대기 중입니다.<br />
+              <span class="empty-sub">좌측에서 급여·비급여 금액을 입력하거나 서류를 첨부해 주세요.</span>
+            </p>
+            <button type="button" class="vd-ghost-btn" onclick="addManualItem('hospital')">
+              + 병원 진료비 입력 시작하기
+            </button>
+          </div>
+
+          <!-- [B] Result View -->
+          <div id="rightResultView" class="hidden">
+            <div class="result-summary-card">
+              <div>
+                <div class="result-gen-row">
+                  <span id="headerGenBadge" class="result-gen-badge">3세대 (착한실손)</span>
+                  <span class="result-gen-caption">실손 총 예상 지급 보험금</span>
+                </div>
+                <div id="totExpectedPayoutDisplay" class="result-big-amount tabular-nums">0원</div>
+                <div class="result-sub-line tabular-nums">
+                  총 청구 진료·약제비 <strong id="totPaidDisplay" class="paid">0원</strong> 중
+                  자기부담금·제외항목 <strong id="totDeductedDisplay" class="ded">0원</strong> 차감
+                </div>
+              </div>
+
+              <div class="result-action-row">
+                <button type="button" class="btn-kakao-copy" onclick="copyKakaoBriefingImmediate()">
+                  <span>💬 카톡 안내멘트 복사</span>
+                </button>
+                <button type="button" class="btn-summary-ghost" onclick="openBriefingModal()">
+                  <i data-lucide="file-pen-line" style="width:14px;height:14px;"></i>
+                  <span>멘트 수정</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 누락 검증 / 실패 서류 경고 배너 (Zero Data Loss Guard) -->
+            <div id="auditWarningBanner" class="warn-banner danger hidden"></div>
+
+            <!-- 세부내역서 누락 경고 배너 (개별 해제 가능) -->
+            <div id="missingDetailBanner" class="warn-banner hidden"></div>
+
+            <!-- 건별 산출 리스트 -->
+            <div class="result-list-head">
+              <h3 class="result-list-title">
+                <i data-lucide="receipt" style="width:16px;height:16px;color:#0284c7;"></i>
+                <span>일자·기관별 실손 산출 리스트</span>
+              </h3>
+            </div>
+
+            <div id="itemResultList" class="result-item-list"></div>
+          </div>
+        </div>
+
+        <!-- 우측 카드 2: 정액담보(수술비·진단비·입원일당) 추가 청구 점검 -->
+        <div id="fixedBenefitPanel" class="fixed-benefit-panel hidden">
+          <div class="fixed-benefit-head">
+            <div>
+              <h3>
+                <i data-lucide="shield-check" style="width:17px;height:17px;color:#0284c7;"></i>
+                <span>정액담보(수술·진단비 등) 추가 청구 점검</span>
+              </h3>
+              <div class="fixed-head-sub">첨부된 세부내역서·진단서·입퇴원 서류에서 실손 외 별도 청구 가능성이 높은 항목을 정리했습니다</div>
+            </div>
+            <label class="fixed-include-check">
+              <input type="checkbox" id="includeFixedInKakao" checked onchange="onToggleIncludeFixedInKakao(this.checked)" />
+              <span>카톡 멘트에 안내 포함</span>
+            </label>
+          </div>
+
+          <div id="fixedBenefitList" class="fixed-benefit-list"></div>
+          <div class="fixed-disclaimer">
+            ※ 서류상 상병코드·처치·수술 행위명 기반의 1차 참고 점검이며, 실제 지급 여부는 고객의 보유 특약 및 약관상 수술·진단 정의 충족 여부에 따라 달라집니다.
+          </div>
+        </div>
+
+        <!-- 하단 3단 피처 안내 스트립 -->
+        <div class="vd-feature-strip">
+          <div class="vd-feat">
+            <div class="vd-feat-ico">01</div>
+            <div>
+              <h4>서류 없이 5초 수기 계산</h4>
+              <p>세대 선택 후 급여·비급여 금액만 입력하면 AI 호출 없이 즉시 예상 지급금과 카톡 멘트를 생성합니다</p>
+            </div>
+          </div>
+          <div class="vd-feat">
+            <div class="vd-feat-ico">02</div>
+            <div>
+              <h4>대량 서류 무누락 자동 병합</h4>
+              <p>최대 30장 일괄 업로드 시 자동 압축·분할 분석 후 영수증과 세부내역서를 교차 병합하고 누락 여부를 검증합니다</p>
+            </div>
+          </div>
+          <div class="vd-feat">
+            <div class="vd-feat-ico">03</div>
+            <div>
+              <h4>수술·진단비 추가 청구 점검</h4>
+              <p>진단서·세부내역서의 처치·상병코드를 읽어 수술비·진단비·입원일당 추가 청구 가능성과 필요 서류를 안내합니다</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL 1: 카톡 안내멘트 미리보기 / 수정 -->
+  <div id="briefingModal" class="modal-backdrop hidden" onclick="closeBriefingModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3><span>💬</span><span>카톡 고객 안내멘트 미리보기 / 수정</span></h3>
+        <button type="button" class="modal-close" onclick="closeBriefingModal()">
+          <i data-lucide="x" style="width:15px;height:15px;"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 10px;font-size:12px;color:#64748b;font-weight:600;">
+          아래 문구를 자유롭게 다듬으신 후 복사하면 수정한 내용이 해당 세대 기준으로 유지됩니다.
+        </p>
+        <textarea id="briefingModalTextarea" rows="13" class="modal-textarea tabular-nums" oninput="onBriefingManualInput(this.value)"></textarea>
+        <div class="modal-foot">
+          <button type="button" class="btn-link-reset" onclick="resetCustomBriefingToAuto()">자동 생성 문구로 초기화</button>
+          <div class="modal-btn-group">
+            <button type="button" class="btn-modal-cancel" onclick="closeBriefingModal()">닫기</button>
+            <button type="button" class="btn-modal-confirm" onclick="copyFromBriefingModal()">
+              <i data-lucide="copy" style="width:14px;height:14px;"></i>
+              <span>수정 내용 복사하기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: 업로드 서류 확대 미리보기 -->
+  <div id="docPreviewModal" class="modal-backdrop hidden" onclick="closeDocPreview()">
+    <div class="modal-card wide" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3 style="min-width:0;">
+          <span id="modalDocTag" class="doc-tag">서류</span>
+          <span id="modalDocName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">서류 미리보기</span>
+        </h3>
+        <button type="button" class="modal-close" onclick="closeDocPreview()">
+          <i data-lucide="x" style="width:15px;height:15px;"></i>
+        </button>
+      </div>
+      <div id="modalDocBody" class="doc-preview-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: AI 서류 첨부/분석 구독 권한 안내 모달 -->
+  <div id="permissionModal" class="modal-backdrop hidden" onclick="closePermissionModal()">
+    <div class="modal-card narrow" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>
+          <i data-lucide="lock" style="width:16px;height:16px;color:#0284c7;"></i>
+          <span>구독 권한 안내</span>
+        </h3>
+        <button type="button" class="modal-close" onclick="closePermissionModal()">
+          <i data-lucide="x" style="width:15px;height:15px;"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="perm-icon-wrap">
+          <i data-lucide="sparkles" style="width:24px;height:24px;"></i>
+        </div>
+        <h4 class="perm-title">서류 첨부 AI 분석은 구독 회원 전용 기능입니다</h4>
+        <p class="perm-desc">
+          좌측 <strong>직접 입력 계산기</strong>는 권한 없이 계속 무료로 이용하실 수 있습니다.<br />
+          구독 회원으로 전환하시면 아래 서류 자동 분석 기능을 바로 사용하실 수 있습니다.
+        </p>
+        <div class="perm-benefit-box">
+          <div class="perm-benefit-row"><span class="perm-check">✓</span><span>영수증·세부내역서·약국·PDF 최대 30장 일괄 인식 및 누락 검증</span></div>
+          <div class="perm-benefit-row"><span class="perm-check">✓</span><span>외래 본인부담률 기반 병원 등급·전액본인부담·3대 비급여 자동 분류</span></div>
+          <div class="perm-benefit-row"><span class="perm-check">✓</span><span>진단서·세부내역서 기반 <strong>수술비·진단비·입원일당 추가 청구 점검</strong></span></div>
+        </div>
+        <div class="modal-btn-group" style="justify-content:flex-end;">
+          <button type="button" class="btn-modal-cancel" onclick="closePermissionModal()">수기 입력으로 계속하기</button>
+          <button type="button" class="btn-modal-confirm" onclick="openWeracleSubscriptionPage()">
+            <span>구독 플랜 보기</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================================================================
+    // CONSTANTS & STATE
+    // ==================================================================
+    const DRAFT_STORAGE_KEY = 'weracle_silson_calc_draft_v2';
+    const MAX_DOCS_TOTAL = 30;
+    const BATCH_SIZE = 5;
+    const BATCH_CONCURRENCY = 2;
+    const MAX_IMAGE_DIM = 1400;
+    const JPEG_QUALITY = 0.80;
+
+    const state = {
+      selectedGen: 3,
+      gen2SubType: 'late',          // 'late': 15.09~17.03 선택형II | 'early': 09.10~15.08 초기표준화
+      uploadedDocs: [],             // [{ id, name, pageInfo, sizeKb, docTag, mimeType, base64, previewUrl }]
+      items: [],                    // Structured claim items
+      fixedBenefitAlerts: [],       // AI 정액담보 추가 청구 후보
+      auditWarnings: [],            // 누락 검증 / 실패 서류 / 페이지 초과 경고
+      includeFixedInKakao: true,
+      expandedDetailIds: {},
+      customBriefingByGen: {}
+    };
+
+    let latestCalcCache = null;
+
+    const GEN_META = {
+      1: {
+        label: '1세대 (구실손)',
+        short: '1세대',
+        rule: '질병통원 당일 외래+약국 합산 5,000원 공제(일30만 한도) · 상해통원 100% · 입원 100%(상급병실 50%/일10만 한도)'
+      },
+      2: {
+        label: '2세대 (표준화실손)',
+        short: '2세대',
+        ruleLate: '선택형Ⅱ(15.09~17.03): 급여90%·전액본인/비급여80% vs 종별공제(1~2만) · 약국 8천원 vs 비율 · 입원 급여 연200만 상한',
+        ruleEarly: '초기 표준화(09.10~15.08): 급여·비급여 90% vs 종별공제(1~2만) · 약국 8천원 vs 10% · 입원 급여 연200만 상한'
+      },
+      3: {
+        label: '3세대 (착한실손)',
+        short: '3세대',
+        rule: '기본형(급여90%·전액본인/일반비급여80% 합산, 종별 1~2만 공제) · 3대비급여 특약별 70%(2만) · 입원 급여 연200만 상한'
+      },
+      4: {
+        label: '4세대 실손',
+        short: '4세대',
+        rule: '당일 외래+처방조제 합산(일20만 한도): 급여 80%(1~2만) · 비급여 70%(3만) · 입원 급여 연200만 상한'
+      },
+      5: {
+        label: '5세대 실손 (2026.05~)',
+        short: '5세대',
+        rule: '통원급여 건보율 연동(최소20%) · 임신·출산 급여 신규보장 · 중증비급여 30%(입원 연500만 상한) · 비중증 50%(통원20만/연1,000만 한도, 도수·주사 면책)'
+      }
+    };
+
+    // ==================================================================
+    // DRAFT AUTOSAVE (새로고침 데이터 유실 방지 — 이미지는 제외하고 경량 저장)
+    // ==================================================================
+    function saveDraftToLocal() {
+      try {
+        const payload = {
+          selectedGen: state.selectedGen,
+          gen2SubType: state.gen2SubType,
+          items: state.items,
+          fixedBenefitAlerts: state.fixedBenefitAlerts,
+          includeFixedInKakao: state.includeFixedInKakao,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function loadDraftFromLocal() {
+      try {
+        const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return false;
+        // 7일 이상 지난 임시저장 데이터는 자동 폐기
+        if (parsed.savedAt && Date.now() - parsed.savedAt > 7 * 24 * 60 * 60 * 1000) {
+          localStorage.removeItem(DRAFT_STORAGE_KEY);
+          return false;
+        }
+        if ([1, 2, 3, 4, 5].includes(parsed.selectedGen)) state.selectedGen = parsed.selectedGen;
+        if (parsed.gen2SubType === 'early' || parsed.gen2SubType === 'late') state.gen2SubType = parsed.gen2SubType;
+        if (Array.isArray(parsed.items)) state.items = parsed.items.map(normalizeItemShape);
+        if (Array.isArray(parsed.fixedBenefitAlerts)) state.fixedBenefitAlerts = parsed.fixedBenefitAlerts;
+        if (typeof parsed.includeFixedInKakao === 'boolean') state.includeFixedInKakao = parsed.includeFixedInKakao;
+        return state.items.length > 0 || state.fixedBenefitAlerts.length > 0;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function normalizeItemShape(it, idx = 0) {
+      const hType = ['의원', '병원', '종합병원', '상급종합병원'].includes(it.hospital_type) ? it.hospital_type : '의원';
+      const isSevere = Boolean(it.is_severe_disease);
+      return {
+        id: it.id || ('item_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5)),
+        date: it.date || '날짜미상',
+        org_name: it.org_name || (it.record_type === 'pharmacy' ? '약국' : '진료 병원'),
+        record_type: it.record_type === 'pharmacy' ? 'pharmacy' : 'hospital',
+        hospital_type: hType,
+        visit_type: it.visit_type === '입원' ? '입원' : '통원',
+        cause_type: it.cause_type === '상해' ? '상해' : '질병',
+        hospital_days: Math.max(1, parseInt(it.hospital_days, 10) || 1),
+        is_severe_disease: isSevere,
+        is_pregnancy_or_dev: Boolean(it.is_pregnancy_or_dev),
+        nhis_copay_rate: (typeof it.nhis_copay_rate === 'number' && it.nhis_copay_rate > 0)
+          ? it.nhis_copay_rate
+          : defaultNhisRateForHospital(hType, isSevere),
+        covered_copay: Math.max(0, numOnly(it.covered_copay)),
+        covered_full_copay: Math.max(0, numOnly(it.covered_full_copay)),
+        uncovered_general: Math.max(0, numOnly(it.uncovered_general)),
+        uncovered_musculoskeletal: Math.max(0, numOnly(it.uncovered_musculoskeletal || it.uncovered_musculoskeletal_inj)),
+        uncovered_injection: Math.max(0, numOnly(it.uncovered_injection)),
+        uncovered_mri: Math.max(0, numOnly(it.uncovered_mri)),
+        private_room_diff: Math.max(0, numOnly(it.private_room_diff)),
+        excluded_amount: Math.max(0, numOnly(it.excluded_amount)),
+        excluded_reason: String(it.excluded_reason || ''),
+        missing_detail_warning: String(it.missing_detail_warning || ''),
+        source_doc_indices: Array.isArray(it.source_doc_indices) ? it.source_doc_indices : []
+      };
+    }
+
+    function isItemEmptyPlaceholder(it) {
+      if (!it) return true;
+      const total = (it.covered_copay || 0) + (it.covered_full_copay || 0) + (it.uncovered_general || 0) +
+        (it.uncovered_musculoskeletal || 0) + (it.uncovered_injection || 0) + (it.uncovered_mri || 0) +
+        (it.private_room_diff || 0) + (it.excluded_amount || 0);
+      return total === 0 && (it.org_name === '진료 병원' || it.org_name === '처방조제 약국');
+    }
+
+    // ==================================================================
+    // WERACLE LAB 권한 판별 (index_v2.html user_grade 체계 연동)
+    // ==================================================================
+    function readWeracleProfile() {
+      let profile = null;
+      let user = null;
+      try {
+        if (window.parent && window.parent !== window) {
+          if (window.parent.currentProfile) profile = Object.assign({}, window.parent.currentProfile);
+          if (window.parent.currentUser) user = Object.assign({}, window.parent.currentUser);
+        }
+      } catch (e) {}
+      if (!profile && window.currentProfile) profile = Object.assign({}, window.currentProfile);
+      if (!user && window.currentUser) user = Object.assign({}, window.currentUser);
+      if (!profile) {
+        try {
+          const cached = localStorage.getItem('cached_profile');
+          if (cached) profile = JSON.parse(cached);
+        } catch (e) {}
+      }
+      return { profile, user };
+    }
+
+    function hasAiDocPermission() {
+      try {
+        const q = new URLSearchParams(window.location.search);
+        if (q.get('preview') === 'basic') return false;
+        if (q.get('preview') === 'pro') return true;
+      } catch (e) {}
+
+      if (window.location.protocol === 'file:') return true;
+
+      const { profile, user } = readWeracleProfile();
+      const email = String((user && user.email) || (profile && profile.email) || '').toLowerCase();
+      if (email === 'boheomdapda@gmail.com' || email === 'bohwan5189@gmail.com') return true;
+      if (!profile) return false;
+
+      const gradeTokens = String(profile.user_grade || 'basic')
+        .toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+      const allowed = ['manager', 'admin', 'svip', 'vip', 'premium', 'family', '식구'];
+      if (gradeTokens.some(t => allowed.includes(t))) return true;
+      if (profile.team === '관리자' || profile.team === '본사') return true;
+      return false;
+    }
+
+    function openPermissionModal() {
+      document.getElementById('permissionModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closePermissionModal() {
+      document.getElementById('permissionModal').classList.add('hidden');
+    }
+
+    function openWeracleSubscriptionPage() {
+      closePermissionModal();
+      try {
+        if (window.parent && window.parent !== window && typeof window.parent.loadSubPage === 'function') {
+          window.parent.loadSubPage('구독서비스', '구독 플랜', 'subscription/subscription.html');
+          return;
+        }
+      } catch (e) {}
+      window.location.href = '../subscription/subscription.html';
+    }
+
+    // ==================================================================
+    // SAFE UTILITIES
+    // ==================================================================
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function krw(n) {
+      return Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function numOnly(val) {
+      if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.round(val));
+      const s = String(val || '').replace(/[^0-9]/g, '');
+      return s ? parseInt(s, 10) : 0;
+    }
+
+    function normalizeDateKey(dateStr) {
+      const s = String(dateStr || '').trim();
+      const fullMatch = s.match(/(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/);
+      if (fullMatch) return `${fullMatch[2].padStart(2, '0')}-${fullMatch[3].padStart(2, '0')}`;
+      const mdMatch = s.match(/(\d{1,2})[.\-/월\s]+(\d{1,2})/);
+      if (mdMatch) return `${mdMatch[1].padStart(2, '0')}-${mdMatch[2].padStart(2, '0')}`;
+      return s || 'unknown';
+    }
+
+    function normalizeOrgKey(name) {
+      return String(name || '')
+        .toLowerCase()
+        .replace(/\s+/g, '')
+        .replace(/의료법인|학교법인|사회복지법인|\(.*?\)|\[.*?\]/g, '')
+        .replace(/[^가-힣a-z0-9]/g, '');
+    }
+
+    function isSameOrg(a, b) {
+      const na = normalizeOrgKey(a);
+      const nb = normalizeOrgKey(b);
+      if (!na || !nb) return false;
+      if (na === nb) return true;
+      if (na.length >= 3 && nb.length >= 3 && (na.includes(nb) || nb.includes(na))) return true;
+      return false;
+    }
+
+    function defaultNhisRateForHospital(hospitalType, isSevere) {
+      if (isSevere) return 0.05;
+      return { '의원': 0.3, '병원': 0.4, '종합병원': 0.5, '상급종합병원': 0.6 }[hospitalType] || 0.3;
+    }
+
+    function getBriefingKey(gen) {
+      return gen === 2 ? `2_${state.gen2SubType}` : String(gen);
+    }
+
+    function getActiveGenLabel(gen) {
+      if (gen === 2) return state.gen2SubType === 'early' ? '2세대 (초기 표준화)' : '2세대 (선택형Ⅱ)';
+      return (GEN_META[gen] || GEN_META[3]).label;
+    }
+
+    function getActiveGenRule(gen) {
+      if (gen === 2) return state.gen2SubType === 'early' ? GEN_META[2].ruleEarly : GEN_META[2].ruleLate;
+      return (GEN_META[gen] || GEN_META[3]).rule;
+    }
+
+    function showToast(message, isWarn = false) {
+      const wrap = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast-item' + (isWarn ? ' warn' : '');
+      const dot = document.createElement('span');
+      dot.className = 'toast-dot';
+      const span = document.createElement('span');
+      span.textContent = message;
+      el.appendChild(dot);
+      el.appendChild(span);
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 260);
+      }, 3000);
+    }
+
+    function getDocTagClass(tag) {
+      if (tag === '진료비영수증') return 'receipt';
+      if (tag === '세부내역서') return 'detail';
+      if (tag === '약국영수증') return 'pharm';
+      if (tag === '진단서·수술확인서' || tag === '진단서·기타') return 'diag';
+      if (tag === '분석 실패') return 'err';
+      return '';
+    }
+
+    function setAiProgress(visible, msg = '', pct = 0) {
+      const box = document.getElementById('aiProgressBox');
+      if (!visible) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      document.getElementById('aiProgressMsg').textContent = msg;
+      const safePct = Math.max(0, Math.min(100, Math.round(pct)));
+      document.getElementById('aiProgressPct').textContent = `${safePct}%`;
+      document.getElementById('aiProgressBarFill').style.width = `${safePct}%`;
+    }
+
+    // ==================================================================
+    // API KEY HELPERS (로컬 테스트 전용)
+    // ==================================================================
+    function initApiKeyUi() {
+      const saved = localStorage.getItem('weracle_gemini_key') || '';
+      const input = document.getElementById('manualApiKeyInput');
+      if (input && saved) input.value = saved;
+      if (window.location.protocol === 'file:') {
+        document.getElementById('manualApiKeyWrap')?.classList.remove('hidden');
+      }
+    }
+
+    function revealManualApiKeyInput() {
+      document.getElementById('manualApiKeyWrap')?.classList.remove('hidden');
+    }
+
+    function saveManualApiKey() {
+      const val = (document.getElementById('manualApiKeyInput')?.value || '').trim();
+      if (!val) {
+        localStorage.removeItem('weracle_gemini_key');
+        showToast('저장된 로컬 API 키를 삭제했습니다.');
+        return;
+      }
+      localStorage.setItem('weracle_gemini_key', val);
+      showToast('로컬 Gemini API 키가 저장되었습니다.');
+    }
+
+    function getLocalApiKey() {
+      const inp = (document.getElementById('manualApiKeyInput')?.value || '').trim();
+      if (inp) {
+        localStorage.setItem('weracle_gemini_key', inp);
+        return inp;
+      }
+      return (localStorage.getItem('weracle_gemini_key') || '').trim();
+    }
+
+    // ==================================================================
+    // FILE UPLOAD: AUTO-COMPRESS + EXTENSION FALLBACK + ZERO SILENT DROP
+    // ==================================================================
+    function classifyIncomingFile(file) {
+      const name = String(file.name || '').toLowerCase();
+      const type = String(file.type || '').toLowerCase();
+      if (name.endsWith('.heic') || name.endsWith('.heif') || type.includes('heic') || type.includes('heif')) {
+        return 'heic';
+      }
+      if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+      if (type.startsWith('image/') || /\.(jpg|jpeg|png|webp|bmp|gif)$/i.test(name)) return 'image';
+      return 'unsupported';
+    }
+
+    function compressImageFileToJpeg(file, maxDim = MAX_IMAGE_DIM, quality = JPEG_QUALITY) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1];
+            const sizeKb = Math.round((base64.length * 3) / 4 / 1024);
+            resolve({ dataUrl, base64, mimeType: 'image/jpeg', sizeKb });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function onUploadAreaClick() {
+      if (!hasAiDocPermission()) {
+        openPermissionModal();
+        return;
+      }
+      document.getElementById('bulkFileInput').click();
+    }
+
+    function setupDragAndDrop() {
+      const dz = document.getElementById('bulkDropZone');
+      ['dragenter', 'dragover'].forEach(ev => {
+        dz.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dz.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        dz.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dz.classList.remove('drag-over');
+        });
+      });
+      dz.addEventListener('drop', e => {
+        if (!hasAiDocPermission()) {
+          openPermissionModal();
+          return;
+        }
+        const files = e.dataTransfer?.files;
+        if (files && files.length > 0) processIncomingFiles(Array.from(files));
+      });
+    }
+
+    function onFilesPicked(e) {
+      if (!hasAiDocPermission()) {
+        e.target.value = '';
+        openPermissionModal();
+        return;
+      }
+      const files = e.target.files;
+      if (files && files.length > 0) processIncomingFiles(Array.from(files));
+      e.target.value = '';
+    }
+
+    async function processIncomingFiles(files) {
+      let addedCount = 0;
+      const skippedMsgs = [];
+
+      setAiProgress(true, '첨부 서류를 고선명 경량 이미지로 변환 중입니다...', 5);
+
+      try {
+        for (let fi = 0; fi < files.length; fi++) {
+          const file = files[fi];
+          const kind = classifyIncomingFile(file);
+
+          if (kind === 'heic') {
+            skippedMsgs.push(`'${file.name}': 아이폰 HEIC 형식은 지원되지 않아 JPG/PNG로 변환 후 첨부해 주세요.`);
+            continue;
+          }
+          if (kind === 'unsupported') {
+            skippedMsgs.push(`'${file.name}': 지원되지 않는 형식입니다 (JPG·PNG·WEBP·PDF 가능).`);
+            continue;
+          }
+
+          if (state.uploadedDocs.length >= MAX_DOCS_TOTAL) {
+            skippedMsgs.push(`최대 ${MAX_DOCS_TOTAL}장 한도에 도달하여 '${file.name}' 이후 파일은 추가되지 않았습니다.`);
+            break;
+          }
+
+          if (kind === 'pdf') {
+            if (!window.pdfjsLib) {
+              skippedMsgs.push(`'${file.name}': PDF 변환 라이브러리를 불러오지 못했습니다.`);
+              continue;
+            }
+            try {
+              const buf = await file.arrayBuffer();
+              const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+              const totalPages = pdf.numPages;
+              const remainSlots = MAX_DOCS_TOTAL - state.uploadedDocs.length;
+              const limit = Math.min(totalPages, remainSlots);
+
+              if (totalPages > remainSlots) {
+                skippedMsgs.push(`'${file.name}'(총 ${totalPages}p) 중 ${limit}p까지 변환되었습니다. 누락 방지를 위해 나머지 ${limit + 1}~${totalPages}p는 별도로 추가해 주세요.`);
+              }
+
+              for (let p = 1; p <= limit; p++) {
+                setAiProgress(true, `'${file.name}' 변환 중 (${p}/${limit}p)...`, Math.round(((fi + p / limit) / files.length) * 95));
+                const page = await pdf.getPage(p);
+                const baseVp = page.getViewport({ scale: 1.0 });
+                const targetScale = Math.min(1.6, MAX_IMAGE_DIM / Math.max(baseVp.width, baseVp.height, 1));
+                const viewport = page.getViewport({ scale: Math.max(1.0, targetScale) });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+                const base64 = dataUrl.split(',')[1];
+                const sizeKb = Math.round((base64.length * 3) / 4 / 1024);
+
+                state.uploadedDocs.push({
+                  id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                  name: `${file.name} (${p}/${totalPages}p)`,
+                  pageInfo: `PDF ${p}p · ${sizeKb}KB`,
+                  sizeKb,
+                  docTag: '분석 대기',
+                  mimeType: 'image/jpeg',
+                  base64,
+                  previewUrl: dataUrl
+                });
+                addedCount++;
+              }
+            } catch (err) {
+              skippedMsgs.push(`'${file.name}': PDF 변환 실패 (암호 설정 또는 손상 여부 확인 필요).`);
+            }
+          } else if (kind === 'image') {
+            try {
+              setAiProgress(true, `'${file.name}' 최적화 중...`, Math.round(((fi + 0.5) / files.length) * 95));
+              const compressed = await compressImageFileToJpeg(file);
+              state.uploadedDocs.push({
+                id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                name: file.name,
+                pageInfo: `이미지 · ${compressed.sizeKb}KB`,
+                sizeKb: compressed.sizeKb,
+                docTag: '분석 대기',
+                mimeType: compressed.mimeType,
+                base64: compressed.base64,
+                previewUrl: compressed.dataUrl
+              });
+              addedCount++;
+            } catch (err) {
+              skippedMsgs.push(`'${file.name}': 이미지 로드에 실패했습니다.`);
+            }
+          }
+        }
+      } finally {
+        setAiProgress(false);
+      }
+
+      if (skippedMsgs.length > 0) {
+        state.auditWarnings = [...state.auditWarnings, ...skippedMsgs];
+        renderAuditWarningBanner();
+      }
+
+      renderUploadedFileList();
+      if (addedCount > 0) {
+        const totalKb = state.uploadedDocs.reduce((s, d) => s + (d.sizeKb || 0), 0);
+        showToast(`서류 ${addedCount}장 첨부 완료 (총 ${state.uploadedDocs.length}장 · ${(totalKb / 1024).toFixed(1)}MB). [AI 서류 분석하기]를 눌러주세요.`);
+      } else if (skippedMsgs.length > 0) {
+        showToast(skippedMsgs[0], true);
+      }
+    }
+
+    function removeUploadedDoc(docId, ev) {
+      if (ev) ev.stopPropagation();
+      state.uploadedDocs = state.uploadedDocs.filter(d => d.id !== docId);
+      renderUploadedFileList();
+    }
+
+    function clearUploadedDocsOnly() {
+      state.uploadedDocs = [];
+      state.fixedBenefitAlerts = [];
+      state.auditWarnings = [];
+      renderUploadedFileList();
+      renderFixedBenefitPanel();
+      renderAuditWarningBanner();
+      saveDraftToLocal();
+      showToast('첨부된 서류 목록을 비웠습니다.');
+    }
+
+    function resetAllState() {
+      state.uploadedDocs = [];
+      state.items = [];
+      state.fixedBenefitAlerts = [];
+      state.auditWarnings = [];
+      state.expandedDetailIds = {};
+      state.customBriefingByGen = {};
+      latestCalcCache = null;
+      try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (e) {}
+      addManualItem('hospital', true);
+      renderUploadedFileList();
+      renderFixedBenefitPanel();
+      renderAuditWarningBanner();
+      showToast('모든 입력 내역과 첨부 서류가 초기화되었습니다.');
+    }
+
+    function renderUploadedFileList() {
+      const count = state.uploadedDocs.length;
+      const pill = document.getElementById('fileCountPill');
+      if (!hasAiDocPermission()) {
+        pill.className = 'count-pill lock-pill';
+        pill.textContent = '🔒 구독 전용';
+      } else {
+        pill.className = 'count-pill tabular-nums';
+        pill.textContent = `${count}장`;
+      }
+
+      const batches = count > 6 ? Math.ceil(count / BATCH_SIZE) : (count > 0 ? 1 : 0);
+      document.getElementById('aiAnalyzeBtnText').textContent = count > 0
+        ? (batches > 1
+            ? `AI 서류 일괄 분석하기 (${count}장 · ${batches}묶음 자동 분할)`
+            : `AI 서류 분석하기 (${count}장 · 실손+수술·진단비)`)
+        : 'AI 서류 분석하기 (실손 + 수술·진단비 점검)';
+
+      const wrap = document.getElementById('uploadedListWrap');
+      const listEl = document.getElementById('uploadedFileList');
+
+      if (count === 0) {
+        wrap.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      listEl.innerHTML = state.uploadedDocs.map((doc, idx) => `
+        <div class="uploaded-row" onclick="openDocPreview('${escapeHtml(doc.id)}')">
+          <div class="uploaded-row-left">
+            <span class="uploaded-idx tabular-nums">${idx + 1}</span>
+            <img src="${doc.previewUrl}" alt="${escapeHtml(doc.name)}" class="uploaded-thumb" />
+            <div style="min-width:0;">
+              <div class="uploaded-name">${escapeHtml(doc.name)}</div>
+              <div class="uploaded-meta">${escapeHtml(doc.pageInfo)} · 클릭하여 확대</div>
+            </div>
+          </div>
+          <div class="uploaded-row-right">
+            <span class="doc-tag ${getDocTagClass(doc.docTag)}">${escapeHtml(doc.docTag)}</span>
+            <button type="button" class="uploaded-del" title="서류 삭제" onclick="removeUploadedDoc('${escapeHtml(doc.id)}', event)">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openDocPreview(docId) {
+      const doc = state.uploadedDocs.find(d => d.id === docId);
+      if (!doc) return;
+      const tagEl = document.getElementById('modalDocTag');
+      tagEl.textContent = doc.docTag;
+      tagEl.className = `doc-tag ${getDocTagClass(doc.docTag)}`;
+      document.getElementById('modalDocName').textContent = doc.name;
+
+      const body = document.getElementById('modalDocBody');
+      body.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = doc.previewUrl;
+      img.alt = doc.name;
+      body.appendChild(img);
+
+      document.getElementById('docPreviewModal').classList.remove('hidden');
+    }
+
+    function closeDocPreview() {
+      document.getElementById('docPreviewModal').classList.add('hidden');
+    }
+
+    // ==================================================================
+    // GEMINI UNIFIED CALLER (/api/gemini snake_case 완벽 호환 + 병렬 배치)
+    // ==================================================================
+    function safeParseJson(rawText) {
+      const s = String(rawText || '').trim();
+      const cleaned = s
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch (e) {
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        }
+        throw e;
+      }
+    }
+
+    async function callGeminiUnified(parts) {
+      const preferredModels = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+      const generationConfig = {
+        response_mime_type: 'application/json',
+        temperature: 0.1,
+        maxOutputTokens: 16384
+      };
+
+      // 1) 웹 서버 환경(위라클랩 Vercel): /api/gemini 공용 프록시 (bojang_v2.html과 100% 동일 규격)
+      if (window.location.protocol !== 'file:') {
+        let lastProxyErr = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const resp = await fetch('/api/gemini', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ parts, preferredModels, generationConfig })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success && data.text) return data.text;
+            if (resp.status === 503 || resp.status === 404 || resp.status === 405) {
+              revealManualApiKeyInput();
+              lastProxyErr = new Error((data && data.error) || `HTTP ${resp.status}`);
+              break;
+            }
+            const errMsg = (data.details && data.details.join(' / ')) || data.error || `HTTP ${resp.status}`;
+            if ((resp.status === 429 || resp.status >= 500) && attempt === 0) {
+              await new Promise(r => setTimeout(r, 1400));
+              continue;
+            }
+            throw new Error(errMsg);
+          } catch (proxyErr) {
+            lastProxyErr = proxyErr;
+            if (attempt === 0) {
+              await new Promise(r => setTimeout(r, 1200));
+              continue;
+            }
+          }
+        }
+        const fallbackKey = getLocalApiKey();
+        if (!fallbackKey) {
+          revealManualApiKeyInput();
+          throw lastProxyErr || new Error('서버 AI 분석 호출에 실패했습니다.');
+        }
+      }
+
+      // 2) 로컬 테스트 / 수동 키 폴백
+      const apiKey = getLocalApiKey();
+      if (!apiKey) {
+        revealManualApiKeyInput();
+        throw new Error('로컬 실행 중입니다. 좌측 노란색 입력칸에 Gemini API 키를 입력해 주세요.');
+      }
+
+      let lastErr = null;
+      for (const model of preferredModels) {
+        let delay = 1000;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts }],
+                generationConfig
+              })
+            });
+            if (res.ok) {
+              const json = await res.json();
+              const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (text) return text;
+              throw new Error('AI 응답 본문이 비어 있습니다.');
+            }
+            if ((res.status === 429 || res.status >= 500) && attempt < 1) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            throw new Error(`HTTP ${res.status}`);
+          } catch (err) {
+            lastErr = err;
+            if (attempt < 1) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+            }
+          }
+        }
+      }
+      throw lastErr || new Error('Gemini API 호출에 실패했습니다.');
+    }
+
+    function buildBatchExtractionPrompt(batchDocs) {
+      const indexList = batchDocs.map(b => `${b.globalIdx}(${b.doc.name})`).join(', ');
+      return `당신은 대한민국 실손의료보험(1~5세대) 및 정액 보장성보험(수술비·진단비·입원일당·골절/화상) 청구서류 정밀 추출 전문 AI입니다.
+아래 첨부된 ${batchDocs.length}장의 서류(전역 인덱스: ${indexList})를 **단 1건도 누락하지 말고** 모두 판독하여 아래 JSON 형식으로만 응답하세요. (마크다운 코드블록 없이 순수 JSON만 출력)
+
+[절대 준수 규칙]
+1. doc_tags: 첨부된 모든 서류 각각에 대해 { "doc_index": 전역인덱스(정수), "tag": "진료비영수증"|"세부내역서"|"약국영수증"|"진단서·수술확인서" }를 빠짐없이 기록하세요.
+2. records (서류 단위 추출 — 누락 0% 최우선):
+   - 각 서류(또는 서류 내 날짜별 내역)를 하나도 빠뜨리지 말고 추출하고, 반드시 "source_doc_index"(전역인덱스 정수)와 "source_doc_type"("진료비영수증"|"세부내역서"|"약국영수증"|"진단서·수술확인서")를 기재하세요.
+   - 같은 묶음 안에 동일 날짜·동일 병원의 영수증과 세부내역서가 함께 있으면 중복 합산하지 말고, 영수증 총액 기준으로 합치되 "source_doc_indices" 배열에 둘의 인덱스를 모두 넣고 "has_receipt": true, "has_detail": true로 표시하세요.
+   - 만약 세부내역서만 있고 영수증이 다른 묶음에 있을 수 있으므로, 세부내역서 단독이라도 버리지 말고 "source_doc_type": "세부내역서", "has_receipt": false, "has_detail": true로 금액을 정확히 추출하세요 (후처리 병합 엔진이 영수증과 자동 결합합니다).
+   - 진단서·수술확인서·입퇴원확인서에서 상병코드(산정특례 V코드, 임신·출산 O코드, 발달장애 F80~F89, 상해 S/T코드)가 보이면 금액은 0으로 두되 flags를 추출하세요.
+3. 항목별 정확한 금액 분리:
+   - date: 반드시 "YYYY-MM-DD" (연도 없으면 "MM/DD")로 통일.
+   - hospital_type: 외래 본인부담률(의원 0.3, 병원 0.4, 종합병원 0.5, 상급종합병원 0.6) 및 명칭으로 판별.
+   - cause_type: 상해(S·T코드, 외상, 골절, 열상, 화상, 교통사고 등)면 "상해", 그 외는 "질병".
+   - visit_type: "통원" 또는 "입원". 입원 시 hospital_days(입원일수)를 정확히 정수 추출.
+   - covered_copay: 급여 중 법정 일부본인부담금(공단부담금 제외).
+   - covered_full_copay: 급여 중 전액본인부담금(100/100)이 별도 표기된 경우 분리 기재(없으면 0).
+   - uncovered_general: 일반 비급여(선택진료/처치/검사 등 아래 3대 항목 및 상급병실·제외금액을 뺀 나머지).
+   - uncovered_musculoskeletal: 도수치료·체외충격파·증식치료 금액.
+   - uncovered_injection: 비급여 주사료.
+   - uncovered_mri: 비급여 MRI·MRA.
+   - private_room_diff: 상급병실료 차액.
+   - excluded_amount & excluded_reason: 제증명료(진단서·서류발급비), 영양제·비타민수액, 일반의약품 등 실손 보상 제외 금액.
+4. fixed_benefit_alerts (정액담보 추가 청구 점검):
+   - 진단서·세부내역서·수술확인서·입퇴원확인서에서 실손 외 보장성 정액담보(수술비·진단비·골절·화상·입원일당·응급실 내원비·통깁스 등) 청구 가능성이 있는 항목을 빠짐없이 추출하세요. 없으면 [].
+
+[출력 JSON 구조]
+{
+  "doc_tags": [
+    { "doc_index": 0, "tag": "진료비영수증" }
+  ],
+  "records": [
+    {
+      "source_doc_indices": [0],
+      "source_doc_type": "진료비영수증",
+      "has_receipt": true,
+      "has_detail": false,
+      "date": "2026-04-01",
+      "org_name": "OO정형외과의원",
+      "record_type": "hospital",
+      "hospital_type": "의원",
+      "visit_type": "통원",
+      "cause_type": "질병",
+      "hospital_days": 1,
+      "is_severe_disease": false,
+      "is_pregnancy_or_dev": false,
+      "nhis_copay_rate": 0.3,
+      "covered_copay": 15000,
+      "covered_full_copay": 0,
+      "uncovered_general": 0,
+      "uncovered_musculoskeletal": 0,
+      "uncovered_injection": 0,
+      "uncovered_mri": 0,
+      "private_room_diff": 0,
+      "excluded_amount": 0,
+      "excluded_reason": ""
+    }
+  ],
+  "fixed_benefit_alerts": [
+    {
+      "category": "수술비",
+      "probability": "높음",
+      "title": "대장 용종절제술",
+      "evidence": "세부내역서 행위명: 결장경하 폴립절제술",
+      "check_riders": ["질병수술비", "질병 1~5종 수술비"],
+      "required_docs": ["수술확인서 또는 진료차트", "조직검사결과지"],
+      "planner_tip": "조직검사 결과에 따라 유사암/암 진단비 추가 확인 필요"
+    }
+  ]
+}`;
+    }
+
+    async function runBatchExtraction(batchDocs) {
+      const parts = [{ text: buildBatchExtractionPrompt(batchDocs) }];
+      batchDocs.forEach(b => {
+        parts.push({ text: `[전역 index ${b.globalIdx}: ${b.doc.name}]` });
+        parts.push({
+          inline_data: {
+            mime_type: b.doc.mimeType,
+            data: b.doc.base64
+          }
+        });
+      });
+      const raw = await callGeminiUnified(parts);
+      return safeParseJson(raw);
+    }
+
+    // ==================================================================
+    // CROSS-BATCH MERGE & ZERO-OMISSION AUDIT ENGINE
+    // ==================================================================
+    function mergeExtractedRecordsAcrossBatches(allRecords) {
+      const merged = [];
+
+      // 1) 진단서·수술확인서(금액 0, 플래그 전용) 분리
+      const diagFlags = [];
+      const financialRecords = [];
+
+      allRecords.forEach(r => {
+        const amtSum = numOnly(r.covered_copay) + numOnly(r.covered_full_copay) + numOnly(r.uncovered_general) +
+          numOnly(r.uncovered_musculoskeletal) + numOnly(r.uncovered_injection) + numOnly(r.uncovered_mri) +
+          numOnly(r.private_room_diff) + numOnly(r.excluded_amount);
+        if (r.source_doc_type === '진단서·수술확인서' && amtSum === 0) {
+          diagFlags.push(r);
+        } else {
+          financialRecords.push(r);
+        }
+      });
+
+      // 2) 영수증 우선 정렬 → 세부내역서 후속 매칭으로 중복 합산 100% 차단
+      const typeOrder = { '진료비영수증': 1, '약국영수증': 2, '세부내역서': 3, '진단서·수술확인서': 4 };
+      financialRecords.sort((a, b) => (typeOrder[a.source_doc_type] || 5) - (typeOrder[b.source_doc_type] || 5));
+
+      for (const rec of financialRecords) {
+        const recType = rec.record_type === 'pharmacy' || rec.source_doc_type === '약국영수증' ? 'pharmacy' : 'hospital';
+        const dKey = normalizeDateKey(rec.date);
+        const indices = Array.isArray(rec.source_doc_indices)
+          ? rec.source_doc_indices.map(n => parseInt(n, 10)).filter(n => !Number.isNaN(n))
+          : (typeof rec.source_doc_index === 'number' ? [rec.source_doc_index] : []);
+
+        const existing = merged.find(m =>
+          m.record_type === recType &&
+          normalizeDateKey(m.date) === dKey &&
+          isSameOrg(m.org_name, rec.org_name)
+        );
+
+        if (!existing) {
+          merged.push(Object.assign(normalizeItemShape(rec, merged.length), {
+            record_type: recType,
+            has_receipt: Boolean(rec.has_receipt || rec.source_doc_type === '진료비영수증' || rec.source_doc_type === '약국영수증'),
+            has_detail: Boolean(rec.has_detail || rec.source_doc_type === '세부내역서'),
+            source_doc_indices: [...new Set(indices)]
+          }));
+          continue;
+        }
+
+        // 같은 날짜·같은 기관 매칭됨!
+        existing.source_doc_indices = [...new Set([...existing.source_doc_indices, ...indices])];
+        if (rec.is_severe_disease) existing.is_severe_disease = true;
+        if (rec.is_pregnancy_or_dev) existing.is_pregnancy_or_dev = true;
+        if (rec.cause_type === '상해') existing.cause_type = '상해';
+        if (rec.visit_type === '입원') {
+          existing.visit_type = '입원';
+          existing.hospital_days = Math.max(existing.hospital_days, parseInt(rec.hospital_days, 10) || 1);
+        }
+
+        const isIncomingDetailOnly = rec.source_doc_type === '세부내역서' || (rec.has_detail && !rec.has_receipt);
+        const isExistingReceiptOnly = existing.has_receipt && !existing.has_detail;
+
+        if (isIncomingDetailOnly && existing.has_receipt) {
+          // 핵심 교차 병합: 영수증 총액은 유지하고 세부내역서의 비급여 세분화·제외금액만 반영 (중복 합산 차단!)
+          existing.has_detail = true;
+          const prevUncovPool = existing.uncovered_general + existing.uncovered_musculoskeletal + existing.uncovered_injection + existing.uncovered_mri + existing.private_room_diff;
+          const dMsk = numOnly(rec.uncovered_musculoskeletal);
+          const dInj = numOnly(rec.uncovered_injection);
+          const dMri = numOnly(rec.uncovered_mri);
+          const dRoom = numOnly(rec.private_room_diff);
+          const dExcl = numOnly(rec.excluded_amount);
+          const dGen = numOnly(rec.uncovered_general);
+          const detailSpecSum = dMsk + dInj + dMri + dRoom + dExcl;
+
+          if (detailSpecSum > 0) {
+            existing.uncovered_musculoskeletal = Math.max(existing.uncovered_musculoskeletal, dMsk);
+            existing.uncovered_injection = Math.max(existing.uncovered_injection, dInj);
+            existing.uncovered_mri = Math.max(existing.uncovered_mri, dMri);
+            existing.private_room_diff = Math.max(existing.private_room_diff, dRoom);
+            if (dExcl > existing.excluded_amount) {
+              existing.excluded_amount = dExcl;
+              if (rec.excluded_reason) existing.excluded_reason = rec.excluded_reason;
+            }
+            const usedBySpec = existing.uncovered_musculoskeletal + existing.uncovered_injection + existing.uncovered_mri + existing.private_room_diff + existing.excluded_amount;
+            if (prevUncovPool > 0) {
+              existing.uncovered_general = Math.max(0, prevUncovPool - usedBySpec);
+            } else if (dGen > 0) {
+              existing.uncovered_general = dGen;
+            }
+          } else if (existing.uncovered_general === 0 && dGen > 0) {
+            existing.uncovered_general = dGen;
+          }
+          if (existing.covered_full_copay === 0 && numOnly(rec.covered_full_copay) > 0) {
+            const fullAmt = numOnly(rec.covered_full_copay);
+            existing.covered_full_copay = fullAmt;
+            if (existing.covered_copay >= fullAmt) existing.covered_copay -= fullAmt;
+          }
+        } else if (!isIncomingDetailOnly && !isExistingReceiptOnly && rec.has_receipt && !existing.has_receipt) {
+          // 기존에 세부내역서만 들어있다가 뒤늦게 영수증이 온 경우
+          existing.has_receipt = true;
+          if (numOnly(rec.covered_copay) > 0) existing.covered_copay = numOnly(rec.covered_copay);
+          if (numOnly(rec.covered_full_copay) > 0) existing.covered_full_copay = numOnly(rec.covered_full_copay);
+          if (rec.hospital_type) existing.hospital_type = rec.hospital_type;
+        } else if (isIncomingDetailOnly && !existing.has_receipt) {
+          // 다중 페이지 세부내역서(1p + 2p 같은 날짜·같은 병원)는 합산!
+          existing.covered_copay += numOnly(rec.covered_copay);
+          existing.covered_full_copay += numOnly(rec.covered_full_copay);
+          existing.uncovered_general += numOnly(rec.uncovered_general);
+          existing.uncovered_musculoskeletal += numOnly(rec.uncovered_musculoskeletal);
+          existing.uncovered_injection += numOnly(rec.uncovered_injection);
+          existing.uncovered_mri += numOnly(rec.uncovered_mri);
+          existing.private_room_diff += numOnly(rec.private_room_diff);
+          existing.excluded_amount += numOnly(rec.excluded_amount);
+        } else {
+          // 같은 날 같은 병원이라도 별도 영수증 2건(예: 오전/오후 또는 타과 진료)인 경우 누락 없이 별도 항목으로 유지!
+          merged.push(Object.assign(normalizeItemShape(rec, merged.length), {
+            record_type: recType,
+            has_receipt: Boolean(rec.has_receipt || rec.source_doc_type === '진료비영수증' || rec.source_doc_type === '약국영수증'),
+            has_detail: Boolean(rec.has_detail || rec.source_doc_type === '세부내역서'),
+            source_doc_indices: [...new Set(indices)]
+          }));
+        }
+      }
+
+      // 3) 진단서/수술확인서 플래그(산정특례·임신출산·상해) 매칭 전파
+      diagFlags.forEach(df => {
+        const dKey = normalizeDateKey(df.date);
+        merged.forEach(m => {
+          if (m.record_type !== 'hospital') return;
+          if (isSameOrg(m.org_name, df.org_name) || (dKey !== 'unknown' && normalizeDateKey(m.date) === dKey)) {
+            if (df.is_severe_disease) {
+              m.is_severe_disease = true;
+              m.nhis_copay_rate = 0.05;
+            }
+            if (df.is_pregnancy_or_dev) m.is_pregnancy_or_dev = true;
+            if (df.cause_type === '상해') m.cause_type = '상해';
+          }
+        });
+      });
+
+      // 4) 세부내역서 누락 경고 & 영수증 누락 안내 자동 생성 + 날짜순 정렬
+      merged.forEach(m => {
+        const uncovSum = m.uncovered_general + m.uncovered_musculoskeletal + m.uncovered_injection + m.uncovered_mri + m.private_room_diff;
+        if (m.record_type === 'hospital' && uncovSum > 0 && !m.has_detail) {
+          m.missing_detail_warning = `${m.date} ${m.org_name} 비급여 내역(${krw(uncovSum)})의 세부내역서가 첨부되지 않아 일반 비급여로 가계산되었습니다. 보험사 심사 시 세부내역서 보완 요청이 있을 수 있습니다.`;
+        } else if (m.record_type === 'hospital' && !m.has_receipt && m.has_detail) {
+          m.missing_detail_warning = `${m.date} ${m.org_name} 진료비 영수증 없이 세부내역서 기준으로 가계산되었습니다. 최종 수납 금액을 확인해 주세요.`;
+        } else {
+          m.missing_detail_warning = '';
+        }
+      });
+
+      merged.sort((a, b) => normalizeDateKey(a.date).localeCompare(normalizeDateKey(b.date)));
+      return merged;
+    }
+
+    function deduplicateFixedAlerts(alerts) {
+      const out = [];
+      const seen = new Set();
+      (alerts || []).forEach(al => {
+        if (!al || !al.title) return;
+        const key = `${al.category || ''}|${String(al.title).replace(/\s+/g, '').toLowerCase()}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({
+          category: al.category || '기타정액',
+          probability: al.probability === '높음' ? '높음' : '확인필요',
+          title: String(al.title),
+          evidence: String(al.evidence || ''),
+          check_riders: Array.isArray(al.check_riders) ? al.check_riders.filter(Boolean) : [],
+          required_docs: Array.isArray(al.required_docs) ? al.required_docs.filter(Boolean) : [],
+          planner_tip: String(al.planner_tip || '')
+        });
+      });
+      return out;
+    }
+
+    async function analyzeAllDocumentsWithAI() {
+      if (!hasAiDocPermission()) {
+        openPermissionModal();
+        return;
+      }
+      if (state.uploadedDocs.length === 0) {
+        showToast('먼저 병원·약국 청구서류 이미지 또는 PDF를 첨부해 주세요.', true);
+        return;
+      }
+
+      const btn = document.getElementById('aiAnalyzeBtn');
+      btn.disabled = true;
+      state.auditWarnings = [];
+      renderAuditWarningBanner();
+
+      const totalDocs = state.uploadedDocs.length;
+      const indexedDocs = state.uploadedDocs.map((doc, idx) => ({ globalIdx: idx, doc }));
+
+      // 6장 이하면 단 1회 호출, 7장 이상이면 5장씩 자동 묶음 분할
+      const batches = [];
+      if (totalDocs <= 6) {
+        batches.push(indexedDocs);
+      } else {
+        for (let i = 0; i < indexedDocs.length; i += BATCH_SIZE) {
+          batches.push(indexedDocs.slice(i, i + BATCH_SIZE));
+        }
+      }
+
+      setAiProgress(true, `서류 ${totalDocs}장 분석 준비 중 (${batches.length}묶음)...`, 10);
+
+      let completedBatches = 0;
+      const allRecords = [];
+      const allFixedAlerts = [];
+      const failedBatches = [];
+
+      // 병렬 실행 큐 (동시 최대 2배치)
+      let cursor = 0;
+      async function worker() {
+        while (cursor < batches.length) {
+          const myIdx = cursor++;
+          const batch = batches[myIdx];
+          try {
+            const parsed = await runBatchExtraction(batch);
+            if (Array.isArray(parsed.doc_tags)) {
+              parsed.doc_tags.forEach(dt => {
+                const target = state.uploadedDocs[dt.doc_index];
+                if (target && dt.tag) target.docTag = dt.tag;
+              });
+            }
+            if (Array.isArray(parsed.records)) {
+              allRecords.push(...parsed.records);
+            } else if (Array.isArray(parsed.items)) {
+              allRecords.push(...parsed.items);
+            }
+            if (Array.isArray(parsed.fixed_benefit_alerts)) {
+              allFixedAlerts.push(...parsed.fixed_benefit_alerts);
+            }
+          } catch (err) {
+            console.error(`Batch ${myIdx + 1} failed:`, err);
+            failedBatches.push({ batchIdx: myIdx + 1, batch, errMsg: err?.message || '분석 오류' });
+            batch.forEach(b => { b.doc.docTag = '분석 실패'; });
+          } finally {
+            completedBatches++;
+            const pct = 10 + Math.round((completedBatches / batches.length) * 80);
+            setAiProgress(true, `서류 ${totalDocs}장 자동 분석 중... (${completedBatches}/${batches.length} 묶음 완료)`, pct);
+          }
+        }
+      }
+
+      try {
+        const workers = [];
+        for (let w = 0; w < Math.min(BATCH_CONCURRENCY, batches.length); w++) {
+          workers.push(worker());
+        }
+        await Promise.all(workers);
+
+        setAiProgress(true, '영수증·세부내역서 교차 병합 및 누락 검증 중...', 95);
+
+        const mergedItems = mergeExtractedRecordsAcrossBatches(allRecords);
+        const mergedFixed = deduplicateFixedAlerts(allFixedAlerts);
+
+        // 누락 검증 1: 실패한 묶음이 있으면 명확히 경고 (조용히 넘어가기 절대 금지)
+        failedBatches.forEach(fb => {
+          const names = fb.batch.map(b => `#${b.globalIdx + 1} ${b.doc.name}`).join(', ');
+          state.auditWarnings.push(`[분석 실패 서류] ${names} — 오류(${fb.errMsg})로 반영되지 않았습니다. 해당 서류를 확인 후 다시 시도해 주세요.`);
+        });
+
+        // 누락 검증 2: 영수증/약국영수증으로 분류됐는데 mergedItems에 index가 한 번도 매핑 안 된 서류 검출
+        const coveredDocIndices = new Set();
+        mergedItems.forEach(it => (it.source_doc_indices || []).forEach(i => coveredDocIndices.add(i)));
+        state.uploadedDocs.forEach((doc, idx) => {
+          if ((doc.docTag === '진료비영수증' || doc.docTag === '약국영수증') && !coveredDocIndices.has(idx)) {
+            state.auditWarnings.push(`[누락 의심 서류] #${idx + 1} ${doc.name} (${doc.docTag})의 금액이 산출 목록에 매칭되지 않았습니다. 이미지를 확대해 수기 확인해 주세요.`);
+          }
+        });
+
+        // 기존 수기 입력 보호: 0원 빈 카드만 있으면 교체, 실제 입력값이 있으면 누적 추가!
+        const nonEmptyExisting = state.items.filter(it => !isItemEmptyPlaceholder(it));
+        if (mergedItems.length > 0) {
+          if (nonEmptyExisting.length > 0) {
+            state.items = [...nonEmptyExisting, ...mergedItems];
+            showToast(`기존 입력 ${nonEmptyExisting.length}건 유지 + 서류 분석 ${mergedItems.length}건 추가 완료!`);
+          } else {
+            state.items = mergedItems;
+            const extraText = mergedFixed.length > 0 ? ` · 정액담보 점검 ${mergedFixed.length}건` : '';
+            showToast(`서류 ${totalDocs}장 분석 완료! 실손 ${mergedItems.length}건${extraText}`);
+          }
+        } else if (mergedFixed.length > 0) {
+          // 진단서/수술확인서만 단독 첨부된 경우: 빈 0원 기본 카드 제거해 카톡 멘트 오염 방지
+          state.items = nonEmptyExisting;
+          showToast(`진단서·수술서류에서 정액담보 추가 청구 후보 ${mergedFixed.length}건을 찾았습니다.`);
+        } else if (failedBatches.length === 0) {
+          showToast('서류에서 진료·약제 금액 또는 정액 청구 내역을 찾지 못했습니다. 이미지를 확인해 주세요.', true);
+        } else {
+          showToast('일부 서류 분석에 실패했습니다. 상단 빨간 안내를 확인해 주세요.', true);
+        }
+
+        // 정액담보 점검 결과 누적 병합
+        state.fixedBenefitAlerts = deduplicateFixedAlerts([...state.fixedBenefitAlerts, ...mergedFixed]);
+
+        // 비급여 세부항목이 있는 카드는 자동 펼침
+        state.items.forEach(it => {
+          if (it.covered_full_copay > 0 || it.uncovered_musculoskeletal > 0 || it.uncovered_injection > 0 || it.uncovered_mri > 0 || it.private_room_diff > 0 || it.excluded_amount > 0 || it.is_severe_disease || it.is_pregnancy_or_dev || it.cause_type === '상해') {
+            state.expandedDetailIds[it.id] = true;
+          }
+        });
+
+        state.customBriefingByGen = {};
+        setAiProgress(true, '분석 및 누락 검증 완료!', 100);
+        renderUploadedFileList();
+        renderItemEditors();
+        refreshWorkspaceVisibility();
+        if (state.items.length > 0) recalculateAndRenderResult();
+        renderFixedBenefitPanel();
+        renderAuditWarningBanner();
+        saveDraftToLocal();
+      } catch (err) {
+        console.error('AI Analysis Error:', err);
+        showToast(err?.message || 'AI 서류 분석 중 오류가 발생했습니다.', true);
+      } finally {
+        btn.disabled = false;
+        setTimeout(() => setAiProgress(false), 600);
+      }
+    }
+
+    // ==================================================================
+    // MANUAL INPUT / EDIT (권한 불필요 · AI 미호출 · 즉시 계산)
+    // ==================================================================
+    function addManualItem(recordType, isInitDefault = false) {
+      const isPharm = recordType === 'pharmacy';
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+
+      state.items.push(normalizeItemShape({
+        id: 'manual_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        date: `${yyyy}-${mm}-${dd}`,
+        org_name: isPharm ? '처방조제 약국' : '진료 병원',
+        record_type: isPharm ? 'pharmacy' : 'hospital',
+        hospital_type: '의원',
+        visit_type: '통원',
+        cause_type: '질병',
+        hospital_days: 1,
+        covered_copay: isInitDefault ? 0 : (isPharm ? 12000 : 30000)
+      }));
+
+      state.customBriefingByGen = {};
+      renderItemEditors();
+      refreshWorkspaceVisibility();
+      recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function deleteClaimItem(itemId) {
+      state.items = state.items.filter(it => it.id !== itemId);
+      delete state.expandedDetailIds[itemId];
+      state.customBriefingByGen = {};
+      renderItemEditors();
+      refreshWorkspaceVisibility();
+      if (state.items.length > 0) recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function dismissItemWarning(itemId) {
+      const item = state.items.find(it => it.id === itemId);
+      if (!item) return;
+      item.missing_detail_warning = '';
+      state.customBriefingByGen = {};
+      recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function dismissAuditWarning(idx) {
+      state.auditWarnings.splice(idx, 1);
+      renderAuditWarningBanner();
+    }
+
+    function toggleItemDetailFields(itemId) {
+      state.expandedDetailIds[itemId] = !state.expandedDetailIds[itemId];
+      renderItemEditors();
+    }
+
+    function updateClaimItemField(itemId, field, value, isNumeric = false) {
+      const item = state.items.find(it => it.id === itemId);
+      if (!item) return;
+
+      if (isNumeric) {
+        item[field] = field === 'hospital_days' ? Math.max(1, numOnly(value) || 1) : numOnly(value);
+      } else {
+        item[field] = value;
+      }
+
+      if (field === 'hospital_type' || field === 'is_severe_disease') {
+        item.nhis_copay_rate = defaultNhisRateForHospital(item.hospital_type, item.is_severe_disease);
+      }
+
+      state.customBriefingByGen = {};
+      if (field === 'visit_type') {
+        if (value === '입원') state.expandedDetailIds[itemId] = true;
+        renderItemEditors();
+      }
+      recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function onMoneyInputEdit(inputEl, itemId, field) {
+      const n = numOnly(inputEl.value);
+      updateClaimItemField(itemId, field, n, true);
+    }
+
+    function onMoneyInputBlur(inputEl) {
+      const n = numOnly(inputEl.value);
+      inputEl.value = n.toLocaleString('ko-KR');
+    }
+
+    function refreshWorkspaceVisibility() {
+      const hasItems = state.items.length > 0;
+      document.getElementById('rightEmptyState').classList.toggle('hidden', hasItems);
+      document.getElementById('rightResultView').classList.toggle('hidden', !hasItems);
+      document.getElementById('listCountLabel').textContent = `${state.items.length}건`;
+      document.getElementById('manualItemCountPill').textContent = `${state.items.length}건`;
+      lucide.createIcons();
+    }
+
+    function renderItemEditors() {
+      const container = document.getElementById('itemEditorList');
+      if (state.items.length === 0) {
+        container.innerHTML = `
+          <div style="border:1.5px dashed #cbd5e1;border-radius:12px;background:#f8fafc;padding:18px;text-align:center;font-size:12px;color:#64748b;font-weight:600;">
+            입력된 내역이 없습니다. 상단의 [+ 병원 추가] 또는 [+ 약국 추가]를 눌러 바로 계산해 보세요.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.items.map((it, idx) => {
+        const isPharm = it.record_type === 'pharmacy';
+        const idEsc = escapeHtml(it.id);
+        const showDetail = Boolean(state.expandedDetailIds[it.id]);
+
+        return `
+          <div class="edit-card">
+            <div class="edit-card-top">
+              <div class="edit-card-id-group">
+                <span class="edit-type-pill ${isPharm ? 'pharm' : 'hosp'}">#${idx + 1} ${isPharm ? '약국' : '병원'}</span>
+                <input type="text" class="edit-input date tabular-nums" value="${escapeHtml(it.date)}"
+                       onchange="updateClaimItemField('${idEsc}', 'date', this.value)" placeholder="YYYY-MM-DD" />
+                <input type="text" class="edit-input" value="${escapeHtml(it.org_name)}"
+                       onchange="updateClaimItemField('${idEsc}', 'org_name', this.value)" placeholder="병원/약국명" />
+              </div>
+              <button type="button" class="btn-del-item" onclick="deleteClaimItem('${idEsc}')">삭제</button>
+            </div>
+
+            ${!isPharm ? `
+              <div class="${it.visit_type === '입원' ? 'edit-grid-3' : 'edit-grid-2'}">
+                <select class="edit-select" onchange="updateClaimItemField('${idEsc}', 'hospital_type', this.value)">
+                  <option value="의원" ${it.hospital_type === '의원' ? 'selected' : ''}>의원 (건보 30%)</option>
+                  <option value="병원" ${it.hospital_type === '병원' ? 'selected' : ''}>병원 (건보 40%)</option>
+                  <option value="종합병원" ${it.hospital_type === '종합병원' ? 'selected' : ''}>종합병원 (건보 50%)</option>
+                  <option value="상급종합병원" ${it.hospital_type === '상급종합병원' ? 'selected' : ''}>상급종합병원 (건보 60%)</option>
+                </select>
+                <select class="edit-select" onchange="updateClaimItemField('${idEsc}', 'visit_type', this.value)">
+                  <option value="통원" ${it.visit_type === '통원' ? 'selected' : ''}>통원 (외래)</option>
+                  <option value="입원" ${it.visit_type === '입원' ? 'selected' : ''}>입원</option>
+                </select>
+                ${it.visit_type === '입원' ? `
+                <input type="number" min="1" class="edit-input money tabular-nums" value="${it.hospital_days || 1}"
+                       title="입원 일수 (상급병실 1일 10만원 한도)"
+                       onchange="updateClaimItemField('${idEsc}', 'hospital_days', this.value, true)" placeholder="일수" />` : ''}
+              </div>
+
+              <div class="edit-grid-2">
+                <div class="edit-field">
+                  <label>급여 본인부담금</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.covered_copay.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'covered_copay')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label>일반 비급여</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.uncovered_general.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'uncovered_general')" onblur="onMoneyInputBlur(this)" />
+                </div>
+              </div>
+
+              <button type="button" class="edit-more-toggle" onclick="toggleItemDetailFields('${idEsc}')">
+                <span>${showDetail ? '▴ 전액본인부담 · 3대 비급여 · 상해/특례 접기' : '▾ 전액본인부담 · 도수·주사·MRI · 상해/특례 세부 입력'}</span>
+              </button>
+
+              ${showDetail ? `
+              <div class="edit-grid-2">
+                <div class="edit-field">
+                  <label>급여 전액본인부담 (100/100)</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.covered_full_copay.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'covered_full_copay')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label>진료 구분 (1세대 상해 100%)</label>
+                  <select class="edit-select" onchange="updateClaimItemField('${idEsc}', 'cause_type', this.value)">
+                    <option value="질병" ${it.cause_type !== '상해' ? 'selected' : ''}>질병</option>
+                    <option value="상해" ${it.cause_type === '상해' ? 'selected' : ''}>상해 (외상·골절 등)</option>
+                  </select>
+                </div>
+                <div class="edit-field">
+                  <label class="warn">도수·충격파·증식치료</label>
+                  <input type="text" inputmode="numeric" class="edit-input money warn tabular-nums"
+                         value="${it.uncovered_musculoskeletal.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'uncovered_musculoskeletal')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label class="warn">비급여 주사료</label>
+                  <input type="text" inputmode="numeric" class="edit-input money warn tabular-nums"
+                         value="${it.uncovered_injection.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'uncovered_injection')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label>비급여 MRI / MRA</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.uncovered_mri.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'uncovered_mri')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                ${it.visit_type === '입원' ? `
+                <div class="edit-field">
+                  <label>상급병실료 차액 (${it.hospital_days || 1}일)</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.private_room_diff.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'private_room_diff')" onblur="onMoneyInputBlur(this)" />
+                </div>` : ''}
+                <div class="edit-field">
+                  <label>제외금액 (제증명·영양제 등)</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.excluded_amount.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'excluded_amount')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label>제외 사유 (선택)</label>
+                  <input type="text" class="edit-input" value="${escapeHtml(it.excluded_reason)}"
+                         onchange="updateClaimItemField('${idEsc}', 'excluded_reason', this.value)" placeholder="예: 제증명료" />
+                </div>
+              </div>
+
+              <div class="edit-checks">
+                <label class="edit-check-label">
+                  <input type="checkbox" ${it.is_severe_disease ? 'checked' : ''}
+                         onchange="updateClaimItemField('${idEsc}', 'is_severe_disease', this.checked)" />
+                  <span>산정특례(중증 V코드)</span>
+                </label>
+                <label class="edit-check-label">
+                  <input type="checkbox" ${it.is_pregnancy_or_dev ? 'checked' : ''}
+                         onchange="updateClaimItemField('${idEsc}', 'is_pregnancy_or_dev', this.checked)" />
+                  <span>임신·출산/발달장애 급여</span>
+                </label>
+              </div>
+              ` : ''}
+            ` : `
+              <div class="edit-grid-2">
+                <div class="edit-field">
+                  <label>급여 처방 약제비</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.covered_copay.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'covered_copay')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label>비급여 처방 약제비</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.uncovered_general.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'uncovered_general')" onblur="onMoneyInputBlur(this)" />
+                </div>
+                <div class="edit-field">
+                  <label>보상 제외 (일반의약품 등)</label>
+                  <input type="text" inputmode="numeric" class="edit-input money tabular-nums"
+                         value="${it.excluded_amount.toLocaleString('ko-KR')}"
+                         oninput="onMoneyInputEdit(this, '${idEsc}', 'excluded_amount')" onblur="onMoneyInputBlur(this)" />
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================================================================
+    // 1~5 GENERATION SELECTION & FULL ACTUARIAL CALCULATION ENGINE
+    // ==================================================================
+    function selectGeneration(gen) {
+      state.selectedGen = gen;
+
+      document.querySelectorAll('.gen-seg-btn').forEach(btn => {
+        const g = parseInt(btn.getAttribute('data-gen'), 10);
+        btn.classList.toggle('active', g === gen);
+      });
+
+      const gen2Wrap = document.getElementById('gen2SubTypeWrap');
+      if (gen2Wrap) gen2Wrap.classList.toggle('hidden', gen !== 2);
+
+      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel(gen);
+      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule(gen);
+      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel(gen);
+
+      if (state.items.length > 0) recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function setGen2SubType(subType) {
+      state.gen2SubType = subType === 'early' ? 'early' : 'late';
+      document.getElementById('gen2BtnLate').classList.toggle('active', state.gen2SubType === 'late');
+      document.getElementById('gen2BtnEarly').classList.toggle('active', state.gen2SubType === 'early');
+      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel(2);
+      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule(2);
+      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel(2);
+      if (state.items.length > 0) recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function calcPrivateRoomPayout(roomDiff, hospitalDays) {
+      if (roomDiff <= 0) return 0;
+      const days = Math.max(1, parseInt(hospitalDays, 10) || 1);
+      return Math.min(Math.floor(roomDiff * 0.5), 100000 * days);
+    }
+
+    function calculateGenerationBreakdown(gen) {
+      const genLabel = getActiveGenLabel(gen);
+      const genShort = (GEN_META[gen] || GEN_META[3]).short;
+
+      // 1세대: 당일 외래+약국 합산 5,000원 공제 + 당일 합산 30만원 한도 추적
+      const gen1DateTracker = {};
+      // 2~4세대: 입원 급여 연간 본인부담 200만원 상한 추적
+      let gen234InpatientCovCopayAccum = 0;
+      // 4세대: 당일 외래+처방조제 합산 공제 + 당일 20만원 한도 추적
+      const gen4OutpatientByDate = {};
+      if (gen === 4) {
+        const gradeRank = { '의원': 1, '병원': 1, '종합병원': 2, '상급종합병원': 2 };
+        state.items.forEach(it => {
+          if (it.is_pregnancy_or_dev) return;
+          if (it.record_type === 'hospital' && it.visit_type === '입원') return;
+          const dk = normalizeDateKey(it.date);
+          if (!gen4OutpatientByDate[dk]) {
+            gen4OutpatientByDate[dk] = {
+              maxDed: 10000, cumCov: 0, cumCovDed: 0, cumUncov: 0, cumUncovDed: 0, dayPayoutAccum: 0
+            };
+          }
+          if (it.record_type === 'hospital' && gradeRank[it.hospital_type] === 2) {
+            gen4OutpatientByDate[dk].maxDed = 20000;
+          }
+        });
+      }
+
+      // 5세대: 중증 입원 비급여 연 500만원 본인부담 상한 & 비중증 비급여 연간 1,000만원 지급 한도
+      let gen5SevereInpatientCopayAccum = 0;
+      let gen5NonSevereUncovPayoutAccum = 0;
+
+      const rows = state.items.map(it => {
+        const isPharm = it.record_type === 'pharmacy';
+        const days = Math.max(1, parseInt(it.hospital_days, 10) || 1);
+        const roomDiff = (!isPharm && it.visit_type === '입원') ? it.private_room_diff : 0;
+        const fullCovAmt = isPharm ? 0 : (it.covered_full_copay || 0);
+        const covTotal = it.covered_copay + fullCovAmt;
+        const mskAmt = isPharm ? 0 : (it.uncovered_musculoskeletal || 0);
+        const injAmt = isPharm ? 0 : (it.uncovered_injection || 0);
+        const mriAmt = isPharm ? 0 : (it.uncovered_mri || 0);
+        const uncov3Major = mskAmt + injAmt + mriAmt;
+        const uncovTotal = it.uncovered_general + uncov3Major;
+        const claimableMedical = covTotal + uncovTotal + roomDiff;
+        const totalBilled = claimableMedical + it.excluded_amount;
+        const dateKey = normalizeDateKey(it.date);
+
+        const compSlices = [];
+        if (isPharm) {
+          if (it.covered_copay > 0) compSlices.push(`급여 약제비 ${krw(it.covered_copay)}`);
+          if (it.uncovered_general > 0) compSlices.push(`비급여 약제비 ${krw(it.uncovered_general)}`);
+        } else {
+          if (it.covered_copay > 0) compSlices.push(`급여 본인부담 ${krw(it.covered_copay)}`);
+          if (fullCovAmt > 0) compSlices.push(`전액본인부담 ${krw(fullCovAmt)}`);
+          if (it.uncovered_general > 0) compSlices.push(`일반 비급여 ${krw(it.uncovered_general)}`);
+          if (mskAmt > 0) compSlices.push(`도수·충격파·증식 ${krw(mskAmt)}`);
+          if (injAmt > 0) compSlices.push(`비급여 주사 ${krw(injAmt)}`);
+          if (mriAmt > 0) compSlices.push(`비급여 MRI ${krw(mriAmt)}`);
+          if (roomDiff > 0) compSlices.push(`상급병실차액(${days}일) ${krw(roomDiff)}`);
+        }
+        if (it.excluded_amount > 0) {
+          compSlices.push(`${it.excluded_reason || '제외항목'} ${krw(it.excluded_amount)}`);
+        }
+        if (compSlices.length === 0) compSlices.push('금액 입력 대기');
+
+        if (it.is_pregnancy_or_dev && gen <= 4) {
+          return {
+            item: it,
+            totalBilled,
+            claimableMedical,
+            copayDeducted: claimableMedical,
+            payout: 0,
+            compositionText: compSlices.join(' · '),
+            deductionReason: '1~4세대 임신·출산/발달장애 약관 면책 (보상 제외)',
+            statusBadge: { text: '약관 면책 (5세대만 급여 보장)', tone: 'gray' },
+            isZeroByMinDed: false
+          };
+        }
+
+        const dedByGrade2nd3rd = { '의원': 10000, '병원': 15000, '종합병원': 15000, '상급종합병원': 20000 }[it.hospital_type] || 10000;
+        const dedByGrade5th = it.hospital_type === '상급종합병원' ? 20000 : 10000;
+
+        let payout = 0;
+        let copayDeducted = 0;
+        let deductionReason = '';
+        let statusBadge = null;
+        let isZeroByMinDed = false;
+
+        if (claimableMedical === 0) {
+          deductionReason = '좌측 입력창에 급여 또는 비급여 금액을 입력해 주세요';
+        }
+        // ==================== [1세대] ====================
+        else if (gen === 1) {
+          if (!isPharm && it.visit_type === '입원') {
+            const roomPayout = calcPrivateRoomPayout(roomDiff, days);
+            payout = covTotal + uncovTotal + roomPayout;
+            copayDeducted = claimableMedical - payout;
+            deductionReason = roomDiff > 0
+              ? `급여·비급여 100% 보상 (상급병실 50%·일10만 한도 적용 -${krw(copayDeducted)})`
+              : '자기부담금 0원 (입원 급여·비급여 100% 보상)';
+          } else {
+            if (!gen1DateTracker[dateKey]) gen1DateTracker[dateKey] = { dedUsed: 0, dayPayout: 0 };
+            const tr = gen1DateTracker[dateKey];
+
+            let applyDed = 0;
+            if (!isPharm && it.cause_type === '상해') {
+              // 1세대 일반상해 의료비는 통원 5,000원 공제 없이 100% 보장
+              applyDed = 0;
+            } else {
+              const remainDed = Math.max(0, 5000 - tr.dedUsed);
+              applyDed = Math.min(claimableMedical, remainDed);
+              tr.dedUsed += applyDed;
+            }
+
+            const rawPayout = Math.max(0, claimableMedical - applyDed);
+            const remainDayCap = Math.max(0, 300000 - tr.dayPayout);
+            payout = Math.min(rawPayout, remainDayCap);
+            tr.dayPayout += payout;
+            copayDeducted = claimableMedical - payout;
+
+            if (rawPayout > remainDayCap) {
+              statusBadge = { text: '1세대 통원 당일 30만원 합산 한도 적용', tone: 'amber' };
+            }
+            if (!isPharm && it.cause_type === '상해' && applyDed === 0) {
+              deductionReason = copayDeducted > 0
+                ? `상해 통원 공제 0원 (당일 30만원 한도 적용 -${krw(copayDeducted)})`
+                : '1세대 일반상해 통원 자기부담금 0원 (100% 보상)';
+            } else if (applyDed === 0 && payout > 0) {
+              deductionReason = `같은 날(${it.date}) 외래+약국 합산 5,000원 공제 완료 (추가 공제 0원)`;
+            } else if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = '통원 1일 공제금(5,000원) 이하 소액';
+              statusBadge = { text: '최소 공제금 미만 (0원 지급)', tone: 'gray' };
+            } else {
+              deductionReason = `외래·약제 당일 합산 공제 -${krw(copayDeducted)}`;
+            }
+          }
+        }
+        // ==================== [2세대] ====================
+        else if (gen === 2) {
+          const isEarly = state.gen2SubType === 'early';
+          const uncovRate = isEarly ? 0.9 : 0.8;
+          const fullCovRate = isEarly ? 0.9 : 0.8;
+          const uncovDedPctText = isEarly ? '10%' : '20%';
+
+          if (isPharm) {
+            const pharmSum = it.covered_copay + it.uncovered_general;
+            const byRatio = Math.floor(it.covered_copay * 0.9) + Math.floor(it.uncovered_general * uncovRate);
+            const byDed = pharmSum - 8000;
+            const rawPayout = Math.max(0, Math.min(byRatio, byDed));
+            payout = Math.min(rawPayout, 50000);
+            copayDeducted = pharmSum - payout;
+
+            if (rawPayout > 50000) statusBadge = { text: '약제비 1일 한도(5만원) 적용', tone: 'amber' };
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = '약국 최소 공제금(8,000원) 이하';
+              statusBadge = { text: '약제비 8,000원 공제 미만 (0원)', tone: 'gray' };
+            } else {
+              const mode = byRatio < byDed ? `비율 공제(급여10%·비급여${uncovDedPctText})` : '약국 정액 8,000원 공제';
+              deductionReason = `약제비 자기부담 -${krw(copayDeducted)} (${mode})`;
+            }
+          } else if (it.visit_type === '통원') {
+            const hospSum = covTotal + uncovTotal;
+            const byRatio = Math.floor(it.covered_copay * 0.9) + Math.floor(fullCovAmt * fullCovRate) + Math.floor(uncovTotal * uncovRate);
+            const byDed = hospSum - dedByGrade2nd3rd;
+            const rawPayout = Math.max(0, Math.min(byRatio, byDed));
+            payout = Math.min(rawPayout, 250000);
+            copayDeducted = hospSum - payout;
+
+            if (rawPayout > 250000) statusBadge = { text: '외래 1일 한도(25만원) 적용', tone: 'amber' };
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = `${it.hospital_type} 최소 공제금(${krw(dedByGrade2nd3rd)}) 이하`;
+              statusBadge = { text: `${it.hospital_type} 최소 공제금 미만 (0원)`, tone: 'gray' };
+            } else {
+              const modeDesc = byRatio < byDed
+                ? `급여 10% + 비급여·전액본인 ${uncovDedPctText} 비율 공제`
+                : `${it.hospital_type} 종별공제 ${krw(dedByGrade2nd3rd)}`;
+              deductionReason = `자기부담금 -${krw(copayDeducted)} (${modeDesc})`;
+            }
+          } else {
+            // 2세대 입원: 급여 본인부담 연 200만원 상한 반영
+            let covCopay = covTotal - (Math.floor(it.covered_copay * 0.9) + Math.floor(fullCovAmt * fullCovRate));
+            const remainCovCap = Math.max(0, 2000000 - gen234InpatientCovCopayAccum);
+            if (covCopay > remainCovCap) {
+              covCopay = remainCovCap;
+              statusBadge = { text: '입원 급여 연간 본인부담 200만원 상한 적용', tone: 'mint' };
+            }
+            gen234InpatientCovCopayAccum += covCopay;
+
+            const pCov = covTotal - covCopay;
+            const pUncov = Math.floor(uncovTotal * uncovRate);
+            const roomPay = calcPrivateRoomPayout(roomDiff, days);
+            payout = pCov + pUncov + roomPay;
+            copayDeducted = claimableMedical - payout;
+            deductionReason = `자기부담금 -${krw(copayDeducted)} (입원 급여 10%·비급여 ${uncovDedPctText}${roomDiff > 0 ? ` · 상급병실 50%/일10만×${days}일` : ''})`;
+          }
+        }
+        // ==================== [3세대] ====================
+        else if (gen === 3) {
+          const calc3MajorSub = (amt) => amt > 0 ? Math.max(0, Math.min(Math.floor(amt * 0.7), amt - 20000)) : 0;
+
+          if (isPharm) {
+            const pharmSum = it.covered_copay + it.uncovered_general;
+            const byRatio = Math.floor(it.covered_copay * 0.9) + Math.floor(it.uncovered_general * 0.8);
+            const byDed = pharmSum - 8000;
+            const rawPayout = Math.max(0, Math.min(byRatio, byDed));
+            payout = Math.min(rawPayout, 50000);
+            copayDeducted = pharmSum - payout;
+
+            if (rawPayout > 50000) statusBadge = { text: '약제비 1일 한도(5만원) 적용', tone: 'amber' };
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = '약제비 최소 공제금(8,000원) 이하';
+              statusBadge = { text: '약제비 8,000원 공제 미만 (0원)', tone: 'gray' };
+            } else {
+              deductionReason = `약제비 공제 -${krw(copayDeducted)} (급여10%·비급여20% vs 최소 8,000원)`;
+            }
+          } else if (it.visit_type === '통원') {
+            const baseSum = covTotal + it.uncovered_general;
+            const baseByRatio = Math.floor(it.covered_copay * 0.9) + Math.floor(fullCovAmt * 0.8) + Math.floor(it.uncovered_general * 0.8);
+            const baseRaw = baseSum > 0 ? Math.max(0, Math.min(baseByRatio, baseSum - dedByGrade2nd3rd)) : 0;
+            const pBase = Math.min(baseRaw, 250000);
+
+            const pMsk = calc3MajorSub(mskAmt);
+            const pInj = calc3MajorSub(injAmt);
+            const pMri = calc3MajorSub(mriAmt);
+
+            payout = pBase + pMsk + pInj + pMri;
+            copayDeducted = claimableMedical - payout;
+
+            if (baseRaw > 250000) statusBadge = { text: '기본형 외래 1일 한도(25만원) 적용', tone: 'amber' };
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = '기본형·특약 최소 공제금 이하';
+              statusBadge = { text: '최소 공제금 미만 (0원 지급)', tone: 'gray' };
+            } else {
+              const rParts = [];
+              if (baseSum > 0) rParts.push(`기본형(합산·${krw(dedByGrade2nd3rd)}) -${krw(baseSum - pBase)}`);
+              if (mskAmt > 0) rParts.push(`도수특약(30%·2만) -${krw(mskAmt - pMsk)}`);
+              if (injAmt > 0) rParts.push(`주사특약(30%·2만) -${krw(injAmt - pInj)}`);
+              if (mriAmt > 0) rParts.push(`MRI특약(30%·2만) -${krw(mriAmt - pMri)}`);
+              deductionReason = `자기부담금 -${krw(copayDeducted)} (${rParts.join(' · ')})`;
+            }
+          } else {
+            let covCopay = covTotal - (Math.floor(it.covered_copay * 0.9) + Math.floor(fullCovAmt * 0.8));
+            const remainCovCap = Math.max(0, 2000000 - gen234InpatientCovCopayAccum);
+            if (covCopay > remainCovCap) {
+              covCopay = remainCovCap;
+              statusBadge = { text: '입원 급여 연간 본인부담 200만원 상한 적용', tone: 'mint' };
+            }
+            gen234InpatientCovCopayAccum += covCopay;
+
+            const pBase = (covTotal - covCopay) + Math.floor(it.uncovered_general * 0.8);
+            const pMsk = calc3MajorSub(mskAmt);
+            const pInj = calc3MajorSub(injAmt);
+            const pMri = calc3MajorSub(mriAmt);
+            const roomPay = calcPrivateRoomPayout(roomDiff, days);
+            payout = pBase + pMsk + pInj + pMri + roomPay;
+            copayDeducted = claimableMedical - payout;
+            deductionReason = `자기부담금 -${krw(copayDeducted)} (입원 급여10%·전액본인/일반비급여20%${uncov3Major > 0 ? '·3대비급여 30%/최소2만' : ''}${roomDiff > 0 ? `·상급병실 일10만×${days}일` : ''})`;
+          }
+        }
+        // ==================== [4세대] ====================
+        else if (gen === 4) {
+          if (!isPharm && it.visit_type === '입원') {
+            let covCopay = covTotal - Math.floor(covTotal * 0.8);
+            const remainCovCap = Math.max(0, 2000000 - gen234InpatientCovCopayAccum);
+            if (covCopay > remainCovCap) {
+              covCopay = remainCovCap;
+              statusBadge = { text: '입원 급여 연간 본인부담 200만원 상한 적용', tone: 'mint' };
+            }
+            gen234InpatientCovCopayAccum += covCopay;
+
+            const roomPay = calcPrivateRoomPayout(roomDiff, days);
+            payout = (covTotal - covCopay) + Math.floor(uncovTotal * 0.7) + roomPay;
+            copayDeducted = claimableMedical - payout;
+            deductionReason = `자기부담금 -${krw(copayDeducted)} (입원 급여 20%·비급여 30%${roomDiff > 0 ? ` · 상급병실 일10만×${days}일` : ''})`;
+          } else {
+            const bucket = gen4OutpatientByDate[dateKey] || {
+              maxDed: 10000, cumCov: 0, cumCovDed: 0, cumUncov: 0, cumUncovDed: 0, dayPayoutAccum: 0
+            };
+            const covMinDed = bucket.maxDed;
+
+            let pCov = 0;
+            if (covTotal > 0) {
+              bucket.cumCov += covTotal;
+              const targetCumCovDed = Math.min(bucket.cumCov, Math.max(Math.floor(bucket.cumCov * 0.2), covMinDed));
+              const covDed = Math.max(0, targetCumCovDed - bucket.cumCovDed);
+              bucket.cumCovDed += covDed;
+              pCov = Math.max(0, covTotal - covDed);
+            }
+
+            let pUncov = 0;
+            if (uncovTotal > 0) {
+              bucket.cumUncov += uncovTotal;
+              const targetCumUncovDed = Math.min(bucket.cumUncov, Math.max(Math.floor(bucket.cumUncov * 0.3), 30000));
+              const uncovDed = Math.max(0, targetCumUncovDed - bucket.cumUncovDed);
+              bucket.cumUncovDed += uncovDed;
+              pUncov = Math.max(0, uncovTotal - uncovDed);
+            }
+
+            const rawPayout = pCov + pUncov;
+            const remainDayCap = Math.max(0, 200000 - bucket.dayPayoutAccum);
+            payout = Math.min(rawPayout, remainDayCap);
+            bucket.dayPayoutAccum += payout;
+            copayDeducted = claimableMedical - payout;
+
+            if (rawPayout > remainDayCap) statusBadge = { text: '4세대 통원·약제 당일 20만원 한도 적용', tone: 'amber' };
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = isPharm
+                ? `당일 외래·처방 합산 최소 공제금(급여 ${krw(covMinDed)} / 비급여 3만원) 미만`
+                : `급여(${krw(covMinDed)})·비급여(30,000원) 최소 공제금 미만`;
+              statusBadge = { text: '최소 공제금 미만 (0원 지급)', tone: 'gray' };
+            } else {
+              const rParts = [];
+              if (covTotal > 0) rParts.push(`급여(20%·합산${krw(covMinDed)}) -${krw(covTotal - pCov)}`);
+              if (uncovTotal > 0) rParts.push(`비급여(30%·합산3만) -${krw(uncovTotal - pUncov)}`);
+              deductionReason = `자기부담금 -${krw(copayDeducted)} (${rParts.join(' + ')})`;
+            }
+          }
+        }
+        // ==================== [5세대] ====================
+        else if (gen === 5) {
+          if (isPharm) {
+            const pharmRate = Math.max(0.3, it.nhis_copay_rate || 0.3);
+            let p5Cov = 0;
+            if (covTotal > 0) {
+              const pharmDed = Math.max(Math.floor(covTotal * pharmRate), 8000);
+              p5Cov = Math.max(0, covTotal - pharmDed);
+            }
+            let p5Uncov = 0;
+            if (it.uncovered_general > 0) {
+              const uDed = Math.max(Math.floor(it.uncovered_general * 0.5), 50000);
+              const rawU = Math.max(0, it.uncovered_general - uDed);
+              const remainAnnual = Math.max(0, 10000000 - gen5NonSevereUncovPayoutAccum);
+              p5Uncov = Math.min(rawU, 200000, remainAnnual);
+              gen5NonSevereUncovPayoutAccum += p5Uncov;
+            }
+            payout = p5Cov + p5Uncov;
+            copayDeducted = claimableMedical - payout;
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = '약제비 최소 공제금 미만으로 0원 지급';
+              statusBadge = { text: '최소 공제금 미만 (0원)', tone: 'gray' };
+            } else {
+              deductionReason = `약제비 공제 -${krw(copayDeducted)} (급여 ${Math.round(pharmRate * 100)}%·최소 8,000원${it.uncovered_general > 0 ? ' · 비급여 50%' : ''})`;
+            }
+          } else {
+            let p5Cov = 0;
+            if (covTotal > 0) {
+              if (it.visit_type === '통원') {
+                const appliedRate = Math.max(0.2, it.nhis_copay_rate || defaultNhisRateForHospital(it.hospital_type, it.is_severe_disease));
+                const covDed = Math.max(Math.floor(covTotal * appliedRate), dedByGrade5th);
+                p5Cov = Math.max(0, covTotal - covDed);
+              } else {
+                p5Cov = Math.floor(covTotal * 0.8);
+              }
+            }
+
+            let p5Uncov = 0;
+            let p5Room = 0;
+            const rParts = [];
+            if (covTotal > 0) rParts.push(`급여공제 -${krw(covTotal - p5Cov)}`);
+
+            if (it.is_pregnancy_or_dev) {
+              statusBadge = { text: '5세대 임신·출산/발달장애 급여 신규보장', tone: 'mint' };
+              if (uncovTotal + roomDiff > 0) rParts.push(`비급여·병실 ${krw(uncovTotal + roomDiff)} 제외`);
+            } else if (it.is_severe_disease) {
+              if (uncovTotal > 0) {
+                if (it.visit_type === '통원') {
+                  const uDed = Math.max(Math.floor(uncovTotal * 0.3), 30000);
+                  p5Uncov = Math.max(0, uncovTotal - uDed);
+                  rParts.push(`중증비급여(30%·최소3만) -${krw(uncovTotal - p5Uncov)}`);
+                } else {
+                  let uCopay = Math.floor(uncovTotal * 0.3);
+                  if (['종합병원', '상급종합병원'].includes(it.hospital_type)) {
+                    const remainCap = Math.max(0, 5000000 - gen5SevereInpatientCopayAccum);
+                    if (uCopay > remainCap) {
+                      uCopay = remainCap;
+                      statusBadge = { text: '중증 입원 연간 본인부담 500만원 상한 적용', tone: 'mint' };
+                    }
+                    gen5SevereInpatientCopayAccum += uCopay;
+                  }
+                  p5Uncov = Math.max(0, uncovTotal - uCopay);
+                  rParts.push(`중증입원 비급여공제 -${krw(uncovTotal - p5Uncov)}`);
+                }
+              }
+              if (it.visit_type === '입원' && roomDiff > 0) {
+                p5Room = calcPrivateRoomPayout(roomDiff, days);
+                rParts.push(`상급병실차액 -${krw(roomDiff - p5Room)}`);
+              }
+            } else {
+              const excluded5thMskInj = mskAmt + injAmt;
+              if (excluded5thMskInj > 0) {
+                statusBadge = { text: `5세대 비중증 도수·주사 ${krw(excluded5thMskInj)} 면책`, tone: 'amber' };
+                rParts.push(`도수·주사 ${krw(excluded5thMskInj)} 면책`);
+              }
+              const elig5 = it.uncovered_general + mriAmt;
+              if (elig5 > 0) {
+                const remainAnnual = Math.max(0, 10000000 - gen5NonSevereUncovPayoutAccum);
+                if (it.visit_type === '통원') {
+                  const uDed = Math.max(Math.floor(elig5 * 0.5), 50000);
+                  const rawU = Math.max(0, elig5 - uDed);
+                  p5Uncov = Math.min(rawU, 200000, remainAnnual);
+                  if (rawU > p5Uncov && !statusBadge) {
+                    statusBadge = { text: '5세대 비중증 비급여 한도(통원20만/연1,000만) 적용', tone: 'amber' };
+                  }
+                  rParts.push(`비중증비급여(50%·최소5만) -${krw(elig5 - p5Uncov)}`);
+                } else {
+                  const rawU = Math.floor(elig5 * 0.5);
+                  p5Uncov = Math.min(rawU, remainAnnual);
+                  if (rawU > p5Uncov && !statusBadge) {
+                    statusBadge = { text: '5세대 비중증 비급여 연 1,000만원 한도 적용', tone: 'amber' };
+                  }
+                  rParts.push(`비중증비급여(50%) -${krw(elig5 - p5Uncov)}`);
+                }
+                gen5NonSevereUncovPayoutAccum += p5Uncov;
+              }
+              if (it.visit_type === '입원' && roomDiff > 0) {
+                p5Room = calcPrivateRoomPayout(roomDiff, days);
+                rParts.push(`상급병실차액 -${krw(roomDiff - p5Room)}`);
+              }
+            }
+
+            payout = p5Cov + p5Uncov + p5Room;
+            copayDeducted = claimableMedical - payout;
+
+            if (payout === 0 && !statusBadge) {
+              isZeroByMinDed = true;
+              statusBadge = { text: '최소 공제금 미만 (0원 지급)', tone: 'gray' };
+            }
+            deductionReason = copayDeducted > 0
+              ? `차감 -${krw(copayDeducted)} (${rParts.join(' · ')})`
+              : '차감 없음';
+          }
+        }
+
+        return {
+          item: it,
+          totalBilled,
+          claimableMedical,
+          copayDeducted,
+          payout,
+          compositionText: compSlices.join(' · '),
+          deductionReason,
+          statusBadge,
+          isZeroByMinDed
+        };
+      });
+
+      const sumTotalBilled = rows.reduce((s, r) => s + r.totalBilled, 0);
+      const sumExpectedPayout = rows.reduce((s, r) => s + r.payout, 0);
+      const sumTotalDeducted = Math.max(0, sumTotalBilled - sumExpectedPayout);
+
+      return {
+        gen,
+        genInfo: { label: genLabel, short: genShort, rule: getActiveGenRule(gen) },
+        rows,
+        sumTotalBilled,
+        sumExpectedPayout,
+        sumTotalDeducted
+      };
+    }
+
+    // ==================================================================
+    // RENDER RESULT VIEWS (실손 산출 + 누락 검증 + 정액담보 점검)
+    // ==================================================================
+    function renderAuditWarningBanner() {
+      const banner = document.getElementById('auditWarningBanner');
+      if (!banner) return;
+      if (!state.auditWarnings || state.auditWarnings.length === 0) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+      banner.classList.remove('hidden');
+      banner.innerHTML = state.auditWarnings.map((w, idx) => `
+        <div class="warn-row">
+          <span>⚠ ${escapeHtml(w)}</span>
+          <button type="button" class="warn-dismiss-btn" onclick="dismissAuditWarning(${idx})">확인</button>
+        </div>
+      `).join('');
+    }
+
+    function recalculateAndRenderResult() {
+      const calc = calculateGenerationBreakdown(state.selectedGen);
+      latestCalcCache = calc;
+
+      document.getElementById('headerGenBadge').textContent = calc.genInfo.label;
+      document.getElementById('totExpectedPayoutDisplay').textContent = krw(calc.sumExpectedPayout);
+      document.getElementById('totPaidDisplay').textContent = krw(calc.sumTotalBilled);
+      document.getElementById('totDeductedDisplay').textContent = krw(calc.sumTotalDeducted);
+      document.getElementById('listCountLabel').textContent = `${calc.rows.length}건`;
+
+      const warnItems = calc.rows
+        .filter(r => r.item.missing_detail_warning && r.item.missing_detail_warning.trim().length > 0);
+      const warnBanner = document.getElementById('missingDetailBanner');
+      if (warnItems.length > 0) {
+        warnBanner.classList.remove('hidden');
+        warnBanner.innerHTML = warnItems.map(r => `
+          <div class="warn-row">
+            <span>• ${escapeHtml(r.item.missing_detail_warning)}</span>
+            <button type="button" class="warn-dismiss-btn" onclick="dismissItemWarning('${escapeHtml(r.item.id)}')">해제</button>
+          </div>
+        `).join('');
+      } else {
+        warnBanner.classList.add('hidden');
+        warnBanner.innerHTML = '';
+      }
+
+      const listEl = document.getElementById('itemResultList');
+      listEl.innerHTML = calc.rows.map(row => {
+        const it = row.item;
+        const isPharm = it.record_type === 'pharmacy';
+        const daysSuffix = (!isPharm && it.visit_type === '입원') ? ` (${it.hospital_days || 1}일)` : '';
+
+        const typeBadge = isPharm
+          ? `<span class="row-tag mint">약제비</span>`
+          : `<span class="row-tag blue">${escapeHtml(it.hospital_type)} · ${escapeHtml(it.visit_type)}${daysSuffix}</span>`;
+
+        const causeBadge = (!isPharm && it.cause_type === '상해')
+          ? `<span class="row-tag rose">상해</span>`
+          : '';
+
+        const severeBadge = (!isPharm && it.is_severe_disease)
+          ? `<span class="row-tag ind">산정특례 중증</span>`
+          : '';
+
+        const excludedBadge = it.excluded_amount > 0
+          ? `<span class="row-tag amber">${escapeHtml(it.excluded_reason || '제외항목')} ${krw(it.excluded_amount)} 실손 제외</span>`
+          : '';
+
+        let statusBadgeHtml = '';
+        if (row.statusBadge) {
+          const tone = row.statusBadge.tone === 'mint' ? 'mint' : (row.statusBadge.tone === 'amber' ? 'amber' : 'gray');
+          statusBadgeHtml = `<span class="row-tag ${tone}">${escapeHtml(row.statusBadge.text)}</span>`;
+        }
+
+        return `
+          <div class="result-row-card ${row.payout === 0 ? 'zero' : ''}">
+            <div class="result-row-main">
+              <div class="result-row-top">
+                <span class="row-date-pill tabular-nums">${escapeHtml(it.date)}</span>
+                <span class="row-org-name">${escapeHtml(it.org_name)}</span>
+                ${typeBadge}
+                ${causeBadge}
+                ${severeBadge}
+              </div>
+              <div class="result-row-comp tabular-nums">
+                <strong>청구 원금 ${krw(row.totalBilled)}</strong>
+                <span> (${escapeHtml(row.compositionText)})</span>
+              </div>
+              <div class="result-row-reason ${row.payout === 0 ? 'zero' : ''} tabular-nums">
+                <span>↳ ${escapeHtml(row.deductionReason)}</span>
+                ${excludedBadge}
+                ${statusBadgeHtml}
+              </div>
+            </div>
+            <div class="result-row-payout tabular-nums">
+              <span class="payout-label">건별 예상 지급액</span>
+              <span class="payout-val ${row.payout === 0 ? 'zero' : ''}">${krw(row.payout)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderFixedBenefitPanel() {
+      const panel = document.getElementById('fixedBenefitPanel');
+      const listEl = document.getElementById('fixedBenefitList');
+      const alerts = state.fixedBenefitAlerts || [];
+
+      if (alerts.length === 0) {
+        panel.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      listEl.innerHTML = alerts.map(al => {
+        const isHigh = al.probability === '높음';
+        const catTone = al.category === '수술비' ? 'ind' : (al.category === '진단비' ? 'rose' : 'blue');
+        const riders = Array.isArray(al.check_riders) ? al.check_riders : [];
+        const docs = Array.isArray(al.required_docs) ? al.required_docs : [];
+
+        return `
+          <div class="fixed-alert-card ${isHigh ? '' : 'prob-check'}">
+            <div class="fixed-alert-top">
+              <div class="fixed-alert-title-wrap">
+                <span class="row-tag ${catTone}">${escapeHtml(al.category || '정액담보')}</span>
+                <span class="fixed-alert-title">${escapeHtml(al.title || '')}</span>
+              </div>
+              <span class="fixed-prob-badge ${isHigh ? 'high' : 'check'}">
+                ${isHigh ? '청구 가능성 높음' : '특약·약관 확인 필요'}
+              </span>
+            </div>
+            <div class="fixed-meta-line">
+              <strong>서류 근거:</strong> ${escapeHtml(al.evidence || '-')}<br />
+              <strong>확인 포인트:</strong> ${escapeHtml(al.planner_tip || '-')}
+            </div>
+            ${riders.length > 0 ? `
+            <div class="fixed-chip-row">
+              <span class="fixed-chip-label">확인 특약</span>
+              ${riders.map(r => `<span class="fixed-rider-chip">${escapeHtml(r)}</span>`).join('')}
+            </div>` : ''}
+            ${docs.length > 0 ? `
+            <div class="fixed-chip-row">
+              <span class="fixed-chip-label">추가 필요서류</span>
+              ${docs.map(d => `<span class="fixed-doc-chip">${escapeHtml(d)}</span>`).join('')}
+            </div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function onToggleIncludeFixedInKakao(checked) {
+      state.includeFixedInKakao = Boolean(checked);
+      state.customBriefingByGen = {};
+      saveDraftToLocal();
+    }
+
+    // ==================================================================
+    // KAKAO BRIEFING GENERATOR, CLIPBOARD & MODAL
+    // ==================================================================
+    function buildAutoKakaoBriefing(calc) {
+      const hasValidRows = calc && calc.rows.some(r => r.totalBilled > 0);
+      const hasFixed = state.includeFixedInKakao && state.fixedBenefitAlerts.length > 0;
+
+      if (!hasValidRows && !hasFixed) return '';
+
+      let fixedBlock = '';
+      if (hasFixed) {
+        const lines = state.fixedBenefitAlerts.map(al => {
+          const riders = (al.check_riders || []).slice(0, 3).join('·');
+          const docs = (al.required_docs || []).join(', ');
+          return `• [${al.category}] ${al.title}${riders ? ` (${riders} 확인)` : ''}${docs ? ` / 필요서류: ${docs}` : ''}`;
+        });
+        fixedBlock = `\n[추가 청구 가능 정액담보 점검]\n${lines.join('\n')}\n→ 가입하신 보장성 특약이 있으시면 실손과 별도로 추가 청구 가능하실 수 있어 가입 내역 같이 확인해 드릴게요!\n`;
+      }
+
+      // 진단서·수술확인서만 단독 첨부해 정액담보 점검만 있는 경우
+      if (!hasValidRows && hasFixed) {
+        return `보내주신 서류 확인해 봤습니다 😊
+서류 내용상 아래 정액담보 항목의 추가 청구 가능성이 확인됩니다!
+${fixedBlock}
+(※ 가입된 특약 유무 및 약관 기준에 따라 지급 여부가 결정됩니다)
+보유 중인 보험 내역 확인해서 정확히 안내해 드릴게요~`;
+      }
+
+      const validRows = calc.rows.filter(r => r.totalBilled > 0);
+      const orgNames = [...new Set(validRows.map(r => r.item.org_name))];
+      const orgSummary = orgNames.length > 2
+        ? `${orgNames[0]} 외 ${orgNames.length - 1}곳`
+        : orgNames.join(' 및 ');
+
+      const itemLines = validRows.map(row => {
+        const it = row.item;
+        const isPharm = it.record_type === 'pharmacy';
+        const mskInjSum = (it.uncovered_musculoskeletal || 0) + (it.uncovered_injection || 0);
+
+        if (row.payout === 0) {
+          if (it.is_pregnancy_or_dev && calc.gen <= 4) {
+            return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → ${calc.genInfo.short} 약관상 임신·출산/발달장애 면책으로 지급 제외 (0원)`;
+          }
+          if (row.isZeroByMinDed) {
+            return `• ${it.date} ${it.org_name}: ${isPharm ? '약제비' : '진료비'} ${krw(row.totalBilled)} → 최소 공제금 이하 소액이라 지급 제외 (0원)`;
+          }
+          if (calc.gen === 5 && !it.is_severe_disease && mskInjSum > 0) {
+            return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → 5세대 비중증 도수·주사 면책 및 기본공제로 지급 제외 (0원)`;
+          }
+          return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → 공제 후 0원`;
+        }
+
+        const excludeNotes = [];
+        if (it.excluded_amount > 0) {
+          excludeNotes.push(`${it.excluded_reason || '서류발급비 등'} ${krw(it.excluded_amount)}(보상제외)`);
+        }
+        if (calc.gen === 5 && !it.is_severe_disease && mskInjSum > 0) {
+          const restDed = Math.max(0, row.copayDeducted - mskInjSum);
+          excludeNotes.push(`도수·주사 ${krw(mskInjSum)}(5세대 면책)`);
+          if (restDed > 0) excludeNotes.push(`자기부담금 ${krw(restDed)}`);
+        } else if (row.copayDeducted > 0) {
+          excludeNotes.push(`자기부담금 ${krw(row.copayDeducted)}`);
+        }
+
+        const deductPhrase = excludeNotes.length > 0
+          ? ` 중 ${excludeNotes.join(', ')} 제외하고 `
+          : ' ';
+        return `• ${it.date} ${it.org_name}: ${krw(row.totalBilled)}${deductPhrase}약 ${krw(row.payout)}`;
+      });
+
+      const warnings = validRows
+        .map(r => r.item.missing_detail_warning)
+        .filter(w => w && w.trim().length > 0);
+      const warningBlock = warnings.length > 0
+        ? `\n📌 참고 안내:\n${warnings.map(w => `- ${w}`).join('\n')}\n`
+        : '';
+
+      return `보내주신 내역 확인해 봤습니다 😊
+가입하신 ${calc.genInfo.label} 기준으로, ${orgSummary} 내역에서 자기부담금 제외하고 실손은 총 ${krw(calc.sumExpectedPayout)} 정도 입금되실 것 같네요!
+
+[일자·기관별 실손 예상 내역]
+${itemLines.join('\n')}
+${fixedBlock}${warningBlock}
+(※ 약관 기준 예상 금액이며, 가입 특약 한도 및 보험사 심사에 따라 소폭 차이가 날 수 있습니다)
+추후 실제 입금액과 차이가 있으면 언제든 말씀해 주세요~ 바로 확인해 드릴게요!`;
+    }
+
+    function getActiveBriefingText() {
+      const key = getBriefingKey(state.selectedGen);
+      const custom = state.customBriefingByGen[key];
+      if (typeof custom === 'string' && custom.trim().length > 0) return custom;
+      return buildAutoKakaoBriefing(latestCalcCache);
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {}
+      }
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.left = '-9999px';
+      document.body.appendChild(temp);
+      temp.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(temp);
+      return ok;
+    }
+
+    async function copyKakaoBriefingImmediate() {
+      const text = getActiveBriefingText();
+      if (!text) {
+        showToast('복사할 금액 내역이나 점검 항목이 없습니다. 금액을 먼저 입력해 주세요.', true);
+        return;
+      }
+      if (await copyTextToClipboard(text)) {
+        showToast('카톡 안내멘트가 복사되었습니다!');
+      } else {
+        openBriefingModal();
+        showToast('모달에서 텍스트를 선택하여 복사해 주세요.', true);
+      }
+    }
+
+    function openBriefingModal() {
+      document.getElementById('briefingModalTextarea').value = getActiveBriefingText();
+      document.getElementById('briefingModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeBriefingModal() {
+      document.getElementById('briefingModal').classList.add('hidden');
+    }
+
+    function onBriefingManualInput(val) {
+      state.customBriefingByGen[getBriefingKey(state.selectedGen)] = val;
+    }
+
+    function resetCustomBriefingToAuto() {
+      delete state.customBriefingByGen[getBriefingKey(state.selectedGen)];
+      document.getElementById('briefingModalTextarea').value = getActiveBriefingText();
+      showToast('자동 생성 안내멘트로 초기화되었습니다.');
+    }
+
+    async function copyFromBriefingModal() {
+      const text = document.getElementById('briefingModalTextarea').value;
+      state.customBriefingByGen[getBriefingKey(state.selectedGen)] = text;
+      if (await copyTextToClipboard(text)) {
+        closeBriefingModal();
+        showToast('카톡 안내멘트가 복사되었습니다!');
+      } else {
+        showToast('텍스트를 직접 선택해 복사해 주세요.', true);
+      }
+    }
+
+    // ==================================================================
+    // INITIALIZE WORKSPACE (임시저장 복원 또는 기본 병원 1건 오픈)
+    // ==================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initApiKeyUi();
+      setupDragAndDrop();
+
+      const restored = loadDraftFromLocal();
+      const fixedChk = document.getElementById('includeFixedInKakao');
+      if (fixedChk) fixedChk.checked = state.includeFixedInKakao;
+
+      selectGeneration(state.selectedGen);
+      if (state.selectedGen === 2) setGen2SubType(state.gen2SubType);
+
+      if (!restored && state.items.length === 0) {
+        addManualItem('hospital', true);
+      } else {
+        renderItemEditors();
+        refreshWorkspaceVisibility();
+        if (state.items.length > 0) recalculateAndRenderResult();
+      }
+
+      renderUploadedFileList();
+      renderFixedBenefitPanel();
+      renderAuditWarningBanner();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

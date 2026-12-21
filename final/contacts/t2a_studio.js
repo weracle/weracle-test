@@ -1551,7 +1551,12 @@
       box.innerHTML = `<div style="text-align:center;padding:34px 10px;color:#94a3b8;font-size:13px;font-weight:700;">${q ? '일치하는 고객이 없습니다.' : '등록된 고객이 없습니다.'}</div>`;
       return;
     }
-    box.innerHTML = list.map(c => {
+    const pLimit = (q ? 120 : (t2aState.policyRegLimit || 80));
+    const shownPol = list.slice(0, pLimit);
+    const morePolBtn = list.length > pLimit
+      ? `<div style="text-align:center;padding:14px 0 4px;"><button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;" onclick="t2aState.policyRegLimit=(t2aState.policyRegLimit||80)+100;renderExactPolicyCustomerList()">+ 100명 더 보기 (현재 ${shownPol.length} / ${list.length}명 · 검색창에 이름 입력 시 즉시 표시)</button></div>`
+      : '';
+    box.innerHTML = shownPol.map(c => {
       const crm = findCrmRecordForContact(c);
       const insCnt = (crm && Array.isArray(crm['보험가입리스트'])) ? crm['보험가입리스트'].length : 0;
       const safeKey = escapeHtml(c.key).replace(/'/g, "\\'");
@@ -1564,7 +1569,7 @@
           </div>
           <button type="button" class="t2a-pol-btn" onclick="selectCustomerForExactPolicy('${safeKey}')">보험계약정보 등록</button>
         </div>`;
-    }).join('');
+    }).join('') + morePolBtn;
   };
 
   window.selectCustomerForExactPolicy = function (key) {
@@ -3399,8 +3404,14 @@
     if (qListEl) {
       const q = (document.getElementById('t2aCoachQueueSearch')?.value || '').trim().toLowerCase();
       const filteredQueue = sortedList.filter(item => !q || [item.name, item.phone, item.memo].join(' ').toLowerCase().includes(q));
-      qListEl.innerHTML = filteredQueue.length
-        ? filteredQueue.map(item => {
+      const qLimit = q ? 120 : (t2aState.coachQueueLimit || 80);
+      const shownQueue = filteredQueue.slice(0, qLimit);
+      if (c && !shownQueue.some(x => x.key === c.key) && filteredQueue.some(x => x.key === c.key)) shownQueue.unshift(c);
+      const moreQueueBtn = filteredQueue.length > qLimit
+        ? `<button type="button" style="width:100%;margin-top:6px;padding:9px 8px;border:1.5px dashed #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155;font-size:12px;font-weight:800;cursor:pointer;" onclick="t2aCoachShowMoreQueue()">+ 80명 더 보기 (${shownQueue.length}/${filteredQueue.length}명)</button>`
+        : '';
+      qListEl.innerHTML = shownQueue.length
+        ? shownQueue.map(item => {
             const un = isUnorganized(item);
             const sub = (item.gender || item.ageGroup)
               ? [item.gender || '성별 미지정', item.ageGroup || '연령 미지정'].join(' · ')
@@ -3413,7 +3424,7 @@
               </div>
               <span class="t2a-s4-qbadge ${un ? 'amb' : 'ok'}">${un ? '미분류' : '완료'}</span>
             </button>`;
-          }).join('')
+          }).join('') + moreQueueBtn
         : `<div style="text-align:center;padding:24px 8px;font-size:12px;color:#94a3b8;font-weight:700;">검색 결과 없음</div>`;
     }
 
@@ -3894,7 +3905,15 @@
           : (t2aState.abOnlyUnset ? '이 항목의 미지정 고객이 없습니다.' : '조건에 맞는 고객이 없습니다.');
         tbody.innerHTML = `<tr><td colspan="${isBlView ? 3 : 6}" style="text-align:center;padding:34px;color:#94a3b8;font-weight:700;">${emptyMsg}</td></tr>`;
       } else {
-        tbody.innerHTML = visible.map(c => {
+        const abLimit = (t2aState.abSearch ? 150 : (t2aState.abVisibleLimit || 100));
+        const shownAb = visible.slice(0, abLimit);
+        const moreAbRow = visible.length > abLimit
+          ? `<tr><td colspan="${isBlView ? 3 : 6}" style="text-align:center;padding:14px;background:#f8fafc;">
+              <button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;margin-right:8px;" onclick="t2aAbShowMore(100)">+ 100명 더 보기 (현재 ${shownAb.length} / ${visible.length}명)</button>
+              <button type="button" class="t2a-ab-clear" style="padding:8px 14px;font-size:12px;font-weight:700;color:#64748b;" onclick="t2aAbShowMore(5000)">전체 보기</button>
+            </td></tr>`
+          : '';
+        tbody.innerHTML = shownAb.map(c => {
           const k = (c.key || '').replace(/'/g, "\\'");
           const checked = t2aState.abSelected.has(c.key);
           if (isBlView) {
@@ -3968,7 +3987,7 @@
             <td>${anHtml}</td>
             <td>${statusHtml}</td>
           </tr>`;
-        }).join('');
+        }).join('') + moreAbRow;
       }
     }
   }
@@ -4028,7 +4047,16 @@
     renderT2AAllBatch();
   };
 
+  window.t2aCoachShowMoreQueue = function () {
+    t2aState.coachQueueLimit = (t2aState.coachQueueLimit || 80) + 80;
+    renderT2ACharCoach(false);
+  };
+  window.t2aAbShowMore = function (delta) {
+    t2aState.abVisibleLimit = (t2aState.abVisibleLimit || 100) + (delta || 100);
+    renderT2AAllBatch();
+  };
   window.t2aAbSearch = function (val) {
+    t2aState.abVisibleLimit = 100;
     t2aState.abSearch = val || '';
     renderT2AAllBatch();
   };

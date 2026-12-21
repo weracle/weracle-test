@@ -690,6 +690,7 @@
             .ss-col-group { flex-direction: column !important; overflow-y: auto !important; }
         }
     </style>
+
 <style id="weracle-strategy-full-img-no-overlap">
   /* 1) 하위 카테고리 탭 전부 표시 (숨김/잘림 방지) */
   .ss-sub-tabs {
@@ -697,17 +698,90 @@
     overflow: visible !important;
     gap: 6px !important;
   }
-  /* 2) 목록 썸네일 & 상세보기 이미지 꽉 차게 */
+  /* 2) 목록 썸네일 꽉 차게 */
   .ss-thumbnail-wrapper { padding: 0 !important; overflow: hidden !important; }
   .ss-thumbnail-img { width: 100% !important; height: auto !important; object-fit: cover !important; display: block !important; }
-  .ss-img-box { padding: 6px !important; }
-  .ss-img-box img { height: 100% !important; width: auto !important; max-width: 100% !important; object-fit: contain !important; border-radius: 10px !important; }
-  /* 3) 전송 프로그램 창 열림 시 목록 & 상세보기 0% 겹침 */
+
+  /* 3) 상세보기(#ssDetailView) 세로 고정 해제 + 좌우 여백 ZERO — 타겟관리와 동일한 시원한 스크롤형 뷰 */
+  #ssDetailView {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 14px 20px 86px 20px !important;
+    align-items: stretch !important;
+  }
+  #ssDetailView .w-detail-shell {
+    flex: none !important;
+    height: auto !important;
+    min-height: calc(100vh - 100px) !important;
+    overflow: visible !important;
+  }
+  #ssDetailView .ss-detail-header-main {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 30 !important;
+    border-radius: 24px 24px 0 0 !important;
+  }
+  #ssDetailView .ss-detail-body {
+    flex: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  #ssDetailView .ss-col-group {
+    height: auto !important;
+    overflow: visible !important;
+    justify-content: center !important;
+    align-items: stretch !important;
+    background: #f8fbff !important;
+    padding: 18px 20px 24px 20px !important;
+    gap: 20px !important;
+    border-radius: 0 0 24px 24px !important;
+  }
+  #ssDetailView .ss-detail-col {
+    flex: 1 1 0 !important;
+    max-width: 580px !important;
+    min-width: 0 !important;
+    height: auto !important;
+    background: #ffffff !important;
+    border: 1px solid #dbe7f4 !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08) !important;
+  }
+  #ssDetailView .ss-detail-col:first-child {
+    border-right: 1px solid #dbe7f4 !important;
+  }
+  #ssDetailView .ss-img-box {
+    flex: 1 !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+  }
+  #ssDetailView .ss-img-box img {
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    object-fit: contain !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    display: block !important;
+  }
+  #ssDetailView .ss-carousel-nav {
+    top: 260px !important;
+    transform: none !important;
+  }
+
+  /* 4) 전송 프로그램 창 열림 시 목록 & 상세보기 0% 겹침 */
   @media (min-width: 960px) {
     body.wls-drawer-open { padding: 10px 452px 14px 12px !important; }
-    body.wls-drawer-open #ssDetailView { padding: 14px 454px 14px 16px !important; }
-    body.wls-drawer-open .ss-col-group { gap: 14px !important; }
-    body.wls-drawer-open .ss-detail-header-main { margin-bottom: 10px !important; }
+    body.wls-drawer-open #ssDetailView { padding: 12px 452px 24px 12px !important; }
+    body.wls-drawer-open #ssDetailView .ss-col-group { padding: 12px 12px 20px 12px !important; gap: 12px !important; }
+    body.wls-drawer-open #ssDetailView .ss-col-header-wrap { padding: 9px 12px !important; }
+    body.wls-drawer-open #ssDetailView .ss-col-header { font-size: 13.5px !important; }
+    body.wls-drawer-open #ssDetailView .ss-btn-action { padding: 6px 10px !important; font-size: 11.5px !important; }
     body.wls-drawer-open .ss-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 14px !important; }
   }
   @media (min-width: 960px) and (max-width: 1320px) {

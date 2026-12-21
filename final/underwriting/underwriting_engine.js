@@ -873,13 +873,19 @@ function detectFiveMajorDrug(drug) {
 
 function detectUnderwritingSensitiveDrug(drug) {
     const text = [drug.medicineName, drug.componentName].filter(Boolean).join(' ').toLowerCase();
-    if (/플루옥세틴|에스시탈로프람|설트랄린|파록세틴|벤라팍신|둘록세틴|미르타자핀|트라조돈|부프로피온|푸록틴|fluoxetine|escitalopram|sertraline|paroxetine|venlafaxine|duloxetine|mirtazapine|trazodone|bupropion/.test(text)) {
+    if (/플루옥세틴|에스시탈로프람|설트랄린|파록세틴|벤라팍신|데스벤라팍신|둘록세틴|미르타자핀|트라조돈|부프로피온|보르티옥세틴|아고멜라틴|아미트리프틸린|이미프라민|밀나시프란|푸록틴|렉사프로|졸로프트|이팩사|프리스틱|심발타|레메론|웰부트린|브린텔릭스|fluoxetine|escitalopram|citalopram|sertraline|paroxetine|venlafaxine|desvenlafaxine|duloxetine|mirtazapine|trazodone|bupropion|vortioxetine|agomelatine|amitriptyline|imipramine|milnacipran/.test(text)) {
         return '항우울제';
     }
-    if (/에티졸람|로라제팜|알프라졸람|디아제팜|클로나제팜|졸피뎀|데파스|아티반|etizolam|lorazepam|alprazolam|diazepam|clonazepam|zolpidem/.test(text)) {
+    if (/에티졸람|로라제팜|알프라졸람|디아제팜|클로나제팜|졸피뎀|트리아졸람|부스피론|에스조피클론|독세핀|클로티아제팜|브로마제팜|브로티졸람|데파스|아티반|자낙스|알프람|리보트릴|스틸녹스|졸피람|할시온|부스파|사일레노|서카딘|etizolam|lorazepam|alprazolam|diazepam|clonazepam|zolpidem|triazolam|buspirone|eszopiclone|doxepin|clotiazepam|bromazepam|brotizolam|flunitrazepam/.test(text)) {
         return '신경안정·수면제';
     }
-    if (/프레가발린|가바펜틴|카발린|가바틴|pregabalin|gabapentin/.test(text)) {
+    if (/메틸페니데이트|아토목세틴|구안파신|콘서타|메디키넷|페니드|스트라테라|아토목신|인튜니브|methylphenidate|atomoxetine|guanfacine/.test(text)) {
+        return 'ADHD·주의력약';
+    }
+    if (/쿠에티아핀|퀘티아핀|아리피프라졸|올란자핀|리스페리돈|팔리페리돈|클로자핀|아미설프리드|할로페리돌|루라시돈|블로난세린|리튬|발프로산|라모트리진|카르바마제핀|옥스카르바제핀|쎄로켈|아빌리파이|자이프렉사|리스페달|인베가|데파코트|오르필|라믹탈|quetiapine|aripiprazole|olanzapine|risperidone|paliperidone|clozapine|amisulpride|haloperidol|lurasidone|blonanserin|ziprasidone|lithium|valproate|valproic|lamotrigine|carbamazepine|oxcarbazepine/.test(text)) {
+        return '기분조절·항정신병약';
+    }
+    if (/프레가발린|가바펜틴|카발린|가바틴|리리카|뉴론틴|pregabalin|gabapentin/.test(text)) {
         return '신경통약';
     }
     return null;
@@ -936,9 +942,9 @@ function matchDiagnosisForDrug(dtStr, rawCenter, medName, compName, purpose, hos
             if (/^E1[0-4]/.test(code)) score += 70;
         } else if (purpose === '안과용제' || /점안|안연고/.test(drugText)) {
             if (/^H[0-5]/.test(code) || dept.includes('안과')) score += 80;
-        } else if (purpose === '항우울제' || purpose === '신경안정·수면제') {
+        } else if (purpose === '항우울제' || purpose === '신경안정·수면제' || purpose === 'ADHD·주의력약' || purpose === '기분조절·항정신병약') {
             if (/^F[0-9]|^G47/.test(code) || dept.includes('정신')) score += 80;
-            else if (dept.includes('내과') || dept.includes('가정의학과') || dept.includes('응급') || /^R|^K21/.test(code)) score += 20;
+            else if (dept.includes('내과') || dept.includes('가정의학과') || dept.includes('신경') || dept.includes('응급') || /^R|^K21|^G40/.test(code)) score += 20;
         } else if (purpose === '항생제') {
             if (/^J[0-9]|^S[0-9]|^T[0-9]|^K2|^L0/.test(code)) score += 35;
         }

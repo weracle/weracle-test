@@ -3666,7 +3666,7 @@
 4. [특약별 월 보험료 · 최저가 · 동일조건 태그 통일]:
    - 각 담보 셀 values[]에 amount(가입금액), monthlyPremiumWon(개별 월보험료 숫자), condTags(최대 2개), subNote(원문 특약명 차이 또는 세부조건), sourceRiderIds를 채우세요.
    - **[중요! 동일 특약 태그 통일 원칙]**: 금액·월보험료·지급조건이 동일한 특약인데 A안에는 ["연1회","최대10년"], B안에는 ["90일면책","1년50%감액"]처럼 서로 다른 태그나 문구를 붙여 마치 한쪽에만 감액/제한이 있는 것처럼 오해하게 만들지 마세요! 동일 조건의 특약은 condTags와 subNote를 좌우 완전히 똑같이 통일하고, condTags에는 안별로 실제 차이가 있는 조건(예: 한쪽만 갱신, 한쪽만 80세만기, 한쪽만 상급종합병원)을 우선 표시하세요.
-5. 각 담보 행에 isDiff(안별로 금액·가입여부·조건 차이가 있으면 true), bestColIndex(보장이 가장 유리한 열 0~${extractedList.length - 1}, 동일 시 -1), cheapestColIndex(동일·유사 보장 중 특약 월보험료가 가장 저렴한 열, 해당 없으면 -1)를 판별하세요.
+5. 각 담보 행에 isDiff(안별로 금액·가입여부·조건 차이가 있으면 true), bestColIndex(보장이 가장 유리한 열 0~${extractedList.length - 1}, 동일 시 -1), cheapestColIndex(가입금액과 갱신·만기 조건이 100% 동일한 특약끼리 비교해 월보험료가 가장 저렴한 열, 보장이 적어서 싼 경우는 절대 지정 금지 → -1)를 판별하세요.
 6. categorySubPremiums: 각 category마다 안별 해당 영역 월 보험료 소계 배열(["월 80,894원", "월 50,094원"])을 계산해 넣으세요.
 7. keyDifferences: 안별 핵심 차이점 3~4가지를 한눈에 보이게 1줄씩 요약하세요.
 8. recommendationSummary: 단독 가입 추천 + 타사 비교 시 조합설계(믹스매치) 팁을 2~3문장으로 작성하세요.
@@ -4455,15 +4455,34 @@ ${JSON.stringify(indexedPlans)}`;
         row.bestColIndex = -1;
       }
 
-      // 동일/최대 금액 가입 안 중 개별 보험료가 가장 저렴한 열을 최저가로 판정
-      const activeIdxs = wons.map((w, i) => ({ i, w, p: prems[i] })).filter(x => x.w > 0 && x.p > 0);
+      // [엄격 최저가 판정] 보장을 적게 넣어서 싼 경우는 절대 최저가 표기 금지!
+      // 오직 가입금액이 100% 동일(최대 가입금액 기준 2개 이상 안 일치)하고, 갱신/만기 조건 차이가 없을 때만 '최저가' 판정
+      const activeIdxs = wons.map((w, i) => ({
+        i,
+        w,
+        p: prems[i],
+        meta: ((row.values[i]?.condTags || []).join(' ') + ' ' + (row.values[i]?.subNote || '')).trim()
+      })).filter(x => x.w > 0 && x.p > 0);
+
       if (activeIdxs.length >= 2) {
         const maxW = Math.max(...activeIdxs.map(x => x.w));
-        const comparable = activeIdxs.filter(x => x.w >= maxW * 0.9);
-        if (comparable.length >= 2) {
-          const minP = Math.min(...comparable.map(x => x.p));
-          const minCnt = comparable.filter(x => x.p === minP).length;
-          row.cheapestColIndex = minCnt === 1 ? comparable.find(x => x.p === minP).i : -1;
+        const exactSameAmt = activeIdxs.filter(x => x.w === maxW);
+        if (exactSameAmt.length >= 2) {
+          const minP = Math.min(...exactSameAmt.map(x => x.p));
+          const minItems = exactSameAmt.filter(x => x.p === minP);
+          if (minItems.length === 1) {
+            const winner = minItems[0];
+            // 갱신형/조기만기(예: 80세만기)라서 비갱신·100세만기보다 싸 보이는 착시 차단
+            const winnerIsRenew = /갱신/.test(winner.meta) && !/비갱신/.test(winner.meta);
+            const otherHasNonRenew = exactSameAmt.some(x => x.i !== winner.i && !(/갱신/.test(x.meta) && !/비갱신/.test(x.meta)));
+            const winnerIsShortMat = /70세|80세|단기/.test(winner.meta);
+            const otherHasLongMat = exactSameAmt.some(x => x.i !== winner.i && !/70세|80세|단기/.test(x.meta));
+            row.cheapestColIndex = ((winnerIsRenew && otherHasNonRenew) || (winnerIsShortMat && otherHasLongMat))
+              ? -1
+              : winner.i;
+          } else {
+            row.cheapestColIndex = -1;
+          }
         } else {
           row.cheapestColIndex = -1;
         }
@@ -5172,6 +5191,16 @@ ${JSON.stringify(indexedPlans)}`;
         })
       }));
 
+      // 모든 비교 행의 가입금액 구성 + 납기/만기/갱신 조건이 전 안(plan)에서 100% 동일한지 검사
+      const allCompareRows = categories.flatMap(c => c.rows || []).filter(r => !r.isSubRow);
+      const normCondTxt = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+      const samePeriodAll = plans.every(p => normCondTxt(p.period) === normCondTxt(plans[0]?.period));
+      const sameRenewalAll = plans.every(p => normCondTxt(p.renewalRatio) === normCondTxt(plans[0]?.renewalRatio));
+      const isIdenticalCoveragePlan = samePeriodAll && sameRenewalAll && allCompareRows.length > 0 && allCompareRows.every(r => {
+        const wList = (r.values || []).slice(0, cols).map(v => parseWonAmount(v?.amount));
+        return wList.length === cols && wList.every(w => w === wList[0]);
+      });
+
       // 페이지 청킹 (가로 A4는 높이가 794px이므로 페이지당 행 수를 적정 조절)
       const firstLim = isLandscape ? 7 : 11;
       const nextLim = isLandscape ? 16 : 22;
@@ -5209,14 +5238,14 @@ ${JSON.stringify(indexedPlans)}`;
               const diffWon = (minPrem > 0 && p.monthlyPremiumWon > 0) ? (p.monthlyPremiumWon - minPrem) : 0;
               const isMin = i === bestPremIdx;
               return `
-                <div class="comp-plan-card ${isMin ? 'best-price' : ''}">
+                <div class="comp-plan-card ${isMin && isIdenticalCoveragePlan ? 'best-price' : ''}">
                   <div class="comp-plan-top">
                     <span class="comp-plan-label" contenteditable="true">${esc(p.planLabel || '')}</span>
                     ${p.conceptTag ? `<span class="comp-plan-concept" contenteditable="true">${esc(p.conceptTag)}</span>` : ''}
                   </div>
                   <div class="comp-plan-name" contenteditable="true">${esc(p.productName || '')}</div>
                   <div class="comp-plan-prem" contenteditable="true">${esc(p.monthlyPremium || '-')}</div>
-                  <div class="comp-plan-diff">${isMin ? '★ 최저 보험료 기준' : (diffWon > 0 ? `+${diffWon.toLocaleString()}원/월` : '-')}</div>
+                  <div class="comp-plan-diff">${isMin ? (isIdenticalCoveragePlan ? '★ 동일보장 최저가' : '월 보험료 최소 기준') : (diffWon > 0 ? `기준 대비 +${diffWon.toLocaleString()}원/월` : '-')}</div>
                   <div class="comp-plan-meta" contenteditable="true">
                     ${esc([p.noticeType, p.renewalRatio, p.surrender20yr ? `완납 ${p.surrender20yr}` : ''].filter(Boolean).join(' · '))}
                   </div>
@@ -5243,7 +5272,7 @@ ${JSON.stringify(indexedPlans)}`;
           <tr class="comp-cat-row"><td colspan="${cols + 1}">기본 계약 조건 및 상품군 핵심 비교 변수</td></tr>
           <tr class="comp-premium-row">
             <td class="cov-name-cell">월 합계 보험료</td>
-            ${plans.map((p, i) => `<td class="${bestPremIdx === i ? `best-col-${i}` : ''}" contenteditable="true">${bestPremIdx === i ? '<span class="tag-mini tag-cheap">최저가</span><br>' : ''}${esc(p.monthlyPremium || '-')}</td>`).join('')}
+            ${plans.map((p, i) => `<td class="${bestPremIdx === i && isIdenticalCoveragePlan ? `best-col-${i}` : ''}" contenteditable="true">${bestPremIdx === i && isIdenticalCoveragePlan ? '<span class="tag-mini tag-cheap">동일보장 최저가</span><br>' : ''}${esc(p.monthlyPremium || '-')}</td>`).join('')}
           </tr>
           <tr><td class="cov-name-cell">납입 · 보장기간</td>${plans.map(p => `<td contenteditable="true">${esc(p.period || '-')}</td>`).join('')}</tr>
           <tr><td class="cov-name-cell">납입기간 총 원금</td>${plans.map(p => `<td contenteditable="true">${esc(p.totalPremium || '-')}</td>`).join('')}</tr>

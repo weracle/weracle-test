@@ -2292,16 +2292,16 @@
       const full = raw.replace(/[\[\]{}·.,\-_\/\s]/g, '').toLowerCase();
       if (!s) return '';
 
-      const isSurg = /수술/.test(s);
-      const isHosp = /입원일당|통원일당|암입원|암통원|질병입원|상해입원/.test(full) && !/의료비|실손/.test(full);
-      const isTreat = /치료비|주요치료|통합치료|항암|표적|중입자|양성자|방사선|약물|혈전용해|혈전제거|로봇|다빈치|한방치료/.test(full) && !/암입원|암통원/.test(full);
+      const isSurg = /수술|시술|절제|적출|봉합/.test(full);
+      const isHosp = /입원|통원|일당|중환자실|1인실/.test(full) && !/의료비|실손/.test(full);
+      const isTreat = /치료비|주요치료|통합치료|항암|표적|중입자|양성자|방사선|약물|혈전용해|혈전제거|로봇|다빈치|한방치료|검사비|호르몬|재활/.test(full) && !/암입원|암통원/.test(full);
       const isDeath = /사망|유족/.test(s);
       const isDisab = /후유장해|장해/.test(s);
       const isCare = /간병|간호간병|장기요양|재가급여|시설급여/.test(s);
       const isSilson = /실손|입원의료비|통원의료비|비급여도수|비급여주사|비급여mri|3대비급여/.test(full);
 
-      // 0) 암입원일당 / 암통원은 별도 취급 (암 진단비/암 치료비와 절대 혼동 금지)
-      if (/암입원/.test(full) || /암통원/.test(full)) return '';
+      // 0) 암입원일당 / 암통원 / 유사암입원·통원·수술 등은 진단비와 절대 혼동 금지
+      if (/암입원|암통원|유사암입원|유사암통원|유사암수술|소액암입원|소액암통원|소액암수술/.test(full)) return '';
 
       // 1) 사망 / 후유장해 (교통상해 전용은 일반 상해사망/후유장해에 오합산 금지!)
       if (isDeath) {
@@ -2912,6 +2912,11 @@
 5. [동일 담보명 통합]: 일반암=통합암진단비=주계약암진단비=암진단, 유사암=소액암진단, 뇌혈관=뇌혈관질환진단비, 허혈성=허혈성심장질환진단비 등은 하나의 표준 행으로 통합하세요.
 6. paidTotalText / remainTotalText는 원본 문서에 실제 기납입/납입예정 금액이 명시된 경우에만 적고, 문서에 없으면 빈 문자열("")로 두세요("0원"으로 지어내지 마세요!).
 7. 이 단계에서는 개별 상품의 상세 특약(coverages)은 비워두고 계약 기본정보와 전체 담보진단표(coverageList), 실효/해지계약(lapsedPolicies)을 정확히 추출하세요.
+8. [KB손해보험 등 '전체 합계' 열 밀림(시프트) 절대 금지 · 수학 검산 필수]:
+   - '상품별 가입현황' 표에서 담보명 바로 오른쪽에 있는 강조 배경 열(예: 상해사망 2억 2,100만)은 **전체 합계(currentAmount)** 열이며, **(1)번 상품이 아닙니다!**
+   - byPolicyAmounts[0]에는 반드시 **'(1)번 상품' 열의 값**(미가입 '-'이면 "0")을 넣고, byPolicyAmounts[1]에는 '(2)번 상품' 열의 값을 넣는 식으로 상품 번호와 열을 1:1 정확히 맞추세요!
+   - 절대로 전체 합계(currentAmount) 금액을 byPolicyAmounts[0]에 중복 기입하거나, 옆 상품 금액을 한 칸씩 밀어 쓰지 마세요!
+   - 출력 전 검산: 정액 담보에서 byPolicyAmounts의 모든 원소 합계는 반드시 currentAmount와 일치해야 합니다!
 
 출력 JSON:
 {
@@ -3301,35 +3306,99 @@
         return firstValid || '0';
       };
 
-      // coverageList의 byPolicyAmounts 길이를 전체 policies 수에 맞추고 누락·슬래시 오염 셀을 정밀 보정
+      // coverageList의 byPolicyAmounts 길이를 전체 policies 수에 맞추고
+      // [KB 합계 열 시프트(0번 상품 중복) / 열 밀림 / 슬래시 오염]을 Pass 2 실제 특약 + 수학 검산으로 100% 정화!
       const pCount = masterData.policies.length;
       masterData.coverageList.forEach(row => {
+        const isProp = isProportionalCoverage(row.coverageName);
         const cleanCurWon = (row.currentAmount && !String(row.currentAmount).includes('/'))
           ? parseWonAmount(row.currentAmount)
           : 0;
         const arr = Array.isArray(row.byPolicyAmounts) ? row.byPolicyAmounts.slice(0, pCount) : [];
         while (arr.length < pCount) arr.push('0');
+
+        // Pass 2 상품별 가입담보 상세에서 산출한 실제 상품별 금액 (Ground Truth)
+        const pass2WonByPol = masterData.policies.map(pl => {
+          let sumWon = 0;
+          let maxWon = 0;
+          (pl.coverages || []).forEach(cv => {
+            if (!isDeductibleItem(cv.name, cv.note) && matchCoverageRowToRider(row.coverageName, cv.name, cv.stdName)) {
+              const w = parseWonAmount(cv.amount);
+              if (w >= 1000) {
+                sumWon += w;
+                if (w > maxWon) maxWon = w;
+              }
+            }
+          });
+          return isProp ? maxWon : sumWon;
+        });
+
+        // 1) 슬래시('/') 오염 셀 정화
         masterData.policies.forEach((pl, pIdx) => {
           if (String(arr[pIdx] || '').includes('/')) {
             arr[pIdx] = sanitizeCellAmount(arr[pIdx], row.coverageName, pl, cleanCurWon);
           }
-          if (!arr[pIdx] || arr[pIdx] === '0' || arr[pIdx] === '-') {
-            let sumWon = 0;
-            let firstTxt = '';
-            (pl.coverages || []).forEach(cv => {
-              if (!isDeductibleItem(cv.name, cv.note) && matchCoverageRowToRider(row.coverageName, cv.name, cv.stdName)) {
-                const w = parseWonAmount(cv.amount);
-                sumWon += w;
-                if (!firstTxt && cv.amount) firstTxt = cv.amount;
-              }
-            });
-            if (sumWon > 0) arr[pIdx] = formatAmountFromNumber(sumWon);
-            else if (firstTxt && firstTxt !== '0') arr[pIdx] = firstTxt;
-          }
         });
+
+        // 2) [핵심 버그 차단] KB '전체 합계' 열이 (1)번 상품(arr[0])으로 시프트되어 2배 뻥튀기되는 현상 수학적 탐지·즉시 제거
+        if (!isProp && cleanCurWon > 0 && pCount >= 2) {
+          const w0 = parseWonAmount(arr[0]);
+          const restSum = arr.slice(1).reduce((s, v) => s + parseWonAmount(v), 0);
+          if (w0 === cleanCurWon && restSum >= cleanCurWon * 0.85) {
+            arr[0] = pass2WonByPol[0] > 0 ? formatAmountFromNumber(pass2WonByPol[0]) : '0';
+          }
+        }
+
+        // 3) [열 밀림/중복 과다합산 교차검증] 상품별 합계가 원본 currentAmount를 5% 이상 초과하면 Pass 2 Ground Truth로 즉시 복원
+        if (!isProp && cleanCurWon > 0) {
+          const curArrSum = arr.reduce((s, v) => s + parseWonAmount(v), 0);
+          if (curArrSum > cleanCurWon * 1.05) {
+            const pass2Sum = pass2WonByPol.reduce((a, b) => a + b, 0);
+            const policiesWithDetail = masterData.policies.filter(pl => (pl.coverages || []).length > 0).length;
+            if (policiesWithDetail > 0 && pass2Sum > 0 && pass2Sum <= cleanCurWon * 1.05) {
+              masterData.policies.forEach((pl, pIdx) => {
+                if ((pl.coverages || []).length > 0) {
+                  arr[pIdx] = pass2WonByPol[pIdx] > 0 ? formatAmountFromNumber(pass2WonByPol[pIdx]) : '0';
+                }
+              });
+            } else if (policiesWithDetail > 0) {
+              // 부분 Pass 2라도 해당 상품에 실제 특약이 전혀 없는데(pass2===0) 과다합산을 유발한 유령 셀은 제거
+              let runningExcess = curArrSum - cleanCurWon;
+              masterData.policies.forEach((pl, pIdx) => {
+                if (runningExcess <= 0) return;
+                const w = parseWonAmount(arr[pIdx]);
+                if ((pl.coverages || []).length > 0 && pass2WonByPol[pIdx] === 0 && w > 0 && w <= runningExcess + cleanCurWon * 0.05) {
+                  arr[pIdx] = '0';
+                  runningExcess -= w;
+                }
+              });
+            }
+          }
+        }
+
+        // 4) 누락 셀(0원)만 Pass 2로 보강 — 단, 이미 상품별 합계가 원본 currentAmount와 일치하면 불필요한 오혼입 차단!
+        const sumBeforeFill = isProp
+          ? Math.max(0, ...arr.map(v => parseWonAmount(v)))
+          : arr.reduce((s, v) => s + parseWonAmount(v), 0);
+        const alreadyBalanced = !isProp && cleanCurWon > 0 && Math.abs(sumBeforeFill - cleanCurWon) <= Math.max(10000, cleanCurWon * 0.01);
+
+        if (!alreadyBalanced) {
+          masterData.policies.forEach((pl, pIdx) => {
+            if (!arr[pIdx] || arr[pIdx] === '0' || arr[pIdx] === '-') {
+              if (pass2WonByPol[pIdx] > 0) {
+                // 정액 담보에서 원본 currentAmount가 존재할 때, 보강값이 원본 합계를 크게 넘기지 않는 경우에만 반영
+                const projected = arr.reduce((s, v) => s + parseWonAmount(v), 0) + pass2WonByPol[pIdx];
+                if (isProp || cleanCurWon === 0 || projected <= cleanCurWon * 1.05) {
+                  arr[pIdx] = formatAmountFromNumber(pass2WonByPol[pIdx]);
+                }
+              }
+            }
+          });
+        }
+
         row.byPolicyAmounts = arr;
         if (String(row.currentAmount || '').includes('/')) {
-          const sumFromPols = isProportionalCoverage(row.coverageName)
+          const sumFromPols = isProp
             ? Math.max(0, ...arr.map(v => parseWonAmount(v)))
             : arr.reduce((a, v) => a + parseWonAmount(v), 0);
           row.currentAmount = sumFromPols > 0
@@ -3432,11 +3501,26 @@
 
           const existingWon = parseWonAmount(existing.currentAmount);
           const incomingWon = parseWonAmount(cleanCurrentAmount);
+          const isPropRow = isProportionalCoverage(existing.coverageName);
+          // 혹시라도 0번 열에 원본 전체 합계가 중복 들어간 경우 최후 방어선에서 제거
+          if (!isPropRow && incomingWon > 0 && mergedAmts.length >= 2) {
+            const m0 = parseWonAmount(mergedAmts[0]);
+            const mRest = mergedAmts.slice(1).reduce((a, v) => a + parseWonAmount(v), 0);
+            if (m0 === incomingWon && mRest >= incomingWon * 0.85) {
+              mergedAmts[0] = '0';
+              existing.byPolicyAmounts = mergedAmts;
+            }
+          }
           const byPolicySumWon = mergedAmts.reduce((acc, v) => acc + parseWonAmount(v), 0);
-          // 실손 등 비례보상 담보는 합산하지 않고 최대값 사용
-          const targetWon = isProportionalCoverage(existing.coverageName)
-            ? Math.max(existingWon, incomingWon, ...mergedAmts.map(v => parseWonAmount(v)))
-            : Math.max(existingWon, incomingWon, byPolicySumWon);
+          // 실손 등 비례보상 담보는 합산하지 않고 최대값 사용, 정액 담보는 열 밀림 2배 뻥튀기 방지
+          let targetWon;
+          if (isPropRow) {
+            targetWon = Math.max(existingWon, incomingWon, ...mergedAmts.map(v => parseWonAmount(v)));
+          } else if (incomingWon > 0 && byPolicySumWon > incomingWon * 1.45) {
+            targetWon = Math.max(existingWon, incomingWon);
+          } else {
+            targetWon = Math.max(existingWon, incomingWon, byPolicySumWon);
+          }
 
           if (targetWon > 0) {
             existing.currentAmount = (incomingWon === targetWon && cleanCurrentAmount && !/\//.test(cleanCurrentAmount))
@@ -3477,14 +3561,22 @@
           if (canon) {
             for (const row of map.values()) {
               if (getCanonicalCoverageId(row.coverageName) === canon) {
+                const isPropR = isProportionalCoverage(row.coverageName);
+                const curRowWon = parseWonAmount(row.currentAmount);
+                const curPolSum = row.byPolicyAmounts.reduce((a, v) => a + parseWonAmount(v), 0);
+                // 이미 원본 요약표에서 합계와 상품별 내역이 정확히 일치하는 행에는 소액 부가특약(예: 2만원) 오혼입 금지!
+                if (!isPropR && curRowWon > 0 && Math.abs(curPolSum - curRowWon) <= Math.max(10000, curRowWon * 0.01)) {
+                  break;
+                }
                 if (!row.byPolicyAmounts[pIdx] || row.byPolicyAmounts[pIdx] === '0' || row.byPolicyAmounts[pIdx] === '-') {
                   const w = parseWonAmount(cv.amount);
-                  if (w > 0) {
+                  if (w >= 1000) {
+                    if (!isPropR && curRowWon > 0 && curPolSum + w > curRowWon * 1.05) break;
                     row.byPolicyAmounts[pIdx] = formatAmountFromNumber(w);
-                    const totalW = isProportionalCoverage(row.coverageName)
+                    const totalW = isPropR
                       ? Math.max(...row.byPolicyAmounts.map(v => parseWonAmount(v)))
                       : row.byPolicyAmounts.reduce((a, v) => a + parseWonAmount(v), 0);
-                    if (totalW > parseWonAmount(row.currentAmount)) {
+                    if (totalW > curRowWon) {
                       row.currentAmount = formatAmountFromNumber(totalW);
                     }
                   }

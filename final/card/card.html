@@ -2044,53 +2044,91 @@ function generatePersonalBrandLogoSvg(card) {
                 </div>
             `;
 
-            // 2. QUICK ACTIONS 6 BUTTONS GRID (스튜디오 100% 동일)
+            // 2. QUICK ACTIONS BUTTONS GRID (스튜디오 100% 동일 · 삭제 버튼 제외 + 개수별 자동 정렬)
+            const hiddenButtons = Array.isArray(c.hiddenButtons) ? c.hiddenButtons : (Array.isArray(c.hidden_buttons) ? c.hidden_buttons : []);
+            const isBtnHidden = (id) => hiddenButtons.includes(id);
             const cleanTel = (c.phone || '').replace(/[^0-9+]/g, '');
             const cleanSms = (c.sms || c.phone || '').replace(/[^0-9+]/g, '');
-            const quickActionsHtml = `
-                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin:8px 14px;">
-                    <a href="${cleanTel ? 'tel:' + cleanTel : 'javascript:void(0)'}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+            const quickActionItems = [
+                {
+                    id: 'phone',
+                    html: `
+                    <a data-card-btn="phone" href="${cleanTel ? 'tel:' + cleanTel : 'javascript:void(0)'}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                         <div style="width:26px; height:26px; border-radius:50%; background:${c.accentColor}; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
                             <i class="fa-solid fa-phone"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.phoneLabel || '전화'}</span>
-                    </a>
-                    <a href="${cleanSms ? 'sms:' + cleanSms : 'javascript:void(0)'}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                    </a>`
+                },
+                {
+                    id: 'sms',
+                    html: `
+                    <a data-card-btn="sms" href="${cleanSms ? 'sms:' + cleanSms : 'javascript:void(0)'}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                         <div style="width:26px; height:26px; border-radius:50%; background:#10b981; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
                             <i class="fa-solid fa-message"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.smsLabel || '문자'}</span>
-                    </a>
-                    <a href="${c.instagram || '#'}" ${c.instagram && c.instagram !== '#' ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                    </a>`
+                },
+                {
+                    id: 'instagram',
+                    html: `
+                    <a data-card-btn="instagram" href="${c.instagram || '#'}" ${c.instagram && c.instagram !== '#' ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                         <div style="width:26px; height:26px; border-radius:50%; background:linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
                             <i class="fa-brands fa-instagram"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.instagramLabel || '인스타'}</span>
-                    </a>
-                    <a href="${c.kakao || '#'}" ${c.kakao && c.kakao !== '#' ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                    </a>`
+                },
+                {
+                    id: 'kakao',
+                    html: `
+                    <a data-card-btn="kakao" href="${c.kakao || '#'}" ${c.kakao && c.kakao !== '#' ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                         <div style="width:26px; height:26px; border-radius:50%; background:#facc15; color:#3b2000; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
                             <i class="fa-solid fa-comment"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.kakaoLabel || '오픈카톡'}</span>
-                    </a>
-                    <div onclick="if(typeof downloadStudioCardImage==='function'){downloadStudioCardImage();}else{window.print();}" style="cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                    </a>`
+                },
+                {
+                    id: 'imageCard',
+                    html: `
+                    <div data-card-btn="imageCard" onclick="if(typeof downloadStudioCardImage==='function'){downloadStudioCardImage();}else{window.print();}" style="cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                         <div style="width:26px; height:26px; border-radius:50%; background:#64748b; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
                             <i class="fa-solid fa-download"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.imageCardLabel || '이미지명함'}</span>
-                    </div>
-                    <a href="${c.website && c.website !== '#' ? c.website : 'javascript:void(0)'}" ${c.website && c.website !== '#' ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                    </div>`
+                },
+                {
+                    id: 'website',
+                    html: `
+                    <a data-card-btn="website" href="${c.website && c.website !== '#' ? c.website : 'javascript:void(0)'}" ${c.website && c.website !== '#' ? 'target="_blank"' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:7px 4px; background:${cardBg}; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                         <div style="width:26px; height:26px; border-radius:50%; background:${c.accentColor}; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">
                             <i class="fa-solid fa-globe"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:${cardTextColor}; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:65px;">${c.websiteLabel || '홈페이지'}</span>
+                    </a>`
+                }
+            ].filter(item => !isBtnHidden(item.id));
+
+            const quickCols = quickActionItems.length === 1 ? 1 : (quickActionItems.length === 2 || quickActionItems.length === 4 ? 2 : 3);
+            const quickActionsHtml = quickActionItems.length > 0 ? `
+                <div data-card-quick-grid style="display:grid; grid-template-columns:repeat(${quickCols}, 1fr); gap:6px; margin:8px 14px;">
+                    ${quickActionItems.map(item => item.html).join('')}
+                </div>
+            ` : '';
+
+            // 3. NOTICE BANNER & BOTTOM STICKY CONSULTATION BUTTON
+            const consultCtaHtml = isBtnHidden('consult') ? '' : `
+                <div data-card-btn="consult" style="margin:0 14px 20px;">
+                    <a href="${(c.consultUrl || c.kakao) && (c.consultUrl || c.kakao) !== '#' ? (c.consultUrl || c.kakao) : 'javascript:void(0)'}" ${(c.consultUrl || c.kakao) && (c.consultUrl || c.kakao) !== '#' ? 'target="_blank"' : 'onclick="var m=document.getElementById(\'consult-modal-overlay\');if(m)m.classList.add(\'active\');"'} style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:11px; border-radius:12px; background:${c.accentColor}; color:#ffffff; font-size:13px; font-weight:850; text-decoration:none; box-shadow:0 4px 14px ${c.accentColor}33; box-sizing:border-box;">
+                        <i class="fa-solid fa-calendar-check" style="font-size:13px;"></i> ${c.consultBtnText}
                     </a>
                 </div>
             `;
-
-            // 3. NOTICE BANNER & BOTTOM STICKY CONSULTATION BUTTON
             const noticeAndFooterHtml = `
-                <div style="margin:6px 14px 10px; padding:7px 10px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'}; border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
+                <div style="margin:6px 14px ${isBtnHidden('consult') ? '20px' : '10px'}; padding:7px 10px; border-radius:10px; background:${dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'}; border:1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <span style="font-size:12px;">💡</span>
                         <div style="flex:1; display:flex; flex-direction:column; gap:2px;">
@@ -2099,12 +2137,7 @@ function generatePersonalBrandLogoSvg(card) {
                         </div>
                     </div>
                 </div>
-
-                <div style="margin:0 14px 20px;">
-                    <a href="${(c.consultUrl || c.kakao) && (c.consultUrl || c.kakao) !== '#' ? (c.consultUrl || c.kakao) : 'javascript:void(0)'}" ${(c.consultUrl || c.kakao) && (c.consultUrl || c.kakao) !== '#' ? 'target="_blank"' : 'onclick="var m=document.getElementById(\'consult-modal-overlay\');if(m)m.classList.add(\'active\');"'} style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:11px; border-radius:12px; background:${c.accentColor}; color:#ffffff; font-size:13px; font-weight:850; text-decoration:none; box-shadow:0 4px 14px ${c.accentColor}33; box-sizing:border-box;">
-                        <i class="fa-solid fa-calendar-check" style="font-size:13px;"></i> ${c.consultBtnText}
-                    </a>
-                </div>
+                ${consultCtaHtml}
             `;
 
             let designContent = '';
@@ -2582,6 +2615,35 @@ function generatePersonalBrandLogoSvg(card) {
             const noticeEl = document.getElementById('notice-hours-text');
             if (noticeEl && card.work_hours !== undefined) {
                 noticeEl.innerHTML = card.work_hours.replace(/\n/g, '<br>');
+            }
+
+            // 삭제된 버튼 숨김 처리 (레거시 명함 호환)
+            const legacyHidden = Array.isArray(card.hiddenButtons) ? card.hiddenButtons : (Array.isArray(card.hidden_buttons) ? card.hidden_buttons : []);
+            const legacyMap = {
+                phone: 'btn-phone',
+                sms: 'btn-sms',
+                instagram: 'btn-insta',
+                kakao: 'btn-kakao',
+                imageCard: 'btn-download-card',
+                website: 'btn-website'
+            };
+            let visibleLegacyCount = 0;
+            Object.entries(legacyMap).forEach(([k, elId]) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                const hide = legacyHidden.includes(k);
+                el.style.display = hide ? 'none' : '';
+                if (!hide) visibleLegacyCount++;
+            });
+            const legacyGrid = document.querySelector('.quick-actions-grid');
+            if (legacyGrid) {
+                legacyGrid.style.display = visibleLegacyCount === 0 ? 'none' : '';
+                if (visibleLegacyCount === 1) legacyGrid.style.gridTemplateColumns = '1fr';
+                else legacyGrid.style.gridTemplateColumns = '';
+            }
+            const bottomWrap = document.querySelector('.bottom-sticky-action');
+            if (bottomWrap) {
+                bottomWrap.style.display = legacyHidden.includes('consult') ? 'none' : '';
             }
         }
 

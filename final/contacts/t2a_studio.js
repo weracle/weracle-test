@@ -651,65 +651,167 @@
     const preList = list.filter(r => (r['상태'] || '기본가망') !== '체결유지');
     const bySt = (st) => list.filter(r => (r['상태'] || '기본가망') === st).length;
 
-    // [실제 청구관리 시트 연동] weracle_claim_records 캐시 + 구글 시트 '청구관리'!A2:M 실시간 매칭
-    if (!window._t2aClaimFetchStarted) {
-      window._t2aClaimFetchStarted = true;
-      (async function loadT2AClaimRecords() {
+    // [실제 청구관리 시트 연동 v2] uid-scoped 토큰/시트ID 탐색 + 실패 시 재시도 + 시트 단독 청구건도 100% 표시
+    (function ensureT2AClaimRecordsLoaded() {
+      const now = Date.now();
+      if (window._t2aClaimFetchedOk) return;
+      if (window._t2aClaimFetching) return;
+      if (window._t2aClaimLastTry && (now - window._t2aClaimLastTry) < 2500) return;
+      window._t2aClaimLastTry = now;
+
+      let uid = '';
+      try {
+        uid = (window.currentUser && window.currentUser.id) || (window.parent && window.parent.currentUser && window.parent.currentUser.id) || '';
+      } catch (_) {}
+
+      let token = '';
+      try {
+        if (window.parent && typeof window.parent.getUnifiedGoogleToken === 'function') {
+          token = window.parent.getUnifiedGoogleToken(uid) || '';
+        }
+      } catch (_) {}
+      if (!token) {
         try {
-          const token = localStorage.getItem('g_access_token') || sessionStorage.getItem('g_access_token') || window.gToken || (window.parent && window.parent.gToken) || '';
-          const sheetId = (window.currentProfile && window.currentProfile.google_sheet_id) || (window.parent && window.parent.currentProfile && window.parent.currentProfile.google_sheet_id) || localStorage.getItem('g_sheet_id') || sessionStorage.getItem('g_sheet_id') || '';
-          if (!token || !sheetId) return;
+          token = (uid ? localStorage.getItem('g_access_token_' + uid) : '') ||
+            localStorage.getItem('g_access_token') ||
+            localStorage.getItem('google_access_token') ||
+            sessionStorage.getItem('g_access_token') ||
+            (window.parent && window.parent.currentProfile && window.parent.currentProfile.google_access_token) ||
+            window.gToken || (window.parent && window.parent.gToken) || '';
+        } catch (_) {}
+      }
+
+      let sheetId = '';
+      try {
+        sheetId = (window.currentProfile && window.currentProfile.google_sheet_id) ||
+          (window.parent && window.parent.currentProfile && window.parent.currentProfile.google_sheet_id) ||
+          (uid ? localStorage.getItem('g_sheet_id_' + uid) : '') ||
+          localStorage.getItem('g_sheet_id') ||
+          localStorage.getItem('user_spreadsheet_id') ||
+          sessionStorage.getItem('g_sheet_id') ||
+          window.gSheetId || (window.parent && window.parent.gSheetId) || '';
+      } catch (_) {}
+
+      if (!token || !sheetId) return;
+
+      window._t2aClaimFetching = true;
+      (async function () {
+        try {
           const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sheetId + '/values/' + encodeURIComponent("'청구관리'!A2:M");
           const resp = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
-          if (!resp.ok) return;
+          if (!resp.ok) {
+            console.warn('[T2A Claim] 청구관리 시트 응답:', resp.status);
+            return;
+          }
           const data = await resp.json();
           const parsed = (data.values || []).map(row => ({
-            claimDate: row[0] || '', insuredName: row[1] || '', insuredRrn: row[2] || '',
-            contractorName: row[3] || '', contractorRrn: row[4] || '', companyName: row[5] || '',
-            category: row[6] || '', accType: row[7] || '', accDate: row[8] || '',
-            faxNumber: row[9] || '', receiptNum: row[10] || '', status: row[11] || '', plannerName: row[12] || ''
+            claimDate: String(row[0] || '').trim(),
+            insuredName: String(row[1] || '').trim(),
+            insuredRrn: String(row[2] || '').trim(),
+            contractorName: String(row[3] || '').trim(),
+            contractorRrn: String(row[4] || '').trim(),
+            companyName: String(row[5] || '').trim(),
+            category: String(row[6] || '').trim(),
+            accType: String(row[7] || '').trim(),
+            accDate: String(row[8] || '').trim(),
+            faxNumber: String(row[9] || '').trim(),
+            receiptNum: String(row[10] || '').trim(),
+            status: String(row[11] || '').trim(),
+            plannerName: String(row[12] || '').trim()
           })).filter(x => x.claimDate || x.insuredName || x.contractorName);
+
           window.weracleClaimRecords = parsed;
+          window._t2aClaimFetchedOk = true;
           try { localStorage.setItem('weracle_claim_records', JSON.stringify(parsed)); } catch (_) {}
-          if (t2aState.workTab === 'view' && t2aState.viewSubTab === 'contract') {
+          if (typeof renderT2AContractViewPreview === 'function') {
             renderT2AContractViewPreview();
           }
-        } catch (_) {}
+        } catch (err) {
+          console.warn('[T2A Claim] 청구관리 조회 오류:', err);
+        } finally {
+          window._t2aClaimFetching = false;
+        }
       })();
-    }
-    const claimRecordsPool = (function() {
+    })();
+
+    const claimRecordsPool = (function () {
       if (Array.isArray(window.weracleClaimRecords) && window.weracleClaimRecords.length) return window.weracleClaimRecords;
-      try { const p = JSON.parse(localStorage.getItem('weracle_claim_records') || '[]'); if (Array.isArray(p)) return p; } catch (_) {}
+      try {
+        const p = JSON.parse(localStorage.getItem('weracle_claim_records') || '[]');
+        if (Array.isArray(p)) return p;
+      } catch (_) {}
       return [];
     })();
-    const claimNameSet = new Set();
-    const claimRrn6Set = new Set();
+
+    const normNm = (v) => String(v || '').replace(/s+/g, '').trim();
+    const normRrn6 = (v) => String(v || '').replace(/[^0-9]/g, '').slice(0, 6);
+    const claimByName = new Map();
+    const claimByRrn6 = new Map();
     claimRecordsPool.forEach(cr => {
-      const n1 = String(cr.insuredName || '').trim();
-      const n2 = String(cr.contractorName || '').trim();
-      if (n1) claimNameSet.add(n1);
-      if (n2) claimNameSet.add(n2);
-      const r1 = String(cr.insuredRrn || '').replace(/[^0-9]/g, '').slice(0, 6);
-      const r2 = String(cr.contractorRrn || '').replace(/[^0-9]/g, '').slice(0, 6);
-      if (r1.length === 6) claimRrn6Set.add(r1);
-      if (r2.length === 6) claimRrn6Set.add(r2);
+      const n1 = normNm(cr.insuredName);
+      const n2 = normNm(cr.contractorName);
+      if (n1 && !claimByName.has(n1)) claimByName.set(n1, cr);
+      if (n2 && !claimByName.has(n2)) claimByName.set(n2, cr);
+      const r1 = normRrn6(cr.insuredRrn);
+      const r2 = normRrn6(cr.contractorRrn);
+      if (r1.length === 6 && !claimByRrn6.has(r1)) claimByRrn6.set(r1, cr);
+      if (r2.length === 6 && !claimByRrn6.has(r2)) claimByRrn6.set(r2, cr);
     });
+    const getMatchedClaim = (r) => {
+      if (!r) return null;
+      const nm = normNm(r['고객명']);
+      if (nm && claimByName.has(nm)) return claimByName.get(nm);
+      const r6 = normRrn6(r['주민번호'] || r['주민등록번호']);
+      if (r6.length === 6 && claimByRrn6.has(r6)) return claimByRrn6.get(r6);
+      return null;
+    };
     const hasClaimRecord = (r) => {
       if (!r) return false;
+      if (getMatchedClaim(r)) return true;
       if (r['청구이력'] || String(r['특이사항'] || '').includes('청구')) return true;
       if (Array.isArray(r._claimRecords) && r._claimRecords.length > 0) return true;
-      const nm = String(r['고객명'] || '').trim();
-      if (nm && claimNameSet.has(nm)) return true;
-      const rrn6 = String(r['주민번호'] || r['주민등록번호'] || '').replace(/[^0-9]/g, '').slice(0, 6);
-      if (rrn6.length === 6 && claimRrn6Set.has(rrn6)) return true;
       return false;
     };
+
+    // CRM(globalCustomerData)에 없는 '청구관리' 시트 단독 청구 고객도 누락 없이 리스트에 포함
+    const crmMatchedClaimKeys = new Set();
+    list.forEach(r => {
+      const nm = normNm(r['고객명']);
+      const r6 = normRrn6(r['주민번호'] || r['주민등록번호']);
+      if (nm) crmMatchedClaimKeys.add('n:' + nm);
+      if (r6.length === 6) crmMatchedClaimKeys.add('r:' + r6);
+    });
+    const extraClaimRows = [];
+    const seenExtraClaims = new Set();
+    claimRecordsPool.forEach((cr, idx) => {
+      const dispName = cr.insuredName || cr.contractorName || '';
+      const nKey = normNm(dispName);
+      const r6 = normRrn6(cr.insuredRrn || cr.contractorRrn);
+      if (!nKey && r6.length !== 6) return;
+      if ((nKey && crmMatchedClaimKeys.has('n:' + nKey)) || (r6.length === 6 && crmMatchedClaimKeys.has('r:' + r6))) return;
+      const dedupKey = nKey || r6;
+      if (seenExtraClaims.has(dedupKey)) return;
+      seenExtraClaims.add(dedupKey);
+      const contactHit = (typeof state !== 'undefined' && Array.isArray(state.contacts))
+        ? state.contacts.find(c => normNm(c.name) === nKey)
+        : null;
+      extraClaimRows.push({
+        '고객명': dispName || '청구 고객',
+        '폰번호': (contactHit && contactHit.phone) ? contactHit.phone : '',
+        '주민번호': cr.insuredRrn || cr.contractorRrn || '',
+        '상태': cr.status || '청구접수',
+        '청구이력': [cr.claimDate, cr.companyName, cr.category || cr.accType].filter(Boolean).join(' · '),
+        '보험가입리스트': cr.companyName ? [{ '보험사명': cr.companyName, '상품명': (cr.category || cr.accType || '보험금 청구') + (cr.claimDate ? ' (' + cr.claimDate.slice(0, 10) + ')' : '') }] : [],
+        'UID': (contactHit && contactHit.uid) ? contactHit.uid : ('CLAIM-' + idx),
+        _isClaimOnlyRow: true
+      });
+    });
 
     const careCounts = {
       birth: list.filter(isWithin30DaysBirth).length,
       sang: list.filter(isWithin30DaysSang).length,
       expiry: list.filter(hasSoonExpiry).length,
-      claim: list.filter(hasClaimRecord).length
+      claim: list.filter(hasClaimRecord).length + extraClaimRows.length
     };
     const traitCounts = {
       driver: list.filter(r => r['운전여부'] === '예' || r['차량용도']).length,
@@ -857,7 +959,8 @@
     // Filter rows
     const q = (typeof state !== 'undefined' && state.filters && state.filters.search) ? state.filters.search.trim().toLowerCase() : '';
     const insQ = (t2aState.conInsQuery || '').trim().toLowerCase();
-    const filtered = list.filter(r => {
+    const sourceList = (t2aState.conCare === 'claim') ? list.concat(extraClaimRows) : list;
+    const filtered = sourceList.filter(r => {
       if (menu === 'all' && (r['상태'] || '') !== '체결유지') return false;
       if (t2aState.conScope === 'post' && (r['상태'] || '') !== '체결유지') return false;
       if (t2aState.conScope === 'pre' && (r['상태'] || '기본가망') === '체결유지') return false;

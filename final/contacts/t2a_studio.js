@@ -1642,8 +1642,9 @@
 
   // ===== CLEAN 5-MENU LEFT LOOKUP NAV + RIGHT DYNAMIC SELECTOR SHELF =====
   window.selectT2ALookupMenu = function (menu) {
+    const prevMenu = t2aState.lookupMenu;
     t2aState.lookupMenu = menu;
-    if (menu === 'all' && typeof resetAllFilters === 'function') {
+    if (typeof resetAllFilters === 'function' && (menu === 'all' || menu !== prevMenu)) {
       resetAllFilters();
       return;
     }

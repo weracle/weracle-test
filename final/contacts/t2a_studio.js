@@ -4309,8 +4309,13 @@
     return cat.groups;
   }
 
+  const QUICK_UNSET_PAGE_SIZE = 10;
+  let quickDraftMap = new Map(); // key -> staged draft value while in quickOnlyUnset mode
+
   window.openT2AQuickAssign = function (mode) {
     t2aState.quickVisibleLimit = 60;
+    t2aState.quickUnsetPage = 0;
+    quickDraftMap.clear();
     t2aState.quickMode = mode;
     quickSubgroupIdx = 0;
     if (mode === 'prob') quickProbTab = 'contactProb';
@@ -4392,6 +4397,13 @@
   };
 
   window.closeT2AQuickAssign = function () {
+    if (t2aState.quickOnlyUnset && quickDraftMap.size > 0) {
+      if (confirm(`선택한 ${quickDraftMap.size}명이 아직 등록되지 않았습니다.\n지금 등록하고 닫을까요?`)) {
+        window.t2aQuickCommitDrafts(true);
+        return;
+      }
+      quickDraftMap.clear();
+    }
     const modal = document.getElementById('t2aQuickModal');
     if (modal) modal.classList.remove('open');
     renderAll();
@@ -4399,12 +4411,21 @@
 
   window.t2aQuickToggleUnset = function (flag) {
     t2aState.quickVisibleLimit = 60;
+    t2aState.quickUnsetPage = 0;
+    quickDraftMap.clear();
     t2aState.quickOnlyUnset = flag;
+    renderT2AQuickModal();
+  };
+
+  window.t2aQuickSetUnsetPage = function (pageIdx) {
+    t2aState.quickUnsetPage = Math.max(0, pageIdx);
     renderT2AQuickModal();
   };
 
   window.t2aQuickSetSubgroup = function (idx) {
     t2aState.quickVisibleLimit = 60;
+    t2aState.quickUnsetPage = 0;
+    quickDraftMap.clear();
     quickSubgroupIdx = idx;
     renderT2AQuickModal();
   };
@@ -4416,12 +4437,14 @@
 
   window.t2aQuickSetTouchCat = function (cat) {
     quickTouchCatTab = cat;
+    quickDraftMap.clear();
     const list = TOUCH_INSIGHT_CATS[cat] || TOUCH_INSIGHT_CATS.health;
     if (!list.includes(t2aState.quickSelectedTopic)) t2aState.quickSelectedTopic = list[0];
     renderT2AQuickModal();
   };
 
   window.t2aQuickSetTopic = function (val) {
+    quickDraftMap.clear();
     if (t2aState.quickMode === 'touch') t2aState.quickSelectedTopic = val;
     else t2aState.quickSelectedCustom = val;
     renderT2AQuickModal();
@@ -4438,10 +4461,7 @@
     if (!had) c.insights.push(tag);
   }
 
-  window.t2aQuickApply = function (key, val) {
-    const c = (state.contacts || []).find(x => x.key === key);
-    if (!c) return;
-    const mode = t2aState.quickMode;
+  function applyQuickValueToContact(c, mode, val, activeSg) {
     if (mode === 'gender') {
       c.gender = (c.gender === val) ? '' : val;
     } else if (mode === 'age') {
@@ -4462,13 +4482,11 @@
     } else if (mode === 'analysis') {
       setAnalysisVal(c, val === '미진행' ? '' : val);
     } else if (mode && mode.startsWith('cat')) {
-      const subs = getCatSubgroups(mode);
-      const sg = subs[quickSubgroupIdx] || subs[0];
-      if (!sg) return;
-      if (sg.isAnalysis) {
+      if (!activeSg) return;
+      if (activeSg.isAnalysis) {
         setAnalysisVal(c, val === '미진행' ? '' : val);
       } else {
-        const excl = EXCLUSIVE_SUBGROUPS.has(sg.title) ? sg.tags : null;
+        const excl = EXCLUSIVE_SUBGROUPS.has(activeSg.title) ? activeSg.tags : null;
         toggleTagInContact(c, val, excl);
       }
     } else if (mode === 'touch' || mode === 'custom') {
@@ -4478,9 +4496,92 @@
       if (mode === 'touch' && typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
       syncInsightMetaFromContacts();
     }
+  }
+
+  window.t2aQuickApply = function (key, val) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    const mode = t2aState.quickMode;
+    const isCatMode = Boolean(mode && mode.startsWith('cat'));
+    const subs = isCatMode ? getCatSubgroups(mode) : [];
+    const activeSg = subs[quickSubgroupIdx] || subs[0] || null;
+
+    // 미분류 고객만 모드: 클릭 시 바로 사라지지 않고 선택 상태만 유지 -> 하단 [등록] 클릭 시 일괄 반영!
+    if (t2aState.quickOnlyUnset && mode !== 'blacklist') {
+      if (isCatMode && activeSg && !activeSg.isAnalysis) {
+        const isExcl = EXCLUSIVE_SUBGROUPS.has(activeSg.title);
+        const curSet = quickDraftMap.get(key) instanceof Set ? new Set(quickDraftMap.get(key)) : new Set();
+        if (curSet.has(val)) {
+          curSet.delete(val);
+        } else {
+          if (isExcl) curSet.clear();
+          curSet.add(val);
+        }
+        if (curSet.size === 0) quickDraftMap.delete(key);
+        else quickDraftMap.set(key, curSet);
+      } else if (mode === 'touch' || mode === 'custom') {
+        const cur = quickDraftMap.get(key);
+        if (cur) quickDraftMap.delete(key);
+        else quickDraftMap.set(key, true);
+      } else {
+        const cur = quickDraftMap.get(key);
+        if (cur === val) quickDraftMap.delete(key);
+        else quickDraftMap.set(key, val);
+      }
+      renderT2AQuickModal();
+      return;
+    }
+
+    // 전체 고객 모드: 기존 즉시 수정 유지
+    applyQuickValueToContact(c, mode, val, activeSg);
     renderT2AQuickModal();
     persistT2AContacts();
     scheduleBackgroundRenderAll(false);
+  };
+
+  window.t2aQuickCommitDrafts = function (closeAfter) {
+    if (quickDraftMap.size === 0) {
+      if (typeof showToast === 'function') showToast('먼저 등록할 고객의 항목을 선택해 주세요.');
+      return;
+    }
+    const mode = t2aState.quickMode;
+    const isCatMode = Boolean(mode && mode.startsWith('cat'));
+    const subs = isCatMode ? getCatSubgroups(mode) : [];
+    const activeSg = subs[quickSubgroupIdx] || subs[0] || null;
+    let appliedCount = 0;
+
+    quickDraftMap.forEach((draftVal, key) => {
+      const c = (state.contacts || []).find(x => x.key === key);
+      if (!c) return;
+      if (isCatMode && activeSg && !activeSg.isAnalysis && draftVal instanceof Set) {
+        draftVal.forEach(tag => applyQuickValueToContact(c, mode, tag, activeSg));
+        appliedCount++;
+      } else if (mode === 'touch' || mode === 'custom') {
+        if (draftVal) {
+          applyQuickValueToContact(c, mode, 'toggle', activeSg);
+          appliedCount++;
+        }
+      } else {
+        applyQuickValueToContact(c, mode, draftVal, activeSg);
+        appliedCount++;
+      }
+    });
+
+    quickDraftMap.clear();
+    if (typeof persistContacts === 'function') persistContacts(true);
+    else persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
+
+    if (typeof showToast === 'function') {
+      showToast(`${appliedCount}명의 미분류 고객이 등록·저장되었습니다.`);
+    }
+    if (closeAfter) {
+      const modal = document.getElementById('t2aQuickModal');
+      if (modal) modal.classList.remove('open');
+      renderAll();
+    } else {
+      renderT2AQuickModal();
+    }
   };
 
   window.renderT2AQuickModal = function () {
@@ -4575,8 +4676,12 @@
 
     const q = (document.getElementById('t2aQuickSearch')?.value || '').trim().toLowerCase();
     const body = document.getElementById('t2aQuickList');
+    const footer = document.getElementById('t2aQuickFooter');
 
     if (isBlacklistMode) {
+      if (footer) {
+        footer.innerHTML = `<button type="button" class="t2a-cta-btn" style="width:auto;padding:9px 22px;font-size:13px;margin-left:auto;" onclick="closeT2AQuickAssign()">완료 (조회 화면에 바로 반영)</button>`;
+      }
       const blTab = t2aState.quickBlacklistTab || 'active';
       const src = blTab === 'black' ? (state.blacklist || []) : (state.contacts || []);
       const filtered = src.filter(c => !q || [c.name, c.phone, c.memo, c.reason].join(' ').toLowerCase().includes(q));
@@ -4627,31 +4732,70 @@
       return true;
     });
 
+    const isStagedUnset = Boolean(t2aState.quickOnlyUnset && showUnsetToggle);
+
     if (!list.length) {
       body.innerHTML = `<div style="text-align:center;padding:40px;color:#64748b;font-size:13.5px;font-weight:800;">이 항목의 미지정 고객이 모두 정리되었습니다! (상단 <b>전체 보기</b>를 눌러 수정할 수 있습니다)</div>`;
+      if (footer) {
+        footer.innerHTML = `<button type="button" class="t2a-cta-btn" style="width:auto;padding:9px 22px;font-size:13px;margin-left:auto;" onclick="closeT2AQuickAssign()">닫기</button>`;
+      }
       return;
     }
 
-    const qLimit = q ? 100 : (t2aState.quickVisibleLimit || 60);
-    const shownList = list.slice(0, qLimit);
-    const moreMainBtn = list.length > qLimit
-      ? `<div style="text-align:center;padding:14px 0 4px;"><button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;" onclick="t2aState.quickVisibleLimit=(t2aState.quickVisibleLimit||60)+60;renderT2AQuickModal()">+ 60명 더 보기 (현재 ${shownList.length} / ${list.length}명 · 위 검색창에 이름 입력 시 바로 표시)</button></div>`
-      : '';
+    let shownList = [];
+    let moreMainBtn = '';
+    if (isStagedUnset) {
+      const totalPages = Math.max(1, Math.ceil(list.length / QUICK_UNSET_PAGE_SIZE));
+      if ((t2aState.quickUnsetPage || 0) >= totalPages) t2aState.quickUnsetPage = totalPages - 1;
+      const curPage = Math.max(0, t2aState.quickUnsetPage || 0);
+      const startIdx = curPage * QUICK_UNSET_PAGE_SIZE;
+      shownList = list.slice(startIdx, startIdx + QUICK_UNSET_PAGE_SIZE);
+
+      if (footer) {
+        const draftCnt = quickDraftMap.size;
+        footer.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="t2a-ab-clear" style="padding:6px 11px;font-size:12px;font-weight:800;${curPage <= 0 ? 'opacity:0.4;pointer-events:none;' : ''}" onclick="t2aQuickSetUnsetPage(${curPage - 1})">‹ 이전 10명</button>
+            <span style="font-size:12px;font-weight:800;color:#475569;padding:0 4px;">${curPage + 1} / ${totalPages} 페이지 (총 ${list.length}명)</span>
+            <button type="button" class="t2a-ab-clear" style="padding:6px 11px;font-size:12px;font-weight:800;${curPage >= totalPages - 1 ? 'opacity:0.4;pointer-events:none;' : ''}" onclick="t2aQuickSetUnsetPage(${curPage + 1})">다음 10명 ›</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+            ${draftCnt > 0 ? `<button type="button" class="t2a-ab-clear" style="padding:8px 12px;font-size:12px;font-weight:800;" onclick="quickDraftMap.clear();renderT2AQuickModal();">선택 초기화</button>` : ''}
+            <button type="button" class="t2a-ab-clear" style="padding:8px 14px;font-size:12.5px;font-weight:800;" onclick="closeT2AQuickAssign()">닫기</button>
+            <button type="button" class="t2a-cta-btn" id="t2aQuickCommitBtn" style="width:auto;padding:9px 22px;font-size:13px;${draftCnt === 0 ? 'opacity:0.5;' : ''}" onclick="t2aQuickCommitDrafts(false)">${draftCnt > 0 ? `등록 (${draftCnt}명)` : '등록'}</button>
+          </div>`;
+      }
+    } else {
+      const qLimit = q ? 100 : (t2aState.quickVisibleLimit || 60);
+      shownList = list.slice(0, qLimit);
+      moreMainBtn = list.length > qLimit
+        ? `<div style="text-align:center;padding:14px 0 4px;"><button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;" onclick="t2aState.quickVisibleLimit=(t2aState.quickVisibleLimit||60)+60;renderT2AQuickModal()">+ 60명 더 보기 (현재 ${shownList.length} / ${list.length}명 · 위 검색창에 이름 입력 시 바로 표시)</button></div>`
+        : '';
+      if (footer) {
+        footer.innerHTML = `<button type="button" class="t2a-cta-btn" style="width:auto;padding:9px 22px;font-size:13px;margin-left:auto;" onclick="closeT2AQuickAssign()">완료 (조회 화면에 바로 반영)</button>`;
+      }
+    }
+
     body.innerHTML = shownList.map(c => {
       const k = c.key.replace(/'/g, "\\'");
       const insSet = new Set(c.insights || []);
+      const hasDraft = isStagedUnset && quickDraftMap.has(c.key);
+      const draftVal = hasDraft ? quickDraftMap.get(c.key) : null;
       const pg = mode === 'prob' ? evaluateProbGrade(c) : null;
       let controls = '';
+
       if (mode === 'gender') {
+        const effGender = isStagedUnset ? (draftVal || '') : c.gender;
         controls = `
-          <button type="button" class="t2a-q-pill ${c.gender === '남성' ? 'on-m' : ''}" onclick="t2aQuickApply('${k}','남성')">남성</button>
-          <button type="button" class="t2a-q-pill ${c.gender === '여성' ? 'on-f' : ''}" onclick="t2aQuickApply('${k}','여성')">여성</button>`;
+          <button type="button" class="t2a-q-pill ${effGender === '남성' ? 'on-m' : ''}" onclick="t2aQuickApply('${k}','남성')">남성</button>
+          <button type="button" class="t2a-q-pill ${effGender === '여성' ? 'on-f' : ''}" onclick="t2aQuickApply('${k}','여성')">여성</button>`;
       } else if (mode === 'age') {
+        const effAge = isStagedUnset ? (draftVal || '') : c.ageGroup;
         controls = AGE_GROUPS.map(a =>
-          `<button type="button" class="t2a-q-pill ${c.ageGroup === a ? 'on-sky' : ''}" onclick="t2aQuickApply('${k}','${a}')">${a === '20대 미만' ? '~10대' : (a === '60대 이상' ? '60대+' : a)}</button>`
+          `<button type="button" class="t2a-q-pill ${effAge === a ? 'on-sky' : ''}" onclick="t2aQuickApply('${k}','${a}')">${a === '20대 미만' ? '~10대' : (a === '60대 이상' ? '60대+' : a)}</button>`
         ).join('');
       } else if (mode === 'prob') {
-        const curId = pg ? pg.id : 'unset';
+        const curId = isStagedUnset ? (draftVal || 'unset') : (pg ? pg.id : 'unset');
         const qOpts = [
           { id: 'A', name: '상품 제안 가능', lvl: 4, col: '#e11d48' },
           { id: 'B', name: '보험 상담 가능', lvl: 3, col: '#059669' },
@@ -4666,43 +4810,46 @@
           return `<button type="button" class="t2a-q-pill ${curId === o.id ? 'on-sky' : ''}" style="display:inline-flex;align-items:center;gap:5px;" onclick="t2aQuickApply('${k}','${o.id}')"><span class="t2a-temp-meter" aria-hidden="true">${bars}</span><span>${o.name}</span></button>`;
         }).join('');
       } else if (mode === 'analysis') {
-        const an = getAnalysisVal(c);
+        const an = isStagedUnset ? (draftVal || '') : getAnalysisVal(c);
         const isDone = an === '완료' || an === '진행' || an === '예정';
+        const isNone = isStagedUnset ? (draftVal === '미진행') : !isDone;
         controls = `
-          <button type="button" class="t2a-q-pill ${!isDone ? 'on-gray' : ''}" onclick="t2aQuickApply('${k}','미진행')">미진행</button>
+          <button type="button" class="t2a-q-pill ${isNone ? 'on-gray' : ''}" onclick="t2aQuickApply('${k}','미진행')">미진행</button>
           <button type="button" class="t2a-q-pill ${isDone ? 'on-mint' : ''}" onclick="t2aQuickApply('${k}','완료')">진행</button>
           <button type="button" class="t2a-q-pill on-sky" style="margin-left:4px;font-weight:900;" onclick="openBojangAnalysis('${k}')">보장분석 진행 ↗</button>`;
       } else if (isCatMode && activeSg) {
         if (activeSg.isAnalysis) {
-          const an = getAnalysisVal(c);
+          const an = isStagedUnset ? (draftVal || '') : getAnalysisVal(c);
           const isDone = an === '완료' || an === '진행' || an === '예정';
+          const isNone = isStagedUnset ? (draftVal === '미진행') : !isDone;
           controls = `
-            <button type="button" class="t2a-q-pill ${!isDone ? 'on-gray' : ''}" onclick="t2aQuickApply('${k}','미진행')">미진행</button>
+            <button type="button" class="t2a-q-pill ${isNone ? 'on-gray' : ''}" onclick="t2aQuickApply('${k}','미진행')">미진행</button>
             <button type="button" class="t2a-q-pill ${isDone ? 'on-mint' : ''}" onclick="t2aQuickApply('${k}','완료')">진행</button>
             <button type="button" class="t2a-q-pill on-sky" style="margin-left:4px;font-weight:900;" onclick="openBojangAnalysis('${k}')">보장분석 진행 ↗</button>`;
         } else {
+          const effSet = isStagedUnset ? (draftVal instanceof Set ? draftVal : new Set()) : insSet;
           controls = activeSg.tags.map(t => {
-            const on = insSet.has(t);
+            const on = effSet.has(t);
             return `<button type="button" class="t2a-q-pill ${on ? 'on-sky' : ''}" onclick="t2aQuickApply('${k}','${t.replace(/'/g, "\\'")}')">${escapeHtml(t)}</button>`;
           }).join('');
         }
       } else {
         const tag = mode === 'touch' ? t2aState.quickSelectedTopic : t2aState.quickSelectedCustom;
-        const has = tag && insSet.has(tag);
+        const has = isStagedUnset ? Boolean(draftVal) : Boolean(tag && insSet.has(tag));
         controls = tag
-          ? `<button type="button" class="t2a-q-pill ${has ? 'on-mint' : ''}" onclick="t2aQuickApply('${k}','toggle')">${has ? `✓ ${escapeHtml(tag)} 담김` : `+ ${escapeHtml(tag)} 담기`}</button>`
+          ? `<button type="button" class="t2a-q-pill ${has ? 'on-mint' : ''}" onclick="t2aQuickApply('${k}','toggle')">${has ? `✓ ${escapeHtml(tag)} 선택됨` : `+ ${escapeHtml(tag)} 담기`}</button>`
           : `<span style="font-size:11.5px;color:#94a3b8;">위에서 [+ 새 그룹 만들기]로 먼저 그룹을 만들어 주세요</span>`;
       }
-      const gradeBadge = pg && pg.grade !== 'unset'
+
+      const gradeBadge = !isStagedUnset && pg && pg.grade !== 'unset'
         ? `<span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:900;background:${pg.bg};border:1px solid ${pg.border};color:${pg.color};margin-left:6px;">${pg.short}</span>`
         : '';
-      const subLine = mode === 'prob'
-        ? ((c.gender || c.ageGroup) ? [c.gender || '성별 미지정', c.ageGroup || '연령 미지정'].join(' · ') : '성별 · 연령 미지정')
-        : (c.gender || c.ageGroup) ? [c.gender || '성별 미지정', c.ageGroup || '연령 미지정'].join(' · ') : '성별 · 연령 미지정';
-      return `<div class="t2a-q-row">
+      const subLine = (c.gender || c.ageGroup) ? [c.gender || '성별 미지정', c.ageGroup || '연령 미지정'].join(' · ') : '성별 · 연령 미지정';
+      const rowStyle = hasDraft ? 'border-color:#38bdf8;background:#f0f9ff;' : '';
+      return `<div class="t2a-q-row" style="padding:8px 12px;${rowStyle}">
         <div style="min-width:190px;">
-          <div style="font-size:13.5px;font-weight:900;color:#0f172a;display:flex;align-items:center;flex-wrap:wrap;">${escapeHtml(c.name)}<span style="font-size:12px;font-weight:700;color:#64748b;margin-left:5px;">${escapeHtml(c.phone)}</span>${gradeBadge}</div>
-          <div style="font-size:11.5px;color:#94a3b8;font-weight:700;margin-top:2px;">${subLine}</div>
+          <div style="font-size:13px;font-weight:900;color:#0f172a;display:flex;align-items:center;flex-wrap:wrap;">${escapeHtml(c.name)}<span style="font-size:11.5px;font-weight:700;color:#64748b;margin-left:5px;">${escapeHtml(c.phone)}</span>${gradeBadge}</div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:1px;">${subLine}</div>
         </div>
         <div class="t2a-q-acts" style="flex:1;justify-content:flex-end;">${controls}</div>
       </div>`;

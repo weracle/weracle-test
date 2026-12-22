@@ -817,6 +817,11 @@
             <span class="w-page-title">상품 전략</span>
             <div class="w-seg-tabs">
                 <div class="t-tab filter-item sales-link active" data-gid="all">전체보기</div>
+                <div class="t-tab filter-item sales-link" data-gid="health">건강 · 의료</div>
+                <div class="t-tab filter-item sales-link" data-gid="life">라이프</div>
+                <div class="t-tab filter-item sales-link" data-gid="asset">노후 · 자산</div>
+                <div class="t-tab filter-item" data-target="../target/target.html?mode=product&embed=1&v=20261222_v3">이달의 추천 상품</div>
+            </div>
                 <div class="t-tab filter-item sales-link" data-gid="779884536">보장성</div>
                 <div class="t-tab filter-item sales-link" data-gid="1628117194">손보전략</div>
                 <div class="t-tab filter-item sales-link" data-gid="1751391635">생보전략</div>
@@ -1475,21 +1480,79 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           });
       });
 
-      //  [확인됨] 세일즈전략 구글 시트 ID 및 하위 탭 GID 매핑 테이블
+      //  [확인됨] 세일즈전략 구글 시트 ID 및 상품인사이트(27개) 통일 매핑 테이블 (기존 16개 시트 GID 100% 보존)
       const SALES_SPREADSHEET_ID = '1tIKC7qB-80FYR31eCIO3pEhbEVIRHK9fGm_Cfejtj_U';
       const ssCategoryGidMap = {
-          '보장성': { '종합플랜': '500555388', '3대 진단비': '1989704367', '3대 치료&생활비': '908792265', '수술비': '2092190411', '간병&입원': '1042562448' },
-          '손보전략': { '운전자': '991351614', '펫보험': '543054837', '주택화재': '396645140', '재물보험': '628831710' },
-          '생보전략': { '연금': '806511873', '종신': '721094981', '정기': '1051077714' },
-          '보장성기타': { '치매장기요양': '1771369839', '후유장해': '1226644003', '치아': '1122325477', '기타': '8645056' }
+          '건강 · 의료': {
+              '종합': '500555388',
+              '진단비': '1989704367',
+              '주요치료비': '908792265',
+              '수술비': '2092190411',
+              '실손': '',
+              '입원': '1042562448',
+              '간병': '1042562448',
+              '치매': '1771369839',
+              '장기요양': '1771369839',
+              '어무디': '',
+              '고당대통': '',
+              '치아': '1122325477',
+              '후유장해': '1226644003',
+              '기타': '8645056'
+          },
+          '라이프': {
+              '자동차': '',
+              '운전자': '991351614',
+              '바이크': '',
+              '골프': '',
+              '펫보험': '543054837',
+              '태아보험': ''
+          },
+          '노후 · 자산': {
+              '연금': '806511873',
+              '재테크': '',
+              '종신': '721094981',
+              '정기': '1051077714',
+              '생활비': '908792265',
+              '주택화재': '396645140',
+              '재물보험': '628831710'
+          }
       };
 
       const ssCategoryMap = {
-          '보장성': Object.keys(ssCategoryGidMap['보장성']),
-          '손보전략': Object.keys(ssCategoryGidMap['손보전략']),
-          '생보전략': Object.keys(ssCategoryGidMap['생보전략']),
-          '보장성기타': Object.keys(ssCategoryGidMap['보장성기타'])
+          '건강 · 의료': Object.keys(ssCategoryGidMap['건강 · 의료']),
+          '라이프': Object.keys(ssCategoryGidMap['라이프']),
+          '노후 · 자산': Object.keys(ssCategoryGidMap['노후 · 자산'])
       };
+
+      const LEGACY_SUB_TO_INSIGHT = {
+          '종합플랜': { main: '건강 · 의료', sub: '종합', matchSubs: ['종합'], matchMains: ['건강 · 의료'] },
+          '3대 진단비': { main: '건강 · 의료', sub: '진단비', matchSubs: ['진단비'], matchMains: ['건강 · 의료'] },
+          '3대 치료&생활비': { main: '건강 · 의료', sub: '주요치료비', matchSubs: ['주요치료비', '생활비'], matchMains: ['건강 · 의료', '노후 · 자산'] },
+          '수술비': { main: '건강 · 의료', sub: '수술비', matchSubs: ['수술비'], matchMains: ['건강 · 의료'] },
+          '간병&입원': { main: '건강 · 의료', sub: '간병', matchSubs: ['간병', '입원'], matchMains: ['건강 · 의료'] },
+          '치매장기요양': { main: '건강 · 의료', sub: '치매', matchSubs: ['치매', '장기요양'], matchMains: ['건강 · 의료'] },
+          '후유장해': { main: '건강 · 의료', sub: '후유장해', matchSubs: ['후유장해'], matchMains: ['건강 · 의료'] },
+          '치아': { main: '건강 · 의료', sub: '치아', matchSubs: ['치아'], matchMains: ['건강 · 의료'] },
+          '기타': { main: '건강 · 의료', sub: '기타', matchSubs: ['기타'], matchMains: ['건강 · 의료'] },
+          '운전자': { main: '라이프', sub: '운전자', matchSubs: ['운전자'], matchMains: ['라이프'] },
+          '펫보험': { main: '라이프', sub: '펫보험', matchSubs: ['펫보험'], matchMains: ['라이프'] },
+          '주택화재': { main: '노후 · 자산', sub: '주택화재', matchSubs: ['주택화재'], matchMains: ['노후 · 자산'] },
+          '재물보험': { main: '노후 · 자산', sub: '재물보험', matchSubs: ['재물보험'], matchMains: ['노후 · 자산'] },
+          '연금': { main: '노후 · 자산', sub: '연금', matchSubs: ['연금'], matchMains: ['노후 · 자산'] },
+          '종신': { main: '노후 · 자산', sub: '종신', matchSubs: ['종신'], matchMains: ['노후 · 자산'] },
+          '정기': { main: '노후 · 자산', sub: '정기', matchSubs: ['정기'], matchMains: ['노후 · 자산'] }
+      };
+
+      function normalizeStrategyItemCat(rawMain, rawSub) {
+          const s = String(rawSub || '').trim();
+          const m = String(rawMain || '').trim();
+          if (LEGACY_SUB_TO_INSIGHT[s]) return LEGACY_SUB_TO_INSIGHT[s];
+          for (const [kMain, subs] of Object.entries(ssCategoryMap)) {
+              if (subs.includes(s)) return { main: kMain, sub: s, matchSubs: [s], matchMains: [kMain] };
+          }
+          if (ssCategoryMap[m]) return { main: m, sub: s || '기타', matchSubs: [s || '기타'], matchMains: [m] };
+          return { main: '건강 · 의료', sub: s || '기타', matchSubs: [s || '기타'], matchMains: ['건강 · 의료'] };
+      }
 
       let ssCurrentMainCat = '전체보기';
       let ssCurrentSubCat = '전체';
@@ -1828,43 +1891,63 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
               });
           };
 
-          // 1) 수파베이스 통합관제센터 데이터 우선 로드
+          // 1) 수파베이스 통합관제센터 데이터 우선 로드 (기존 레거시 카테고리명 -> 상품인사이트 자동 호환)
           const sbItems = await fetchStrategyAllFromSupabase(false);
           if (Array.isArray(sbItems) && sbItems.length > 0) {
               const matched = sbItems
-                  .filter(it => it && (isAll || it.mainCategory === mainCat) && String(it.title || '').trim() !== '')
-                  .map((it, idx) => ({
-                      _idx: idx,
-                      id: it.id || ('sb_' + idx),
-                      mainCategory: it.mainCategory || '',
-                      subCategory: it.subCategory || '',
-                      yearMonth: String(it.yearMonth || '').trim(),
-                      title: String(it.title || ''),
-                      image: String(it.image || '').trim(),
-                      script: String(it.script || ''),
-                      proposalImages: Array.isArray(it.proposalImages) ? it.proposalImages.filter(Boolean) : [],
-                      proposalScript: String(it.proposalScript || ''),
-                      statusText: String(it.statusText || ''),
-                      companies: Array.isArray(it.companies) ? it.companies : String(it.companies || '').split(',').map(s => s.trim()).filter(Boolean)
-                  }));
+                  .filter(it => it && String(it.title || '').trim() !== '')
+                  .map((it, idx) => {
+                      const norm = normalizeStrategyItemCat(it.mainCategory, it.subCategory);
+                      return {
+                          _idx: idx,
+                          id: it.id || ('sb_' + idx),
+                          mainCategory: norm.main,
+                          subCategory: norm.sub,
+                          matchSubs: norm.matchSubs,
+                          matchMains: norm.matchMains,
+                          yearMonth: String(it.yearMonth || '').trim(),
+                          title: String(it.title || ''),
+                          image: String(it.image || '').trim(),
+                          script: String(it.script || ''),
+                          proposalImages: Array.isArray(it.proposalImages) ? it.proposalImages.filter(Boolean) : [],
+                          proposalScript: String(it.proposalScript || ''),
+                          statusText: String(it.statusText || ''),
+                          companies: Array.isArray(it.companies) ? it.companies : String(it.companies || '').split(',').map(s => s.trim()).filter(Boolean)
+                      };
+                  })
+                  .filter(it => isAll || it.mainCategory === mainCat || (Array.isArray(it.matchMains) && it.matchMains.includes(mainCat)));
 
               return sortNewestFirst(matched);
           }
 
-          // 2) 수파베이스 미저장 시 기존 구글 시트 CSV 자동 폴백
+          // 2) 수파베이스 미저장 시 기존 구글 시트 CSV 자동 폴백 (공유 GID 중복 제거)
           const mainCatsToFetch = isAll ? Object.keys(ssCategoryMap) : [mainCat];
           let fetchedData = [];
           const fetchPromises = [];
+          const seenGids = new Set();
           mainCatsToFetch.forEach((mc) => {
               const subCats = ssCategoryMap[mc] || [];
               subCats.forEach((subCat) => {
                   const gid = ssCategoryGidMap[mc] && ssCategoryGidMap[mc][subCat];
-                  if (!gid || gid === '0') return;
+                  if (!gid || gid === '0' || seenGids.has(gid)) return;
+                  seenGids.add(gid);
+                  const sharedSubs = [];
+                  Object.keys(ssCategoryGidMap).forEach(kM => {
+                      Object.entries(ssCategoryGidMap[kM]).forEach(([kS, kG]) => {
+                          if (kG === gid) sharedSubs.push(kS);
+                      });
+                  });
                   const url = `https://docs.google.com/spreadsheets/d/${SALES_SPREADSHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}&t=${Date.now()}`;
                   fetchPromises.push(
                       fetch(url)
                           .then(res => res.text())
-                          .then(csv => csv.trim().toLowerCase().startsWith('<!doctype html>') ? [] : parseSalesCSV(csv, mc, subCat))
+                          .then(csv => {
+                              if (csv.trim().toLowerCase().startsWith('<!doctype html>')) return [];
+                              return parseSalesCSV(csv, mc, subCat).map(item => ({
+                                  ...item,
+                                  matchSubs: sharedSubs.length > 0 ? sharedSubs : [subCat]
+                              }));
+                          })
                           .catch(() => [])
                   );
               });
@@ -1972,7 +2055,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   });
               }
               if (ssCurrentSubCat !== '전체') {
-                  filtered = filtered.filter(item => item.subCategory === ssCurrentSubCat);
+                  filtered = filtered.filter(item => item.subCategory === ssCurrentSubCat || (Array.isArray(item.matchSubs) && item.matchSubs.includes(ssCurrentSubCat)));
               }
           }
 
@@ -2013,7 +2096,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   });
               }
               if (ssCurrentSubCat !== '전체') {
-                  filtered = filtered.filter(item => item.subCategory === ssCurrentSubCat);
+                  filtered = filtered.filter(item => item.subCategory === ssCurrentSubCat || (Array.isArray(item.matchSubs) && item.matchSubs.includes(ssCurrentSubCat)));
               }
           }
           

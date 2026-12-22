@@ -11572,6 +11572,79 @@ window.addEventListener('message', async function(event) {
         });
     }
 
+    if (event.data && event.data.type === 'SYNC_POLICIES_BATCH') {
+        const updatedList = Array.isArray(event.data.updatedCustomers) ? event.data.updatedCustomers : [];
+        if (updatedList.length > 0 && typeof enqueueContactSheetWrite === 'function') {
+            enqueueContactSheetWrite(async () => {
+                try {
+                    if (typeof ensureValidToken === 'function') {
+                        const tok = await ensureValidToken();
+                        if (!tok) return;
+                    }
+                    const targetSpreadsheetId = (typeof resolveActiveSpreadsheetId === 'function' ? resolveActiveSpreadsheetId() : null) || window.spreadsheetId || localStorage.getItem('g_sheet_id');
+                    if (!window.gapi || !gapi.client || !gapi.client.sheets || !targetSpreadsheetId) return;
+
+                    const crmSheetName = 'weraclecrm';
+                    const headers = window.getCrmHeaders ? window.getCrmHeaders(crmSheetName) : [];
+                    const cleanPh = (v) => String(v || '').replace(/[^0-9]/g, '');
+                    const newRowsToAppend = [];
+
+                    updatedList.forEach(u => {
+                        const uUid = String(u['UID'] || '').trim();
+                        const uNo = String(u['고객번호'] || '').trim();
+                        const uPh = cleanPh(u['폰번호'] || u['연락처']);
+                        let existing = (window.globalCustomerData || []).find(c =>
+                            (uUid && c['UID'] && String(c['UID']) === uUid) ||
+                            (uNo && String(c['고객번호'] || '') === uNo) ||
+                            (uPh && cleanPh(c['폰번호'] || c['연락처']) === uPh)
+                        );
+                        if (existing) {
+                            existing['보험가입리스트'] = Array.isArray(u['보험가입리스트']) ? u['보험가입리스트'] : [];
+                            existing['상태'] = u['상태'] || (existing['보험가입리스트'].length > 0 ? '체결유지' : existing['상태']);
+                            if (!existing['UID'] && uUid) existing['UID'] = uUid;
+                        } else {
+                            const newRec = Object.assign({}, u, {
+                                '등록일': u['등록일'] || new Date().toISOString().slice(0, 10)
+                            });
+                            if (!Array.isArray(window.globalCustomerData)) window.globalCustomerData = [];
+                            window.globalCustomerData.unshift(newRec);
+                            if (headers.length > 0) {
+                                newRowsToAppend.push(headers.map(h => {
+                                    if (h === '가입내역') return '';
+                                    const v = newRec[h];
+                                    return v === undefined || v === null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+                                }));
+                            }
+                        }
+                    });
+
+                    if (newRowsToAppend.length > 0) {
+                        await gapi.client.sheets.spreadsheets.values.append({
+                            spreadsheetId: targetSpreadsheetId,
+                            range: crmSheetName + '!A1',
+                            valueInputOption: 'USER_ENTERED',
+                            insertDataOption: 'INSERT_ROWS',
+                            resource: { values: newRowsToAppend }
+                        });
+                    }
+                    if (typeof window.forceSyncInsuranceSheet === 'function') {
+                        await window.forceSyncInsuranceSheet();
+                    }
+                    window.parent.postMessage({
+                        type: 'syncData',
+                        data: window.globalCustomerData || [],
+                        crmContacts: window.crmContactsData || [],
+                        blacklist: window.crmBlacklistData || []
+                    }, '*');
+                    window.parent.postMessage({ type: 'POLICIES_BATCH_SYNCED', ok: true, count: updatedList.length }, '*');
+                } catch (err) {
+                    console.error('SYNC_POLICIES_BATCH error:', err);
+                    window.parent.postMessage({ type: 'POLICIES_BATCH_SYNCED', ok: false, message: err && err.message }, '*');
+                }
+            });
+        }
+    }
+
     if (event.data && event.data.type === 'UPDATE_CONTACT_STATUS') {
         try {
             const targetSpreadsheetId = spreadsheetId || window.spreadsheetId || localStorage.getItem('g_sheet_id');

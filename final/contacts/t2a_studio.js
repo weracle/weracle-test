@@ -2907,7 +2907,7 @@
 
       const polHtml = insList.length === 0
         ? `<div style="color:#94a3b8;font-size:13.5px;font-weight:700;padding:32px 0;text-align:center;">등록된 보험 가입내역이 없습니다.</div>`
-        : insList.map((ins) => {
+        : insList.map((ins, insIdx) => {
             const isCar = ins['보험종류'] === '자동차보험';
             const comp = isCar ? (ins['차_보험사명'] || ins['보험사명'] || '-') : (ins['보험사명'] || '-');
             const title = isCar ? ((ins['차종'] || '자동차보험') + (ins['차량번호'] ? ' (' + ins['차량번호'] + ')' : '')) : (ins['상품명'] || '장기보험');
@@ -2943,6 +2943,7 @@
                     </div>
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <button type="button" class="t2a-i1-toggle" style="color:#0284c7;border-color:#bae6fd;background:#f0f9ff;" onclick="event.stopPropagation(); openMovePolicyModal('${safeKey}', ${insIdx})">고객 이동</button>
                     <button type="button" class="t2a-i1-toggle" onclick="event.stopPropagation(); t2aProfJumpAddPolicy('${safeKey}')">수정</button>
                   </div>
                 </div>
@@ -5154,4 +5155,750 @@
       } catch (_) {}
     }, 40);
   });
+
+  // =========================================================================
+  // FILE-BASED CONTRACT IMPORT (인카 엑셀 등 회사별 확장 지원) & CONTRACT MOVE
+  // =========================================================================
+  const POLICY_COMPANY_ALIAS_MAP = {
+    'DB손보': 'DB손해보험', '동부화재': 'DB손해보험',
+    'KB손보': 'KB손해보험', 'LIG손보': 'KB손해보험',
+    '한화손보': '한화손해보험',
+    '롯데손보': '롯데손해보험',
+    '현대해상': '현대해상',
+    '삼성화재': '삼성화재',
+    '메리츠화재': '메리츠화재',
+    '흥국화재': '흥국화재',
+    '라이나손보': '라이나손보', '에이스손보': '라이나손보', '처브손보': '라이나손보',
+    '하나손보': '하나손해보험',
+    'NH농협손보': 'NH농협손해보험', '농협손보': 'NH농협손해보험',
+    'AIG손보': 'AIG손보',
+    'MG손보': 'MG손해보험',
+    '삼성생명': '삼성생명', '한화생명': '한화생명', '교보생명': '교보생명',
+    '농협생명': '농협생명', 'NH농협생명': '농협생명',
+    '메트라이프': '메트라이프', 'KDB생명': 'KDB생명', 'DB생명': 'DB생명',
+    '흥국생명': '흥국생명', '동양생명': '동양생명', '미래에셋생명': '미래에셋생명',
+    '라이나생명': '라이나생명', '신한라이프': '신한라이프', 'ABL생명': 'ABL생명',
+    'IM라이프': 'IM라이프', 'DGB생명': 'IM라이프', 'KB라이프': 'KB라이프',
+    'IBK연금보험': 'IBK연금보험', '처브라이프': '처브라이프', '카디프생명': '카디프생명',
+    '하나생명': '하나생명', 'AIA생명': 'AIA생명'
+  };
+
+  function normalizeImportCompany(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return { company: '', cls: '' };
+    const mapped = POLICY_COMPANY_ALIAS_MAP[s] || s;
+    const isLife = EXACT_LIFE_COMPANIES.includes(mapped) || /생명|라이프|연금|AIA|메트라이프/i.test(mapped);
+    const isNonLife = EXACT_NONLIFE_COMPANIES.includes(mapped) || /화재|손보|손해보험|해상/i.test(mapped);
+    const cls = isLife ? '생명보험' : (isNonLife ? '손해보험' : '');
+    return { company: mapped, cls };
+  }
+
+  function mapImportCoverage(groupRaw, productRaw) {
+    const g = String(groupRaw || '').trim();
+    const p = String(productRaw || '').trim();
+    if (/자동차/i.test(g) || /자동차보험/i.test(p)) return { kind: '자동차보험', cov: '자동차' };
+    if (/운전자/i.test(g) || /운전자/i.test(p)) return { kind: '장기보험', cov: '운전자' };
+    if (/재물|화재/i.test(g)) return { kind: '장기보험', cov: '재물보험' };
+    if (/실손/i.test(g) || /실손/i.test(p)) return { kind: '장기보험', cov: '실손의료보험' };
+    if (/치아/i.test(g) || /치아/i.test(p)) return { kind: '장기보험', cov: '치아' };
+    if (/간병|치매/i.test(g) || /치매/i.test(p)) return { kind: '장기보험', cov: '치매장기요양' };
+    if (/연금/i.test(g)) return { kind: '장기보험', cov: '연금' };
+    if (/종신/i.test(g)) return { kind: '장기보험', cov: '종신' };
+    if (/간편/i.test(p)) return { kind: '장기보험', cov: '종합간편' };
+    return { kind: '장기보험', cov: '종합보험' };
+  }
+
+  function normalizeImportDate(val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (typeof val === 'number' && val > 20000 && val < 80000) {
+      const utc = Math.round((val - 25569) * 86400 * 1000);
+      const d = new Date(utc);
+      if (!isNaN(d.getTime())) {
+        return d.toISOString().slice(0, 10);
+      }
+    }
+    const s = String(val).trim();
+    const m = s.match(/(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2})/);
+    if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    const m8 = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m8) return `${m8[1]}-${m8[2]}-${m8[3]}`;
+    return s;
+  }
+
+  function extractPayPeriod(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const part = s.split('/')[0].trim();
+    return part;
+  }
+
+  function classifyIncaStatus(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '정상') return 'normal';
+    if (s === '유예' || s === '등재') return 'grace';
+    return 'cancel';
+  }
+
+  function makePolicyDupKey(ins) {
+    const comp = String(ins['보험사명'] || ins['차_보험사명'] || '').trim();
+    const prod = String(ins['상품명'] || '').trim();
+    const start = String(ins['체결일'] || ins['책임개시일'] || '').trim();
+    const prem = String(ins['보험료'] || ins['차_보험료'] || '').replace(/[^0-9]/g, '');
+    const insured = String(ins['피보험자'] || '').trim();
+    return [comp, prod, start, prem, insured].join('|');
+  }
+
+  function isPolicyDuplicateForContact(contact, insObj) {
+    if (!contact) return false;
+    const crm = findCrmRecordForContact(contact);
+    if (!crm || !Array.isArray(crm['보험가입리스트'])) return false;
+    const targetKey = makePolicyDupKey(insObj);
+    return crm['보험가입리스트'].some(existing => makePolicyDupKey(existing) === targetKey);
+  }
+
+  const polImportState = {
+    preset: 'inca',
+    fileName: '',
+    rows: [],
+    viewTab: 'all',
+    saving: false
+  };
+
+  window.openPolicyFileImportModal = function () {
+    const m = document.getElementById('t2aPolicyFileModal');
+    if (!m) return;
+    m.classList.add('open');
+    const dz = document.getElementById('polFileDropzone');
+    if (dz && !dz._boundDrag) {
+      dz._boundDrag = true;
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.style.background = '#e0f2fe'; dz.style.borderColor = '#0284c7'; });
+      dz.addEventListener('dragleave', () => { dz.style.background = '#f8fbff'; dz.style.borderColor = '#93c5fd'; });
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.style.background = '#f8fbff';
+        dz.style.borderColor = '#93c5fd';
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) window.handlePolicyFileSelect(f);
+      });
+    }
+  };
+
+  window.closePolicyFileImportModal = function () {
+    if (polImportState.saving) return;
+    const m = document.getElementById('t2aPolicyFileModal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.onPolicyFilePresetChange = function (val) {
+    polImportState.preset = val || 'inca';
+  };
+
+  function getStatusFilterAllowed() {
+    return {
+      normal: !!document.getElementById('polStatusNormal')?.checked,
+      grace: !!document.getElementById('polStatusGrace')?.checked,
+      cancel: !!document.getElementById('polStatusCancel')?.checked
+    };
+  }
+
+  window.handlePolicyFileSelect = function (file) {
+    if (!file) return;
+    if (typeof XLSX === 'undefined') {
+      alert('엑셀 분석 라이브러리가 아직 로드되지 않았습니다. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    polImportState.fileName = file.name || '';
+    const titleEl = document.getElementById('polFileDropTitle');
+    if (titleEl) titleEl.textContent = `선택된 파일: ${file.name} (다른 파일을 선택하려면 클릭)`;
+
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      try {
+        const data = new Uint8Array(ev.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const wsName = wb.SheetNames[0];
+        const ws = wb.Sheets[wsName];
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        parsePolicyRowsFromAoa(aoa);
+      } catch (err) {
+        console.error('Policy file parse error:', err);
+        alert('엑셀 파일을 읽는 중 오류가 발생했습니다: ' + (err.message || err));
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  function parsePolicyRowsFromAoa(aoa) {
+    if (!Array.isArray(aoa) || aoa.length < 2) {
+      alert('엑셀 파일에 데이터가 없습니다.');
+      return;
+    }
+    const headerRow = aoa[0].map(v => String(v || '').trim());
+    const findCol = (names, fallbackIdx) => {
+      for (const n of names) {
+        const idx = headerRow.findIndex(h => h === n || h.includes(n));
+        if (idx >= 0) return idx;
+      }
+      return fallbackIdx;
+    };
+
+    // 인카금융서비스 표준 컬럼 인덱스 (헤더명 우선 + 위치 폴백)
+    const idxComp = findCol(['원수사', '보험사'], 3);
+    const idxGroup = findCol(['상품군', '보종'], 4);
+    const idxProd = findCol(['보험상품', '상품명'], 5);
+    const idxContractor = findCol(['계약자'], 6);
+    const idxInsured = findCol(['주피명', '피보험자'], 7);
+    const idxStart = findCol(['보험시작', '체결일', '계약일'], 9);
+    const idxEnd = findCol(['보험종기', '만기일'], 10);
+    const idxPayTerm = findCol(['납기/만기', '납입기간'], 14);
+    const idxPrem = findCol(['영수금액', '보험료'], 15);
+    const idxStatus = findCol(['상태', '계약상태'], 19);
+
+    const contacts = (typeof state !== 'undefined' && Array.isArray(state.contacts)) ? state.contacts : [];
+    const byName = new Map();
+    contacts.forEach(c => {
+      const nm = String(c.name || '').trim();
+      if (!nm) return;
+      if (!byName.has(nm)) byName.set(nm, []);
+      byName.get(nm).push(c);
+    });
+
+    const parsed = [];
+    const seenInFile = new Set();
+
+    for (let i = 1; i < aoa.length; i++) {
+      const r = aoa[i];
+      if (!Array.isArray(r)) continue;
+      const contractor = String(r[idxContractor] || '').trim();
+      const rawComp = String(r[idxComp] || '').trim();
+      const product = String(r[idxProd] || '').trim();
+      if (!contractor && !rawComp && !product) continue;
+      if (!contractor || contractor === '합계' || contractor === '총계') continue;
+
+      const insured = String(r[idxInsured] || '').trim() || contractor;
+      const { company, cls } = normalizeImportCompany(rawComp);
+      const { kind, cov } = mapImportCoverage(r[idxGroup], product);
+      const startDate = normalizeImportDate(r[idxStart]);
+      const expireDate = normalizeImportDate(r[idxEnd]);
+      const payPeriod = extractPayPeriod(r[idxPayTerm]);
+      const premNum = String(r[idxPrem] || '').replace(/[^0-9]/g, '');
+      const statusRaw = String(r[idxStatus] || '정상').trim() || '정상';
+      const statusCat = classifyIncaStatus(statusRaw);
+
+      const insObj = kind === '자동차보험'
+        ? {
+            '보험종류': '자동차보험',
+            '차_보험사명': company,
+            '보험사명': company,
+            '상품명': product || '자동차보험',
+            '계약자': contractor,
+            '피보험자': insured,
+            '책임개시일': startDate,
+            '체결일': startDate,
+            '갱신일': expireDate,
+            '만기일': expireDate,
+            '차_보험료': premNum,
+            '보험료': premNum
+          }
+        : {
+            '보험종류': '장기보험',
+            '보험분류': cls,
+            '보험사명': company,
+            '상품명': product,
+            '가입내역': cov,
+            '체결일': startDate,
+            '납입기간': payPeriod,
+            '만기일': expireDate,
+            '갱신일': '',
+            '보험료': premNum,
+            '결제방식': '',
+            '결제일': '',
+            '계약자': contractor,
+            '피보험자': insured,
+            '피보험자생년월일': '',
+            '알릴의무사항': []
+          };
+
+      const candidates = byName.get(contractor) || [];
+      let matchType = 'unmatched';
+      let selectedContactKey = '';
+      if (candidates.length === 1) {
+        matchType = 'matched';
+        selectedContactKey = candidates[0].key;
+      } else if (candidates.length > 1) {
+        matchType = 'ambiguous';
+      }
+
+      const dupKey = (selectedContactKey || contractor) + '||' + makePolicyDupKey(insObj);
+      const isDupInDb = selectedContactKey ? isPolicyDuplicateForContact(candidates[0], insObj) : false;
+      const isDupInFile = seenInFile.has(dupKey);
+      if (selectedContactKey) seenInFile.add(dupKey);
+      const isDup = isDupInDb || isDupInFile;
+
+      parsed.push({
+        idx: parsed.length,
+        contractor,
+        insured,
+        statusRaw,
+        statusCat,
+        insObj,
+        candidates,
+        matchType: isDup ? 'duplicate' : matchType,
+        isDuplicate: isDup,
+        selectedContactKey,
+        checked: (matchType === 'matched' && !isDup && statusCat === 'normal')
+      });
+    }
+
+    polImportState.rows = parsed;
+    polImportState.viewTab = 'all';
+    const previewArea = document.getElementById('polFilePreviewArea');
+    if (previewArea) previewArea.style.display = 'flex';
+    renderPolicyFilePreview();
+  }
+
+  window.onPolicyStatusFilterChange = function () {
+    const allowed = getStatusFilterAllowed();
+    polImportState.rows.forEach(row => {
+      const okStatus = !!allowed[row.statusCat];
+      if (!okStatus) {
+        row.checked = false;
+      } else if (row.selectedContactKey && !row.isDuplicate && row.matchType === 'matched') {
+        row.checked = true;
+      }
+    });
+    renderPolicyFilePreview();
+  };
+
+  window.setPolicyFileViewTab = function (tab) {
+    polImportState.viewTab = tab;
+    renderPolicyFilePreview();
+  };
+
+  function getFilteredPolicyImportRows() {
+    const allowed = getStatusFilterAllowed();
+    return polImportState.rows.filter(r => {
+      if (!allowed[r.statusCat]) return false;
+      if (polImportState.viewTab === 'matched') return r.matchType === 'matched' && !r.isDuplicate;
+      if (polImportState.viewTab === 'ambiguous') return r.matchType === 'ambiguous';
+      if (polImportState.viewTab === 'duplicate') return r.isDuplicate;
+      if (polImportState.viewTab === 'unmatched') return r.matchType === 'unmatched';
+      return true;
+    });
+  }
+
+  window.togglePolicyImportRow = function (idx, checked) {
+    const row = polImportState.rows[idx];
+    if (!row) return;
+    if (checked && !row.selectedContactKey) {
+      alert('먼저 연결할 고객을 선택해 주세요.');
+      renderPolicyFilePreview();
+      return;
+    }
+    row.checked = !!checked;
+    updatePolicyImportFooter();
+  };
+
+  window.toggleAllPolicyImportRows = function (checked) {
+    const list = getFilteredPolicyImportRows();
+    list.forEach(r => {
+      if (checked) {
+        if (r.selectedContactKey && !r.isDuplicate) r.checked = true;
+      } else {
+        r.checked = false;
+      }
+    });
+    renderPolicyFilePreview();
+  };
+
+  window.onPolicyRowContactChange = function (idx, contactKey) {
+    const row = polImportState.rows[idx];
+    if (!row) return;
+    row.selectedContactKey = contactKey || '';
+    const c = (state.contacts || []).find(x => x.key === contactKey);
+    row.isDuplicate = c ? isPolicyDuplicateForContact(c, row.insObj) : false;
+    if (c && !row.isDuplicate) {
+      row.matchType = 'matched';
+      row.checked = true;
+    } else if (row.isDuplicate) {
+      row.matchType = 'duplicate';
+      row.checked = false;
+    } else {
+      row.matchType = row.candidates.length > 1 ? 'ambiguous' : 'unmatched';
+      row.checked = false;
+    }
+    renderPolicyFilePreview();
+  };
+
+  function updatePolicyImportFooter() {
+    const selected = polImportState.rows.filter(r => r.checked && r.selectedContactKey);
+    const uniqCust = new Set(selected.map(r => r.selectedContactKey)).size;
+    const btn = document.getElementById('btnExecutePolicyFileImport');
+    const msg = document.getElementById('polFileFooterMsg');
+    if (btn) {
+      btn.disabled = selected.length === 0 || polImportState.saving;
+      btn.style.opacity = btn.disabled ? '0.5' : '1';
+      btn.textContent = selected.length > 0 ? `선택 계약 ${selected.length}건 등록하기 (${uniqCust}명)` : '선택 계약 등록하기';
+    }
+    if (msg && !polImportState.saving) {
+      msg.innerHTML = selected.length > 0
+        ? `<b style="color:#0284c7;">${uniqCust}명 고객 · 총 ${selected.length}건</b>의 계약이 등록 준비되었습니다.`
+        : '등록할 계약을 체크하거나 동명이인 고객을 선택해 주세요.';
+    }
+  }
+
+  function renderPolicyFilePreview() {
+    const allowed = getStatusFilterAllowed();
+    const statusRows = polImportState.rows.filter(r => allowed[r.statusCat]);
+    const cntMatched = statusRows.filter(r => r.matchType === 'matched' && !r.isDuplicate).length;
+    const cntAmbig = statusRows.filter(r => r.matchType === 'ambiguous').length;
+    const cntDup = statusRows.filter(r => r.isDuplicate).length;
+    const cntUnmatch = statusRows.filter(r => r.matchType === 'unmatched').length;
+
+    const statsBar = document.getElementById('polFileStatsBar');
+    if (statsBar) {
+      statsBar.innerHTML = `
+        <div style="padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:11px;color:#64748b;font-weight:700;">필터된 전체</div><div style="font-size:17px;font-weight:900;color:#0f172a;">${statusRows.length}건</div></div>
+        <div style="padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;"><div style="font-size:11px;color:#047857;font-weight:700;">자동 매칭</div><div style="font-size:17px;font-weight:900;color:#059669;">${cntMatched}건</div></div>
+        <div style="padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;"><div style="font-size:11px;color:#b45309;font-weight:700;">동명이인 확인</div><div style="font-size:17px;font-weight:900;color:#d97706;">${cntAmbig}건</div></div>
+        <div style="padding:10px 12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;"><div style="font-size:11px;color:#1d4ed8;font-weight:700;">중복 스킵</div><div style="font-size:17px;font-weight:900;color:#2563eb;">${cntDup}건</div></div>
+        <div style="padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;"><div style="font-size:11px;color:#64748b;font-weight:700;">미등록 고객</div><div style="font-size:17px;font-weight:900;color:#64748b;">${cntUnmatch}건</div></div>
+      `;
+    }
+
+    const tabs = [
+      { id: 'all', label: `전체 (${statusRows.length})` },
+      { id: 'matched', label: `등록가능 (${cntMatched})` },
+      { id: 'ambiguous', label: `동명이인 (${cntAmbig})` },
+      { id: 'duplicate', label: `중복 (${cntDup})` },
+      { id: 'unmatched', label: `미등록 (${cntUnmatch})` }
+    ];
+    const tabBar = document.getElementById('polFileTabBar');
+    if (tabBar) {
+      tabBar.innerHTML = tabs.map(t => {
+        const on = polImportState.viewTab === t.id;
+        return `<button type="button" onclick="setPolicyFileViewTab('${t.id}')" style="padding:5px 10px;border-radius:8px;border:1px solid ${on ? '#0284c7' : '#cbd5e1'};background:${on ? '#0284c7' : '#ffffff'};color:${on ? '#ffffff' : '#475569'};font-size:11.5px;font-weight:800;cursor:pointer;">${t.label}</button>`;
+      }).join('');
+    }
+
+    const rows = getFilteredPolicyImportRows();
+    const tbody = document.getElementById('polFilePreviewTbody');
+    if (!tbody) return;
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="padding:28px;text-align:center;color:#94a3b8;font-weight:700;">해당 조건에 맞는 계약 내역이 없습니다.</td></tr>';
+      updatePolicyImportFooter();
+      return;
+    }
+
+    const allContacts = (state.contacts || []);
+    tbody.innerHTML = rows.map(r => {
+      const ins = r.insObj;
+      const premTxt = ins['보험료'] ? Number(ins['보험료']).toLocaleString() + '원' : '-';
+      const statusBadge = r.statusCat === 'normal'
+        ? '<span style="padding:2px 6px;border-radius:6px;background:#ecfdf5;color:#059669;font-size:11px;font-weight:800;">정상</span>'
+        : (r.statusCat === 'grace'
+          ? `<span style="padding:2px 6px;border-radius:6px;background:#fffbeb;color:#d97706;font-size:11px;font-weight:800;">${escapeHtml(r.statusRaw)}</span>`
+          : `<span style="padding:2px 6px;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:11px;font-weight:800;">${escapeHtml(r.statusRaw)}</span>`);
+
+      const curCust = allContacts.find(x => x.key === r.selectedContactKey);
+      let matchCell = '';
+      if (r.isDuplicate && curCust) {
+        matchCell = `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <b style="color:#0f172a;">${escapeHtml(r.contractor)}</b>
+            <span style="padding:2px 6px;border-radius:6px;background:#eff6ff;color:#2563eb;font-size:10.5px;font-weight:800;">이미 등록됨</span>
+            <span style="font-size:11px;color:#64748b;">${escapeHtml(formatPhone(curCust.phone))}</span>
+          </div>`;
+      } else if (r.candidates.length > 1) {
+        const opts = r.candidates.map(c => `<option value="${escapeHtml(c.key)}" ${r.selectedContactKey === c.key ? 'selected' : ''}>${escapeHtml(c.name)} · ${escapeHtml(formatPhone(c.phone))}${c.ageGroup ? ' · ' + escapeHtml(c.ageGroup) : ''}</option>`).join('');
+        matchCell = `
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;gap:5px;">
+              <b style="color:#b45309;">${escapeHtml(r.contractor)}</b>
+              <span style="padding:1px 6px;border-radius:5px;background:#fef3c7;color:#b45309;font-size:10.5px;font-weight:800;">동명이인 ${r.candidates.length}명</span>
+            </div>
+            <select onchange="onPolicyRowContactChange(${r.idx}, this.value)" style="padding:4px 6px;border-radius:7px;border:1.5px solid #f59e0b;background:#fffbeb;font-size:11.5px;font-weight:700;color:#0f172a;">
+              <option value="">-- 정확한 고객 선택 --</option>
+              ${opts}
+            </select>
+          </div>`;
+      } else if (curCust) {
+        matchCell = `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <b style="color:#059669;">${escapeHtml(curCust.name)}</b>
+            <span style="font-size:11.5px;color:#475569;font-weight:700;">${escapeHtml(formatPhone(curCust.phone))}</span>
+            ${curCust.ageGroup ? `<span style="font-size:10.5px;color:#64748b;">(${escapeHtml(curCust.ageGroup)})</span>` : ''}
+          </div>`;
+      } else {
+        matchCell = `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <b style="color:#64748b;">${escapeHtml(r.contractor)}</b>
+            <span style="padding:2px 6px;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:10.5px;font-weight:800;">미등록 고객</span>
+          </div>`;
+      }
+
+      const rowBg = r.checked ? '#f0fdf4' : (r.matchType === 'ambiguous' ? '#fffdf5' : '#ffffff');
+      return `
+        <tr style="border-top:1px solid #f1f5f9;background:${rowBg};">
+          <td style="padding:9px 8px;text-align:center;">
+            <input type="checkbox" ${r.checked ? 'checked' : ''} ${(!r.selectedContactKey || r.isDuplicate) ? 'disabled' : ''} onchange="togglePolicyImportRow(${r.idx}, this.checked)" />
+          </td>
+          <td style="padding:9px 8px;">${statusBadge}</td>
+          <td style="padding:9px 8px;">${matchCell}</td>
+          <td style="padding:9px 8px;font-weight:700;color:${r.insured !== r.contractor ? '#0284c7' : '#334155'};">${escapeHtml(r.insured)}</td>
+          <td style="padding:9px 8px;">
+            <div style="font-weight:800;color:#0f172a;">${escapeHtml(ins['보험사명'] || '-')} <span style="font-size:10.5px;font-weight:700;color:#64748b;">[${escapeHtml(ins['가입내역'] || ins['보험종류'])}]</span></div>
+            <div style="font-size:11.5px;color:#475569;margin-top:1px;">${escapeHtml(ins['상품명'] || '-')}</div>
+          </td>
+          <td style="padding:9px 8px;font-size:11.5px;color:#475569;line-height:1.45;">
+            <div>체결: <b style="color:#0f172a;">${escapeHtml(ins['체결일'] || '-')}</b></div>
+            <div>만기: ${escapeHtml(ins['만기일'] || '-')} ${ins['납입기간'] ? '(' + escapeHtml(ins['납입기간']) + ')' : ''}</div>
+          </td>
+          <td style="padding:9px 8px;text-align:right;font-weight:900;color:#0284c7;">${escapeHtml(premTxt)}</td>
+        </tr>`;
+    }).join('');
+
+    const chkAll = document.getElementById('polFileCheckAll');
+    if (chkAll) {
+      const selectable = rows.filter(r => r.selectedContactKey && !r.isDuplicate);
+      chkAll.checked = selectable.length > 0 && selectable.every(r => r.checked);
+    }
+    updatePolicyImportFooter();
+  }
+
+  function dispatchBatchPoliciesSync(updatedCustomers) {
+    try {
+      const targetWin = (window.parent && window.parent !== window) ? window.parent : null;
+      if (targetWin && Array.isArray(updatedCustomers) && updatedCustomers.length > 0) {
+        targetWin.postMessage({ type: 'SYNC_POLICIES_BATCH', updatedCustomers }, '*');
+      }
+    } catch (e) { console.warn('SYNC_POLICIES_BATCH postMessage failed:', e); }
+  }
+
+  window.executePolicyFileImport = function () {
+    if (polImportState.saving) return;
+    const selected = polImportState.rows.filter(r => r.checked && r.selectedContactKey);
+    if (selected.length === 0) return;
+
+    polImportState.saving = true;
+    const btn = document.getElementById('btnExecutePolicyFileImport');
+    const msg = document.getElementById('polFileFooterMsg');
+    if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.textContent = '저장 중...'; }
+    if (msg) msg.innerHTML = '<b style="color:#0284c7;">계약 정보를 저장하고 구글 시트와 동기화하는 중입니다...</b>';
+
+    try {
+      const crmList = readCrmListSafe();
+      const touchedRecords = new Map();
+      let addedCount = 0;
+
+      selected.forEach(row => {
+        const c = (state.contacts || []).find(x => x.key === row.selectedContactKey);
+        if (!c) return;
+        const phC = normalizePhone(c.phone);
+        let rec = crmList.find(r =>
+          (c.uid && r.UID && String(r.UID) === String(c.uid)) ||
+          (c._crmId && String(r['고객번호'] || r.ID || '') === String(c._crmId)) ||
+          (phC && normalizePhone(r['폰번호'] || r['연락처'] || '') === phC)
+        );
+        if (!rec) {
+          const nextNo = String(crmList.reduce((mx, r) => Math.max(mx, parseInt(r['고객번호'], 10) || 0), 0) + 1);
+          rec = {
+            '고객번호': nextNo,
+            'UID': c.uid || ('UID_' + Date.now() + '_' + Math.floor(Math.random() * 10000)),
+            '고객명': c.name,
+            '상태': '체결유지',
+            '성별': c.gender || '',
+            '폰번호': formatPhone(c.phone),
+            '특이사항': c.memo || '',
+            '보험가입리스트': []
+          };
+          if (!c.uid) c.uid = rec['UID'];
+          c._crmId = nextNo;
+          crmList.unshift(rec);
+        } else {
+          rec['상태'] = '체결유지';
+          if (!rec['UID'] && c.uid) rec['UID'] = c.uid;
+        }
+        rec['보험가입리스트'] = Array.isArray(rec['보험가입리스트']) ? rec['보험가입리스트'] : [];
+        const insCopy = Object.assign({}, row.insObj, {
+          '고객번호': rec['고객번호'] || '',
+          '고객명': rec['고객명'] || c.name,
+          'UID': rec['UID'] ? `${rec['UID']}_${rec['UID']}` : ''
+        });
+        if (!rec['보험가입리스트'].some(ex => makePolicyDupKey(ex) === makePolicyDupKey(insCopy))) {
+          rec['보험가입리스트'].unshift(insCopy);
+          addedCount++;
+          row.isDuplicate = true;
+          row.matchType = 'duplicate';
+          row.checked = false;
+        }
+        touchedRecords.set(rec['UID'] || rec['고객번호'] || c.key, rec);
+      });
+
+      saveCrmListSafe(crmList);
+      dispatchBatchPoliciesSync(Array.from(touchedRecords.values()));
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof window.renderExactPolicyCustomerList === 'function') window.renderExactPolicyCustomerList();
+      polImportState.saving = false;
+      renderPolicyFilePreview();
+      if (msg) msg.innerHTML = `<b style="color:#059669;">완료! ${touchedRecords.size}명 고객에 총 ${addedCount}건의 계약이 등록되었습니다.</b>`;
+      if (typeof showToast === 'function') showToast(`${touchedRecords.size}명 고객 · ${addedCount}건의 계약이 등록되었습니다.`);
+    } catch (err) {
+      console.error('executePolicyFileImport error:', err);
+      polImportState.saving = false;
+      alert('계약 등록 중 오류가 발생했습니다: ' + (err.message || err));
+      updatePolicyImportFooter();
+    }
+  };
+
+  // --- Move Policy to Another Customer (동명이인 오매칭 사후 수정) ---
+  const movePolicyState = { fromKey: '', insIdx: -1, targetKey: '' };
+
+  window.openMovePolicyModal = function (fromKey, insIdx) {
+    const c = (state.contacts || []).find(x => x.key === fromKey);
+    if (!c) return;
+    const crm = findCrmRecordForContact(c);
+    const insList = (crm && Array.isArray(crm['보험가입리스트'])) ? crm['보험가입리스트'] : [];
+    const ins = insList[insIdx];
+    if (!ins) { alert('이동할 계약 정보를 찾을 수 없습니다.'); return; }
+
+    movePolicyState.fromKey = fromKey;
+    movePolicyState.insIdx = insIdx;
+    movePolicyState.targetKey = '';
+
+    const isCar = ins['보험종류'] === '자동차보험';
+    const comp = isCar ? (ins['차_보험사명'] || ins['보험사명'] || '-') : (ins['보험사명'] || '-');
+    const title = isCar ? ((ins['차종'] || '자동차보험') + (ins['차량번호'] ? ' (' + ins['차량번호'] + ')' : '')) : (ins['상품명'] || '장기보험');
+    const premRaw = isCar ? (ins['차_보험료'] || ins['보험료']) : ins['보험료'];
+    const premTxt = premRaw ? Number(String(premRaw).replace(/[^0-9]/g, '')).toLocaleString() + '원' : '-';
+
+    const sumBox = document.getElementById('movePolicySummaryBox');
+    if (sumBox) {
+      sumBox.innerHTML = `
+        <div style="font-weight:900;color:#0f172a;font-size:13.5px;margin-bottom:4px;">${escapeHtml(comp)} · ${escapeHtml(title)}</div>
+        <div>현재 고객: <b style="color:#0284c7;">${escapeHtml(c.name)}</b> (${escapeHtml(formatPhone(c.phone))}) · 체결일: ${escapeHtml(ins['체결일'] || ins['책임개시일'] || '-')} · 보험료: ${escapeHtml(premTxt)}</div>
+      `;
+    }
+    const searchInp = document.getElementById('movePolicyTargetSearch');
+    if (searchInp) searchInp.value = c.name || '';
+    const confirmBtn = document.getElementById('btnConfirmMovePolicy');
+    if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.style.opacity = '0.5'; }
+
+    const m = document.getElementById('t2aMovePolicyModal');
+    if (m) m.classList.add('open');
+    window.renderMovePolicyTargetList();
+  };
+
+  window.closeMovePolicyModal = function () {
+    const m = document.getElementById('t2aMovePolicyModal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.selectMovePolicyTarget = function (targetKey) {
+    movePolicyState.targetKey = targetKey;
+    const confirmBtn = document.getElementById('btnConfirmMovePolicy');
+    if (confirmBtn) { confirmBtn.disabled = !targetKey; confirmBtn.style.opacity = targetKey ? '1' : '0.5'; }
+    window.renderMovePolicyTargetList();
+  };
+
+  window.renderMovePolicyTargetList = function () {
+    const box = document.getElementById('movePolicyTargetList');
+    if (!box) return;
+    const q = String(document.getElementById('movePolicyTargetSearch')?.value || '').trim().toLowerCase();
+    const list = (state.contacts || []).filter(c => {
+      if (c.key === movePolicyState.fromKey) return false;
+      if (!q) return true;
+      return String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').replace(/[^0-9]/g, '').includes(q.replace(/[^0-9]/g, '') || q);
+    }).slice(0, 40);
+
+    if (list.length === 0) {
+      box.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8;font-size:12.5px;font-weight:700;">검색된 다른 고객이 없습니다.</div>';
+      return;
+    }
+
+    box.innerHTML = list.map(c => {
+      const crm = findCrmRecordForContact(c);
+      const cnt = (crm && Array.isArray(crm['보험가입리스트'])) ? crm['보험가입리스트'].length : 0;
+      const selected = movePolicyState.targetKey === c.key;
+      const safeK = escapeHtml(c.key).replace(/'/g, "\\'");
+      return `
+        <button type="button" data-move-target="${escapeHtml(c.key)}" onclick="selectMovePolicyTarget('${safeK}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid ${selected ? '#0284c7' : '#e2e8f0'};background:${selected ? '#f0f9ff' : '#ffffff'};cursor:pointer;text-align:left;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <b style="font-size:13.5px;color:#0f172a;">${escapeHtml(c.name)}</b>
+            <span style="font-size:12px;color:#475569;font-weight:700;">${escapeHtml(formatPhone(c.phone))}</span>
+            ${c.ageGroup ? `<span style="font-size:11px;color:#64748b;">${escapeHtml(c.ageGroup)}</span>` : ''}
+          </div>
+          <span style="font-size:11px;font-weight:800;color:${selected ? '#0284c7' : '#64748b'};">${selected ? '✓ 선택됨' : (cnt > 0 ? `계약 ${cnt}건` : '미계약')}</span>
+        </button>`;
+    }).join('');
+  };
+
+  window.confirmMovePolicy = function () {
+    const { fromKey, insIdx, targetKey } = movePolicyState;
+    if (!fromKey || !targetKey || insIdx < 0) return;
+    const fromC = (state.contacts || []).find(x => x.key === fromKey);
+    const toC = (state.contacts || []).find(x => x.key === targetKey);
+    if (!fromC || !toC) return;
+
+    const crmList = readCrmListSafe();
+    const phFrom = normalizePhone(fromC.phone);
+    const fromRec = crmList.find(r =>
+      (fromC.uid && r.UID && String(r.UID) === String(fromC.uid)) ||
+      (fromC._crmId && String(r['고객번호'] || r.ID || '') === String(fromC._crmId)) ||
+      (phFrom && normalizePhone(r['폰번호'] || r['연락처'] || '') === phFrom)
+    );
+    if (!fromRec || !Array.isArray(fromRec['보험가입리스트']) || !fromRec['보험가입리스트'][insIdx]) {
+      alert('이동할 계약을 찾을 수 없습니다.');
+      return;
+    }
+
+    const [movedIns] = fromRec['보험가입리스트'].splice(insIdx, 1);
+    if (fromRec['보험가입리스트'].length === 0 && fromRec['상태'] === '체결유지') {
+      fromRec['상태'] = '기본가망';
+    }
+
+    const phTo = normalizePhone(toC.phone);
+    let toRec = crmList.find(r =>
+      (toC.uid && r.UID && String(r.UID) === String(toC.uid)) ||
+      (toC._crmId && String(r['고객번호'] || r.ID || '') === String(toC._crmId)) ||
+      (phTo && normalizePhone(r['폰번호'] || r['연락처'] || '') === phTo)
+    );
+    if (!toRec) {
+      const nextNo = String(crmList.reduce((mx, r) => Math.max(mx, parseInt(r['고객번호'], 10) || 0), 0) + 1);
+      toRec = {
+        '고객번호': nextNo,
+        'UID': toC.uid || ('UID_' + Date.now() + '_' + Math.floor(Math.random() * 10000)),
+        '고객명': toC.name,
+        '상태': '체결유지',
+        '성별': toC.gender || '',
+        '폰번호': formatPhone(toC.phone),
+        '특이사항': toC.memo || '',
+        '보험가입리스트': []
+      };
+      if (!toC.uid) toC.uid = toRec['UID'];
+      toC._crmId = nextNo;
+      crmList.unshift(toRec);
+    } else {
+      toRec['상태'] = '체결유지';
+      if (!toRec['UID'] && toC.uid) toRec['UID'] = toC.uid;
+    }
+
+    if (!movedIns['계약자'] || movedIns['계약자'] === fromC.name) movedIns['계약자'] = toC.name;
+    if (!movedIns['피보험자'] || movedIns['피보험자'] === fromC.name) movedIns['피보험자'] = toC.name;
+    movedIns['고객번호'] = toRec['고객번호'] || '';
+    movedIns['고객명'] = toRec['고객명'] || toC.name;
+    movedIns['UID'] = toRec['UID'] ? `${toRec['UID']}_${toRec['UID']}` : '';
+
+    toRec['보험가입리스트'] = Array.isArray(toRec['보험가입리스트']) ? toRec['보험가입리스트'] : [];
+    toRec['보험가입리스트'].unshift(movedIns);
+
+    saveCrmListSafe(crmList);
+    dispatchBatchPoliciesSync([fromRec, toRec]);
+    window.closeMovePolicyModal();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof window.openT2AProfileView === 'function') window.openT2AProfileView(fromKey);
+    if (typeof showToast === 'function') showToast(`계약이 '${toC.name}' 님으로 이동되었습니다.`);
+  };
+
 })();

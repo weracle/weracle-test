@@ -4645,10 +4645,16 @@
         </div>
       </div>
 
-      <!-- 3. 보험 계약정보 등록 (등록된 고객 리스트 → 우측 버튼 클릭으로 바로 등록) -->
+      <!-- 3. 보험 계약정보 등록 (등록된 고객 리스트 → 우측 버튼 클릭으로 바로 등록 + 우측 엑셀 일괄등록) -->
       <div class="t2a-reg-pane" id="regPanePolicy">
         <div class="t2a-crmform-shell">
-          <input type="text" class="t2a-pol-search" id="regPolicySearch" placeholder="고객 이름 또는 연락처 검색..." oninput="renderExactPolicyCustomerList()" />
+          <div class="t2a-pol-toolbar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <input type="text" class="t2a-pol-search" id="regPolicySearch" style="flex:1;min-width:220px;margin:0;" placeholder="고객 이름 또는 연락처 검색..." oninput="renderExactPolicyCustomerList()" />
+            <button type="button" id="btnOpenPolicyFileImport" onclick="openPolicyFileImportModal()" style="display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;border:1.5px solid #0284c7;background:linear-gradient(135deg,#0284c7,#0369a1);color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(2,132,199,0.22);transition:transform .15s,box-shadow .15s;">
+              <i class="fa-solid fa-file-excel" style="font-size:15px;"></i>
+              <span>파일로 계약등록</span>
+            </button>
+          </div>
           <div class="t2a-pol-list" id="regPolicyPickList"></div>
         </div>
       </div>
@@ -7972,6 +7978,101 @@
   </div>
   <div class="t2a-copy-menu" id="t2aProfCopyMenu"></div>
 
-  <script src="t2a_studio.js?v=20261222_v6" charset="UTF-8"></script>
+  <!-- Modal: 파일로 보험계약 일괄 등록 (인카 양식 등 회사별 확장 지원) -->
+  <div class="t2a-modal-bg" id="t2aPolicyFileModal" style="z-index:9700;" onclick="if(event.target===this) closePolicyFileImportModal()">
+    <div style="width:min(1080px,95vw);max-height:90vh;background:#ffffff;border-radius:20px;box-shadow:0 24px 60px rgba(15,23,42,0.28);display:flex;flex-direction:column;overflow:hidden;border:1px solid #dbeafe;">
+      <div style="padding:16px 22px;background:linear-gradient(135deg,#f0f9ff,#ffffff);border-bottom:1px solid #dbeafe;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="width:36px;height:36px;border-radius:11px;background:#e0f2fe;color:#0284c7;display:inline-flex;align-items:center;justify-content:center;font-size:17px;"><i class="fa-solid fa-file-excel"></i></span>
+          <div>
+            <div style="font-size:16.5px;font-weight:900;color:#0f172a;">파일로 보험계약 일괄 등록</div>
+            <div style="font-size:12px;color:#64748b;font-weight:600;">엑셀의 계약자 이름으로 기존 고객을 매칭하고, 확인 후 한 번에 계약을 등록합니다</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <select id="polFilePresetSelect" onchange="onPolicyFilePresetChange(this.value)" style="height:36px;padding:0 12px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;font-size:12.5px;font-weight:800;color:#0f172a;cursor:pointer;">
+            <option value="inca">양식: 인카금융서비스 (기본)</option>
+          </select>
+          <button type="button" class="m-close" aria-label="닫기" onclick="closePolicyFileImportModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+      </div>
+
+      <div style="padding:16px 22px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:14px;">
+        <!-- Upload dropzone -->
+        <div id="polFileDropzone" onclick="document.getElementById('polFileInput').click()" style="border:2px dashed #93c5fd;border-radius:16px;background:#f8fbff;padding:24px 18px;text-align:center;cursor:pointer;transition:background .15s,border-color .15s;">
+          <input type="file" id="polFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handlePolicyFileSelect(this.files && this.files[0])" />
+          <div style="font-size:28px;color:#0284c7;margin-bottom:6px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+          <div id="polFileDropTitle" style="font-size:14.5px;font-weight:900;color:#0f172a;">클릭하거나 인카 엑셀 파일(.xlsx)을 여기에 끌어다 놓으세요</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">자동 매칭 항목: 계약자 · 피보험자 · 보험사/분류 · 상품명 · 가입내역 · 체결일 · 만기일 · 납입기간 · 보험료</div>
+        </div>
+
+        <!-- Parsed Preview Container -->
+        <div id="polFilePreviewArea" style="display:none;flex-direction:column;gap:12px;">
+          <div id="polFileStatsBar" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;"></div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#334155;">
+              <span style="color:#64748b;font-weight:800;">계약상태 필터:</span>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="polStatusNormal" checked onchange="onPolicyStatusFilterChange()" /> 정상</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="polStatusGrace" onchange="onPolicyStatusFilterChange()" /> 유예·등재</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="polStatusCancel" onchange="onPolicyStatusFilterChange()" /> 실효·해지·철회</label>
+            </div>
+            <div id="polFileTabBar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;background:#ffffff;">
+            <div style="max-height:42vh;overflow:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                <thead style="position:sticky;top:0;z-index:2;background:#f1f5f9;color:#334155;font-weight:800;text-align:left;">
+                  <tr>
+                    <th style="padding:10px 8px;width:36px;text-align:center;"><input type="checkbox" id="polFileCheckAll" onchange="toggleAllPolicyImportRows(this.checked)" /></th>
+                    <th style="padding:10px 8px;width:70px;">상태</th>
+                    <th style="padding:10px 8px;min-width:220px;">계약자 → 매칭 고객 (전화번호 확인)</th>
+                    <th style="padding:10px 8px;width:85px;">피보험자</th>
+                    <th style="padding:10px 8px;min-width:210px;">보험사 · 상품명</th>
+                    <th style="padding:10px 8px;width:155px;">체결일 / 만기일 / 납기</th>
+                    <th style="padding:10px 8px;width:90px;text-align:right;">보험료</th>
+                  </tr>
+                </thead>
+                <tbody id="polFilePreviewTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:13px 22px;border-top:1px solid #e2edf8;background:#fafdff;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div id="polFileFooterMsg" style="font-size:12.5px;font-weight:700;color:#475569;">엑셀 파일을 선택하면 미리보기가 표시됩니다.</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" onclick="closePolicyFileImportModal()" style="height:38px;padding:0 16px;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">닫기</button>
+          <button type="button" id="btnExecutePolicyFileImport" disabled onclick="executePolicyFileImport()" style="height:38px;padding:0 20px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13px;font-weight:900;cursor:pointer;opacity:0.5;">선택 계약 등록하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 등록된 계약을 다른 고객으로 이동 (동명이인 오매칭 사후 수정) -->
+  <div class="t2a-modal-bg" id="t2aMovePolicyModal" style="z-index:9850;" onclick="if(event.target===this) closeMovePolicyModal()">
+    <div style="width:min(540px,94vw);max-height:86vh;background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.32);display:flex;flex-direction:column;overflow:hidden;border:1px solid #bae6fd;">
+      <div style="padding:15px 20px;background:linear-gradient(135deg,#f0f9ff,#ffffff);border-bottom:1px solid #dbeafe;display:flex;align-items:center;justify-content:space-between;">
+        <div style="font-size:15.5px;font-weight:900;color:#0f172a;"><i class="fa-solid fa-right-left" style="color:#0284c7;margin-right:7px;"></i>계약 다른 고객으로 이동</div>
+        <button type="button" class="m-close" aria-label="닫기" onclick="closeMovePolicyModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;flex:1;">
+        <div id="movePolicySummaryBox" style="padding:12px 14px;border-radius:12px;background:#f8fbff;border:1px solid #dbeafe;font-size:12.5px;color:#334155;line-height:1.5;"></div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;">이동할 고객 검색 (이름 또는 전화번호)</label>
+          <input type="text" id="movePolicyTargetSearch" class="inp" style="width:100%;font-size:13px;padding:9px 12px;" placeholder="🔍 이동할 고객 이름 · 연락처 입력..." oninput="renderMovePolicyTargetList()" />
+        </div>
+        <div id="movePolicyTargetList" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;"></div>
+      </div>
+      <div style="padding:12px 20px;border-top:1px solid #e2edf8;background:#fafdff;display:flex;align-items:center;justify-content:flex-end;gap:8px;">
+        <button type="button" onclick="closeMovePolicyModal()" style="height:36px;padding:0 14px;border-radius:9px;border:1px solid #cbd5e1;background:#ffffff;color:#475569;font-size:12.5px;font-weight:800;cursor:pointer;">취소</button>
+        <button type="button" id="btnConfirmMovePolicy" disabled onclick="confirmMovePolicy()" style="height:36px;padding:0 18px;border-radius:9px;border:none;background:#0284c7;color:#ffffff;font-size:12.5px;font-weight:900;cursor:pointer;opacity:0.5;">선택한 고객으로 이동</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="t2a_studio.js?v=20261222_v7" charset="UTF-8"></script>
 </body>
 </html>

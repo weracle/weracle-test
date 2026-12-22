@@ -811,7 +811,7 @@
       birth: list.filter(isWithin30DaysBirth).length,
       sang: list.filter(isWithin30DaysSang).length,
       expiry: list.filter(hasSoonExpiry).length,
-      claim: list.filter(hasClaimRecord).length + extraClaimRows.length
+      claim: claimRecordsPool.length > 0 ? claimRecordsPool.length : list.filter(hasClaimRecord).length
     };
     const traitCounts = {
       driver: list.filter(r => r['운전여부'] === '예' || r['차량용도']).length,
@@ -954,6 +954,112 @@
             </button>`).join('')}
         </div>`;
     }
+    }
+
+    // Restore or switch table header depending on whether '보험금 청구' dedicated view is active
+    const conThead = tbody.closest('table') ? tbody.closest('table').querySelector('thead') : null;
+    if (t2aState.conCare === 'claim') {
+      if (conThead) {
+        conThead.innerHTML = `<tr>
+          <th style="width:175px;">청구일시 · 경과일</th>
+          <th style="width:190px;">피보험자 · 계약자</th>
+          <th style="width:165px;">접수 보험사 · 팩스</th>
+          <th>청구유형 · 사고일</th>
+          <th style="width:165px;text-align:right;">접수번호 · 상태</th>
+        </tr>`;
+      }
+      const qClaim = (typeof state !== 'undefined' && state.filters && state.filters.search) ? state.filters.search.trim().toLowerCase() : '';
+      const todayMid = new Date(); todayMid.setHours(0, 0, 0, 0);
+
+      const parseClaimMs = (str) => {
+        const m = String(str || '').match(/(\d{4})[\-\.\/](\d{1,2})[\-\.\/](\d{1,2})/);
+        if (!m) return 0;
+        return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)).getTime();
+      };
+      const formatElapsedBadge = (dateStr) => {
+        const ms = parseClaimMs(dateStr);
+        if (!ms) return '';
+        const diff = Math.max(0, Math.round((todayMid.getTime() - ms) / 86400000));
+        if (diff === 0) return '<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;">오늘 청구</span>';
+        if (diff <= 2) return `<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;">${diff}일 경과</span>`;
+        if (diff <= 7) return `<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;background:#fffbeb;color:#b45309;border:1px solid #fde68a;">${diff}일 경과 · 확인 권장</span>`;
+        if (diff <= 14) return `<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">${diff}일 경과</span>`;
+        return `<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;">${diff}일 경과</span>`;
+      };
+
+      const sortedClaims = claimRecordsPool
+        .slice()
+        .sort((a, b) => parseClaimMs(b.claimDate) - parseClaimMs(a.claimDate) || String(b.claimDate || '').localeCompare(String(a.claimDate || '')))
+        .filter(cr => {
+          if (!qClaim) return true;
+          const hay = [cr.insuredName, cr.contractorName, cr.companyName, cr.category, cr.accType, cr.claimDate, cr.receiptNum, cr.status, cr.faxNumber].join(' ').toLowerCase();
+          return hay.includes(qClaim);
+        });
+
+      if (cntLbl) cntLbl.textContent = `청구 기록 ${sortedClaims.length}건`;
+      if (!sortedClaims.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:44px;color:#94a3b8;font-size:13.5px;font-weight:700;">청구관리 시트에 표시할 보험금 청구 이력이 없습니다.</td></tr>';
+        return;
+      }
+
+      const contactByNorm = new Map();
+      (state.contacts || []).forEach(c => {
+        const nm = normNm(c.name);
+        if (nm && !contactByNorm.has(nm)) contactByNorm.set(nm, c);
+      });
+
+      tbody.innerHTML = sortedClaims.map(cr => {
+        const insName = cr.insuredName || cr.contractorName || '-';
+        const conName = (cr.contractorName && normNm(cr.contractorName) !== normNm(insName)) ? cr.contractorName : '';
+        const matchedContact = contactByNorm.get(normNm(insName)) || (conName ? contactByNorm.get(normNm(conName)) : null);
+        const safeKey = matchedContact ? escapeHtml(matchedContact.key).replace(/'/g, "\\'") : '';
+        const phoneStr = matchedContact && matchedContact.phone ? formatPhone(matchedContact.phone) : '';
+        const statusTxt = cr.status || '접수완료';
+        const isDoneSt = statusTxt.includes('완료') || statusTxt.includes('지급');
+        const stStyle = isDoneSt
+          ? 'background:#ecfdf5;color:#059669;border-color:#a7f3d0;'
+          : 'background:#eff6ff;color:#0284c7;border-color:#bae6fd;';
+
+        return `<tr>
+          <td>
+            <div style="font-size:13px;font-weight:900;color:#0f172a;">${escapeHtml((cr.claimDate || '-').slice(0, 16))}</div>
+            <div style="margin-top:4px;">${formatElapsedBadge(cr.claimDate)}</div>
+          </td>
+          <td>
+            <div class="t2a-cust-top">
+              ${safeKey
+                ? `<button type="button" class="t2a-name-link" onclick="openT2AProfileView('${safeKey}')">${escapeHtml(insName)}</button>`
+                : `<b style="font-size:14px;color:#0f172a;">${escapeHtml(insName)}</b>`}
+              ${conName ? `<span style="font-size:11px;font-weight:700;color:#64748b;">(계약자 ${escapeHtml(conName)})</span>` : ''}
+            </div>
+            ${phoneStr ? `<div class="t2a-cust-phone">${escapeHtml(phoneStr)}</div>` : (cr.insuredRrn ? `<div class="t2a-cust-phone">${escapeHtml(cr.insuredRrn.slice(0, 8))}******</div>` : '')}
+          </td>
+          <td>
+            <div><span class="t2a-con-ins-pill" style="margin:0;">${escapeHtml(cr.companyName || '-')}</span></div>
+            ${cr.faxNumber ? `<div style="font-size:11px;font-weight:700;color:#64748b;margin-top:4px;">FAX ${escapeHtml(cr.faxNumber)}</div>` : ''}
+          </td>
+          <td>
+            <div style="font-size:13px;font-weight:800;color:#1e293b;">${escapeHtml([cr.category, cr.accType].filter(Boolean).join(' · ') || '보험금 청구')}</div>
+            ${cr.accDate ? `<div style="font-size:11.5px;font-weight:700;color:#64748b;margin-top:3px;">사고/발병일: ${escapeHtml(cr.accDate)}</div>` : ''}
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <div style="display:inline-flex;align-items:center;gap:6px;justify-content:flex-end;">
+              <span class="contract-badge" style="margin:0;${stStyle}">${escapeHtml(statusTxt)}</span>
+              ${safeKey ? `<button type="button" class="row-detail-btn" onclick="openT2AProfileView('${safeKey}')">상세보기</button>` : ''}
+            </div>
+            ${cr.receiptNum ? `<div style="font-size:11px;font-weight:700;color:#94a3b8;margin-top:4px;">접수 #${escapeHtml(cr.receiptNum)}</div>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+      return;
+    } else if (conThead) {
+      conThead.innerHTML = `<tr>
+        <th style="width:200px;">고객 · 연락처</th>
+        <th style="width:155px;">상태 · 생일</th>
+        <th style="width:150px;">직업 · 사업</th>
+        <th>보유 보험</th>
+        <th style="width:150px;text-align:right;">상세 · 관리</th>
+      </tr>`;
     }
 
     // Filter rows

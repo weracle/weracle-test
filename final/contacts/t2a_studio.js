@@ -5274,6 +5274,7 @@
   window.openPolicyFileImportModal = function () {
     const m = document.getElementById('t2aPolicyFileModal');
     if (!m) return;
+    if (!polImportState.rows || polImportState.rows.length === 0) polImportState.preset = '';
     m.classList.add('open');
     syncPolicyDropzoneUI();
     const dz = document.getElementById('polFileDropzone');
@@ -5301,50 +5302,72 @@
   };
 
   function syncPolicyDropzoneUI() {
-    const dz = document.getElementById('polFileDropzone');
-    const ico = document.getElementById('polFileDropIcon');
+    const pickStep = document.getElementById('polCompanyPickStep');
+    const uploadStep = document.getElementById('polUploadStep');
+    const lblEl = document.getElementById('polSelectedCompanyLabel');
     const title = document.getElementById('polFileDropTitle');
-    const sub = document.getElementById('polFileDropSub');
-    if (!dz) return;
+    const dz = document.getElementById('polFileDropzone');
     const label = POLICY_PRESET_LABELS[polImportState.preset] || '';
+
     if (!label) {
-      dz.style.borderColor = '#cbd5e1';
-      dz.style.background = '#f1f5f9';
-      dz.style.cursor = 'not-allowed';
-      dz.style.opacity = '0.75';
-      if (ico) ico.style.color = '#94a3b8';
-      if (title) { title.style.color = '#475569'; title.textContent = '먼저 위에서 본인 회사를 선택해 주세요'; }
-      if (sub) sub.textContent = '회사를 선택하면 계약 엑셀 파일(.xlsx)을 업로드할 수 있습니다';
-    } else {
-      dz.style.borderColor = '#60a5fa';
+      if (pickStep) pickStep.style.display = 'flex';
+      if (uploadStep) uploadStep.style.display = 'none';
+      const footerMsg = document.getElementById('polFileFooterMsg');
+      if (footerMsg) footerMsg.textContent = '소속 회사를 선택하면 엑셀 업로드 화면이 열립니다.';
+      const btn = document.getElementById('btnExecutePolicyFileImport');
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.textContent = '선택 계약 등록하기'; }
+      const swBtn = document.getElementById('btnSwitchPolicyChapter');
+      if (swBtn) swBtn.style.display = 'none';
+      return;
+    }
+
+    if (pickStep) pickStep.style.display = 'none';
+    if (uploadStep) uploadStep.style.display = 'flex';
+    if (lblEl) lblEl.textContent = label;
+    if (dz) {
+      dz.style.padding = polImportState.fileName ? '12px 16px' : '26px 16px';
       dz.style.background = '#ffffff';
-      dz.style.cursor = 'pointer';
-      dz.style.opacity = '1';
-      if (ico) ico.style.color = '#0284c7';
-      if (title) {
-        title.style.color = '#0f172a';
-        title.textContent = polImportState.fileName
-          ? `[${label}] 선택된 파일: ${polImportState.fileName} (다른 파일 선택 시 클릭)`
-          : `[${label}] 계약 엑셀 파일(.xlsx)을 클릭하거나 끌어다 놓으세요`;
-      }
-      if (sub) sub.textContent = '자동 매칭 항목: 계약자 · 피보험자 · 보험사/분류 · 상품명 · 가입내역 · 체결일 · 만기일 · 납입기간 · 보험료';
+      dz.style.borderColor = '#60a5fa';
+    }
+    if (title) {
+      title.textContent = polImportState.fileName
+        ? `[${label}] 선택된 파일: ${polImportState.fileName} (다른 파일 선택 시 클릭)`
+        : `[${label}] 계약 엑셀 파일(.xlsx)을 클릭하거나 끌어다 놓으세요`;
     }
   }
 
+  window.selectPolicyCompany = function (presetKey) {
+    polImportState.preset = presetKey || '';
+    polImportState.fileName = '';
+    polImportState.rows = [];
+    polImportState.ch2Phones = {};
+    polImportState.ch2DoneNames = {};
+    const previewArea = document.getElementById('polFilePreviewArea');
+    if (previewArea) previewArea.style.display = 'none';
+    const inp = document.getElementById('polFileInput');
+    if (inp) inp.value = '';
+    syncPolicyDropzoneUI();
+    const footerMsg = document.getElementById('polFileFooterMsg');
+    if (footerMsg) footerMsg.textContent = '엑셀 파일을 업로드하면 1챕터(기존 고객) · 2챕터(미등록 고객)로 자동 분류됩니다.';
+  };
+
+  window.backToPolicyCompanyPick = function () {
+    polImportState.preset = '';
+    polImportState.fileName = '';
+    polImportState.rows = [];
+    const previewArea = document.getElementById('polFilePreviewArea');
+    if (previewArea) previewArea.style.display = 'none';
+    syncPolicyDropzoneUI();
+  };
+
   window.onPolicyDropzoneClick = function () {
-    if (!polImportState.preset) {
-      const sel = document.getElementById('polFilePresetSelect');
-      if (sel) sel.focus();
-      if (typeof showToast === 'function') showToast('먼저 본인 회사(양식)를 선택해 주세요.');
-      return;
-    }
+    if (!polImportState.preset) return;
     const inp = document.getElementById('polFileInput');
     if (inp) { inp.value = ''; inp.click(); }
   };
 
   window.onPolicyFilePresetChange = function (val) {
-    polImportState.preset = val || '';
-    syncPolicyDropzoneUI();
+    window.selectPolicyCompany(val);
   };
 
   window.setPolicyImportChapter = function (ch) {

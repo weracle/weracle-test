@@ -814,13 +814,14 @@
     <!-- 54px 위라클 통일 헤더 + 1줄 슬림 하위 카테고리 -->
     <div class="bento-panel filter-panel">
         <div class="theme-tabs">
-            <span class="w-page-title">전략 플랜</span>
+            <span class="w-page-title">상품 전략</span>
             <div class="w-seg-tabs">
                 <div class="t-tab filter-item sales-link active" data-gid="all">전체보기</div>
                 <div class="t-tab filter-item sales-link" data-gid="779884536">보장성</div>
                 <div class="t-tab filter-item sales-link" data-gid="1628117194">손보전략</div>
                 <div class="t-tab filter-item sales-link" data-gid="1751391635">생보전략</div>
                 <div class="t-tab filter-item sales-link" data-gid="185061505">보장성기타</div>
+                <div class="t-tab filter-item" data-target="../target/target.html?mode=product&embed=1&v=20261222_v1">이달의 추천 상품</div>
             </div>
             <div class="w-right-tools">
                 <select class="month-selector" id="ssMonthSelector" onchange="applySsFilters()"></select>
@@ -1421,7 +1422,12 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   if (this.dataset.target) {
                       studioContainer.style.display = 'none';
                       newSalesStrategyContainer.style.display = 'none';
+                      const subRow = document.querySelector('.w-sub-row'); if (subRow) subRow.style.display = 'none';
+                      const rTools = document.querySelector('.w-right-tools'); if (rTools) rTools.style.display = 'none';
                       iframe.style.display = 'block';
+                      iframe.style.width = '100%';
+                      iframe.style.minHeight = 'calc(100vh - 90px)';
+                      iframe.style.border = 'none';
                       iframe.src = this.dataset.target;
                   }
               });
@@ -1444,9 +1450,16 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   if (this.dataset.target) {
                       studioContainer.style.display = 'none';
                       newSalesStrategyContainer.style.display = 'none';
+                      const subRow = document.querySelector('.w-sub-row'); if (subRow) subRow.style.display = 'none';
+                      const rTools = document.querySelector('.w-right-tools'); if (rTools) rTools.style.display = 'none';
                       iframe.style.display = 'block';
+                      iframe.style.width = '100%';
+                      iframe.style.minHeight = 'calc(100vh - 82px)';
+                      iframe.style.border = 'none';
                       iframe.src = this.dataset.target;
                   } else if (this.classList.contains('sales-link')) {
+                      const subRow = document.querySelector('.w-sub-row'); if (subRow) subRow.style.display = '';
+                      const rTools = document.querySelector('.w-right-tools'); if (rTools) rTools.style.display = '';
                       iframe.style.display = 'none';
                       studioContainer.style.display = 'none';
                       newSalesStrategyContainer.style.display = 'flex';
@@ -1504,6 +1517,14 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
        }
 
         window.addEventListener('message', function(event) {
+            const _embFrame = document.getElementById('insightFrame');
+            if (_embFrame && _embFrame.contentWindow && event.source === _embFrame.contentWindow) {
+                if (window.parent && window.parent !== window) { try { window.parent.postMessage(event.data, '*'); } catch(_) {} }
+                return;
+            }
+            if (_embFrame && _embFrame.contentWindow && event.data && (event.data.type === 'syncData' || event.data.type === 'logoData' || event.data.type === 'WERACLE_LOGO_DATA')) {
+                try { _embFrame.contentWindow.postMessage(event.data, '*'); } catch(_) {}
+            }
             if (event.data && event.data.type === 'syncData') {
                 const rawWeracle = event.data.data || [];
                 const rawCrm = event.data.crmContacts || [];

@@ -1378,12 +1378,8 @@
 <div class="left-column" style="flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow-y: auto; padding-right: 8px;">
        <div class="bento-panel filter-panel">
     <div class="theme-tabs">
-        <span class="w-page-title">타겟 관리</span>
-        <div class="w-seg-tabs">
-            <div class="t-tab active" data-type="target">오늘의 추천 타겟</div>
-            <div class="t-tab" data-type="product">이달의 추천 상품</div>
-            <div class="t-tab" data-type="insight">라이프 인사이트</div>
-        </div>
+        <span class="w-page-title"></span>
+        <div class="w-seg-tabs"></div>
     </div>
     <div class="w-subbar">
         <div class="filter-list"></div>
@@ -2289,9 +2285,13 @@
                     menus.product = DEFAULT_TARGET_DATA.menus.sort((a,b) => a.order - b.order).map(m => ({ icon: m.icon, title: m.title, desc: m.desc }));
                     if(menus.product.length > 0) menus.product[0].active = true;
                 }
-                renderFilters(currentMenuType);
-                const activeItem = document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
-                if (activeItem) activeItem.click();
+                if (contentsChanged || currentMenuType === 'product' || !document.querySelector('.filter-item')) {
+                    const prevTitle = currentLeftMenuTitle;
+                    renderFilters(currentMenuType);
+                    const sameItem = prevTitle ? Array.from(document.querySelectorAll('.filter-item')).find(el => (el.querySelector('.filter-title')?.innerText || '').trim() === prevTitle) : null;
+                    const activeItem = sameItem || document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
+                    if (activeItem) activeItem.click();
+                }
             } catch(e) { console.error('Initial preload render error:', e); }
 
             // [백그라운드 비동기 처리] 세션 및 로고/청구내역 비차단 처리
@@ -2305,8 +2305,11 @@
 
             function applyTargetMasterData(data) {
                 if (!data) return;
+                const prevSig = JSON.stringify(globalContents || []);
                 globalContents = Array.isArray(data.contents) ? data.contents : [];
-                try { localStorage.setItem('weracle_target_contents_cache', JSON.stringify(globalContents)); } catch(e) {}
+                const nextSig = JSON.stringify(globalContents);
+                try { localStorage.setItem('weracle_target_contents_cache', nextSig); } catch(e) {}
+                const contentsChanged = (prevSig !== nextSig);
                 if (Array.isArray(data.menus) && data.menus.length > 0) {
                     const activeMenus = data.menus
                         .filter(m => m && m.targetType !== false && String(m.targetType).toUpperCase() !== 'FALSE' && String(m.title || '').trim() !== '')
@@ -2629,9 +2632,16 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                                             const useLogo = cbUseLogo ? cbUseLogo.checked : true;
                                             if (content.image && content.image.startsWith('http')) {
                                                 if (useLogo) {
-                                                    cardEl.querySelector('.img-square').innerHTML = `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#a1a1a6; font-size:14px;">로고 합성 중...</div>`;
+                                                    const sq = cardEl.querySelector('.img-square');
+                                                    if (sq && !sq.querySelector('img')) {
+                                                        sq.innerHTML = `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#a1a1a6; font-size:14px;">로고 합성 중...</div>`;
+                                                    }
                                                     getWatermarkedBase64(content.image, true, function(b64) {
-                                                        cardEl.querySelector('.img-square').innerHTML = `<img src="${b64}" style="width:100%; height:100%; object-fit:contain; display:block; border-radius:14px; cursor:zoom-in;" onclick="openZoomModal(this.src)">`;
+                                                        const sq2 = cardEl.querySelector('.img-square');
+                                                        if (!sq2) return;
+                                                        const existingImg = sq2.querySelector('img');
+                                                        if (existingImg) { existingImg.src = b64; }
+                                                        else { sq2.innerHTML = `<img src="${b64}" style="width:100%; height:100%; object-fit:contain; display:block; border-radius:14px; cursor:zoom-in;" onclick="openZoomModal(this.src)">`; }
                                                     });
                                                 } else {
                                                     cardEl.querySelector('.img-square').innerHTML = `<img src="${content.image}" style="width:100%; height:100%; object-fit:contain; display:block; border-radius:14px; cursor:zoom-in;" onclick="openZoomModal(this.src)">`;
@@ -3027,8 +3037,9 @@ const menuTitle = this.querySelector(".filter-title").innerText.trim();
                 window.claimOnlyCustomerList = claimCustomerList;
             }
 
-            const activeItem = document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
-            if (activeItem) activeItem.click();
+            const activeTitle = currentLeftMenuTitle || (document.querySelector('.filter-item.active .filter-title')?.innerText || '').trim();
+            const isContactsActive = document.getElementById('r-tab-all')?.classList.contains('active');
+            if (activeTitle) updateCustomerList(isContactsActive ? 'contacts' : 'crm', activeTitle);
         }
 
       window.lastTargetType = null;

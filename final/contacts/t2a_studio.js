@@ -651,11 +651,65 @@
     const preList = list.filter(r => (r['상태'] || '기본가망') !== '체결유지');
     const bySt = (st) => list.filter(r => (r['상태'] || '기본가망') === st).length;
 
+    // [실제 청구관리 시트 연동] weracle_claim_records 캐시 + 구글 시트 '청구관리'!A2:M 실시간 매칭
+    if (!window._t2aClaimFetchStarted) {
+      window._t2aClaimFetchStarted = true;
+      (async function loadT2AClaimRecords() {
+        try {
+          const token = localStorage.getItem('g_access_token') || sessionStorage.getItem('g_access_token') || window.gToken || (window.parent && window.parent.gToken) || '';
+          const sheetId = (window.currentProfile && window.currentProfile.google_sheet_id) || (window.parent && window.parent.currentProfile && window.parent.currentProfile.google_sheet_id) || localStorage.getItem('g_sheet_id') || sessionStorage.getItem('g_sheet_id') || '';
+          if (!token || !sheetId) return;
+          const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sheetId + '/values/' + encodeURIComponent("'청구관리'!A2:M");
+          const resp = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+          if (!resp.ok) return;
+          const data = await resp.json();
+          const parsed = (data.values || []).map(row => ({
+            claimDate: row[0] || '', insuredName: row[1] || '', insuredRrn: row[2] || '',
+            contractorName: row[3] || '', contractorRrn: row[4] || '', companyName: row[5] || '',
+            category: row[6] || '', accType: row[7] || '', accDate: row[8] || '',
+            faxNumber: row[9] || '', receiptNum: row[10] || '', status: row[11] || '', plannerName: row[12] || ''
+          })).filter(x => x.claimDate || x.insuredName || x.contractorName);
+          window.weracleClaimRecords = parsed;
+          try { localStorage.setItem('weracle_claim_records', JSON.stringify(parsed)); } catch (_) {}
+          if (t2aState.workTab === 'view' && t2aState.viewSubTab === 'contract') {
+            renderT2AContractViewPreview();
+          }
+        } catch (_) {}
+      })();
+    }
+    const claimRecordsPool = (function() {
+      if (Array.isArray(window.weracleClaimRecords) && window.weracleClaimRecords.length) return window.weracleClaimRecords;
+      try { const p = JSON.parse(localStorage.getItem('weracle_claim_records') || '[]'); if (Array.isArray(p)) return p; } catch (_) {}
+      return [];
+    })();
+    const claimNameSet = new Set();
+    const claimRrn6Set = new Set();
+    claimRecordsPool.forEach(cr => {
+      const n1 = String(cr.insuredName || '').trim();
+      const n2 = String(cr.contractorName || '').trim();
+      if (n1) claimNameSet.add(n1);
+      if (n2) claimNameSet.add(n2);
+      const r1 = String(cr.insuredRrn || '').replace(/[^0-9]/g, '').slice(0, 6);
+      const r2 = String(cr.contractorRrn || '').replace(/[^0-9]/g, '').slice(0, 6);
+      if (r1.length === 6) claimRrn6Set.add(r1);
+      if (r2.length === 6) claimRrn6Set.add(r2);
+    });
+    const hasClaimRecord = (r) => {
+      if (!r) return false;
+      if (r['청구이력'] || String(r['특이사항'] || '').includes('청구')) return true;
+      if (Array.isArray(r._claimRecords) && r._claimRecords.length > 0) return true;
+      const nm = String(r['고객명'] || '').trim();
+      if (nm && claimNameSet.has(nm)) return true;
+      const rrn6 = String(r['주민번호'] || r['주민등록번호'] || '').replace(/[^0-9]/g, '').slice(0, 6);
+      if (rrn6.length === 6 && claimRrn6Set.has(rrn6)) return true;
+      return false;
+    };
+
     const careCounts = {
       birth: list.filter(isWithin30DaysBirth).length,
       sang: list.filter(isWithin30DaysSang).length,
       expiry: list.filter(hasSoonExpiry).length,
-      claim: list.filter(r => r['청구이력'] || String(r['특이사항'] || '').includes('청구')).length
+      claim: list.filter(hasClaimRecord).length
     };
     const traitCounts = {
       driver: list.filter(r => r['운전여부'] === '예' || r['차량용도']).length,
@@ -811,7 +865,7 @@
       if (t2aState.conCare === 'birth' && !isWithin30DaysBirth(r)) return false;
       if (t2aState.conCare === 'sang' && !isWithin30DaysSang(r)) return false;
       if (t2aState.conCare === 'expiry' && !hasSoonExpiry(r)) return false;
-      if (t2aState.conCare === 'claim' && !(r['청구이력'] || String(r['특이사항'] || '').includes('청구'))) return false;
+      if (t2aState.conCare === 'claim' && !hasClaimRecord(r)) return false;
       if (t2aState.conCompany) {
         const insArr = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
         if (!insArr.some(x => x['보험사명'] === t2aState.conCompany || x['차_보험사명'] === t2aState.conCompany || x['보험분류'] === t2aState.conCompany || (t2aState.conCompany === '손해보험' && x['보험종류'] === '자동차보험'))) return false;
@@ -1314,7 +1368,7 @@
       const extraTiles = [
         {
           id: 't2aTouchBatchBtn', onclick: "openT2AQuickAssign('touch')",
-          icon: HUB_SVG.stetho, color: '#0284c7', title: '터치인사이트', sub: '건강 · 라이프 · 자산',
+          icon: HUB_SVG.stetho, color: '#0284c7', title: '상품인사이트', sub: '건강 · 라이프 · 자산',
           badgeText: isUnsetTab ? (noTouchCnt > 0 ? `미분류 ${noTouchCnt}` : '완료 ✓') : '27개',
           badgeCls: isUnsetTab ? (noTouchCnt > 0 ? 'amber' : 'mint') : 'sky'
         },
@@ -1373,14 +1427,8 @@
     if (c && c.phone) params.set('phone', c.phone);
     if (c && c.uid) params.set('uid', c.uid);
     const qs = params.toString();
-    const targetUrl = 'bojang/bojang.html?v=20261219_v2' + (qs ? '&' + qs : '');
-    try {
-      if (window.parent && window.parent !== window && typeof window.parent.loadSubPage === 'function') {
-        window.parent.loadSubPage('고객관리', '보장리포트', targetUrl);
-        return;
-      }
-    } catch (_) {}
-    window.open('../' + targetUrl, '_blank');
+    const targetUrl = '../bojang/bojang.html?v=20261219_v2' + (qs ? '&' + qs : '');
+    window.open(targetUrl, '_blank');
   };
 
   // ===== CLEAN 5-MENU LEFT LOOKUP NAV + RIGHT DYNAMIC SELECTOR SHELF =====
@@ -2571,13 +2619,13 @@
           <div class="t2a-pd-grid2">
             <div class="t2a-pd-card" style="${openSec === 'touch' ? 'border-color:#38bdf8;' : ''}">
               <div class="t2a-pd-hd">
-                <h4>터치인사이트 <span style="color:#0284c7;margin-left:4px;">${touchList.length}</span></h4>
+                <h4>상품인사이트 <span style="color:#0284c7;margin-left:4px;">${touchList.length}</span></h4>
                 <button type="button" class="t2a-i1-toggle ${openSec === 'touch' ? 'open' : ''}" onclick="t2aProfToggleInsSection('${safeKey}','touch')">${openSec === 'touch' ? '선택 닫기 ▲' : '+ 선택'}</button>
               </div>
               <div class="t2a-pd-tags">
                 ${touchList.length
                   ? touchList.map(v => `<span class="t2a-pd-tag touch">${escapeHtml(v)}<button type="button" onclick="t2aProfToggleTag('${safeKey}','${escapeHtml(v).replace(/'/g, "\\'")}',true)">×</button></span>`).join('')
-                  : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 터치인사이트 없음</span>'}
+                  : '<span style="font-size:12px;color:#94a3b8;font-weight:700;">선택된 상품인사이트 없음</span>'}
               </div>
               ${openSec === 'touch' ? `
                 <div class="t2a-pd-subtabs">
@@ -2848,7 +2896,7 @@
       { id: 'traits', ico: NAV_SVG.traits, c: '#0d9488', bg: '#f0fdfa', title: '고객 유형', pill: selSmartCnt > 0 ? `${selSmartCnt}개 선택` : '', activeFilter: selSmartCnt > 0 },
       { id: 'life', ico: NAV_SVG.life, c: '#059669', bg: '#ecfdf5', title: '생활 유형', pill: selLifeCnt > 0 ? `${selLifeCnt}개 선택` : '', activeFilter: selLifeCnt > 0 },
       { id: 'insight', ico: NAV_SVG.insight, c: '#e11d48', bg: '#fff1f2', title: '나만의 인사이트', pill: selCustomCnt > 0 ? `${selCustomCnt}개 선택` : '', activeFilter: selCustomCnt > 0 },
-      { id: 'touch', ico: NAV_SVG.touch, c: '#0284c7', bg: '#eff8ff', title: '터치인사이트', pill: selTouchCnt > 0 ? `${selTouchCnt}개 선택` : '', activeFilter: selTouchCnt > 0 }
+      { id: 'touch', ico: NAV_SVG.touch, c: '#0284c7', bg: '#eff8ff', title: '상품인사이트', pill: selTouchCnt > 0 ? `${selTouchCnt}개 선택` : '', activeFilter: selTouchCnt > 0 }
     ];
 
     navEl.innerHTML = `
@@ -3118,7 +3166,7 @@
       return;
     }
 
-    // 6) 터치인사이트별 조회 (상단 3개 탭 왼쪽 정렬 + M5 슬림 가로 칩)
+    // 6) 상품인사이트별 조회 (상단 3개 탭 왼쪽 정렬 + M5 슬림 가로 칩)
     if (menu === 'touch') {
       const countMap = new Map();
       contacts.forEach(c => (c.insights || []).forEach(n => countMap.set(n, (countMap.get(n) || 0) + 1)));
@@ -3126,7 +3174,7 @@
       const list = TOUCH_INSIGHT_CATS[curTab] || TOUCH_INSIGHT_CATS.health;
       shelf.innerHTML = `
         <div class="t2a-shelf-top" style="justify-content:flex-start;gap:14px;">
-          <div class="t2a-shelf-title">터치인사이트별 조회</div>
+          <div class="t2a-shelf-title">상품인사이트별 조회</div>
           <div class="t2a-shelf-tabs">
             <button type="button" class="t2a-stab ${curTab === 'health' ? 'on' : ''}" onclick="setT2ALookupTouchTab('health')">건강의료</button>
             <button type="button" class="t2a-stab ${curTab === 'life' ? 'on' : ''}" onclick="setT2ALookupTouchTab('life')">라이프</button>
@@ -3560,7 +3608,7 @@
 
         ${autoTopics.length ? `
           <div class="t2a-s3-sec" style="background:#f0f9ff;border-color:#bae0fb;">
-            <div class="t2a-s3-st"><span>추천 터치인사이트 (자동 매칭)</span><small>클릭해서 바로 연결</small></div>
+            <div class="t2a-s3-st"><span>추천 상품인사이트 (자동 매칭)</span><small>클릭해서 바로 연결</small></div>
             <div style="display:flex;flex-wrap:wrap;gap:7px;">
               ${autoTopics.map(t => {
                 const has = selectedSet.has(t.touchTag);
@@ -3571,7 +3619,7 @@
         ` : ''}
 
         <div class="t2a-s3-sec">
-          <div class="t2a-s3-st"><span>터치인사이트 전체</span><small>복수 선택</small></div>
+          <div class="t2a-s3-st"><span>상품인사이트 전체</span><small>복수 선택</small></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
             ${ALL_TOUCH_INSIGHTS.map(t => `<button type="button" class="t2a-ice-opt sm ${selectedSet.has(t) ? 'on' : ''}" onclick="t2aCoachToggleTag('${t}')">${t}</button>`).join('')}
           </div>
@@ -3625,7 +3673,7 @@
       { id: 'cat8', label: '보험' }
     ],
     insight: [
-      { id: 'touch', label: '터치인사이트' },
+      { id: 'touch', label: '상품인사이트' },
       { id: 'custom', label: '나만의 인사이트' }
     ]
   };
@@ -3886,7 +3934,7 @@
     let colTitle = '적용 현황 · 메모';
     if (isBlView) colTitle = '차단 일시 · 사유';
     else if (isCatMode && activeSg) colTitle = `${TAXONOMY_8.find(x => x.id === cat)?.short || ''} · ${activeSg.title}`;
-    else if (cat === 'touch') colTitle = '터치인사이트';
+    else if (cat === 'touch') colTitle = '상품인사이트';
     else if (cat === 'custom') colTitle = '나만의 인사이트';
 
     const thead = document.getElementById('t2aAbThead');
@@ -4599,7 +4647,7 @@
     else if (mode === 'analysis') titleTxt = '보장분석 여부 일괄 지정';
     else if (mode === 'blacklist') titleTxt = '블랙 처리 · 블랙리스트 관리';
     else if (catObj) titleTxt = `${catObj.num}. ${catObj.name} 일괄 지정`;
-    else if (mode === 'touch') titleTxt = '터치인사이트 일괄 지정';
+    else if (mode === 'touch') titleTxt = '상품인사이트 일괄 지정';
     else if (mode === 'custom') titleTxt = '나만의 인사이트 일괄 지정';
     document.getElementById('t2aQuickTitle').textContent = titleTxt;
 

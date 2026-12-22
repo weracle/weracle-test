@@ -1140,7 +1140,7 @@
       .split-mgr { grid-template-columns: 1fr; overflow-y: auto; }
       .modal-card.wide { height: 92vh; }
     }
-    /* ===== 터치인사이트 (27종) & 계약고객 연동 스타일 ===== */
+    /* ===== 상품인사이트 (27종) & 계약고객 연동 스타일 ===== */
     .contract-seg {
       display: inline-flex;
       gap: 4px;
@@ -4799,7 +4799,7 @@
 
     <!-- Main Content Body -->
     <div class="c-body">
-      <!-- Left Sidebar: Clean 5-Menu Navigation (전체 / 성별 / 연령대 / 인사이트 / 터치인사이트) -->
+      <!-- Left Sidebar: Clean 5-Menu Navigation (전체 / 성별 / 연령대 / 인사이트 / 상품인사이트) -->
       <aside class="c-sb" id="leftSidebar">
         <div class="t2a-lnav-card" id="t2aLookupNav"></div>
 
@@ -4892,7 +4892,7 @@
         <div class="ins-picker" style="border-color:#bae6fd; background:#f8fbff;">
           <div class="ins-main-tabs" id="cmInsightMainTabs">
             <button type="button" class="ins-main-tab on" data-cmmtab="touch" onclick="switchCmInsightMainTab('touch')">
-              <i class="fa-solid fa-bullseye"></i>터치인사이트 (27종)<span class="tab-cnt" id="cmTouchSelCnt"></span>
+              <i class="fa-solid fa-bullseye"></i>상품인사이트 (27종)<span class="tab-cnt" id="cmTouchSelCnt"></span>
             </button>
             <button type="button" class="ins-main-tab" data-cmmtab="custom" onclick="switchCmInsightMainTab('custom')">
               <i class="fa-solid fa-sparkles"></i>나만의 인사이트<span class="tab-cnt" id="cmCustomSelCnt"></span>
@@ -5022,7 +5022,7 @@
         <div style="font-size:13px;font-weight:800;color:#0369a1">선택한 <b id="bulkTargetCount">0명</b>에게 적용할 인사이트를 선택하세요.</div>
         <div class="ins-main-tabs" id="bulkInsightMainTabs" style="margin-bottom:4px;">
           <button type="button" class="ins-main-tab on" data-bulkmtab="touch" onclick="switchBulkInsightMainTab('touch')">
-            <i class="fa-solid fa-bullseye"></i>터치인사이트<span class="tab-cnt" id="bulkTouchSelCnt"></span>
+            <i class="fa-solid fa-bullseye"></i>상품인사이트<span class="tab-cnt" id="bulkTouchSelCnt"></span>
           </button>
           <button type="button" class="ins-main-tab" data-bulkmtab="custom" onclick="switchBulkInsightMainTab('custom')">
             <i class="fa-solid fa-sparkles"></i>나만의 인사이트<span class="tab-cnt" id="bulkCustomSelCnt"></span>
@@ -6141,7 +6141,7 @@
       const info = getContractCustomerInfo(phone, name, crmId);
       return !!(info && info.isContract);
     }
-    // 안전 메모리 병합 O(N + M) (구글 시트를 자동 덮어쓰지 않음! 폰없음 고객 포함 + 사용자 편집 후 옛 터치인사이트 재부활 차단)
+    // 안전 메모리 병합 O(N + M) (구글 시트를 자동 덮어쓰지 않음! 폰없음 고객 포함 + 사용자 편집 후 옛 상품인사이트 재부활 차단)
     function syncContractedIntoGeneralList() {
       const crmList = getLiveCrmNormalizedList();
       if (!crmList.length) return;
@@ -6829,7 +6829,7 @@
           const tipParts = [];
           if (touchItems.length > 0) {
             previewParts.push(`<span class="t2a-ip-touch">터치 <b>${touchItems.length}</b></span>`);
-            tipParts.push(`터치인사이트(${touchItems.length}): ${touchItems.join(', ')}`);
+            tipParts.push(`상품인사이트(${touchItems.length}): ${touchItems.join(', ')}`);
           }
           if (myItems.length > 0) {
             previewParts.push(`<span class="t2a-ip-my">내 그룹 <b>${myItems.length}</b></span>`);
@@ -7163,7 +7163,7 @@
 
     function openEditInsightModal(name) {
       if (TOUCH_INSIGHT_SET.has(name)) {
-        showToast('기본 터치인사이트는 이름을 변경하거나 삭제할 수 없습니다.', 'fa-circle-info');
+        showToast('기본 상품인사이트는 이름을 변경하거나 삭제할 수 없습니다.', 'fa-circle-info');
         return;
       }
       const meta = state.insightsMeta.find(m => m.name === name);
@@ -7972,6 +7972,6 @@
   </div>
   <div class="t2a-copy-menu" id="t2aProfCopyMenu"></div>
 
-  <script src="t2a_studio.js?v=20261222_v2" charset="UTF-8"></script>
+  <script src="t2a_studio.js?v=20261222_v3" charset="UTF-8"></script>
 </body>
 </html>

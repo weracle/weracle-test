@@ -8,7 +8,7 @@
  *   - 자동차보험 만기: 보험종류 === '자동차보험' (또는 자동차_만기일, 차_만기일 등)
  *   - 장기보험 만기: 보험종류 === '장기보험' (또는 장기, 만기일자, 80세/100세만기)
  *   - 일반/재물보험 만기: 현재 미세팅 (매칭 비활성)
- * - 이달의 추천상품: 터치인사이트 100% 엄격 매칭 (미설정 시 절대 노출 안 됨)
+ * - 이달의 추천상품: 상품인사이트 100% 엄격 매칭 (미설정 시 절대 노출 안 됨)
  */
 
 const TargetEngine = (function() {
@@ -323,7 +323,7 @@ const TargetEngine = (function() {
         return contracts;
     }
 
-    // 4. 고객별 타겟 조건 정밀 판별 (CRM UID 매칭 보험종류 & 터치인사이트 100% 엄격 매칭)
+    // 4. 고객별 타겟 조건 정밀 판별 (CRM UID 매칭 보험종류 & 상품인사이트 100% 엄격 매칭)
     function getCustomerTargetStatus(client, menuTitle) {
         const target = client.crmData || client;
         if (!target) return { match: false };
@@ -458,8 +458,8 @@ const TargetEngine = (function() {
         }
 
         // ==========================================
-        // 2. 이달의 추천 상품 (Product) - 터치인사이트 100% 엄격 매칭
-        // 일반 고객관리(CRM_Contacts) 인사이트 + 기존 weraclecrm 터치인사이트 통합 반영
+        // 2. 이달의 추천 상품 (Product) - 상품인사이트 100% 엄격 매칭
+        // 일반 고객관리(CRM_Contacts) 인사이트 + 기존 weraclecrm 상품인사이트 통합 반영
         // ==========================================
         let _touchEditedSet = null;
         try {
@@ -475,34 +475,34 @@ const TargetEngine = (function() {
             ? contactIns
             : [contactIns, legacyCrmIns].filter(Boolean).join(', ');
 
-        // D-1. 연금: 터치인사이트에 '연금'이 체크된 고객만!
+        // D-1. 연금: 상품인사이트에 '연금'이 체크된 고객만!
         if (menuTitle.includes('연금')) {
             if (insightStr.includes('연금')) {
-                return { match: true, badge: '🎯 터치인사이트: 연금', badgeColor: '#0284c7', badgeBg: '#e0f2fe', priority: 1, sortOrder: 0 };
+                return { match: true, badge: '🎯 상품인사이트: 연금', badgeColor: '#0284c7', badgeBg: '#e0f2fe', priority: 1, sortOrder: 0 };
             }
             return { match: false };
         }
 
-        // D-2. 간병&입원: 터치인사이트에 '간병' 또는 '치매'가 체크된 고객만!
+        // D-2. 간병&입원: 상품인사이트에 '간병' 또는 '치매'가 체크된 고객만!
         if (menuTitle.includes('간병') || menuTitle.includes('입원')) {
             if (insightStr.includes('간병') || insightStr.includes('치매')) {
-                return { match: true, badge: '🎯 터치인사이트: 간병/치매', badgeColor: '#059669', badgeBg: '#d1fae5', priority: 1, sortOrder: 0 };
+                return { match: true, badge: '🎯 상품인사이트: 간병/치매', badgeColor: '#059669', badgeBg: '#d1fae5', priority: 1, sortOrder: 0 };
             }
             return { match: false };
         }
 
-        // D-3. 주요치료비&생활비: 터치인사이트에 '주요치료비' 또는 '생활비'가 체크된 고객만!
+        // D-3. 주요치료비&생활비: 상품인사이트에 '주요치료비' 또는 '생활비'가 체크된 고객만!
         if (menuTitle.includes('치료비') || menuTitle.includes('생활비') || menuTitle.includes('3대')) {
             if (insightStr.includes('주요치료비') || insightStr.includes('생활비') || insightStr.includes('진단비')) {
-                return { match: true, badge: '🎯 터치인사이트: 치료비/생활비', badgeColor: '#ea580c', badgeBg: '#ffedd5', priority: 1, sortOrder: 0 };
+                return { match: true, badge: '🎯 상품인사이트: 치료비/생활비', badgeColor: '#ea580c', badgeBg: '#ffedd5', priority: 1, sortOrder: 0 };
             }
             return { match: false };
         }
 
-        // D-4. 운전자: 터치인사이트에 '운전자'가 체크된 고객만!
+        // D-4. 운전자: 상품인사이트에 '운전자'가 체크된 고객만!
         if (menuTitle.includes('운전자')) {
             if (insightStr.includes('운전자')) {
-                return { match: true, badge: '🎯 터치인사이트: 운전자', badgeColor: '#4f46e5', badgeBg: '#e0e7ff', priority: 1, sortOrder: 0 };
+                return { match: true, badge: '🎯 상품인사이트: 운전자', badgeColor: '#4f46e5', badgeBg: '#e0e7ff', priority: 1, sortOrder: 0 };
             }
             return { match: false };
         }

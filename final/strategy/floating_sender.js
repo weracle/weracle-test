@@ -1971,7 +1971,7 @@
           { id: 'care', ic: '🎂', lb: '케어' },
           { id: 'insurer', ic: '🏢', lb: '보험사' },
           { id: 'custom', ic: '⭐', lb: '나만의' },
-          { id: 'touch', ic: '💡', lb: '터치' },
+          { id: 'touch', ic: '💡', lb: '상품' },
           { id: 'trait', ic: '🏷', lb: '특성' }
         ];
         if (!railItems.some(t => t.id === state.railTab)) state.railTab = 'all';
@@ -2133,7 +2133,7 @@
         : (TOUCH_INSIGHT_CATS[state.touchCatFilter] || []);
       const tagsToShow = visibleTags.length > 0 ? visibleTags : Object.values(TOUCH_INSIGHT_CATS).flat();
       box.innerHTML = `
-        <div class="wls-rc-head"><span>💡 터치 인사이트</span><span>3대 분류</span></div>
+        <div class="wls-rc-head"><span>💡 상품 인사이트</span><span>3대 분류</span></div>
         <div class="wls-subcat-tabs">
           ${cats.map(cat => `<button type="button" class="wls-subcat-btn ${state.touchCatFilter === cat ? 'active' : ''}" data-tcat="${escapeHtml(cat)}">${cat === '전체' ? '보유태그' : escapeHtml(cat)}</button>`).join('')}
         </div>
@@ -2580,7 +2580,7 @@
           seen.add(c.key);
           baseRec.push({
             ...c,
-            badge: '🎯 터치인사이트: ' + kwLabel,
+            badge: '🎯 상품인사이트: ' + kwLabel,
             badgeBg: '#e0f2fe',
             badgeCol: '#0284c7'
           });

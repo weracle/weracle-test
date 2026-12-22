@@ -1036,7 +1036,7 @@
     const elLandAll = document.getElementById('landAllCntBadge');
     if (elLandAll) elLandAll.textContent = `전체 ${total}명`;
     const elLandCon = document.getElementById('landContractCntBadge');
-    if (elLandCon) elLandCon.textContent = `계약정보 ${contractCnt}명`;
+    if (elLandCon) elLandCon.textContent = `상세정보 ${contractCnt}명`;
     const elVGen = document.getElementById('vSubGenCnt');
     if (elVGen) elVGen.textContent = total;
     const elVCon = document.getElementById('vSubConCnt');

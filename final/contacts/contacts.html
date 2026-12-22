@@ -7990,20 +7990,30 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
-          <select id="polFilePresetSelect" onchange="onPolicyFilePresetChange(this.value)" style="height:36px;padding:0 12px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;font-size:12.5px;font-weight:800;color:#0f172a;cursor:pointer;">
-            <option value="inca">양식: 인카금융서비스 (기본)</option>
-          </select>
           <button type="button" class="m-close" aria-label="닫기" onclick="closePolicyFileImportModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
       </div>
 
       <div style="padding:14px 22px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px;">
-        <!-- Upload dropzone -->
-        <div id="polFileDropzone" onclick="document.getElementById('polFileInput').click()" style="border:2px dashed #93c5fd;border-radius:14px;background:#f8fbff;padding:18px 16px;text-align:center;cursor:pointer;transition:background .15s,border-color .15s;">
-          <input type="file" id="polFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handlePolicyFileSelect(this.files && this.files[0])" />
-          <div style="font-size:24px;color:#0284c7;margin-bottom:4px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-          <div id="polFileDropTitle" style="font-size:14px;font-weight:900;color:#0f172a;">클릭하거나 인카 엑셀 파일(.xlsx)을 여기에 끌어다 놓으세요</div>
-          <div style="font-size:11.5px;color:#64748b;margin-top:3px;">자동 매칭 항목: 계약자 · 피보험자 · 보험사/분류 · 상품명 · 가입내역 · 체결일 · 만기일 · 납입기간 · 보험료</div>
+        <!-- STEP 0: 소속 회사(양식) 선택 + 파일 업로드 -->
+        <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;background:#f8fbff;border:1px solid #dbeafe;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;font-weight:900;color:#0f172a;">1. 소속 회사(양식) 선택</span>
+              <select id="polFilePresetSelect" onchange="onPolicyFilePresetChange(this.value)" style="height:36px;min-width:220px;padding:0 12px;border-radius:10px;border:1.5px solid #0284c7;background:#ffffff;font-size:13px;font-weight:800;color:#0f172a;cursor:pointer;">
+                <option value="">-- 본인 회사를 선택해 주세요 --</option>
+                <option value="inca">인카금융서비스</option>
+              </select>
+            </div>
+            <span style="font-size:11.5px;color:#64748b;font-weight:600;">* 현재 인카금융서비스 지원 (타사 양식 순차 추가 예정)</span>
+          </div>
+
+          <div id="polFileDropzone" onclick="onPolicyDropzoneClick()" style="border:2px dashed #cbd5e1;border-radius:12px;background:#f1f5f9;padding:16px;text-align:center;cursor:not-allowed;opacity:0.75;transition:all .15s;">
+            <input type="file" id="polFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handlePolicyFileSelect(this.files && this.files[0])" />
+            <div id="polFileDropIcon" style="font-size:22px;color:#94a3b8;margin-bottom:4px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+            <div id="polFileDropTitle" style="font-size:13.5px;font-weight:900;color:#475569;">먼저 위에서 본인 회사를 선택해 주세요</div>
+            <div id="polFileDropSub" style="font-size:11.5px;color:#64748b;margin-top:3px;">회사를 선택하면 계약 엑셀 파일(.xlsx)을 업로드할 수 있습니다</div>
+          </div>
         </div>
 
         <!-- Parsed Preview Container -->
@@ -8100,6 +8110,6 @@
     </div>
   </div>
 
-  <script src="t2a_studio.js?v=20261222_v8" charset="UTF-8"></script>
+  <script src="t2a_studio.js?v=20261222_v9" charset="UTF-8"></script>
 </body>
 </html>

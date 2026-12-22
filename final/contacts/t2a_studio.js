@@ -5256,8 +5256,12 @@
     return crm['보험가입리스트'].some(existing => makePolicyDupKey(existing) === targetKey);
   }
 
+  const POLICY_PRESET_LABELS = {
+    inca: '인카금융서비스'
+  };
+
   const polImportState = {
-    preset: 'inca',
+    preset: '',
     fileName: '',
     rows: [],
     chapter: 1, // 1: 기존 고객 매칭, 2: 미등록 고객 연락처 입력 등록
@@ -5271,15 +5275,19 @@
     const m = document.getElementById('t2aPolicyFileModal');
     if (!m) return;
     m.classList.add('open');
+    syncPolicyDropzoneUI();
     const dz = document.getElementById('polFileDropzone');
     if (dz && !dz._boundDrag) {
       dz._boundDrag = true;
-      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.style.background = '#e0f2fe'; dz.style.borderColor = '#0284c7'; });
-      dz.addEventListener('dragleave', () => { dz.style.background = '#f8fbff'; dz.style.borderColor = '#93c5fd'; });
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); if (!polImportState.preset) return; dz.style.background = '#e0f2fe'; dz.style.borderColor = '#0284c7'; });
+      dz.addEventListener('dragleave', () => { syncPolicyDropzoneUI(); });
       dz.addEventListener('drop', (e) => {
         e.preventDefault();
-        dz.style.background = '#f8fbff';
-        dz.style.borderColor = '#93c5fd';
+        syncPolicyDropzoneUI();
+        if (!polImportState.preset) {
+          if (typeof showToast === 'function') showToast('먼저 본인 회사(양식)를 선택해 주세요.');
+          return;
+        }
         const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (f) window.handlePolicyFileSelect(f);
       });
@@ -5292,8 +5300,51 @@
     if (m) m.classList.remove('open');
   };
 
+  function syncPolicyDropzoneUI() {
+    const dz = document.getElementById('polFileDropzone');
+    const ico = document.getElementById('polFileDropIcon');
+    const title = document.getElementById('polFileDropTitle');
+    const sub = document.getElementById('polFileDropSub');
+    if (!dz) return;
+    const label = POLICY_PRESET_LABELS[polImportState.preset] || '';
+    if (!label) {
+      dz.style.borderColor = '#cbd5e1';
+      dz.style.background = '#f1f5f9';
+      dz.style.cursor = 'not-allowed';
+      dz.style.opacity = '0.75';
+      if (ico) ico.style.color = '#94a3b8';
+      if (title) { title.style.color = '#475569'; title.textContent = '먼저 위에서 본인 회사를 선택해 주세요'; }
+      if (sub) sub.textContent = '회사를 선택하면 계약 엑셀 파일(.xlsx)을 업로드할 수 있습니다';
+    } else {
+      dz.style.borderColor = '#60a5fa';
+      dz.style.background = '#ffffff';
+      dz.style.cursor = 'pointer';
+      dz.style.opacity = '1';
+      if (ico) ico.style.color = '#0284c7';
+      if (title) {
+        title.style.color = '#0f172a';
+        title.textContent = polImportState.fileName
+          ? `[${label}] 선택된 파일: ${polImportState.fileName} (다른 파일 선택 시 클릭)`
+          : `[${label}] 계약 엑셀 파일(.xlsx)을 클릭하거나 끌어다 놓으세요`;
+      }
+      if (sub) sub.textContent = '자동 매칭 항목: 계약자 · 피보험자 · 보험사/분류 · 상품명 · 가입내역 · 체결일 · 만기일 · 납입기간 · 보험료';
+    }
+  }
+
+  window.onPolicyDropzoneClick = function () {
+    if (!polImportState.preset) {
+      const sel = document.getElementById('polFilePresetSelect');
+      if (sel) sel.focus();
+      if (typeof showToast === 'function') showToast('먼저 본인 회사(양식)를 선택해 주세요.');
+      return;
+    }
+    const inp = document.getElementById('polFileInput');
+    if (inp) { inp.value = ''; inp.click(); }
+  };
+
   window.onPolicyFilePresetChange = function (val) {
-    polImportState.preset = val || 'inca';
+    polImportState.preset = val || '';
+    syncPolicyDropzoneUI();
   };
 
   window.setPolicyImportChapter = function (ch) {
@@ -5323,8 +5374,7 @@
     polImportState.fileName = file.name || '';
     polImportState.ch2Phones = {};
     polImportState.ch2DoneNames = {};
-    const titleEl = document.getElementById('polFileDropTitle');
-    if (titleEl) titleEl.textContent = `선택된 파일: ${file.name} (다른 파일을 선택하려면 클릭)`;
+    syncPolicyDropzoneUI();
 
     const reader = new FileReader();
     reader.onload = function (ev) {

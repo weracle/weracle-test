@@ -1874,10 +1874,9 @@
         <div class="rp-head">
           <div>
             <div class="rp-title">위라클 고객 리스트</div>
-            <div class="rp-sub">타겟 · 전체 고객(인사이트·성별·연령대) 선택 후 전송</div>
+            <div class="rp-sub">전체 고객을 다양한 조건으로 필터링해 선택 전송</div>
           </div>
-          <button type="button" class="icon-btn" id="btnCsvUpload" style="height:28px; padding:0 8px; font-size:11px;">+ CSV/VCF</button>
-          <input type="file" id="csvFileInput" accept=".csv,.vcf" style="display:none;">
+          <span id="dsTotalBadge" style="font-size:11.5px;font-weight:800;color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;padding:3px 9px;border-radius:999px;white-space:nowrap;">전체 0명</span>
         </div>
 
         <!-- 편집 모드일 때 함께 보낼 카톡 화법 입력칸 -->
@@ -4108,6 +4107,52 @@
       '보장성기타': ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타']
     };
     const TOUCH_INSIGHT_SET = new Set(Object.values(TOUCH_INSIGHT_CATS).flat());
+    const DS_TRAIT_GROUPS = [
+      { cat: '고객 유형', id: 'newlywed', label: '결혼예정 · 신혼', tags: ['결혼예정', '신혼'] },
+      { cat: '고객 유형', id: 'child', label: '출산 · 자녀', tags: ['임신/출산예정', '영유아', '초등', '중·고등'] },
+      { cat: '고객 유형', id: 'care', label: '부모님 간병', tags: ['편찮으심/간병이슈', '부모님부양중'] },
+      { cat: '고객 유형', id: 'sole', label: '자영업', tags: ['자영업', '식당/고기집', '카페/베이커리', '술집/포차', '배달전문', '미용실/네일/피부', '편의점/소매점'] },
+      { cat: '고객 유형', id: 'corp', label: '법인대표', tags: ['법인대표'] },
+      { cat: '고객 유형', id: 'move', label: '이사 · 내집마련', tags: ['이사예정', '신규입주', '내집마련', '자가', '대출있음'] },
+      { cat: '고객 유형', id: 'asset', label: '연금 · 절세 관심', tags: ['연금/노후관심', '절세/비과세관심'] },
+      { cat: '고객 유형', id: 'neglect', label: '점검 · 방치 고객', tags: ['관리못받음(방치)', '보험없음', '모름(확인필요)', '실손없음', '다이렉트/홈쇼핑'] },
+      { cat: '생활 유형', id: 'driver', label: '운전 고객', tags: ['자가용운전', '영업용운전', '초보운전'] },
+      { cat: '생활 유형', id: 'bike', label: '이륜차', tags: ['오토바이(출퇴근/배달)', '전동킥보드/자전거'] },
+      { cat: '생활 유형', id: 'pet', label: '반려인', tags: ['강아지', '고양이', '기타반려동물'] },
+      { cat: '생활 유형', id: 'sports', label: '운동 · 레저', tags: ['골프', '등산', '캠핑', '낚시', '스키/보드', '테니스/배드민턴', '러닝/헬스', '수영'] },
+      { cat: '생활 유형', id: 'travel', label: '여행 · 맛집', tags: ['맛집/카페', '여행', '해외여행자주', '해외출장잦음', '해외거주/유학'] },
+      { cat: '생활 유형', id: 'health', label: '건강이슈 · 가족력', tags: ['암가족력', '심장/뇌혈관가족력', '고혈압/당뇨가족력', '치매가족력', '혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감'] }
+    ];
+    const DS_TEMP_OPTS = [
+      { id: 'A', label: '상품 제안 가능' },
+      { id: 'B', label: '보험 상담 가능' },
+      { id: 'C', label: '관계 쌓기 우선' },
+      { id: 'D', label: '거절 주의' }
+    ];
+    function dsEvalSalesTemp(item) {
+      if (!item || typeof item !== 'object') return '';
+      const cp = String(item.contactProb || item['연락확률'] || '').trim();
+      const sp = String(item.signupProb || item['가입확률'] || '').trim();
+      const rp = String(item.rejectProb || item['거절우려'] || '').trim();
+      if (!cp && !sp && !rp) return '';
+      if (rp === '높음') return 'D';
+      if (sp === '높음') return 'A';
+      if (cp === '높음') return 'B';
+      return 'C';
+    }
+    function dsMatchTraitGroup(c, groupId) {
+      const g = DS_TRAIT_GROUPS.find(x => x.id === groupId);
+      if (!g) return true;
+      const set = new Set([...(c.traits || []), ...(c.insights || [])]);
+      if (g.tags.some(t => set.has(t))) return true;
+      if (c.rawCrm) {
+        if (groupId === 'sole' && matchTargetPreset(c, 'sole')) return true;
+        if (groupId === 'corp' && matchTargetPreset(c, 'corp')) return true;
+        if (groupId === 'driver' && matchTargetPreset(c, 'driver')) return true;
+        if (groupId === 'pet' && matchTargetPreset(c, 'pet')) return true;
+      }
+      return false;
+    }
 
     const TARGET_PRESETS = [
       { id: 'contract', label: '계약 고객 전체' },
@@ -4386,6 +4431,9 @@
         if (entry.isContract) existing.isContract = true;
         entry.customInsights.forEach(t => { if (!existing.customInsights.includes(t)) existing.customInsights.push(t); });
         entry.touchInsights.forEach(t => { if (!existing.touchInsights.includes(t)) existing.touchInsights.push(t); });
+        existing.traits = Array.isArray(existing.traits) ? existing.traits : [];
+        (entry.traits || []).forEach(t => { if (!existing.traits.includes(t)) existing.traits.push(t); });
+        if (!existing.salesTemp && entry.salesTemp) existing.salesTemp = entry.salesTemp;
         existing.insights = [...existing.customInsights, ...existing.touchInsights];
         existing.badge = existing.customInsights[0] || existing.touchInsights[0] || (existing.isContract ? '계약고객' : existing.badge);
       };
@@ -4400,7 +4448,9 @@
         const key = phone ? ('p:' + phone) : ('n:' + name.toLowerCase());
         const tokens = parseInsightsTokens(item.insights !== undefined ? item.insights : (item['인사이트'] || item['그룹'] || item.groups || ''));
         const touchInsights = tokens.filter(t => TOUCH_INSIGHT_SET.has(t));
+        const traits = tokens.filter(t => !TOUCH_INSIGHT_SET.has(t) && isContactsSystemMetaToken(t));
         const customInsights = tokens.filter(t => !TOUCH_INSIGHT_SET.has(t) && !isContactsSystemMetaToken(t));
+        const salesTemp = dsEvalSalesTemp(item);
         const gender = normalizeGenderVal(item.gender || item['성별'], '');
         const ageGroup = normalizeAgeGroupVal(item.ageGroup || item['연령대'] || item['나이대'], '', '');
         mergeIntoMap({
@@ -4410,6 +4460,8 @@
           phone,
           gender,
           ageGroup,
+          traits,
+          salesTemp,
           touchInsights,
           customInsights,
           insights: [...customInsights, ...touchInsights],
@@ -4510,78 +4562,98 @@
 
     function renderCustomerPanel() {
       const allList = state.lists.all || [];
-      const targetList = allList.filter(c => matchTargetPreset(c, state.targetPreset || 'contract'));
-      document.getElementById('listTabs').innerHTML = `
-        <button type="button" class="list-tab ${state.activeTab === 'target' ? 'active' : ''}" onclick="switchCustTab('target')">타겟 고객 (${targetList.length})</button>
-        <button type="button" class="list-tab ${state.activeTab === 'all' ? 'active' : ''}" onclick="switchCustTab('all')">전체 고객 (${allList.length})</button>
-      `;
+      state.activeTab = 'all';
+      const tabsEl = document.getElementById('listTabs');
+      if (tabsEl) { tabsEl.style.display = 'none'; tabsEl.innerHTML = ''; }
+      const totalBadge = document.getElementById('dsTotalBadge');
+      if (totalBadge) totalBadge.textContent = `전체 ${allList.length}명`;
 
-      let raw = state.activeTab === 'target' ? targetList : allList;
-      if (state.activeTab === 'all') {
-        if (state.customInsightFilter) raw = raw.filter(c => Array.isArray(c.customInsights) && c.customInsights.includes(state.customInsightFilter));
-        if (state.touchInsightFilter) raw = raw.filter(c => Array.isArray(c.touchInsights) && c.touchInsights.includes(state.touchInsightFilter));
-        if (state.contactGenderFilter) raw = raw.filter(c => c.gender === state.contactGenderFilter);
-        if (state.contactAgeFilter) raw = raw.filter(c => c.ageGroup === state.contactAgeFilter);
-      }
+      let raw = allList;
+      if (state.contactGenderFilter) raw = raw.filter(c => c.gender === state.contactGenderFilter);
+      if (state.contactAgeFilter) raw = raw.filter(c => c.ageGroup === state.contactAgeFilter);
+      if (state.contractFilter === 'contract') raw = raw.filter(c => c.isContract);
+      else if (state.contractFilter === 'general') raw = raw.filter(c => !c.isContract);
+      if (state.traitGroupFilter) raw = raw.filter(c => dsMatchTraitGroup(c, state.traitGroupFilter));
+      if (state.touchInsightFilter) raw = raw.filter(c => Array.isArray(c.touchInsights) && c.touchInsights.includes(state.touchInsightFilter));
+      if (state.salesTempFilter) raw = raw.filter(c => c.salesTemp === state.salesTempFilter);
+      if (state.customInsightFilter) raw = raw.filter(c => Array.isArray(c.customInsights) && c.customInsights.includes(state.customInsightFilter));
+
       const q = state.searchQuery.trim().toLowerCase();
       const digits = q.replace(/[^0-9]/g, '');
       const filtered = !q ? raw : raw.filter(c =>
         (c.name || '').toLowerCase().includes(q) ||
         (digits ? normalizePhone(c.phone).includes(digits) : (c.phone || '').includes(q)) ||
         (c.badge || '').toLowerCase().includes(q) ||
-        (c.insights || []).some(t => t.toLowerCase().includes(q))
+        (c.insights || []).some(t => t.toLowerCase().includes(q)) ||
+        (c.traits || []).some(t => t.toLowerCase().includes(q))
       );
 
       const allChecked = filtered.length > 0 && filtered.every(c => state.selectedMap.has(c.key));
-      let filterBarHtml = '';
-      if (state.activeTab === 'target') {
-        filterBarHtml = `
-          <div style="width:100%;display:flex;gap:5px;margin-bottom:6px;">
-            <select id="dsTargetPreset" style="flex:1;height:29px;border-radius:7px;border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;font-size:11.5px;font-weight:800;padding:0 8px;">
-              ${TARGET_PRESETS.map(p => {
-                const cnt = allList.filter(c => matchTargetPreset(c, p.id)).length;
-                return `<option value="${p.id}" ${state.targetPreset === p.id ? 'selected' : ''}>${p.label} (${cnt}명)</option>`;
-              }).join('')}
+      const customCounts = {};
+      const touchCounts = {};
+      allList.forEach(c => {
+        (c.customInsights || []).forEach(n => { customCounts[n] = (customCounts[n] || 0) + 1; });
+        (c.touchInsights || []).forEach(n => { touchCounts[n] = (touchCounts[n] || 0) + 1; });
+      });
+      const customNames = state.customInsightNames || [];
+      const hasAnyFlt = Boolean(
+        state.contactGenderFilter || state.contactAgeFilter || state.contractFilter ||
+        state.traitGroupFilter || state.touchInsightFilter || state.salesTempFilter || state.customInsightFilter
+      );
+
+      const traitOptGroups = ['고객 유형', '생활 유형'].map(cat => {
+        const list = DS_TRAIT_GROUPS.filter(g => g.cat === cat);
+        return `<optgroup label="${cat}">${list.map(g => {
+          const cnt = allList.filter(c => dsMatchTraitGroup(c, g.id)).length;
+          return `<option value="${g.id}" ${state.traitGroupFilter === g.id ? 'selected' : ''}>${escapeHtml(g.label)}${cnt ? ' (' + cnt + '명)' : ''}</option>`;
+        }).join('')}</optgroup>`;
+      }).join('');
+
+      const touchOptGroups = Object.entries(TOUCH_INSIGHT_CATS).map(([grp, tags]) =>
+        `<optgroup label="${grp}">${tags.map(t => `<option value="${escapeHtml(t)}" ${state.touchInsightFilter === t ? 'selected' : ''}>${escapeHtml(t)}${touchCounts[t] ? ' (' + touchCounts[t] + '명)' : ''}</option>`).join('')}</optgroup>`
+      ).join('');
+
+      const filterBarHtml = `
+        <div style="width:100%;display:flex;flex-direction:column;gap:5px;margin-bottom:6px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+            <select id="dsGenFlt" style="width:100%;min-width:0;height:28px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;padding:0 5px;">
+              <option value="">성별 전체</option>
+              <option value="남성" ${state.contactGenderFilter === '남성' ? 'selected' : ''}>남성</option>
+              <option value="여성" ${state.contactGenderFilter === '여성' ? 'selected' : ''}>여성</option>
             </select>
-          </div>`;
-      } else {
-        const customCounts = {};
-        const touchCounts = {};
-        allList.forEach(c => {
-          (c.customInsights || []).forEach(n => { customCounts[n] = (customCounts[n] || 0) + 1; });
-          (c.touchInsights || []).forEach(n => { touchCounts[n] = (touchCounts[n] || 0) + 1; });
-        });
-        const customNames = state.customInsightNames || [];
-        const hasAnyFlt = Boolean(state.customInsightFilter || state.touchInsightFilter || state.contactGenderFilter || state.contactAgeFilter);
-        const touchOptGroups = Object.entries(TOUCH_INSIGHT_CATS).map(([grp, tags]) =>
-          `<optgroup label="${grp}">${tags.map(t => `<option value="${escapeHtml(t)}" ${state.touchInsightFilter === t ? 'selected' : ''}>${escapeHtml(t)}${touchCounts[t] ? ' (' + touchCounts[t] + '명)' : ''}</option>`).join('')}</optgroup>`
-        ).join('');
-        filterBarHtml = `
-          <div style="width:100%;display:flex;flex-direction:column;gap:5px;margin-bottom:6px;">
-            <div style="display:flex;gap:5px;">
-              <select id="dsCustomInsFlt" style="flex:1;min-width:0;height:28px;border-radius:7px;border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:800;padding:0 6px;">
-                <option value="">나만의 인사이트 (${customNames.length})</option>
-                ${customNames.map(n => `<option value="${escapeHtml(n)}" ${state.customInsightFilter === n ? 'selected' : ''}>${escapeHtml(n)} (${customCounts[n] || 0}명)</option>`).join('')}
-              </select>
-              <select id="dsTouchInsFlt" style="flex:1;min-width:0;height:28px;border-radius:7px;border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;font-size:11px;font-weight:800;padding:0 6px;">
-                <option value="">상품인사이트 전체</option>
-                ${touchOptGroups}
-              </select>
-            </div>
-            <div style="display:flex;gap:5px;">
-              <select id="dsGenFlt" style="flex:1;height:27px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;padding:0 6px;">
-                <option value="">성별 전체</option>
-                <option value="남성" ${state.contactGenderFilter === '남성' ? 'selected' : ''}>남성</option>
-                <option value="여성" ${state.contactGenderFilter === '여성' ? 'selected' : ''}>여성</option>
-              </select>
-              <select id="dsAgeFlt" style="flex:1;height:27px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;padding:0 6px;">
-                <option value="">연령대 전체</option>
-                ${['20대 미만','20대','30대','40대','50대','60대 이상'].map(a => `<option value="${a}" ${state.contactAgeFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
-              </select>
-              ${hasAnyFlt ? '<button type="button" id="dsResetFlt" style="height:27px;padding:0 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">초기화</button>' : ''}
-            </div>
-          </div>`;
-      }
+            <select id="dsAgeFlt" style="width:100%;min-width:0;height:28px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;padding:0 5px;">
+              <option value="">연령대 전체</option>
+              ${['20대 미만','20대','30대','40대','50대','60대 이상'].map(a => `<option value="${a}" ${state.contactAgeFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
+            </select>
+            <select id="dsContractFlt" style="width:100%;min-width:0;height:28px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;padding:0 5px;">
+              <option value="">고객 구분</option>
+              <option value="contract" ${state.contractFilter === 'contract' ? 'selected' : ''}>계약고객</option>
+              <option value="general" ${state.contractFilter === 'general' ? 'selected' : ''}>일반고객</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+            <select id="dsTraitGrpFlt" style="width:100%;min-width:0;height:28px;border-radius:7px;border:1px solid #a7f3d0;background:#ecfdf5;color:#047857;font-size:11px;font-weight:800;padding:0 6px;">
+              <option value="">터치인사이트 전체</option>
+              ${traitOptGroups}
+            </select>
+            <select id="dsTouchInsFlt" style="width:100%;min-width:0;height:28px;border-radius:7px;border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;font-size:11px;font-weight:800;padding:0 6px;">
+              <option value="">상품인사이트 전체</option>
+              ${touchOptGroups}
+            </select>
+          </div>
+          <div style="display:flex;gap:5px;">
+            <select id="dsTempFlt" style="flex:1;min-width:0;height:28px;border-radius:7px;border:1px solid #fed7aa;background:#fff7ed;color:#c2410c;font-size:11px;font-weight:800;padding:0 6px;">
+              <option value="">영업 온도 전체</option>
+              ${DS_TEMP_OPTS.map(o => `<option value="${o.id}" ${state.salesTempFilter === o.id ? 'selected' : ''}>${o.label}</option>`).join('')}
+            </select>
+            <select id="dsCustomInsFlt" style="flex:1;min-width:0;height:28px;border-radius:7px;border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:800;padding:0 6px;">
+              <option value="">나만의 인사이트 (${customNames.length})</option>
+              ${customNames.map(n => `<option value="${escapeHtml(n)}" ${state.customInsightFilter === n ? 'selected' : ''}>${escapeHtml(n)} (${customCounts[n] || 0}명)</option>`).join('')}
+            </select>
+            ${hasAnyFlt ? '<button type="button" id="dsResetFlt" style="height:28px;padding:0 9px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">초기화</button>' : ''}
+          </div>
+        </div>`;
+
       const ctrlBarEl = document.getElementById('ctrlBar');
       ctrlBarEl.style.flexWrap = 'wrap';
       ctrlBarEl.innerHTML = `
@@ -4589,12 +4661,18 @@
         <button type="button" class="ctrl-btn" id="btnAllCust">${allChecked ? '✓ 전체 해제' : '전체 선택'} (${filtered.length}명)</button>
         ${state.selectedMap.size > 0 ? '<button type="button" class="ctrl-btn" style="color:#64748b;" id="btnClrCust">선택 초기화</button>' : ''}
       `;
-      const dsTp = document.getElementById('dsTargetPreset'); if (dsTp) dsTp.onchange = () => { state.targetPreset = dsTp.value; renderCustomerPanel(); };
-      const dsCIns = document.getElementById('dsCustomInsFlt'); if (dsCIns) dsCIns.onchange = () => { state.customInsightFilter = dsCIns.value; renderCustomerPanel(); };
-      const dsTIns = document.getElementById('dsTouchInsFlt'); if (dsTIns) dsTIns.onchange = () => { state.touchInsightFilter = dsTIns.value; renderCustomerPanel(); };
       const dsGen = document.getElementById('dsGenFlt'); if (dsGen) dsGen.onchange = () => { state.contactGenderFilter = dsGen.value; renderCustomerPanel(); };
       const dsAge = document.getElementById('dsAgeFlt'); if (dsAge) dsAge.onchange = () => { state.contactAgeFilter = dsAge.value; renderCustomerPanel(); };
-      const dsRst = document.getElementById('dsResetFlt'); if (dsRst) dsRst.onclick = () => { state.customInsightFilter = ''; state.touchInsightFilter = ''; state.contactGenderFilter = ''; state.contactAgeFilter = ''; renderCustomerPanel(); };
+      const dsCon = document.getElementById('dsContractFlt'); if (dsCon) dsCon.onchange = () => { state.contractFilter = dsCon.value; renderCustomerPanel(); };
+      const dsTr = document.getElementById('dsTraitGrpFlt'); if (dsTr) dsTr.onchange = () => { state.traitGroupFilter = dsTr.value; renderCustomerPanel(); };
+      const dsTIns = document.getElementById('dsTouchInsFlt'); if (dsTIns) dsTIns.onchange = () => { state.touchInsightFilter = dsTIns.value; renderCustomerPanel(); };
+      const dsTmp = document.getElementById('dsTempFlt'); if (dsTmp) dsTmp.onchange = () => { state.salesTempFilter = dsTmp.value; renderCustomerPanel(); };
+      const dsCIns = document.getElementById('dsCustomInsFlt'); if (dsCIns) dsCIns.onchange = () => { state.customInsightFilter = dsCIns.value; renderCustomerPanel(); };
+      const dsRst = document.getElementById('dsResetFlt'); if (dsRst) dsRst.onclick = () => {
+        state.contactGenderFilter = ''; state.contactAgeFilter = ''; state.contractFilter = '';
+        state.traitGroupFilter = ''; state.touchInsightFilter = ''; state.salesTempFilter = ''; state.customInsightFilter = '';
+        renderCustomerPanel();
+      };
       document.getElementById('btnAllCust').onclick = () => {
         if (allChecked) filtered.forEach(c => state.selectedMap.delete(c.key));
         else filtered.forEach(c => state.selectedMap.set(c.key, c));
@@ -4606,7 +4684,7 @@
 
       const body = document.getElementById('customerListBody');
       body.innerHTML = filtered.length === 0
-        ? '<div style="text-align:center;padding:34px 10px;color:#94a3b8;font-size:12px;font-weight:700;">표시할 고객이 없습니다.</div>'
+        ? '<div style="text-align:center;padding:34px 10px;color:#94a3b8;font-size:12px;font-weight:700;">조건에 맞는 고객이 없습니다.</div>'
         : filtered.map(c => {
             const chk = state.selectedMap.has(c.key);
             return `
@@ -4809,8 +4887,8 @@
     document.getElementById('searchInput').oninput = e => { state.searchQuery = e.target.value; renderCustomerPanel(); };
     document.getElementById('btnSendProgram').onclick = sendToProgram;
 
-    document.getElementById('btnCsvUpload').onclick = () => document.getElementById('csvFileInput').click();
-    document.getElementById('csvFileInput').onchange = e => {
+    const _btnCsv = document.getElementById('btnCsvUpload'); if (_btnCsv) _btnCsv.onclick = () => document.getElementById('csvFileInput')?.click();
+    const _csvInp = document.getElementById('csvFileInput'); if (_csvInp) _csvInp.onchange = e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       const r = new FileReader();
       r.onload = ev => {

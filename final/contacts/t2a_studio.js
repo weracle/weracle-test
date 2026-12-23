@@ -3892,9 +3892,9 @@
         if (cat === 'analysis') return !getAnalysisVal(c);
         if (cat === 'touch') return !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t));
         if (cat === 'custom') return !(c.insights || []).some(t => !TOUCH_INSIGHT_SET.has(t) && !TAG_LOOKUP.has(t) && t !== '보장분석완료' && t !== '보장분석예정');
-        if (isCatMode && activeSg) {
-          if (activeSg.isAnalysis) return !getAnalysisVal(c);
-          return !activeSg.tags.some(t => s.has(t));
+        if (isCatMode && subs.length) {
+          const allCatTags = subs.flatMap(sg => sg.tags || []);
+          return !allCatTags.some(t => s.has(t));
         }
       }
       return true;
@@ -4745,17 +4745,19 @@
     const mode = t2aState.quickMode;
     const isCatMode = Boolean(mode && mode.startsWith('cat'));
     const subs = isCatMode ? getCatSubgroups(mode) : [];
-    const activeSg = subs[quickSubgroupIdx] || subs[0] || null;
+    const targetSg = isCatMode ? (subs.find(sg => sg.tags && sg.tags.includes(val)) || subs[quickSubgroupIdx] || subs[0] || null) : null;
 
     // 미분류 고객만 모드: 클릭 시 바로 사라지지 않고 선택 상태만 유지 -> 하단 [등록] 클릭 시 일괄 반영!
     if (t2aState.quickOnlyUnset && mode !== 'blacklist') {
-      if (isCatMode && activeSg && !activeSg.isAnalysis) {
-        const isExcl = EXCLUSIVE_SUBGROUPS.has(activeSg.title);
+      if (isCatMode && targetSg && !targetSg.isAnalysis) {
+        const isExcl = EXCLUSIVE_SUBGROUPS.has(targetSg.title);
         const curSet = quickDraftMap.get(key) instanceof Set ? new Set(quickDraftMap.get(key)) : new Set();
         if (curSet.has(val)) {
           curSet.delete(val);
         } else {
-          if (isExcl) curSet.clear();
+          if (isExcl && Array.isArray(targetSg.tags)) {
+            targetSg.tags.forEach(t => curSet.delete(t));
+          }
           curSet.add(val);
         }
         if (curSet.size === 0) quickDraftMap.delete(key);
@@ -4774,7 +4776,7 @@
     }
 
     // 전체 고객 모드: 기존 즉시 수정 유지
-    applyQuickValueToContact(c, mode, val, activeSg);
+    applyQuickValueToContact(c, mode, val, targetSg);
     renderT2AQuickModal();
     persistT2AContacts();
     scheduleBackgroundRenderAll(false);
@@ -4788,22 +4790,25 @@
     const mode = t2aState.quickMode;
     const isCatMode = Boolean(mode && mode.startsWith('cat'));
     const subs = isCatMode ? getCatSubgroups(mode) : [];
-    const activeSg = subs[quickSubgroupIdx] || subs[0] || null;
+    const fallbackSg = subs[quickSubgroupIdx] || subs[0] || null;
     let appliedCount = 0;
 
     quickDraftMap.forEach((draftVal, key) => {
       const c = (state.contacts || []).find(x => x.key === key);
       if (!c) return;
-      if (isCatMode && activeSg && !activeSg.isAnalysis && draftVal instanceof Set) {
-        draftVal.forEach(tag => applyQuickValueToContact(c, mode, tag, activeSg));
+      if (isCatMode && draftVal instanceof Set) {
+        draftVal.forEach(tag => {
+          const tagSg = subs.find(sg => sg.tags && sg.tags.includes(tag)) || fallbackSg;
+          applyQuickValueToContact(c, mode, tag, tagSg);
+        });
         appliedCount++;
       } else if (mode === 'touch' || mode === 'custom') {
         if (draftVal) {
-          applyQuickValueToContact(c, mode, 'toggle', activeSg);
+          applyQuickValueToContact(c, mode, 'toggle', fallbackSg);
           appliedCount++;
         }
       } else {
-        applyQuickValueToContact(c, mode, draftVal, activeSg);
+        applyQuickValueToContact(c, mode, draftVal, fallbackSg);
         appliedCount++;
       }
     });
@@ -4843,6 +4848,8 @@
     else if (mode === 'touch') titleTxt = '상품인사이트 일괄 지정';
     else if (mode === 'custom') titleTxt = '나만의 인사이트 일괄 지정';
     document.getElementById('t2aQuickTitle').textContent = titleTxt;
+    const quickCardEl = document.querySelector('#t2aQuickModal .t2a-quick-card');
+    if (quickCardEl) quickCardEl.classList.toggle('wide-cat', Boolean(isCatMode && subs.length > 1));
 
     // Top selector bar (blacklist 2-tab, prob 3-tab, cat subgroups, touch 3-tab, custom)
     const topicBar = document.getElementById('t2aQuickTopicBar');
@@ -4863,15 +4870,9 @@
     } else if (mode === 'prob') {
       topicBar.style.display = 'none';
     } else if (isCatMode && catObj) {
-      topicBar.style.display = 'flex';
-      topicBar.innerHTML = `
-        <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <div class="t2a-shelf-tabs">
-            ${subs.map((sg, i) => `<button type="button" class="t2a-stab ${i === quickSubgroupIdx ? 'on' : ''}" onclick="t2aQuickSetSubgroup(${i})">${escapeHtml(sg.title)} (${sg.tags.length})</button>`).join('')}
-          </div>
-          <span style="font-size:11.5px;font-weight:800;color:#64748b;">${activeSg && EXCLUSIVE_SUBGROUPS.has(activeSg.title) ? '1개 선택' : '복수 선택 가능'}</span>
-        </div>
-      `;
+      // 서브탭 숨김 해제: 고객 리스트 바로 위 컬럼 헤더 + 고객별 전체 버튼 한 화면 노출
+      topicBar.style.display = 'none';
+      topicBar.innerHTML = '';
     } else if (mode === 'touch') {
       topicBar.style.display = 'flex';
       const list = TOUCH_INSIGHT_CATS[quickTouchCatTab] || TOUCH_INSIGHT_CATS.health;
@@ -5018,6 +5019,47 @@
       }
     }
 
+    if (isCatMode && subs.length) {
+      const colWeights = subs.map(sg => {
+        const n = (sg.tags || []).length;
+        if (n <= 1) return '0.75fr';
+        if (n === 2) return '1.05fr';
+        if (n === 3) return '1.25fr';
+        if (n === 4) return '1.55fr';
+        if (n <= 6) return '1.75fr';
+        return '2.15fr';
+      });
+      const colTemplate = subs.length === 1 ? '185px 1fr' : `185px ${colWeights.join(' ')}`;
+      const colHeadHtml = `
+        <div class="t2a-q-colhead" style="grid-template-columns:${colTemplate};">
+          <div class="t2a-q-chcell cust">고객${isStagedUnset ? ' (10명씩)' : ''}</div>
+          ${subs.map(sg => `<div class="t2a-q-chcell"><span>${escapeHtml(sg.title)}</span><span class="t2a-q-chbadge">${(sg.tags || []).length}</span></div>`).join('')}
+        </div>`;
+      const rowsHtml = shownList.map(c => {
+        const k = c.key.replace(/'/g, "\\'");
+        const insSet = new Set(c.insights || []);
+        const hasDraft = isStagedUnset && quickDraftMap.has(c.key);
+        const draftVal = hasDraft ? quickDraftMap.get(c.key) : null;
+        const effSet = isStagedUnset ? (draftVal instanceof Set ? draftVal : new Set()) : insSet;
+        const subTxt = [c.gender || '', c.ageGroup || ''].filter(Boolean).join(' · ') || '기본정보 미지정';
+        const cellsHtml = subs.map(sg => {
+          const pills = (sg.tags || []).map(t => {
+            const on = effSet.has(t);
+            return `<button type="button" class="t2a-q-pill ${on ? 'on-sky' : ''}" onclick="t2aQuickApply('${k}','${t.replace(/'/g, "\\'")}')">${escapeHtml(t)}</button>`;
+          }).join('');
+          return `<div class="t2a-q-grp-cell"><span class="t2a-q-grp-mlabel">${escapeHtml(sg.title)}</span>${pills}</div>`;
+        }).join('');
+        return `<div class="t2a-q-row is-multi-cat ${hasDraft ? 'has-draft' : ''}" style="grid-template-columns:${colTemplate};">
+          <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.name)}<span style="font-size:11.5px;font-weight:700;color:#64748b;margin-left:5px;">${escapeHtml(c.phone)}</span></div>
+            <div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:2px;">${escapeHtml(subTxt)}</div>
+          </div>
+          ${cellsHtml}
+        </div>`;
+      }).join('');
+      body.innerHTML = colHeadHtml + rowsHtml + moreMainBtn;
+      return;
+    }
     body.innerHTML = shownList.map(c => {
       const k = c.key.replace(/'/g, "\\'");
       const insSet = new Set(c.insights || []);

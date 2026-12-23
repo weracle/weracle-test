@@ -4145,8 +4145,12 @@
     }
 
     function detectSilsonGen(contractDate, productName, coverages) {
+      if (/해외여행|여행자보험|유학생보험/.test(String(productName || ''))) return '';
       const hasSilson = /실손|의료비/.test(String(productName || '')) ||
-        (coverages || []).some(c => /실손|입원의료비|통원의료비/.test(String(c.name || '') + String(c.stdName || '')));
+        (coverages || []).some(c => {
+          const s = String(c.name || '') + String(c.stdName || '');
+          return !/해외/.test(s) && /실손|입원의료비|통원의료비/.test(s);
+        });
       if (!hasSilson) return '';
       const m = String(contractDate || '').match(/(\d{4})[-./](\d{1,2})/);
       if (!m) return '실손';

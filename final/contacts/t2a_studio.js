@@ -363,7 +363,8 @@
   }
 
   function isUnorganized(c) {
-    return !c.gender || !c.ageGroup || !(c.insights && c.insights.length > 0);
+    const hasNonProdInsight = (c.insights || []).some(t => !TOUCH_INSIGHT_SET.has(t));
+    return !c.gender || !c.ageGroup || !hasNonProdInsight;
   }
 
   // ===== CHARACTER SVG BUILDER =====
@@ -3401,7 +3402,7 @@
     { id: 'tab1', short: '1. 기본 · 영업온도' },
     { id: 'tab2', short: '2. 가족 · 직업 · 자산' },
     { id: 'tab3', short: '3. 운전 · 취미 · 건강' },
-    { id: 'tab4', short: '4. 보험 · 터치 · 메모' }
+    { id: 'tab4', short: '4. 보험 · 나만의 · 메모' }
   ];
   let wizardStepIdx = 0;
 
@@ -3806,25 +3807,6 @@
       stageInner = `
         ${renderCatBlock('cat8')}
 
-        ${autoTopics.length ? `
-          <div class="t2a-s3-sec" style="background:#f0f9ff;border-color:#bae0fb;">
-            <div class="t2a-s3-st"><span>추천 상품인사이트 (자동 매칭)</span><small>클릭해서 바로 연결</small></div>
-            <div style="display:flex;flex-wrap:wrap;gap:7px;">
-              ${autoTopics.map(t => {
-                const has = selectedSet.has(t.touchTag);
-                return `<button type="button" class="t2a-ice-opt sm ${has ? 'on' : ''}" onclick="t2aCoachToggleTag('${t.touchTag}')">${t.touchTag}${has ? ' ✓' : ''}</button>`;
-              }).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <div class="t2a-s3-sec">
-          <div class="t2a-s3-st"><span>상품인사이트 전체</span><small>복수 선택</small></div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${ALL_TOUCH_INSIGHTS.map(t => `<button type="button" class="t2a-ice-opt sm ${selectedSet.has(t) ? 'on' : ''}" onclick="t2aCoachToggleTag('${t}')">${t}</button>`).join('')}
-          </div>
-        </div>
-
         ${myGroups.length ? `
           <div class="t2a-s3-sec">
             <div class="t2a-s3-st"><span>나만의 인사이트</span><small>직접 만든 그룹</small></div>
@@ -3872,7 +3854,6 @@
       { id: 'cat7', label: '건강·가족력' }
     ],
     insight: [
-      { id: 'touch', label: '상품인사이트' },
       { id: 'custom', label: '나만의 인사이트' }
     ]
   };

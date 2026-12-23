@@ -1988,22 +1988,20 @@
 
     if (tab === 'target') {
       if (state.hasTargetingRules) {
-        const mTitle = state.menuTitle ? escapeHtml(state.menuTitle) : '현재 탭';
+        const MENU_DISPLAY_ALIAS = {
+          '오늘생일자': '생일 축하',
+          '장기보험만기': '장기보험 만기',
+          '보장분석': '보장분석 안내',
+          '보상청구 현황 체크': '보상청구 안내'
+        };
+        const rawTitle = String(state.menuTitle || '').trim();
+        const mTitle = rawTitle ? escapeHtml(MENU_DISPLAY_ALIAS[rawTitle] || rawTitle) : '현재 탭';
         box.innerHTML = `
-          <div class="wls-rc-head"><span>🎯 자동 추천 타겟 · ${mTitle}</span><span>${(state.lists.recommended || []).length}명</span></div>
+          <div class="wls-rc-head"><span>자동 추천 타겟 · ${mTitle}</span><span>${(state.lists.recommended || []).length}명</span></div>
         `;
       } else {
-        box.innerHTML = `
-          <div class="wls-rc-head"><span>🎯 타겟 빠른 선택</span></div>
-          <div class="wls-rc-wrap">
-            ${WLS_TARGET_PRESETS.map(p => {
-              const cnt = all.filter(c => matchWlsTargetPreset(c, p.id)).length;
-              return `<button type="button" class="wls-rc-chip ${state.targetPreset === p.id ? 'active' : ''}" data-preset="${p.id}">${p.label} <span class="wls-rc-cnt">${cnt}</span></button>`;
-            }).join('')}
-          </div>`;
-        box.querySelectorAll('[data-preset]').forEach(b => {
-          b.onclick = () => { state.targetPreset = b.getAttribute('data-preset'); state.pageIndex = 0; renderList(); };
-        });
+        box.style.display = 'none';
+        box.innerHTML = '';
       }
       return;
     }

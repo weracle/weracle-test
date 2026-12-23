@@ -1161,6 +1161,7 @@
     window._t2aActiveWorkTab = tab;
     if (tab === 'view') t2aState.viewSubTab = 'general';
     if (tab === 'control') t2aState.controlTab = 'home';
+    if (tab === 'product') t2aState.prodView = 'tiles';
     if (tab === 'register' || tab === 'view' || tab === 'control' || tab === 'product') {
       try { localStorage.setItem(LS_LAST_TAB, tab); } catch (_) {}
     }
@@ -6295,20 +6296,50 @@
 
 
   // =========================================================================
-  // DEDICATED TAB: 상품인사이트 분류 (보장성 5 · 손보전략 7 · 생보전략 3 · 보장성기타 7)
+  // DEDICATED TAB: 상품인사이트 분류 (아이콘 타일 4개 -> 클릭 시 바로클릭 지정)
   // =========================================================================
   const PROD_HUB_CATS = [
-    { id: 'health', label: '보장성', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원'] },
-    { id: 'life', label: '손보전략', items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험'] },
-    { id: 'asset', label: '생보전략', items: ['연금','종신','정기'] },
-    { id: 'etc', label: '보장성기타', items: ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타'] }
+    {
+      id: 'health', label: '보장성', color: '#0284c7',
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
+      items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원']
+    },
+    {
+      id: 'life', label: '손보전략', color: '#059669',
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`,
+      items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험']
+    },
+    {
+      id: 'asset', label: '생보전략', color: '#7c3aed',
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"/></svg>`,
+      items: ['연금','종신','정기']
+    },
+    {
+      id: 'etc', label: '보장성기타', color: '#d97706',
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>`,
+      items: ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타']
+    }
   ];
-  const prodDraftMap = new Map(); // key -> Set<tag> (staged when prodOnlyUnset === true)
+  const prodDraftMap = new Map(); // key -> Set<tag>
+  t2aState.prodView = t2aState.prodView || 'tiles'; // 'tiles' | 'assign'
   t2aState.prodCat = t2aState.prodCat || 'health';
   if (typeof t2aState.prodOnlyUnset !== 'boolean') t2aState.prodOnlyUnset = true;
   t2aState.prodPage = t2aState.prodPage || 0;
   t2aState.prodLimit = t2aState.prodLimit || 60;
   t2aState.prodSearch = t2aState.prodSearch || '';
+
+  window.t2aProdOpenCat = function (catId) {
+    t2aState.prodCat = catId;
+    t2aState.prodView = 'assign';
+    t2aState.prodPage = 0;
+    t2aState.prodLimit = 60;
+    renderT2AProductHub();
+  };
+
+  window.t2aProdBackToTiles = function () {
+    t2aState.prodView = 'tiles';
+    renderT2AProductHub();
+  };
 
   window.t2aProdSetCat = function (catId) {
     t2aState.prodCat = catId;
@@ -6389,11 +6420,45 @@
     const host = document.getElementById('t2aProductHub');
     if (!host) return;
     const contacts = (typeof state !== 'undefined' && Array.isArray(state.contacts)) ? state.contacts : [];
-    const activeCat = PROD_HUB_CATS.find(g => g.id === t2aState.prodCat) || PROD_HUB_CATS[0];
     const isUnset = Boolean(t2aState.prodOnlyUnset);
-    const q = (t2aState.prodSearch || '').trim().toLowerCase();
-
     const allUnsetCnt = contacts.filter(c => !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t))).length;
+
+    // 1) 초기 아이콘 타일 선택 화면 (터치인사이트 분류와 동일한 타일 UX)
+    if ((t2aState.prodView || 'tiles') === 'tiles') {
+      const tilesHtml = PROD_HUB_CATS.map(g => {
+        const filledCnt = contacts.filter(c => (c.insights || []).some(t => g.items.includes(t))).length;
+        const unsetCnt = Math.max(0, contacts.length - filledCnt);
+        const badgeText = isUnset ? (unsetCnt > 0 ? `미분류 ${unsetCnt}` : '완료 ✓') : `지정 ${filledCnt}명`;
+        const badgeCls = isUnset ? (unsetCnt > 0 ? 'amber' : 'mint') : 'sky';
+        return `
+          <button type="button" class="t2a-sq-tile" onclick="t2aProdOpenCat('${g.id}')">
+            <span class="t2a-sq-badge ${badgeCls}">${badgeText}</span>
+            <div class="t2a-sq-ico" style="color:${g.color};">${g.icon}</div>
+            <div class="t2a-sq-t">${g.label} (${g.items.length})</div>
+            <div class="t2a-sq-s">${g.items.join(' · ')}</div>
+          </button>`;
+      }).join('');
+
+      host.innerHTML = `
+        <div class="t2a-ph-card">
+          <div class="t2a-ph-head">
+            <div>
+              <div class="t2a-ph-title">상품인사이트 분류 <span class="t2a-q-chbadge">상품 전략 22종 1:1 연동</span></div>
+              <div class="t2a-ph-sub">분류할 상품 대분류 아이콘을 선택하면 고객별로 바로 클릭해 지정할 수 있습니다</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="t2a-ab-cat ${isUnset ? 'on' : ''}" onclick="t2aProdSetOnlyUnset(true)">미분류 고객만 (${allUnsetCnt}명)</button>
+              <button type="button" class="t2a-ab-cat ${!isUnset ? 'on' : ''}" onclick="t2aProdSetOnlyUnset(false)">전체 고객 (${contacts.length}명)</button>
+            </div>
+          </div>
+          <div class="t2a-ph-tile-grid">${tilesHtml}</div>
+        </div>`;
+      return;
+    }
+
+    // 2) 대분류 진입 후 고객별 바로클릭 지정 화면
+    const activeCat = PROD_HUB_CATS.find(g => g.id === t2aState.prodCat) || PROD_HUB_CATS[0];
+    const q = (t2aState.prodSearch || '').trim().toLowerCase();
     const filtered = contacts.filter(c => {
       if (q && ![c.name, c.phone, c.memo].join(' ').toLowerCase().includes(q)) return false;
       if (isUnset) {
@@ -6461,9 +6526,12 @@
     host.innerHTML = `
       <div class="t2a-ph-card">
         <div class="t2a-ph-head">
-          <div>
-            <div class="t2a-ph-title">상품인사이트 분류 <span class="t2a-q-chbadge">상품 전략 22종 1:1 연동</span></div>
-            <div class="t2a-ph-sub">대분류를 고르고 각 고객 줄에서 제안할 상품을 바로 클릭하세요 (복수 선택 가능)</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="t2a-ctrl-back" onclick="t2aProdBackToTiles()">← 대분류 선택</button>
+            <div>
+              <div class="t2a-ph-title">${activeCat.label} 상품인사이트 분류</div>
+              <div class="t2a-ph-sub">각 고객 줄에서 제안할 상품을 바로 클릭하세요 (복수 선택 가능)</div>
+            </div>
           </div>
           <div class="t2a-ph-cats">${catTabsHtml}</div>
         </div>

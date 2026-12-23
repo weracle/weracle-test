@@ -338,7 +338,11 @@ function renderUwQueueList() {
                 </button>
             `;
             if (item.error_msg) {
-                errLineHtml = `<div class="uw-req-errline">${escapeSafeHtml(String(item.error_msg).substring(0, 48))}</div>`;
+                const rawErr = String(item.error_msg);
+                const shortErr = /LOGIN-004|AnyID|Any-ID|최초 등록/i.test(rawErr)
+                    ? '심평원 웹(hira.or.kr) Any-ID 로그인·내 진료정보 열람 1회 필요'
+                    : rawErr.substring(0, 48);
+                errLineHtml = `<div class="uw-req-errline" title="${escapeSafeHtml(rawErr)}">${escapeSafeHtml(shortErr)}</div>`;
             }
         } else {
             dotCls = 'dot-pending';
@@ -1446,7 +1450,10 @@ async function requestNhisAuth() {
                         notifyUser(`${name} 님의 AI 언더라이팅 분석이 완료되어 좌측 리스트에 저장되었습니다!`, 'success');
                     } else {
                         const errMsg = common.errMsg || resData.error || '조회 중 오류가 발생했습니다.';
-                        notifyUser(`${name} 님 조회 안내: ${errMsg}`, 'warning');
+                        const displayErr = /LOGIN-004|AnyID|Any-ID|최초 등록/i.test(errMsg)
+                            ? '심평원 최초 등록(Any-ID) 필요 — 고객 폰 웹브라우저에서 www.hira.or.kr 접속 → [정부 통합로그인(Any-ID) 사용] 로그인 → [내 진료정보 열람] 1회 조회 후 같은 인증 앱으로 재시도해 주세요.'
+                            : errMsg;
+                        notifyUser(`${name} 님 조회 안내: ${displayErr}`, 'warning');
                     }
                 } catch (e) {}
             })

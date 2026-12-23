@@ -3653,28 +3653,8 @@ function getCardPhotoMetrics() {
 }
 
 function ensureCardPhotoSlack(axis) {
-  const m = getCardPhotoMetrics();
-  if (!m) return;
-
-  let targetZoom = Math.max(100, Number(cardState.photoZoom) || 100);
-  const minRatio = 0.50; // 최소 프레임 크기의 50% 이상 이동 여유 보장 (1~6번 모두 동일하게 자유로운 이동)
-
-  if ((axis === 'x' || axis === 'both') && m.slackX < m.W * 0.45) {
-    const neededX = Math.ceil(((m.W * (1 + minRatio)) / m.rw) * 100);
-    targetZoom = Math.max(targetZoom, Math.min(165, neededX));
-  }
-  if ((axis === 'y' || axis === 'both') && m.slackY < m.H * 0.45) {
-    const neededY = Math.ceil(((m.H * (1 + minRatio)) / m.rh) * 100);
-    targetZoom = Math.max(targetZoom, Math.min(165, neededY));
-  }
-
-  if (targetZoom > (Number(cardState.photoZoom) || 100)) {
-    cardState.photoZoom = targetZoom;
-    const lblZ = document.getElementById('lblCardPhotoZoom');
-    const rZ = document.getElementById('rangeCardPhotoZoom');
-    if (lblZ) lblZ.innerText = targetZoom + '%';
-    if (rZ) rZ.value = targetZoom;
-  }
+  // 사진 위치 이동/드래그 시 자동 강제 확대(최대 165%) 방지 — 사용자가 직접 배율을 조절할 때만 확대 적용
+  return;
 }
 
 function updateCardPhotoPos(x, y, axis = null) {
@@ -3868,6 +3848,9 @@ function handleCardAvatarUpload(event) {
     const dataUrl = e.target.result;
     cardState.avatarUrl = dataUrl;
     cardState.photoFitMode = 'original';
+    cardState.photoZoom = 100;
+    cardState.photoPosX = 50;
+    cardState.photoPosY = 15;
     renderToolDrawer();
     renderCardCanvas();
     showToast('프로필 사진이 원본 비율 그대로 반영되었습니다.');

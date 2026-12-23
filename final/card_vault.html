@@ -745,12 +745,22 @@
       }
       if (heroEl) heroEl.style.display = 'grid';
 
+      // Helper: 저장된 사진 위치(photoPosX/Y) 반영
+      const getCardPhotoPos = (cardObj) => {
+        const st = (cardObj && cardObj.state) || cardObj || {};
+        const px = Number.isFinite(Number(st.photoPosX)) ? Number(st.photoPosX) : 50;
+        const py = Number.isFinite(Number(st.photoPosY)) ? Number(st.photoPosY) : 15;
+        return `${px}% ${py}%`;
+      };
+
       // Hero Active
       const inner = document.getElementById('heroPhoneInner');
       inner.style.background = activeCard.bgGradient;
       inner.style.color = activeCard.isLight ? '#0f172a' : '#ffffff';
 
-      document.getElementById('heroAvatar').src = activeCard.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80';
+      const heroAvatarEl = document.getElementById('heroAvatar');
+      heroAvatarEl.src = activeCard.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80';
+      heroAvatarEl.style.objectPosition = getCardPhotoPos(activeCard);
       document.getElementById('heroName').innerText = activeCard.name;
       document.getElementById('heroRole').innerText = `${activeCard.officialTitle || ''} | ${activeCard.company || ''}`;
       document.getElementById('heroHeadline').innerText = `"${activeCard.slogan || ''}"`;
@@ -813,7 +823,7 @@
               ${isActive ? '<span style="background:#10b981; color:white; font-size:10px; font-weight:700; padding:2px 8px; border-radius:12px;">대표 명함</span>' : ''}
               ${item.isPreset ? '<span style="background:#4338ca; color:white; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">공식</span>' : '<span style="background:#8b5cf6; color:white; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">내 보관</span>'}
             </div>
-            <img class="item-avatar" src="${item.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80'}" alt="Avatar">
+            <img class="item-avatar" src="${item.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80'}" style="object-position:${getCardPhotoPos(item)};" alt="Avatar">
             <div class="item-name">${item.name}</div>
             <div class="item-role">${item.officialTitle || ''}</div>
           </div>
@@ -887,7 +897,12 @@
       inner.style.background = currentEditingItem.bgGradient;
       inner.style.color = currentEditingItem.isLight ? '#0f172a' : '#ffffff';
 
-      document.getElementById('mPrevAvatar').src = document.getElementById('mCardAvatar').value;
+      const mPrevAvatarEl = document.getElementById('mPrevAvatar');
+      mPrevAvatarEl.src = document.getElementById('mCardAvatar').value;
+      const mSt = (currentEditingItem && currentEditingItem.state) || currentEditingItem || {};
+      const mPx = Number.isFinite(Number(mSt.photoPosX)) ? Number(mSt.photoPosX) : 50;
+      const mPy = Number.isFinite(Number(mSt.photoPosY)) ? Number(mSt.photoPosY) : 15;
+      mPrevAvatarEl.style.objectPosition = `${mPx}% ${mPy}%`;
       document.getElementById('mPrevName').innerText = document.getElementById('mCardName').value;
       document.getElementById('mPrevRole').innerText = document.getElementById('mCardRole').value;
       document.getElementById('mPrevSlogan').innerText = `"${document.getElementById('mCardSlogan').value}"`;

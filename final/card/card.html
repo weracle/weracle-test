@@ -2145,12 +2145,16 @@ function generatePersonalBrandLogoSvg(card) {
             // [디자인 01: 클래식 리틀리 - 시그니처 대형 프로필 히어로]
             const imgOrigin = `${Number(c.photoPosX)}% ${Number(c.photoPosY)}%`;
             const imgTransform = `scale(${Math.max(100, Number(c.photoZoom) || 100) / 100})`;
+            const keepCardOriginal = (c.photoFitMode === 'original');
 
             if (c.cardDesignId === 'card_01') {
-                const heroH = 540;
+                const heroH = keepCardOriginal ? 'auto' : '540px';
+                const imgStyle = keepCardOriginal
+                    ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+                    : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
                 designContent = `
-                    <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); isolation:isolate;">
-                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+                    <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}; overflow:hidden; border-radius:0 0 32px 32px; background:#cbd5e1; box-shadow:0 12px 30px rgba(0,0,0,0.08); isolation:isolate;">
+                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
                         <div style="position:absolute; top:0; inset-inline:0; padding:24px 18px 8px; z-index:10; display:flex; justify-content:center; align-items:center; pointer-events:none;">
                             <div style="display:inline-flex; align-items:center; gap:6px; padding:5px 14px; border-radius:20px; background:rgba(15,23,42,0.45); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.2); box-shadow:0 4px 14px rgba(0,0,0,0.25);">
                                 <span style="color:#ffd166; font-size:13.5px;">${c.brandSparkle || '✨'}</span>
@@ -2207,12 +2211,15 @@ function generatePersonalBrandLogoSvg(card) {
             }
             // [디자인 03: 다크 럭셔리 VIP - 상하단 곡선 모서리 완벽 클리핑]
             else if (c.cardDesignId === 'card_03') {
-                const heroH = 520;
+                const heroH = keepCardOriginal ? 'auto' : '520px';
+                const imgStyle = keepCardOriginal
+                    ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+                    : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
                 designContent = `
                     ${topNavBarHtml}
                     <div style="margin:0 14px 10px; border-radius:26px; border:1.5px solid ${c.accentColor}66; box-shadow:0 15px 40px rgba(0,0,0,0.6); overflow:hidden; background:#1e293b;">
-                        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b;">
-                            <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+                        <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}; border-radius:24px; overflow:hidden; isolation:isolate; clip-path:inset(0 round 24px); -webkit-mask-image:-webkit-radial-gradient(white, black); background:#1e293b;">
+                            <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
                             ${getCardLogoHtml(c, 12, 12)}
                             ${getCardStickersHtml(c)}
                             <div style="position:absolute; bottom:0; inset-inline:0; padding:16px 14px; border-radius:0 0 24px 24px; background:linear-gradient(to top, rgba(15,23,42,0.96) 0%, rgba(15,23,42,0.68) 75%, transparent 100%); pointer-events:none;">
@@ -2236,11 +2243,14 @@ function generatePersonalBrandLogoSvg(card) {
             }
             // [디자인 04: 핀테크 와이드 히어로]
             else if (c.cardDesignId === 'card_04') {
-                const heroH = 500;
+                const heroH = keepCardOriginal ? 'auto' : '500px';
+                const imgStyle = keepCardOriginal
+                    ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+                    : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
                 designContent = `
                     ${topNavBarHtml}
-                    <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}px; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; isolation:isolate; clip-path:inset(0 round 22px);">
-                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+                    <div id="cardPhotoHero" class="card-photo-hero" style="margin:0 14px 10px; position:relative; height:${heroH}; border-radius:22px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.06); background:#e2e8f0; isolation:isolate; clip-path:inset(0 round 22px);">
+                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
                         ${getCardLogoHtml(c, 12, 12)}
                         ${getCardStickersHtml(c)}
                     </div>
@@ -2286,7 +2296,10 @@ function generatePersonalBrandLogoSvg(card) {
             }
             // [디자인 06: 네오 테크니컬 풀배너]
             else {
-                const heroH = 520;
+                const heroH = keepCardOriginal ? 'auto' : '520px';
+                const imgStyle = keepCardOriginal
+                    ? `width:100%; height:auto; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`
+                    : `width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX ?? 50}% ${c.photoPosY ?? 15}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;`;
                 designContent = `
                     <div style="background:${c.bgColor}; padding:24px 14px 8px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
                         <div style="font-size:13px; font-weight:900; color:${c.accentColor}; letter-spacing:0.5px;">WERACLE SMART CARD</div>
@@ -2295,8 +2308,8 @@ function generatePersonalBrandLogoSvg(card) {
                         </div>
                     </div>
 
-                    <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}px; overflow:hidden; background:#111827; isolation:isolate;">
-                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="width:100%; height:100%; object-fit:cover; object-position:${c.photoPosX}% ${c.photoPosY}%; transform:${imgTransform}; transform-origin:${imgOrigin}; display:block; pointer-events:none;" onerror="this.src=getCleanSuitSvgUrl()" />
+                    <div id="cardPhotoHero" class="card-photo-hero" style="position:relative; width:100%; height:${heroH}; overflow:hidden; background:#111827; isolation:isolate;">
+                        <img id="cardAvatarImg" class="card-avatar-img" src="${c.avatarUrl}" style="${imgStyle}" onerror="this.src=getCleanSuitSvgUrl()" />
                         ${getCardLogoHtml(c, 12, 12)}
                         ${getCardStickersHtml(c)}
                         <div style="position:absolute; bottom:0; inset-inline:0; padding:18px 14px; background:linear-gradient(to top, #0f172a 0%, rgba(15,23,42,0.85) 60%, transparent 100%); pointer-events:none;">

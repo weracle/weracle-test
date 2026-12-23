@@ -1104,6 +1104,7 @@
     .cell-part-sub { display: block; font-size: 7.2px; font-weight: 700; color: #9a3412; letter-spacing: -0.35px; line-height: 1.02; margin-top: 0.5px; white-space: nowrap; }
     .care-slot-del { display: inline-block; color: var(--rp-danger) !important; text-decoration: line-through !important; font-weight: 700; }
     .care-slot-part { display: inline-block; color: var(--rp-warn) !important; font-weight: 800; }
+    .care-bonus-tag { font-size: 8.6px; font-weight: 700; color: var(--rp-ink-500); letter-spacing: -0.35px; }
     table.sheet-39 tbody tr.cat-top-border td { border-top: 1.2px solid var(--rp-line); }
 
     /* 에디토리얼 일반 표 (6p 세부·추가 특약 전후 비교 등) */
@@ -2602,12 +2603,34 @@
       const s = `${String(riderName || '')} ${String(stdName || '')}`.replace(/\s+/g, '');
       if (/간호간병|간호·간병|통합서비스/.test(s)) return 'nurse';
       if (/요양병원/.test(s) && !/요양병원(제외|미포함|이외)/.test(s)) return 'yoyang';
+      if (/상급종합/.test(s) && !/상급종합(병원)?(제외|미포함|이외)/.test(s)) return 'sanggeup';
+      if (/종합병원/.test(s) && !/상급종합/.test(s) && !/종합병원(제외|미포함|이외)/.test(s)) return 'jonghap';
       if (/간병인|간병사용|간병지원/.test(s)) return 'general';
       return 'general';
     }
 
     function emptyCareTriple() {
-      return { general: 0, yoyang: 0, nurse: 0 };
+      return { general: 0, yoyang: 0, nurse: 0, sanggeup: 0, jonghap: 0 };
+    }
+
+    function addCareRiderToTriple(tri, sub, won) {
+      const w = Number(won || 0);
+      if (w <= 0) return;
+      if (sub === 'sanggeup') { tri.general += w; tri.sanggeup += w; }
+      else if (sub === 'jonghap') { tri.general += w; tri.jonghap += w; }
+      else if (sub === 'yoyang') { tri.yoyang += w; }
+      else if (sub === 'nurse') { tri.nurse += w; }
+      else { tri.general += w; }
+    }
+
+    function subCareRiderFromTriple(tri, sub, won) {
+      const w = Number(won || 0);
+      if (w <= 0) return;
+      if (sub === 'sanggeup') { tri.general = Math.max(0, tri.general - w); tri.sanggeup = Math.max(0, tri.sanggeup - w); }
+      else if (sub === 'jonghap') { tri.general = Math.max(0, tri.general - w); tri.jonghap = Math.max(0, tri.jonghap - w); }
+      else if (sub === 'yoyang') { tri.yoyang = Math.max(0, tri.yoyang - w); }
+      else if (sub === 'nurse') { tri.nurse = Math.max(0, tri.nurse - w); }
+      else { tri.general = Math.max(0, tri.general - w); }
     }
 
     function sumCareTriple(list) {
@@ -2616,6 +2639,8 @@
         acc.general += Number(t.general || 0);
         acc.yoyang += Number(t.yoyang || 0);
         acc.nurse += Number(t.nurse || 0);
+        acc.sanggeup += Number(t.sanggeup || 0);
+        acc.jonghap += Number(t.jonghap || 0);
         return acc;
       }, emptyCareTriple());
     }
@@ -2624,12 +2649,23 @@
       return Boolean(t && (Number(t.general || 0) > 0 || Number(t.yoyang || 0) > 0 || Number(t.nurse || 0) > 0));
     }
 
+    function formatCareGeneralSlotText(t) {
+      const g = Number(t?.general || 0);
+      if (g <= 0) return '-';
+      const base = formatManOnly(g);
+      const tags = [];
+      if (Number(t?.jonghap || 0) > 0) tags.push(`종합${formatManOnly(t.jonghap)}`);
+      if (Number(t?.sanggeup || 0) > 0) tags.push(`상급${formatManOnly(t.sanggeup)}`);
+      return tags.length ? `${base}(${tags.join('·')})` : base;
+    }
+
     function formatCareTriple(t, forceTriple = false) {
       if (!t) return '-';
       const g = Number(t.general || 0), y = Number(t.yoyang || 0), n = Number(t.nurse || 0);
       if (g <= 0 && y <= 0 && n <= 0) return '-';
-      if (!forceTriple && y <= 0 && n <= 0) return formatManOnly(g);
-      return `${g > 0 ? formatManOnly(g) : '-'}/${y > 0 ? formatManOnly(y) : '-'}/${n > 0 ? formatManOnly(n) : '-'}`;
+      const gTxt = formatCareGeneralSlotText(t);
+      if (!forceTriple && y <= 0 && n <= 0) return gTxt;
+      return `${gTxt}/${y > 0 ? formatManOnly(y) : '-'}/${n > 0 ? formatManOnly(n) : '-'}`;
     }
 
     function formatCareTripleSigned(diffTri, forceTriple = false) {
@@ -2644,7 +2680,29 @@
     function formatCareTriplePartialHtml(origTri, effTri, forceTriple = false) {
       const og = Number(origTri?.general || 0), oy = Number(origTri?.yoyang || 0), on = Number(origTri?.nurse || 0);
       const eg = Number(effTri?.general || 0), ey = Number(effTri?.yoyang || 0), en = Number(effTri?.nurse || 0);
+      const os = Number(origTri?.sanggeup || 0), es = Number(effTri?.sanggeup || 0);
+      const oj = Number(origTri?.jonghap || 0), ej = Number(effTri?.jonghap || 0);
+
+      const renderGen = () => {
+        if (og <= 0) return '-';
+        if (eg <= 0) return `<span class="care-slot-del">${esc(formatCareGeneralSlotText(origTri))}</span>`;
+        const bTags = [];
+        if (oj > 0) {
+          if (ej <= 0) bTags.push(`<span class="care-slot-del">종합${esc(formatManOnly(oj))}</span>`);
+          else if (ej < oj) bTags.push(`<span class="care-slot-part">종합${esc(formatManOnly(ej))}</span>`);
+          else bTags.push(`종합${esc(formatManOnly(oj))}`);
+        }
+        if (os > 0) {
+          if (es <= 0) bTags.push(`<span class="care-slot-del">상급${esc(formatManOnly(os))}</span>`);
+          else if (es < os) bTags.push(`<span class="care-slot-part">상급${esc(formatManOnly(es))}</span>`);
+          else bTags.push(`상급${esc(formatManOnly(os))}`);
+        }
+        const numHtml = eg < og ? `<span class="care-slot-part">${esc(formatManOnly(eg))}</span>` : esc(formatManOnly(eg));
+        return bTags.length ? `${numHtml}<span class="care-bonus-tag">(${bTags.join('·')})</span>` : numHtml;
+      };
+
       if (!forceTriple && oy <= 0 && on <= 0) {
+        if (os > 0 || oj > 0) return renderGen();
         return formatPartialCellHtml(eg, og);
       }
       const renderSlot = (o, e) => {
@@ -2653,7 +2711,7 @@
         if (e < o) return `<span class="care-slot-part">${esc(formatManOnly(e))}</span>`;
         return esc(formatManOnly(o));
       };
-      return `${renderSlot(og, eg)}/${renderSlot(oy, ey)}/${renderSlot(on, en)}`;
+      return `${renderGen()}/${renderSlot(oy, ey)}/${renderSlot(on, en)}`;
     }
 
     function formatCareRecommendedText(coverageName, recWon) {
@@ -2706,7 +2764,11 @@
       { cat: '세부 수술', label: '골절수술비', re: /골절.*수술/ },
       { cat: '세부 수술', label: '화상수술비', re: /화상.*수술/ },
 
-      // 입원·간병 세부 (엄격 1:1 분리 — 요양병원 간병인·간호간병통합도 개별 비교 수록!)
+      // 입원·간병 세부 (엄격 1:1 분리 — 요양·간호간병·상급/종합 간병인도 개별 비교 수록!)
+      { cat: '입원·간병', label: '상급종합병원 간병인일당(질병)', re: /질병.*상급종합.*간병|상급종합.*질병.*간병|상급종합.*간병(?!.*상해)(?!.*제외)/ },
+      { cat: '입원·간병', label: '상급종합병원 간병인일당(상해)', re: /상해.*상급종합.*간병|상급종합.*상해.*간병/ },
+      { cat: '입원·간병', label: '종합병원 간병인일당(질병)', re: /질병.*종합병원.*간병|종합병원.*질병.*간병|(?<!상급)종합병원.*간병(?!.*상해)(?!.*제외)/ },
+      { cat: '입원·간병', label: '종합병원 간병인일당(상해)', re: /상해.*종합병원.*간병|(?<!상급)종합병원.*상해.*간병/ },
       { cat: '입원·간병', label: '요양병원 간병인일당(질병)', re: /질병.*요양병원.*간병|요양병원.*질병.*간병|요양병원.*간병(?!.*상해)(?!.*제외)/ },
       { cat: '입원·간병', label: '요양병원 간병인일당(상해)', re: /상해.*요양병원.*간병|요양병원.*상해.*간병/ },
       { cat: '입원·간병', label: '간호간병통합서비스 일당(질병)', re: /질병.*간호간병|간호간병.*질병|간호·간병.*질병/ },
@@ -2806,12 +2868,12 @@
         return rowMap.get(cls.key);
       };
 
-      // 요양병원 간병인 · 간호간병통합서비스는 39대 표의 15/5/7과 별개로 05 세부 비교 표에도 1:1 개별 행 수록!
+      // 요양·간호간병·상급/종합 간병인 일당은 39대 표의 20(상급5)/5/7과 별개로 05 세부 비교 표에도 1:1 개별 행 수록!
       const isCareDetailSub = (rawNm, stdNm) => {
         const c = _canonicalIdCore(rawNm);
         if (c !== 'CANON_CARE_INJURY_DAILY' && c !== 'CANON_CARE_DISEASE_DAILY') return false;
         const sub = classifyCareDailySubType(rawNm, stdNm);
-        return sub === 'yoyang' || sub === 'nurse';
+        return sub === 'yoyang' || sub === 'nurse' || sub === 'sanggeup' || sub === 'jonghap';
       };
 
       // 1단계 사전 스캔: 같은 상품 안에 이름이 다른 2개 이상의 특약이 우연히 같은 GRP 규칙에 걸리는 경우 자동 합산 차단!
@@ -4123,9 +4185,15 @@
         if (/중증|cdr3/.test(full)) return 'CANON_DEMENTIA_SEV';
       }
       if (isCare) {
-        if (/간병인|간호간병|간호/.test(full) && /상해/.test(full)) return 'CANON_CARE_INJURY_DAILY';
-        if (/간병인|간호간병|간호/.test(full) && /질병/.test(full)) return 'CANON_CARE_DISEASE_DAILY';
-        if (/장기요양/.test(full) && !/재가|시설/.test(full)) return 'CANON_LTC_CARE';
+        const isCareStdLabel = /^간병인요양간호\((상해|질병)\)$|^간병인간호간병(상해|질병)일당$/.test(full);
+        // 암·뇌·심장·중환자실·181일이상·방문간호·일시금(자금/진단비) 등 별도 성격 특약은 대분류 제외 → 05 세부 비교로!
+        const isCareSpecialExcl = /암|뇌혈관|뇌졸중|심장|심혈관|중환자실|181일|방문간호|장기요양|재가급여|시설급여|진단비|간병자금|일시금/.test(full);
+        const isCareDailyKw = /간병인|간호간병|간호·간병|통합서비스/.test(full);
+        if (isCareStdLabel || (isCareDailyKw && !isCareSpecialExcl)) {
+          if (/상해/.test(full)) return 'CANON_CARE_INJURY_DAILY';
+          if (/질병/.test(full)) return 'CANON_CARE_DISEASE_DAILY';
+        }
+        if (/장기요양/.test(full) && !/재가|시설|방문간호/.test(full)) return 'CANON_LTC_CARE';
       }
 
       // 3) 실손의료비 (처방조제/외래는 통원의료비 중복 방지 위해 입원/통원 명확 구분)
@@ -5433,15 +5501,15 @@
             if ((!cName && !cStd) || isDeductibleItem(cName, cv.note)) return;
             if (getCanonicalCoverageId(cName, cStd) !== targetCanon) return;
             const w = parseWonAmount(cv.amount);
-            if (w < 1000) return;
+            if (w < 1000 || w > 1000000) return;
             const sub = classifyCareDailySubType(cName, cStd);
-            tri[sub] += w;
+            addCareRiderToTriple(tri, sub, w);
           });
           if (hasAnyCareTriple(tri)) {
             r.byPolicyAmounts[pIdx] = tri.general > 0 ? formatAmountFromNumber(tri.general) : '0';
           } else {
             const fbW = parseWonAmount((r.byPolicyAmounts || [])[pIdx]);
-            if (fbW >= 1000) tri.general = fbW;
+            if (fbW >= 1000 && fbW <= 1000000) tri.general = fbW;
           }
           return tri;
         });
@@ -5450,6 +5518,7 @@
         r.careTriplesByPolicy = careTriplesByPolicy;
         r.careTotalTriple = careTotalTriple;
         r.careHasSplit = (careTotalTriple.yoyang > 0 || careTotalTriple.nurse > 0);
+        r.careHasRichDisplay = Boolean(r.careHasSplit || careTotalTriple.sanggeup > 0 || careTotalTriple.jonghap > 0);
         if (hasAnyCareTriple(careTotalTriple)) {
           r.currentAmount = careTotalTriple.general > 0 ? formatAmountFromNumber(careTotalTriple.general) : '0원';
         }
@@ -8293,9 +8362,9 @@ ${JSON.stringify(indexedPlans)}`;
       const sumBodyHtml = buildMergedCategoryRows(matrixRows, (r) => {
         const recW = parseWonAmount(r.recommended);
         const curW = parseWonAmount(r.currentAmount);
-        const hasCareSplit = Boolean(r.careTotalTriple && r.careHasSplit);
+        const hasCareSplit = Boolean(r.careTotalTriple && (r.careHasSplit || r.careHasRichDisplay));
         const hasAnyVal = hasCareSplit ? hasAnyCareTriple(r.careTotalTriple) : (curW > 0);
-        const curDisp = hasCareSplit ? formatCareTriple(r.careTotalTriple, true) : formatManOnly(curW);
+        const curDisp = hasCareSplit ? formatCareTriple(r.careTotalTriple, Boolean(r.careHasSplit)) : formatManOnly(curW);
         const diffW = recW > 0 ? (curW - recW) : 0;
         const gapCls = recW > 0 ? (diffW >= 0 ? 'up' : 'down') : '';
         const gapTxt = recW > 0 ? (diffW === 0 ? '충분' : formatSignedManOnly(diffW)) : '-';
@@ -8380,8 +8449,8 @@ ${JSON.stringify(indexedPlans)}`;
         const bodyHtml = buildMergedCategoryRows(matrixRows, (r) => {
           const curW = parseWonAmount(r.currentAmount);
           const pAmts = r.byPolicyAmounts || [];
-          const hasCareSplit = Boolean(r.careTotalTriple && r.careHasSplit);
-          const sumDisp = hasCareSplit ? formatCareTriple(r.careTotalTriple, true) : formatManOnly(curW);
+          const hasCareSplit = Boolean(r.careTotalTriple && (r.careHasSplit || r.careHasRichDisplay));
+          const sumDisp = hasCareSplit ? formatCareTriple(r.careTotalTriple, Boolean(r.careHasSplit)) : formatManOnly(curW);
           const hasSumAny = hasCareSplit ? hasAnyCareTriple(r.careTotalTriple) : (curW > 0);
           return `
             <td class="cov-name-cell" contenteditable="true">${esc(r.coverageName || '')}</td>
@@ -8393,7 +8462,7 @@ ${JSON.stringify(indexedPlans)}`;
                 const isZero = !hasAnyCareTriple(tri);
                 return `
                   <td class="${isZero ? 'td-zero' : ''} ${localIdx === pCols - 1 ? 'row-actions-wrap' : ''}" contenteditable="true">
-                    ${esc(isZero ? '-' : formatCareTriple(tri, true))}
+                    ${esc(isZero ? '-' : formatCareTriple(tri, Boolean(r.careHasSplit)))}
                     ${localIdx === pCols - 1 ? `<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'analysis_pol', ${pCols})">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}
                   </td>
                 `;
@@ -8623,6 +8692,7 @@ ${JSON.stringify(indexedPlans)}`;
             if (matchCoverageRowToRider(r.coverageName, cv.name, cv.stdName)) {
               const w = parseWonAmount(cv.amount);
               const cleanW = w >= 1000 ? w : 0;
+              if (careAxis && cleanW > 1000000) return;
               const careSub = careAxis ? classifyCareDailySubType(cv.name, cv.stdName) : '';
               riderLinks.push({
                 policyIdx: pIdx,
@@ -8633,7 +8703,7 @@ ${JSON.stringify(indexedPlans)}`;
               });
               linkedExistingKeys.add(rk);
               if (careAxis && existCareByPlan && cleanW > 0) {
-                existCareByPlan[pIdx][careSub] += cleanW;
+                addCareRiderToTriple(existCareByPlan[pIdx], careSub, cleanW);
               }
               linkedSum += cleanW;
               if (cleanW > linkedMax) linkedMax = cleanW;
@@ -8837,10 +8907,12 @@ ${JSON.stringify(indexedPlans)}`;
           const ni = flatNewItems[j];
           if (!ni) return;
           if (careAxis && newCareByPlan) {
-            const sub = classifyCareDailySubType(ni.name, '');
-            newCareByPlan[ni.npIdx][sub] += ni.won;
-            if (sub === 'general') newByPlan[ni.npIdx] += ni.won;
-            if (!newRawByPlan[ni.npIdx]) newRawByPlan[ni.npIdx] = ni.amt;
+            if (ni.won <= 1000000) {
+              const sub = classifyCareDailySubType(ni.name, '');
+              addCareRiderToTriple(newCareByPlan[ni.npIdx], sub, ni.won);
+              if (sub === 'general' || sub === 'sanggeup' || sub === 'jonghap') newByPlan[ni.npIdx] += ni.won;
+              if (!newRawByPlan[ni.npIdx]) newRawByPlan[ni.npIdx] = ni.amt;
+            }
           } else if (isProp) {
             if (ni.won > newByPlan[ni.npIdx]) {
               newByPlan[ni.npIdx] = ni.won;
@@ -8961,10 +9033,10 @@ ${JSON.stringify(indexedPlans)}`;
               ? polLinks.filter(lk => exclSet.has(lk.riderIdx))
               : [];
             if (exclLinks.length > 0) {
-              const effTri = { general: origTri.general, yoyang: origTri.yoyang, nurse: origTri.nurse };
+              const effTri = { ...origTri };
               exclLinks.forEach(lk => {
                 const sub = lk.careSub || classifyCareDailySubType(lk.rawName, '');
-                effTri[sub] = Math.max(0, effTri[sub] - Number(lk.amountWon || 0));
+                subCareRiderFromTriple(effTri, sub, lk.amountWon);
               });
               const allGone = !hasAnyCareTriple(effTri) || (polLinks.length > 0 && exclLinks.length >= polLinks.length);
               const finalEff = allGone ? emptyCareTriple() : effTri;
@@ -8995,7 +9067,9 @@ ${JSON.stringify(indexedPlans)}`;
         const afterCareTotal = {
           general: remainCareTotal.general + newCareTotal.general,
           yoyang: remainCareTotal.yoyang + newCareTotal.yoyang,
-          nurse: remainCareTotal.nurse + newCareTotal.nurse
+          nurse: remainCareTotal.nurse + newCareTotal.nurse,
+          sanggeup: remainCareTotal.sanggeup + newCareTotal.sanggeup,
+          jonghap: remainCareTotal.jonghap + newCareTotal.jonghap
         };
         const diffTri = {
           general: afterCareTotal.general - origCareTotal.general,
@@ -11424,9 +11498,9 @@ ${JSON.stringify(indexedPlans)}`;
       const rowsHtml = picked.slice(0, 10).map(r => {
         const curW = parseWonAmount(r.currentAmount);
         const recW = parseWonAmount(r.recommended);
-        const hasCareSplit = Boolean(r.careTotalTriple && r.careHasSplit);
+        const hasCareSplit = Boolean(r.careTotalTriple && (r.careHasSplit || r.careHasRichDisplay));
         const isZero = hasCareSplit ? !hasAnyCareTriple(r.careTotalTriple) : (curW <= 0);
-        const amtTxt = isZero ? '미가입' : (hasCareSplit ? `${formatCareTriple(r.careTotalTriple, true)}만` : `${formatManOnly(curW)}만`);
+        const amtTxt = isZero ? '미가입' : (hasCareSplit ? `${formatCareTriple(r.careTotalTriple, Boolean(r.careHasSplit))}만` : `${formatManOnly(curW)}만`);
         return `
           <div class="mc-row">
             <div class="mc-row-l">

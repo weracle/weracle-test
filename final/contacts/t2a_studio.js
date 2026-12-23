@@ -1620,6 +1620,7 @@
       t2aState.lookupMenu = 'touch';
       if (TOUCH_INSIGHT_CATS.life.includes(tag)) t2aState.lookupTouchTab = 'life';
       else if (TOUCH_INSIGHT_CATS.asset.includes(tag)) t2aState.lookupTouchTab = 'asset';
+      else if (TOUCH_INSIGHT_CATS.etc && TOUCH_INSIGHT_CATS.etc.includes(tag)) t2aState.lookupTouchTab = 'etc';
       else t2aState.lookupTouchTab = 'health';
     } else {
       t2aState.lookupMenu = 'insight';
@@ -1671,11 +1672,12 @@
   const EXACT_LIFE_COMPANIES = ["삼성생명","한화생명","교보생명","농협생명","메트라이프","KDB생명","DB생명","흥국생명","동양생명","미래에셋생명","라이나생명","푸폰현대생명","신한라이프","ABL생명","IM라이프","KB라이프","IBK연금보험","처브라이프","카디프생명","하나생명","AIA생명"];
   const EXACT_NONLIFE_COMPANIES = ["삼성화재","메리츠화재","DB손해보험","KB손해보험","현대해상","한화손해보험","롯데손해보험","흥국화재","하나손해보험","NH농협손해보험","라이나손보","AIG손보","MG손해보험"];
   const EXACT_COV_20 = ['운전자','자동차','바이크','펫보험','주택화재','재물보험','연금','종신','정기','진단비','주요치료비&생활비','수술비','간병&입원','치매장기요양','후유장해','치아','질병상해통합치료비','실손의료보험','종합보험','종합간편'];
-  // Exact 27 Touch Insights matching contacts.html & crm_test.html
+  // Exact 23 Product Insights unified 1:1 with 상품 전략 (보장성 8 · 손보전략 7 · 생보전략 4 · 보장성기타 4)
   const EXACT_TOUCH_GROUPS = [
-    { id: 'health', label: '건강 · 의료 (14)', items: ['종합','진단비','주요치료비','수술비','실손','입원','간병','치매','장기요양','어무디','고당대통','치아','후유장해','기타'] },
-    { id: 'life', label: '라이프 (6)', items: ['자동차','운전자','바이크','골프','펫보험','태아보험'] },
-    { id: 'asset', label: '노후 · 자산 (7)', items: ['연금','재테크','종신','정기','생활비','주택화재','재물보험'] }
+    { id: 'health', label: '보장성 (8)', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원','실손','어무디','고당대통'] },
+    { id: 'life', label: '손보전략 (7)', items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험'] },
+    { id: 'asset', label: '생보전략 (4)', items: ['연금','종신','정기','재테크'] },
+    { id: 'etc', label: '보장성기타 (4)', items: ['치매장기요양','후유장해','치아','기타'] }
   ];
 
   function getCrmStorageKey() {
@@ -3387,9 +3389,10 @@
         <div class="t2a-shelf-top" style="justify-content:flex-start;gap:14px;">
           <div class="t2a-shelf-title">상품인사이트별 조회</div>
           <div class="t2a-shelf-tabs">
-            <button type="button" class="t2a-stab ${curTab === 'health' ? 'on' : ''}" onclick="setT2ALookupTouchTab('health')">건강의료</button>
-            <button type="button" class="t2a-stab ${curTab === 'life' ? 'on' : ''}" onclick="setT2ALookupTouchTab('life')">라이프</button>
-            <button type="button" class="t2a-stab ${curTab === 'asset' ? 'on' : ''}" onclick="setT2ALookupTouchTab('asset')">노후자산</button>
+            <button type="button" class="t2a-stab ${curTab === 'health' ? 'on' : ''}" onclick="setT2ALookupTouchTab('health')">보장성</button>
+          <button type="button" class="t2a-stab ${curTab === 'life' ? 'on' : ''}" onclick="setT2ALookupTouchTab('life')">손보전략</button>
+          <button type="button" class="t2a-stab ${curTab === 'asset' ? 'on' : ''}" onclick="setT2ALookupTouchTab('asset')">생보전략</button>
+          <button type="button" class="t2a-stab ${curTab === 'etc' ? 'on' : ''}" onclick="setT2ALookupTouchTab('etc')">보장성기타</button>
           </div>
         </div>
         <div class="t2a-touch-grid ${curTab === 'life' ? 'cols-6' : ''}">
@@ -4084,9 +4087,10 @@
         const tList = TOUCH_INSIGHT_CATS[tTab] || TOUCH_INSIGHT_CATS.health;
         topLeftHtml = `
           <div class="t2a-ab-subtabs">
-            <button type="button" class="t2a-ab-subtab ${tTab === 'health' ? 'on' : ''}" onclick="t2aAbSetTouchTab('health')">건강의료</button>
-            <button type="button" class="t2a-ab-subtab ${tTab === 'life' ? 'on' : ''}" onclick="t2aAbSetTouchTab('life')">라이프</button>
-            <button type="button" class="t2a-ab-subtab ${tTab === 'asset' ? 'on' : ''}" onclick="t2aAbSetTouchTab('asset')">노후자산</button>
+            <button type="button" class="t2a-ab-subtab ${tTab === 'health' ? 'on' : ''}" onclick="t2aAbSetTouchTab('health')">보장성</button>
+          <button type="button" class="t2a-ab-subtab ${tTab === 'life' ? 'on' : ''}" onclick="t2aAbSetTouchTab('life')">손보전략</button>
+          <button type="button" class="t2a-ab-subtab ${tTab === 'asset' ? 'on' : ''}" onclick="t2aAbSetTouchTab('asset')">생보전략</button>
+          <button type="button" class="t2a-ab-subtab ${tTab === 'etc' ? 'on' : ''}" onclick="t2aAbSetTouchTab('etc')">보장성기타</button>
           </div>`;
         btnsHtml = tList.map(t => mkPlusBtn(t, `t2aAbApply('${t}')`, allHave(c => (c.insights || []).includes(t)))).join('');
       } else if (cat === 'custom') {
@@ -4897,9 +4901,10 @@
       topicBar.innerHTML = `
         <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
           <div class="t2a-shelf-tabs">
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'health' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('health')">건강의료 14</button>
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'life' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('life')">라이프 6</button>
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'asset' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('asset')">노후자산 7</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'health' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('health')">보장성 8</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'life' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('life')">손보전략 7</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'asset' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('asset')">생보전략 4</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'etc' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('etc')">보장성기타 4</button>
           </div>
           <span style="font-size:11.5px;font-weight:800;color:#0369a1;">선택 주제: [${escapeHtml(t2aState.quickSelectedTopic)}]</span>
         </div>

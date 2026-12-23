@@ -2811,7 +2811,7 @@
       if (/뇌|심장|혈관|순환/.test(norm)) return '순환계 치료';
       if (/수술|시술/.test(norm)) return '세부 수술';
       if (/입원|통원|간병|치매|요양/.test(norm)) return '입원·간병';
-      if (/치아|치주|스케일링|발치|영구치|보철/.test(norm)) return '치아 세부';
+      if (!/골절/.test(norm) && /치아(?!파절|제외)|치주|스케일링|발치|영구치|보철/.test(norm)) return '치아 세부';
       if (/골절|화상|상해|운전|자동차|화재|배상|응급/.test(norm)) return '생활·상해';
       return '기타 세부';
     }
@@ -2870,7 +2870,7 @@
 
       // 요양·간호간병·상급/종합 간병인 일당은 39대 표의 20(상급5)/5/7과 별개로 05 세부 비교 표에도 1:1 개별 행 수록!
       const isCareDetailSub = (rawNm, stdNm) => {
-        const c = _canonicalIdCore(rawNm);
+        const c = getCanonicalCoverageId(rawNm, stdNm);
         if (c !== 'CANON_CARE_INJURY_DAILY' && c !== 'CANON_CARE_DISEASE_DAILY') return false;
         const sub = classifyCareDailySubType(rawNm, stdNm);
         return sub === 'yoyang' || sub === 'nurse' || sub === 'sanggeup' || sub === 'jonghap';
@@ -2883,7 +2883,7 @@
         (pl.coverages || []).forEach((cv) => {
           const nm = cv.name || cv.stdName || '';
           if (!nm || isDeductibleItem(nm, cv.note)) return;
-          if (_canonicalIdCore(nm) && !isCareDetailSub(nm, cv.stdName)) return;
+          if (getCanonicalCoverageId(nm, cv.stdName) && !isCareDetailSub(nm, cv.stdName)) return;
           if (parseWonAmount(cv.amount) <= 0) return;
           const cls = classifyExtraDetailRider(nm, false);
           if (!cls || !cls.key.startsWith('GRP_')) return;
@@ -2899,8 +2899,8 @@
         (pl.coverages || []).forEach((cv, rIdx) => {
           const nm = cv.name || cv.stdName || '';
           if (!nm || isDeductibleItem(nm, cv.note)) return;
-          // 39개 표준 대분류에 이미 매핑된 특약은 제외 (단, 요양병원 간병인·간호간병통합은 05 세부 표에서도 개별 비교!)
-          const canon = _canonicalIdCore(nm);
+          // 39개 표준 대분류에 이미 매핑된 특약(회사명+신정원 표준담보명 동시 판별!)은 제외 (단, 요양·간호간병·상급/종합 간병인은 05 세부 표에서도 개별 비교!)
+          const canon = getCanonicalCoverageId(nm, cv.stdName);
           if (canon && !isCareDetailSub(nm, cv.stdName)) return;
           const w = parseWonAmount(cv.amount);
           if (w <= 0) return;
@@ -3187,6 +3187,27 @@
     }
 
     // 2단 신문형 압축 전체 가입담보 상세 빌더 (보장분석 · 전후비교 · 복합설계 부록 공통 사용!)
+    // 동일 상품 내 회사 담보명이 2회 이상 겹치지만 신정원 담보명이 서로 다를 때(예: 심뇌혈관질환수술 → 뇌혈관/허혈성) [신정원명] 자동 병기
+    function buildDetailNameCountMap(covList) {
+      const m = new Map();
+      (covList || []).forEach(cv => {
+        const k = String(cv?.name || cv?.stdName || '').replace(/\s+/g, '').toLowerCase();
+        if (k) m.set(k, (m.get(k) || 0) + 1);
+      });
+      return m;
+    }
+
+    function formatDetailRiderDisplayName(cv, nameCountMap) {
+      const nm = String(cv?.name || cv?.stdName || '특약').trim();
+      const std = String(cv?.stdName || '').trim();
+      const nk = nm.replace(/\s+/g, '').toLowerCase();
+      const sk = std.replace(/\s+/g, '').toLowerCase();
+      if ((nameCountMap?.get(nk) || 0) > 1 && std && sk !== nk && !/^(기타|특약|정액|실손|기타인보험)/.test(sk)) {
+        return `${nm} [${std}]`;
+      }
+      return nm;
+    }
+
     function buildTwoColDetailPages(stack, cardsSpec, headerMeta) {
       const MAX_H = 950;
       const ROW_H = 22.5;
@@ -4160,7 +4181,7 @@
       const isDeath = /사망|유족/.test(s);
       const isDisab = /후유장해|장해/.test(s);
       const isCare = /간병|간호간병|장기요양|재가급여|시설급여/.test(full);
-      const isSilson = /실손|입원의료비|통원의료비|비급여도수|비급여주사|비급여mri|3대비급여/.test(full);
+      const isSilson = !/해외/.test(full) && /실손|입원의료비|통원의료비|의료비\(입원|비급여도수|비급여주사|비급여mri|3대비급여/.test(full);
 
       // 0) 암입원일당 / 암통원 / 유사암입원·통원·수술 등은 진단비와 절대 혼동 금지
       if (/암입원|암통원|유사암입원|유사암통원|유사암수술|소액암입원|소액암통원|소액암수술/.test(full)) return '';
@@ -4833,8 +4854,12 @@
 당신은 대한민국 보험 보장분석 보고서의 [상품별 가입담보 상세] 전수 추출 전문가입니다.
 제공된 페이지 구간에 등장하는 각 보험상품의 가입담보(특약) 내역을 단 1개도 생략·축약·합치지 말고 모두 JSON으로 추출하세요!
 
-[절대 누락 금지 규칙]
-1. 제공된 [전체 보유계약 목록]의 순번(no)·보험사·상품명을 참고해, 현재 페이지 구간에 가입담보 상세가 나오는 상품마다 policyDetails 배열에 담으세요.
+[절대 누락·중복 금지 규칙]
+0. [요약표·역인덱스 페이지 절대 추출 금지!!]:
+   - '전체 보장현황', '전체 계약리스트(보유계약리스트)', '상품별 가입현황(37대 요약 매트릭스)', '담보별 가입 현황(신정원담보명 기준으로 여러 상품을 모아놓은 역정렬표)', '전체/상품별/담보별 진단현황', '자동차 보험 조회', '유의사항' 페이지는 **절대 특약을 추출하지 말고** {"policyDetails":[],"extraPolicies":[]}를 반환하세요!
+   - 특히 좌측 '전체 합계' 열이나 여러 상품(1~4번 등)이 가로 열로 나란히 비교된 표의 수치는 절대로 어떤 상품의 coverages에도 넣지 마세요!
+   - 오직 **보험상품 1건씩 개별 표로 나열된 [상품별 가입담보 상세 / 계약별 가입특약 상세]** 섹션의 원문 특약만 추출하세요.
+1. 제공된 [전체 보유계약 목록]의 순번(no)·보험사·상품명을 참고해, 현재 페이지 구간에 [상품별 가입담보 상세]가 나오는 상품마다 policyDetails 배열에 담으세요.
 2. 각 특약에는 반드시 회사 담보명(name)과 신정원 표준 담보명(stdName - 표에 '신정원 담보명' 열이 있으면 반드시 기입!)을 모두 추출하세요.
    - 예: 회사 담보명이 "퍼펙트통합보장보험Ⅰ無_표준체"이고 신정원 담보명이 "뇌졸중진단"이면 { "name": "퍼펙트통합보장보험Ⅰ無_표준체", "stdName": "뇌졸중진단", "amount": "1,500만원" }
 3. 동일 회사 담보명이 여러 줄에 걸쳐 다른 신정원 담보(예: 질병사망/상해사망/뇌졸중/암진단, 또는 신입원 無 질병입원일당/상해입원일당)로 기재된 경우 모두 별도 항목으로 100% 보존하세요!
@@ -4963,10 +4988,38 @@
           overrideModels
         );
 
-        // Pass 2: 전 페이지를 ~11,000자 단위 청크로 나누어 상품별 가입담보 상세 전수 병렬 추출
+        // Pass 2: 요약표·담보별 역인덱스·진단표 페이지를 코드 레벨에서 선제 차단하고, 진짜 [상품별 가입담보 상세] 구간만 병렬 추출!
+        const isPass2TrueDetailPage = (txt) => {
+          const head = String(txt || '').slice(0, 380);
+          return /상품별\s*가입\s*담보\s*상세|가입\s*담보\s*상세|가입\s*특약\s*상세|계약별\s*보장\s*내역|증권별\s*담보|회사\s*담보명.*신정원\s*담보명/i.test(head)
+            || (/회사\s*담보명/i.test(txt) && /신정원\s*담보명/i.test(txt) && !/담보별\s*가입\s*현황/i.test(head));
+        };
+        const isPass2SummaryOrReversePage = (txt) => {
+          const head = String(txt || '').slice(0, 380);
+          return /(전체\s*보장\s*현황|전체\s*계약\s*리스트|보유\s*계약\s*리스트|상품별\s*가입\s*현황|담보별\s*가입\s*현황|전체\s*담보\s*진단\s*현황|상품별\s*진단\s*현황|담보별\s*진단\s*현황|주요\s*담보별\s*과부족|자동차\s*보험\s*조회|유의사항\s*안내|담보별\s*산출\s*기준)/i.test(head);
+        };
+
+        const explicitDetailPages = [];
+        let inDetailSpan = false;
+        for (const p of allPages) {
+          if (isPass2TrueDetailPage(p.text)) {
+            explicitDetailPages.push(p);
+            inDetailSpan = true;
+          } else if (isPass2SummaryOrReversePage(p.text)) {
+            inDetailSpan = false;
+          } else if (inDetailSpan && p.text.trim().length > 80) {
+            // 직전 상세 페이지에서 제목 없이 이어진 연속 페이지 보존
+            explicitDetailPages.push(p);
+          }
+        }
+        let pass2Pages = explicitDetailPages.length
+          ? explicitDetailPages
+          : allPages.filter(p => !isPass2SummaryOrReversePage(p.text));
+        if (!pass2Pages.length) pass2Pages = allPages;
+
         const chunks = [];
         let curChunk = [], curLen = 0;
-        for (const p of allPages) {
+        for (const p of pass2Pages) {
           if (curLen + p.text.length > 11000 && curChunk.length > 0) {
             chunks.push(curChunk);
             curChunk = [];
@@ -5120,6 +5173,15 @@
       };
 
       const rawNorm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+      const cleanRiderDedupName = (x) => String(x || '')
+        .replace(/\(무배당\)|\(무\)|^무배당\s*|^무\)\s*/g, '')
+        .replace(/[\s·.,\-_]/g, '')
+        .toLowerCase();
+      const isPhantomSummaryRiderName = (nm) => {
+        const s = rawNorm(nm);
+        return /^간병인\/간호간병(상해|질병)일당$/.test(s)
+          || /^상해80%미만후유장해$|^질병80%미만후유장해$|^고액\(표적\)항암치료비$|^3대비급여실손$|^가족\/일상\/자녀배상$|^벌금\(대인\/스쿨존\/대물\)$/.test(s);
+      };
 
       (chunkResults || []).forEach(chunk => {
         if (!chunk || typeof chunk !== 'object') return;
@@ -5127,17 +5189,34 @@
         (chunk.policyDetails || []).forEach(det => {
           const targetPol = findOrAppendPolicy(det);
           if (!targetPol) return;
-          // 핵심 수정: 회사 담보명 + 신정원 담보명 + 금액 3중 키로 중복 오삭제 방지!
-          const seen = new Set((targetPol.coverages || []).map(c =>
-            `${rawNorm(c.name)}|${rawNorm(c.stdName)}|${parseWonAmount(c.amount)}`
-          ));
           (det.coverages || []).forEach(cv => {
             if (!cv || (!cv.name && !cv.stdName)) return;
             const nameStr = String(cv.name || cv.stdName).trim();
             const stdStr = String(cv.stdName || '').trim();
-            const k = `${rawNorm(nameStr)}|${rawNorm(stdStr)}|${parseWonAmount(cv.amount)}`;
-            if (seen.has(k)) return;
-            seen.add(k);
+            // 요약표 전용 명칭(예: '간병인/간호간병질병일당', '상해80%미만후유장해')은 실제 상품 원문 특약이 아니므로 혼입 차단!
+            if (isPhantomSummaryRiderName(nameStr) && (!stdStr || rawNorm(stdStr) === rawNorm(nameStr))) return;
+            const amtWon = parseWonAmount(cv.amount);
+            const cNameKey = cleanRiderDedupName(nameStr);
+            const cStdKey = rawNorm(stdStr);
+
+            // 지능형 중복 판별: (회사명 + 금액)이 같을 때,
+            // - 두 항목 모두 서로 다른 신정원 담보명을 가지면(예: 심뇌혈관질환수술 → 뇌혈관 vs 허혈성) 정상 다중 매핑이므로 둘 다 보존!
+            // - 신정원명이 같거나 한쪽이 비어있으면 1건으로 통합 (신정원명이 있는 쪽 우선 보존)
+            const dupIdx = (targetPol.coverages || []).findIndex(ex => {
+              if (parseWonAmount(ex.amount) !== amtWon) return false;
+              if (cleanRiderDedupName(ex.name) !== cNameKey) return false;
+              const exStdKey = rawNorm(ex.stdName);
+              if (exStdKey && cStdKey && exStdKey !== cStdKey) return false;
+              return true;
+            });
+            if (dupIdx !== -1) {
+              const ex = targetPol.coverages[dupIdx];
+              if (!rawNorm(ex.stdName) && stdStr) {
+                ex.stdName = stdStr;
+                if (!ex.note && stdStr !== ex.name) ex.note = stdStr;
+              }
+              return;
+            }
             targetPol.coverages.push({
               type: cv.type || '정액',
               name: nameStr,
@@ -5146,6 +5225,28 @@
               note: cv.note || (stdStr && stdStr !== nameStr ? stdStr : '')
             });
           });
+        });
+      });
+
+      // 후처리 안전망 (스캔 PDF 등): 같은 상품 내 실제 원문 특약(name!==stdName)과 중복되는 요약표 유령 행(stdName==='' 또는 name===stdName) 제거
+      masterData.policies.forEach(pl => {
+        const covs = pl.coverages || [];
+        if (covs.length < 2) return;
+        const richCanonAmtSet = new Set();
+        covs.forEach(c => {
+          const n = rawNorm(c.name), s = rawNorm(c.stdName);
+          if (s && n && n !== s) {
+            const cid = getCanonicalCoverageId(c.name, c.stdName);
+            if (cid) richCanonAmtSet.add(`${cid}|${parseWonAmount(c.amount)}`);
+          }
+        });
+        if (!richCanonAmtSet.size) return;
+        pl.coverages = covs.filter(c => {
+          const n = rawNorm(c.name), s = rawNorm(c.stdName);
+          if (s && n !== s) return true;
+          const cid = getCanonicalCoverageId(c.name, c.stdName);
+          if (cid && richCanonAmtSet.has(`${cid}|${parseWonAmount(c.amount)}`)) return false;
+          return true;
         });
       });
 
@@ -8530,6 +8631,7 @@ ${JSON.stringify(indexedPlans)}`;
       // =======================================================================
       const detailCardsSpec = policies.map((pl, idx) => {
         const covs = (pl.coverages || []).filter(cv => !isDeductibleItem(cv.name, cv.note));
+        const nameCountMap = buildDetailNameCountMap(covs);
         const rows = [];
         for (let i = 0; i < covs.length; i += 2) {
           rows.push({
@@ -8537,7 +8639,7 @@ ${JSON.stringify(indexedPlans)}`;
             items: covs.slice(i, i + 2).map(cv => {
               const w = parseWonAmount(cv.amount);
               const amtDisp = w > 0 ? formatManOnly(w) : (cv.amount && cv.amount !== '0' ? formatDisplayAmountClean(cv.amount) : '-');
-              return { name: cv.name || cv.stdName || '특약', amt: amtDisp, st: 'keep', stLbl: cv.type || '유지' };
+              return { name: formatDetailRiderDisplayName(cv, nameCountMap), amt: amtDisp, st: 'keep', stLbl: cv.type || '유지' };
             })
           });
         }
@@ -9741,6 +9843,7 @@ ${JSON.stringify(indexedPlans)}`;
         const isSurr = surrenderedPolicyIndices.has(pl.idx);
         const exclSet = excludedRidersByPolicy[pl.idx] || new Set();
         const rawCovs = (pl.coverages || []).map((cv, rIdx) => ({ cv, rIdx })).filter(x => !isDeductibleItem(x.cv.name, x.cv.note));
+        const nameCountMap = buildDetailNameCountMap(rawCovs.map(x => x.cv));
         const exclItems = !isSurr ? rawCovs.filter(x => exclSet.has(x.rIdx)) : [];
         const keepItems = !isSurr ? rawCovs.filter(x => !exclSet.has(x.rIdx)) : [];
         const isPart = !isSurr && exclItems.length > 0;
@@ -9752,7 +9855,7 @@ ${JSON.stringify(indexedPlans)}`;
         const fmtCov = (x, st, stLbl) => {
           const w = parseWonAmount(x.cv.amount);
           const amtDisp = w > 0 ? formatManOnly(w) : (x.cv.amount && x.cv.amount !== '0' ? formatDisplayAmountClean(x.cv.amount) : '-');
-          return { name: x.cv.name || x.cv.stdName || '특약', amt: amtDisp, st, stLbl, policyIdx: pl.idx, riderIdx: x.rIdx };
+          return { name: formatDetailRiderDisplayName(x.cv, nameCountMap), amt: amtDisp, st, stLbl, policyIdx: pl.idx, riderIdx: x.rIdx };
         };
 
         const rows = [];

@@ -1102,6 +1102,8 @@
     table.sheet-39 tbody td.cell-excluded .ba-pol-val { display: inline-block; background: transparent !important; }
     table.sheet-39 tbody td.cell-partial { background: var(--rp-warn-bg) !important; color: var(--rp-warn) !important; font-weight: 800; font-size: 9.8px; line-height: 1.02; padding-top: 1px; padding-bottom: 1px; }
     .cell-part-sub { display: block; font-size: 7.2px; font-weight: 700; color: #9a3412; letter-spacing: -0.35px; line-height: 1.02; margin-top: 0.5px; white-space: nowrap; }
+    .care-slot-del { display: inline-block; color: var(--rp-danger) !important; text-decoration: line-through !important; font-weight: 700; }
+    .care-slot-part { display: inline-block; color: var(--rp-warn) !important; font-weight: 800; }
     table.sheet-39 tbody tr.cat-top-border td { border-top: 1.2px solid var(--rp-line); }
 
     /* 에디토리얼 일반 표 (6p 세부·추가 특약 전후 비교 등) */
@@ -2188,8 +2190,8 @@
       { category: '사망/장해', coverageName: '질병80%미만후유장해', defaultRec: '1억원' },
       { category: '치매/간병', coverageName: '장기요양간병비', defaultRec: '3,000만원' },
       { category: '치매/간병', coverageName: '경증치매진단', defaultRec: '1억원' },
-      { category: '치매/간병', coverageName: '간병인/간호간병상해일당', defaultRec: '20만원' },
-      { category: '치매/간병', coverageName: '간병인/간호간병질병일당', defaultRec: '20만원' },
+      { category: '치매/간병', coverageName: '간병인/요양/간호(상해)', defaultRec: '20만원' },
+      { category: '치매/간병', coverageName: '간병인/요양/간호(질병)', defaultRec: '20만원' },
       { category: '암 진단', coverageName: '일반암', defaultRec: '5,000만원' },
       { category: '암 진단', coverageName: '유사암', defaultRec: '2,000만원' },
       { category: '암 진단', coverageName: '고액암', defaultRec: '5,000만원' },
@@ -2588,6 +2590,72 @@
     }
     window.refreshSpreadBookPairing = refreshSpreadBookPairing;
 
+    // 간병인 일당 3구간 분리 헬퍼 (일반병원 간병인 / 요양병원 간병인 / 간호간병통합 → '15/5/7' 표기, 27 합산 뻥튀기 원천 차단!)
+    function getCareDailyAxis(coverageName) {
+      const c = getCanonicalCoverageId(coverageName);
+      if (c === 'CANON_CARE_INJURY_DAILY') return 'injury';
+      if (c === 'CANON_CARE_DISEASE_DAILY') return 'disease';
+      return '';
+    }
+
+    function classifyCareDailySubType(riderName, stdName) {
+      const s = `${String(riderName || '')} ${String(stdName || '')}`.replace(/\s+/g, '');
+      if (/간호간병|간호·간병|통합서비스/.test(s)) return 'nurse';
+      if (/요양병원/.test(s) && !/요양병원(제외|미포함|이외)/.test(s)) return 'yoyang';
+      if (/간병인|간병사용|간병지원/.test(s)) return 'general';
+      return 'general';
+    }
+
+    function emptyCareTriple() {
+      return { general: 0, yoyang: 0, nurse: 0 };
+    }
+
+    function sumCareTriple(list) {
+      return (list || []).reduce((acc, t) => {
+        if (!t) return acc;
+        acc.general += Number(t.general || 0);
+        acc.yoyang += Number(t.yoyang || 0);
+        acc.nurse += Number(t.nurse || 0);
+        return acc;
+      }, emptyCareTriple());
+    }
+
+    function hasAnyCareTriple(t) {
+      return Boolean(t && (Number(t.general || 0) > 0 || Number(t.yoyang || 0) > 0 || Number(t.nurse || 0) > 0));
+    }
+
+    function formatCareTriple(t, forceTriple = false) {
+      if (!t) return '-';
+      const g = Number(t.general || 0), y = Number(t.yoyang || 0), n = Number(t.nurse || 0);
+      if (g <= 0 && y <= 0 && n <= 0) return '-';
+      if (!forceTriple && y <= 0 && n <= 0) return formatManOnly(g);
+      return `${g > 0 ? formatManOnly(g) : '-'}/${y > 0 ? formatManOnly(y) : '-'}/${n > 0 ? formatManOnly(n) : '-'}`;
+    }
+
+    function formatCareTripleSigned(diffTri, forceTriple = false) {
+      if (!diffTri) return '-';
+      const g = Number(diffTri.general || 0), y = Number(diffTri.yoyang || 0), n = Number(diffTri.nurse || 0);
+      if (g === 0 && y === 0 && n === 0) return '';
+      if (!forceTriple && y === 0 && n === 0) return formatSignedManOnly(g);
+      const fmt = (v) => v > 0 ? `+${formatManOnly(v)}` : (v < 0 ? `-${formatManOnly(Math.abs(v))}` : '0');
+      return `${fmt(g)}/${fmt(y)}/${fmt(n)}`;
+    }
+
+    function formatCareTriplePartialHtml(origTri, effTri, forceTriple = false) {
+      const og = Number(origTri?.general || 0), oy = Number(origTri?.yoyang || 0), on = Number(origTri?.nurse || 0);
+      const eg = Number(effTri?.general || 0), ey = Number(effTri?.yoyang || 0), en = Number(effTri?.nurse || 0);
+      if (!forceTriple && oy <= 0 && on <= 0) {
+        return formatPartialCellHtml(eg, og);
+      }
+      const renderSlot = (o, e) => {
+        if (o <= 0) return '-';
+        if (e <= 0) return `<span class="care-slot-del">${esc(formatManOnly(o))}</span>`;
+        if (e < o) return `<span class="care-slot-part">${esc(formatManOnly(e))}</span>`;
+        return esc(formatManOnly(o));
+      };
+      return `${renderSlot(og, eg)}/${renderSlot(oy, ey)}/${renderSlot(on, en)}`;
+    }
+
     // 일부 삭제(동일 상품 내 중복 특약 일부 제외) 칸 명확 표기 헬퍼 (22.4px 행 높이 유지)
     function formatPartialCellHtml(effVal, rawVal) {
       const deducted = Math.max(0, Number(rawVal || 0) - Number(effVal || 0));
@@ -2631,7 +2699,11 @@
       { cat: '세부 수술', label: '골절수술비', re: /골절.*수술/ },
       { cat: '세부 수술', label: '화상수술비', re: /화상.*수술/ },
 
-      // 입원·간병 세부 (엄격 1:1 분리)
+      // 입원·간병 세부 (엄격 1:1 분리 — 요양병원 간병인·간호간병통합도 개별 비교 수록!)
+      { cat: '입원·간병', label: '요양병원 간병인일당(질병)', re: /질병.*요양병원.*간병|요양병원.*질병.*간병|요양병원.*간병(?!.*상해)(?!.*제외)/ },
+      { cat: '입원·간병', label: '요양병원 간병인일당(상해)', re: /상해.*요양병원.*간병|요양병원.*상해.*간병/ },
+      { cat: '입원·간병', label: '간호간병통합서비스 일당(질병)', re: /질병.*간호간병|간호간병.*질병|간호·간병.*질병/ },
+      { cat: '입원·간병', label: '간호간병통합서비스 일당(상해)', re: /상해.*간호간병|간호간병.*상해|간호·간병.*상해/ },
       { cat: '입원·간병', label: '1인실·상급병실 입원일당', re: /1인실|상급병실/ },
       { cat: '입원·간병', label: '중환자실 입원일당', re: /중환자실/ },
       { cat: '입원·간병', label: '상급종합병원 입원일당', re: /상급종합병원.*입원/ },
@@ -2727,13 +2799,22 @@
         return rowMap.get(cls.key);
       };
 
+      // 요양병원 간병인 · 간호간병통합서비스는 39대 표의 15/5/7과 별개로 05 세부 비교 표에도 1:1 개별 행 수록!
+      const isCareDetailSub = (rawNm, stdNm) => {
+        const c = _canonicalIdCore(rawNm);
+        if (c !== 'CANON_CARE_INJURY_DAILY' && c !== 'CANON_CARE_DISEASE_DAILY') return false;
+        const sub = classifyCareDailySubType(rawNm, stdNm);
+        return sub === 'yoyang' || sub === 'nurse';
+      };
+
       // 1단계 사전 스캔: 같은 상품 안에 이름이 다른 2개 이상의 특약이 우연히 같은 GRP 규칙에 걸리는 경우 자동 합산 차단!
       const collidingGrpKeys = new Set();
       polList.forEach((pl) => {
         const grpCores = new Map();
         (pl.coverages || []).forEach((cv) => {
           const nm = cv.name || cv.stdName || '';
-          if (!nm || isDeductibleItem(nm, cv.note) || _canonicalIdCore(nm)) return;
+          if (!nm || isDeductibleItem(nm, cv.note)) return;
+          if (_canonicalIdCore(nm) && !isCareDetailSub(nm, cv.stdName)) return;
           if (parseWonAmount(cv.amount) <= 0) return;
           const cls = classifyExtraDetailRider(nm, false);
           if (!cls || !cls.key.startsWith('GRP_')) return;
@@ -2749,9 +2830,9 @@
         (pl.coverages || []).forEach((cv, rIdx) => {
           const nm = cv.name || cv.stdName || '';
           if (!nm || isDeductibleItem(nm, cv.note)) return;
-          // 39개 표준 대분류에 이미 매핑된 특약은 제외 (중복 방지!)
+          // 39개 표준 대분류에 이미 매핑된 특약은 제외 (단, 요양병원 간병인·간호간병통합은 05 세부 표에서도 개별 비교!)
           const canon = _canonicalIdCore(nm);
-          if (canon) return;
+          if (canon && !isCareDetailSub(nm, cv.stdName)) return;
           const w = parseWonAmount(cv.amount);
           if (w <= 0) return;
           let cls = classifyExtraDetailRider(nm, false);
@@ -2773,7 +2854,7 @@
           const nm = rd.originalName || rd.name || '';
           if (!nm || isDeductibleItem(nm, rd.note)) return;
           const canon = _canonicalIdCore(nm);
-          if (canon) return;
+          if (canon && !isCareDetailSub(nm, '')) return;
           const w = parseWonAmount(rd.amount);
           if (w <= 0) return;
           let cls = classifyExtraDetailRider(nm, false);
@@ -4035,8 +4116,8 @@
         if (/중증|cdr3/.test(full)) return 'CANON_DEMENTIA_SEV';
       }
       if (isCare) {
-        if (/간병인|간호간병/.test(s) && /상해/.test(s)) return 'CANON_CARE_INJURY_DAILY';
-        if (/간병인|간호간병/.test(s) && /질병/.test(s)) return 'CANON_CARE_DISEASE_DAILY';
+        if (/간병인|간호간병|간호/.test(s) && /상해/.test(s)) return 'CANON_CARE_INJURY_DAILY';
+        if (/간병인|간호간병|간호/.test(s) && /질병/.test(s)) return 'CANON_CARE_DISEASE_DAILY';
         if (/장기요양/.test(s) && !/재가|시설/.test(s)) return 'CANON_LTC_CARE';
       }
 
@@ -5332,6 +5413,41 @@
         });
       });
 
+      // 3-B) 간병인 일당 3구간 정밀 분리 (일반병원 간병인 / 요양병원 간병인 / 간호간병통합 → 15/5/7 표기, 27 뻥튀기 원천 차단!)
+      for (const r of map.values()) {
+        const careAxis = getCareDailyAxis(r.coverageName);
+        if (!careAxis) continue;
+        const targetCanon = careAxis === 'injury' ? 'CANON_CARE_INJURY_DAILY' : 'CANON_CARE_DISEASE_DAILY';
+        const careTriplesByPolicy = policies.map((pl, pIdx) => {
+          const tri = emptyCareTriple();
+          (pl.coverages || []).forEach(cv => {
+            const cName = String(cv.name || '').trim();
+            const cStd = String(cv.stdName || '').trim();
+            if ((!cName && !cStd) || isDeductibleItem(cName, cv.note)) return;
+            if (getCanonicalCoverageId(cName, cStd) !== targetCanon) return;
+            const w = parseWonAmount(cv.amount);
+            if (w < 1000) return;
+            const sub = classifyCareDailySubType(cName, cStd);
+            tri[sub] += w;
+          });
+          if (hasAnyCareTriple(tri)) {
+            r.byPolicyAmounts[pIdx] = tri.general > 0 ? formatAmountFromNumber(tri.general) : '0';
+          } else {
+            const fbW = parseWonAmount((r.byPolicyAmounts || [])[pIdx]);
+            if (fbW >= 1000) tri.general = fbW;
+          }
+          return tri;
+        });
+        const careTotalTriple = sumCareTriple(careTriplesByPolicy);
+        r.careAxis = careAxis;
+        r.careTriplesByPolicy = careTriplesByPolicy;
+        r.careTotalTriple = careTotalTriple;
+        r.careHasSplit = (careTotalTriple.yoyang > 0 || careTotalTriple.nurse > 0);
+        if (hasAnyCareTriple(careTotalTriple)) {
+          r.currentAmount = careTotalTriple.general > 0 ? formatAmountFromNumber(careTotalTriple.general) : '0원';
+        }
+      }
+
       // 4) 유령 행(AI가 임의로 만든 0원 비표준 행) 제거 + 금액 표기 통일 + 과부족/진단 100% 수학 정합성 강제
       const result = Array.from(map.values())
         .filter(r => {
@@ -5358,7 +5474,7 @@
           if (recWon > 0) {
             const diff = curWon - recWon;
             finalGap = diff === 0 ? '0원' : formatDiffAmount(diff);
-            if (curWon <= 0) finalMark = 'X';
+            if (curWon <= 0) finalMark = (r.careTotalTriple && hasAnyCareTriple(r.careTotalTriple)) ? 'TRI' : 'X';
             else if (curWon >= recWon) finalMark = 'O';
             else finalMark = 'TRI';
           } else if (r.mark && ['O', 'TRI', 'SQ', 'X'].includes(String(r.mark).toUpperCase()) && curWon > 0) {
@@ -8169,13 +8285,16 @@ ${JSON.stringify(indexedPlans)}`;
       const sumBodyHtml = buildMergedCategoryRows(matrixRows, (r) => {
         const recW = parseWonAmount(r.recommended);
         const curW = parseWonAmount(r.currentAmount);
+        const hasCareSplit = Boolean(r.careTotalTriple && r.careHasSplit);
+        const hasAnyVal = hasCareSplit ? hasAnyCareTriple(r.careTotalTriple) : (curW > 0);
+        const curDisp = hasCareSplit ? formatCareTriple(r.careTotalTriple, true) : formatManOnly(curW);
         const diffW = recW > 0 ? (curW - recW) : 0;
         const gapCls = recW > 0 ? (diffW >= 0 ? 'up' : 'down') : '';
         const gapTxt = recW > 0 ? (diffW === 0 ? '충분' : formatSignedManOnly(diffW)) : '-';
         return `
           <td class="cov-name-cell" contenteditable="true">${esc(r.coverageName || '')}</td>
           <td class="td-rec" data-analysis-edit="recommended" contenteditable="true">${esc(formatManOnly(recW))}</td>
-          <td class="${curW > 0 ? 'td-sum' : 'td-zero'}" data-analysis-edit="currentAmount" contenteditable="true">${esc(formatManOnly(curW))}</td>
+          <td class="${hasAnyVal ? 'td-sum' : 'td-zero'}" data-analysis-edit="currentAmount" contenteditable="true">${esc(curDisp)}</td>
           <td class="js-gap-cell td-diff ${gapCls}" contenteditable="true">${esc(gapTxt)}</td>
           <td class="js-mark-cell row-actions-wrap" style="text-align:center;">
             <span class="js-mark-slot">${renderMarkBadge(r.mark)}</span>
@@ -8253,11 +8372,24 @@ ${JSON.stringify(indexedPlans)}`;
         const bodyHtml = buildMergedCategoryRows(matrixRows, (r) => {
           const curW = parseWonAmount(r.currentAmount);
           const pAmts = r.byPolicyAmounts || [];
+          const hasCareSplit = Boolean(r.careTotalTriple && r.careHasSplit);
+          const sumDisp = hasCareSplit ? formatCareTriple(r.careTotalTriple, true) : formatManOnly(curW);
+          const hasSumAny = hasCareSplit ? hasAnyCareTriple(r.careTotalTriple) : (curW > 0);
           return `
             <td class="cov-name-cell" contenteditable="true">${esc(r.coverageName || '')}</td>
-            <td class="${curW > 0 ? 'td-sum' : 'td-zero'}" contenteditable="true">${esc(formatManOnly(curW))}</td>
+            <td class="${hasSumAny ? 'td-sum' : 'td-zero'}" contenteditable="true">${esc(sumDisp)}</td>
             ${pgGroup.items.length ? pgGroup.items.map((_, localIdx) => {
               const absIdx = pgGroup.startIdx + localIdx;
+              if (hasCareSplit && r.careTriplesByPolicy && r.careTriplesByPolicy[absIdx]) {
+                const tri = r.careTriplesByPolicy[absIdx];
+                const isZero = !hasAnyCareTriple(tri);
+                return `
+                  <td class="${isZero ? 'td-zero' : ''} ${localIdx === pCols - 1 ? 'row-actions-wrap' : ''}" contenteditable="true">
+                    ${esc(isZero ? '-' : formatCareTriple(tri, true))}
+                    ${localIdx === pCols - 1 ? `<button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'analysis_pol', ${pCols})">+</button><button type="button" class="row-del-btn" title="행 삭제" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}
+                  </td>
+                `;
+              }
               const w = parseWonAmount(pAmts[absIdx]);
               const isZero = w <= 0;
               return `
@@ -8463,11 +8595,13 @@ ${JSON.stringify(indexedPlans)}`;
 
       const baseExistingSeeds = baseMerged.map(r => {
         const isProp = isProportionalCoverage(r.coverageName);
+        const careAxis = getCareDailyAxis(r.coverageName);
         const existByPlan = policies.map((_, pIdx) => parseWonAmount((r.byPolicyAmounts || [])[pIdx]));
         const existRawByPlan = policies.map((_, pIdx) => {
           const raw = String((r.byPolicyAmounts || [])[pIdx] || '').trim();
           return (raw && raw !== '0' && raw !== '0원' && raw !== '-') ? raw : '';
         });
+        const existCareByPlan = careAxis ? policies.map(() => emptyCareTriple()) : null;
         const riderLinks = [];
 
         policies.forEach((pl, pIdx) => {
@@ -8481,19 +8615,30 @@ ${JSON.stringify(indexedPlans)}`;
             if (matchCoverageRowToRider(r.coverageName, cv.name, cv.stdName)) {
               const w = parseWonAmount(cv.amount);
               const cleanW = w >= 1000 ? w : 0;
+              const careSub = careAxis ? classifyCareDailySubType(cv.name, cv.stdName) : '';
               riderLinks.push({
                 policyIdx: pIdx,
                 riderIdx: rIdx,
                 amountWon: cleanW,
+                careSub,
                 rawName: String(cv.name || cv.stdName || '').trim()
               });
               linkedExistingKeys.add(rk);
+              if (careAxis && existCareByPlan && cleanW > 0) {
+                existCareByPlan[pIdx][careSub] += cleanW;
+              }
               linkedSum += cleanW;
               if (cleanW > linkedMax) linkedMax = cleanW;
               if (!firstLinkedRaw && cv.amount && cv.amount !== '-' && cv.amount !== '0') firstLinkedRaw = String(cv.amount).trim();
             }
           });
-          if (existByPlan[pIdx] === 0 && (linkedSum > 0 || linkedMax > 0)) {
+          if (careAxis && existCareByPlan) {
+            if (hasAnyCareTriple(existCareByPlan[pIdx])) {
+              existByPlan[pIdx] = existCareByPlan[pIdx].general;
+            } else if (existByPlan[pIdx] > 0) {
+              existCareByPlan[pIdx].general = existByPlan[pIdx];
+            }
+          } else if (existByPlan[pIdx] === 0 && (linkedSum > 0 || linkedMax > 0)) {
             existByPlan[pIdx] = isProp ? linkedMax : linkedSum;
           }
           if (!existRawByPlan[pIdx] && firstLinkedRaw) existRawByPlan[pIdx] = firstLinkedRaw;
@@ -8502,7 +8647,9 @@ ${JSON.stringify(indexedPlans)}`;
         const existSumFromPols = isProp
           ? Math.max(0, ...existByPlan)
           : existByPlan.reduce((a, b) => a + b, 0);
-        const origBeforeWon = Math.max(parseWonAmount(r.currentAmount), existSumFromPols);
+        const origBeforeWon = careAxis
+          ? existSumFromPols
+          : Math.max(parseWonAmount(r.currentAmount), existSumFromPols);
 
         return {
           category: r.category,
@@ -8510,6 +8657,8 @@ ${JSON.stringify(indexedPlans)}`;
           recommended: r.recommended || r.defaultRec || '',
           isBase: Boolean(r.isBase),
           isProp,
+          careAxis,
+          existCareByPlan,
           origBeforeWon,
           existByPlan,
           existRawByPlan,
@@ -8673,11 +8822,18 @@ ${JSON.stringify(indexedPlans)}`;
         const newByPlan = Array(newCount).fill(0);
         const newRawByPlan = Array(newCount).fill('');
         const isProp = seed.isProp;
+        const careAxis = seed.careAxis || '';
+        const newCareByPlan = careAxis ? Array.from({ length: newCount }, () => emptyCareTriple()) : null;
 
         js.forEach(j => {
           const ni = flatNewItems[j];
           if (!ni) return;
-          if (isProp) {
+          if (careAxis && newCareByPlan) {
+            const sub = classifyCareDailySubType(ni.name, '');
+            newCareByPlan[ni.npIdx][sub] += ni.won;
+            if (sub === 'general') newByPlan[ni.npIdx] += ni.won;
+            if (!newRawByPlan[ni.npIdx]) newRawByPlan[ni.npIdx] = ni.amt;
+          } else if (isProp) {
             if (ni.won > newByPlan[ni.npIdx]) {
               newByPlan[ni.npIdx] = ni.won;
               newRawByPlan[ni.npIdx] = ni.amt;
@@ -8688,12 +8844,23 @@ ${JSON.stringify(indexedPlans)}`;
           }
         });
 
+        const careHasSplit = Boolean(
+          careAxis && (
+            (seed.existCareByPlan || []).some(t => t.yoyang > 0 || t.nurse > 0) ||
+            (newCareByPlan || []).some(t => t.yoyang > 0 || t.nurse > 0)
+          )
+        );
+
         return {
           category: seed.category,
           coverageName: seed.coverageName,
           recommended: seed.recommended || '',
           isBase: seed.isBase,
           isProp,
+          careAxis,
+          careHasSplit,
+          existCareByPlan: seed.existCareByPlan || null,
+          newCareByPlan,
           origBeforeWon: seed.origBeforeWon,
           existByPlan: seed.existByPlan,
           existRawByPlan: seed.existRawByPlan,
@@ -8757,6 +8924,121 @@ ${JSON.stringify(indexedPlans)}`;
     function computeBaRowStatus(row, stateObj) {
       const { surrenderedPolicyIndices, excludedRidersByPolicy } = stateObj;
       const existCount = row.existByPlan.length;
+
+      // 간병인 일당 3구간(일반/요양/간호 → 15/5/7) 전용 정밀 계산
+      if (row.careAxis && Array.isArray(row.existCareByPlan)) {
+        const forceTriple = Boolean(row.careHasSplit);
+        const effectiveExistByPlan = [];
+        const effCareByPlan = [];
+        const existCellState = [];
+        const perExistHtml = [];
+        let anyCellExcludedOrSurr = false;
+        let anySlotDeducted = false;
+
+        for (let pIdx = 0; pIdx < existCount; pIdx++) {
+          const origTri = row.existCareByPlan[pIdx] || emptyCareTriple();
+          const hasAnyOrig = hasAnyCareTriple(origTri);
+
+          if (surrenderedPolicyIndices.has(pIdx)) {
+            effCareByPlan.push(emptyCareTriple());
+            effectiveExistByPlan.push(0);
+            const st = hasAnyOrig ? 'surrendered' : 'normal';
+            existCellState.push(st);
+            if (st !== 'normal') { anyCellExcludedOrSurr = true; anySlotDeducted = true; }
+            perExistHtml.push(esc(hasAnyOrig ? formatCareTriple(origTri, forceTriple) : '-'));
+          } else {
+            const exclSet = excludedRidersByPolicy[pIdx];
+            const polLinks = (row.riderLinks || []).filter(lk => lk.policyIdx === pIdx);
+            const exclLinks = (exclSet && exclSet.size > 0)
+              ? polLinks.filter(lk => exclSet.has(lk.riderIdx))
+              : [];
+            if (exclLinks.length > 0) {
+              const effTri = { general: origTri.general, yoyang: origTri.yoyang, nurse: origTri.nurse };
+              exclLinks.forEach(lk => {
+                const sub = lk.careSub || classifyCareDailySubType(lk.rawName, '');
+                effTri[sub] = Math.max(0, effTri[sub] - Number(lk.amountWon || 0));
+              });
+              const allGone = !hasAnyCareTriple(effTri) || (polLinks.length > 0 && exclLinks.length >= polLinks.length);
+              const finalEff = allGone ? emptyCareTriple() : effTri;
+              effCareByPlan.push(finalEff);
+              effectiveExistByPlan.push(finalEff.general);
+              const st = allGone ? 'excluded' : 'partial';
+              existCellState.push(st);
+              anyCellExcludedOrSurr = true;
+              anySlotDeducted = true;
+              perExistHtml.push(
+                allGone
+                  ? esc(formatCareTriple(origTri, forceTriple))
+                  : formatCareTriplePartialHtml(origTri, finalEff, forceTriple)
+              );
+            } else {
+              effCareByPlan.push({ ...origTri });
+              effectiveExistByPlan.push(origTri.general);
+              existCellState.push('normal');
+              perExistHtml.push(esc(hasAnyOrig ? formatCareTriple(origTri, forceTriple) : '-'));
+            }
+          }
+        }
+
+        const origCareTotal = sumCareTriple(row.existCareByPlan);
+        const remainCareTotal = sumCareTriple(effCareByPlan);
+        const newCareList = Array.isArray(row.newCareByPlan) ? row.newCareByPlan : [];
+        const newCareTotal = sumCareTriple(newCareList);
+        const afterCareTotal = {
+          general: remainCareTotal.general + newCareTotal.general,
+          yoyang: remainCareTotal.yoyang + newCareTotal.yoyang,
+          nurse: remainCareTotal.nurse + newCareTotal.nurse
+        };
+        const diffTri = {
+          general: afterCareTotal.general - origCareTotal.general,
+          yoyang: afterCareTotal.yoyang - origCareTotal.yoyang,
+          nurse: afterCareTotal.nurse - origCareTotal.nurse
+        };
+        const anyAdded = hasAnyCareTriple(newCareTotal);
+        const anyDiff = diffTri.general !== 0 || diffTri.yoyang !== 0 || diffTri.nurse !== 0;
+
+        let diffText = '-';
+        let diffClass = '';
+        let isChanged = anyCellExcludedOrSurr || anyAdded || anyDiff;
+        if (anyDiff) {
+          diffText = formatCareTripleSigned(diffTri, forceTriple) || '-';
+          const primaryDelta = diffTri.general !== 0 ? diffTri.general : (diffTri.yoyang + diffTri.nurse);
+          diffClass = primaryDelta > 0 ? 'up' : (primaryDelta < 0 ? 'down' : 'prop');
+        } else if (anySlotDeducted && anyAdded) {
+          diffText = '동일';
+          diffClass = 'prop';
+          isChanged = true;
+        } else if (anyCellExcludedOrSurr && !anyAdded) {
+          diffText = '제외 선택';
+          diffClass = 'down';
+          isChanged = true;
+        }
+
+        const perNewText = newCareList.map(nt => hasAnyCareTriple(nt) ? `+${formatCareTriple(nt, forceTriple)}` : '-');
+
+        return {
+          existOrigSum: origCareTotal.general,
+          remainBeforeWon: remainCareTotal.general,
+          addedWon: newCareTotal.general,
+          afterWon: afterCareTotal.general,
+          diffText,
+          diffClass,
+          isChanged,
+          existCellState,
+          effectiveExistByPlan,
+          isProp: false,
+          careDisplay: {
+            forceTriple,
+            hasOrigAny: hasAnyCareTriple(origCareTotal),
+            hasAfterAny: hasAnyCareTriple(afterCareTotal),
+            origText: formatCareTriple(origCareTotal, forceTriple),
+            afterText: formatCareTriple(afterCareTotal, forceTriple),
+            diffText,
+            perExistHtml,
+            perNewText
+          }
+        };
+      }
 
       // 기존 상품별 잔여 금액 계산 (해지된 상품 -> 0, 특약 제외된 상품 -> 해당 특약 정확 차감)
       const effectiveExistByPlan = [];
@@ -9690,16 +9972,23 @@ ${JSON.stringify(indexedPlans)}`;
       const sum39Body = buildMergedCategoryRows(matrixRows, (row) => {
         const st = computeBaRowStatus(row, baSimState);
         const recW = parseWonAmount(row.recommended);
-        const origMark = recW > 0 ? (st.existOrigSum <= 0 ? 'X' : (st.existOrigSum >= recW ? 'O' : 'TRI')) : (st.existOrigSum > 0 ? 'O' : 'X');
+        const cd = st.careDisplay;
+        const origHasAny = cd ? cd.hasOrigAny : (st.existOrigSum > 0);
+        const afterHasAny = cd ? cd.hasAfterAny : (st.afterWon > 0);
+        const origMark = recW > 0
+          ? (st.existOrigSum <= 0 ? (origHasAny ? 'TRI' : 'X') : (st.existOrigSum >= recW ? 'O' : 'TRI'))
+          : (origHasAny ? 'O' : 'X');
         const diffWon = st.afterWon - st.existOrigSum;
-        const diffTxt = st.isProp ? st.diffText : (diffWon !== 0 ? formatSignedManOnly(diffWon) : (st.isChanged ? st.diffText : '-'));
-        const afterCls = st.afterWon > 0 ? `td-after ${st.diffClass === 'down' ? 'is-down' : ''}` : 'td-zero';
+        const diffTxt = cd ? cd.diffText : (st.isProp ? st.diffText : (diffWon !== 0 ? formatSignedManOnly(diffWon) : (st.isChanged ? st.diffText : '-')));
+        const origDisp = cd ? cd.origText : formatManOnly(st.existOrigSum);
+        const afterDisp = cd ? cd.afterText : formatManOnly(st.afterWon);
+        const afterCls = afterHasAny ? `td-after ${st.diffClass === 'down' ? 'is-down' : ''}` : 'td-zero';
         return `
           <td class="cov-name-cell" contenteditable="true">${row.isProp ? '<span class="tag-mini tag-prop">비례</span>' : ''}${esc(row.coverageName)}</td>
           <td class="td-rec" contenteditable="true">${esc(formatManOnly(recW))}</td>
-          <td class="ba-cell-before ${st.existOrigSum > 0 ? 'td-sum' : 'td-zero'}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(formatManOnly(st.existOrigSum))}</td>
+          <td class="ba-cell-before ${origHasAny ? 'td-sum' : 'td-zero'}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(origDisp)}</td>
           <td style="text-align:center;">${renderMarkBadge(origMark)}</td>
-          <td class="ba-cell-after ${afterCls}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(formatManOnly(st.afterWon))}</td>
+          <td class="ba-cell-after ${afterCls}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(afterDisp)}</td>
           <td class="ba-cell-diff td-diff ${st.diffClass || ''} row-actions-wrap" data-row-idx="${row.rIdx}">
             <span class="ba-diff-val" contenteditable="true">${esc(diffTxt)}</span>
             <button type="button" class="row-insert-btn" title="아래에 행 추가" onclick="insertAfterRow(this, 'ba_sum', 1)">+</button>
@@ -9760,10 +10049,13 @@ ${JSON.stringify(indexedPlans)}`;
 
         const bodyHtml = buildMergedCategoryRows(matrixRows, (row) => {
           const st = computeBaRowStatus(row, baSimState);
+          const cd = st.careDisplay;
           const summaryVal = isLastColGroup ? st.afterWon : st.existOrigSum;
+          const summaryHasAny = cd ? (isLastColGroup ? cd.hasAfterAny : cd.hasOrigAny) : (summaryVal > 0);
+          const summaryTxt = cd ? (isLastColGroup ? cd.afterText : cd.origText) : formatManOnly(summaryVal);
           const summaryCls = isLastColGroup
-            ? (st.afterWon > 0 ? `ba-cell-after td-after ${st.diffClass === 'down' ? 'is-down' : ''}` : 'ba-cell-after td-zero')
-            : (st.existOrigSum > 0 ? 'ba-cell-before td-sum' : 'ba-cell-before td-zero');
+            ? (summaryHasAny ? `ba-cell-after td-after ${st.diffClass === 'down' ? 'is-down' : ''}` : 'ba-cell-after td-zero')
+            : (summaryHasAny ? 'ba-cell-before td-sum' : 'ba-cell-before td-zero');
 
           const rowColsHtml = cGroup.map((col, localCi) => {
             const isLast = localCi === cGroup.length - 1;
@@ -9771,15 +10063,16 @@ ${JSON.stringify(indexedPlans)}`;
               const rawVal = Number(row.existByPlan[col.idx] || 0);
               const cellState = st.existCellState[col.idx] || 'normal';
               const effVal = st.effectiveExistByPlan ? Number(st.effectiveExistByPlan[col.idx] || 0) : rawVal;
+              const hasAnyCol = cd ? hasAnyCareTriple((row.existCareByPlan || [])[col.idx]) : (rawVal > 0);
               const cellCls = cellState === 'surrendered'
                 ? 'cell-surrendered'
-                : (cellState === 'excluded' ? 'cell-excluded' : (cellState === 'partial' ? 'cell-partial' : (rawVal <= 0 ? 'td-zero' : '')));
+                : (cellState === 'excluded' ? 'cell-excluded' : (cellState === 'partial' ? 'cell-partial' : (!hasAnyCol ? 'td-zero' : '')));
               const txt = rawVal > 0 ? formatManOnly(rawVal) : '-';
-              const innerDisplay = cellState === 'partial'
-                ? formatPartialCellHtml(effVal, rawVal)
-                : esc(txt);
+              const innerDisplay = cd
+                ? (cd.perExistHtml[col.idx] || '-')
+                : (cellState === 'partial' ? formatPartialCellHtml(effVal, rawVal) : esc(txt));
               const partTip = cellState === 'partial'
-                ? ` title="동일 상품 내 중복 특약 일부 삭제 반영 (기존 ${formatManOnly(rawVal)}만 → 잔여 ${formatManOnly(effVal)}만)"`
+                ? (cd ? ` title="간병인(일반/요양/간호) 중 일부 특약 삭제 반영"` : ` title="동일 상품 내 중복 특약 일부 삭제 반영 (기존 ${formatManOnly(rawVal)}만 → 잔여 ${formatManOnly(effVal)}만)"`)
                 : '';
               return `
                 <td class="ba-pol-cell ${cellCls} ${isLast ? 'row-actions-wrap' : ''}" data-row-idx="${row.rIdx}" data-pol-kind="exist" data-pol-idx="${col.idx}"${partTip} contenteditable="true">
@@ -9789,10 +10082,11 @@ ${JSON.stringify(indexedPlans)}`;
               `;
             } else {
               const rawVal = Number(row.newByPlan[col.idx] || 0);
-              const isZero = rawVal <= 0;
+              const newTxt = cd ? (cd.perNewText[col.idx] || '-') : (rawVal <= 0 ? '-' : `+${formatManOnly(rawVal)}`);
+              const isZero = newTxt === '-';
               return `
                 <td class="${isZero ? 'td-zero' : 'new-col-cell'} ${isLast ? 'row-actions-wrap' : ''}" data-row-idx="${row.rIdx}" data-pol-kind="new" data-pol-idx="${col.idx}" contenteditable="true">
-                  ${esc(isZero ? '-' : `+${formatManOnly(rawVal)}`)}
+                  ${esc(newTxt)}
                   ${isLast ? `<button type="button" class="row-insert-btn" onclick="insertAfterRow(this, 'ba_matrix', ${cLen})">+</button><button type="button" class="row-del-btn" onclick="deleteRowAndAdjustSpan(this)">×</button>` : ''}
                 </td>
               `;
@@ -9801,7 +10095,7 @@ ${JSON.stringify(indexedPlans)}`;
 
           return `
             <td class="cov-name-cell" contenteditable="true">${row.isProp ? '<span class="tag-mini tag-prop">비례</span>' : ''}${esc(row.coverageName)}</td>
-            <td class="${summaryCls}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(formatManOnly(summaryVal))}</td>
+            <td class="${summaryCls}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(summaryTxt)}</td>
             ${rowColsHtml}
           `;
         }, (row) => {
@@ -10029,8 +10323,11 @@ ${JSON.stringify(indexedPlans)}`;
     }
 
     function patchSingleBaRowDom(row, trEntries, st) {
+      const cd = st.careDisplay;
       const diffWon = st.afterWon - st.existOrigSum;
-      const diffDisp = st.isProp ? st.diffText : (diffWon !== 0 ? formatSignedManOnly(diffWon) : (st.isChanged ? st.diffText : '-'));
+      const diffDisp = cd ? cd.diffText : (st.isProp ? st.diffText : (diffWon !== 0 ? formatSignedManOnly(diffWon) : (st.isChanged ? st.diffText : '-')));
+      const afterHasAny = cd ? cd.hasAfterAny : (st.afterWon > 0);
+      const afterDisp = cd ? cd.afterText : formatManOnly(st.afterWon);
       for (let i = 0; i < trEntries.length; i++) {
         const entry = trEntries[i];
         const tr = entry.tr;
@@ -10042,10 +10339,10 @@ ${JSON.stringify(indexedPlans)}`;
 
         const afterTd = entry.afterTd;
         if (afterTd) {
-          afterTd.classList.toggle('td-after', st.afterWon > 0);
-          afterTd.classList.toggle('td-zero', st.afterWon <= 0);
+          afterTd.classList.toggle('td-after', afterHasAny);
+          afterTd.classList.toggle('td-zero', !afterHasAny);
           afterTd.classList.toggle('is-down', st.diffClass === 'down');
-          afterTd.innerText = formatManOnly(st.afterWon);
+          afterTd.innerText = afterDisp;
         }
 
         const diffTd = entry.diffTd;
@@ -10063,16 +10360,19 @@ ${JSON.stringify(indexedPlans)}`;
           const cState = st.existCellState[pIdx] || 'normal';
           const rawVal = Number(row.existByPlan[pIdx] || 0);
           const effVal = st.effectiveExistByPlan ? Number(st.effectiveExistByPlan[pIdx] || 0) : rawVal;
+          const hasAnyCol = cd ? hasAnyCareTriple((row.existCareByPlan || [])[pIdx]) : (rawVal > 0);
           polTd.classList.toggle('cell-surrendered', cState === 'surrendered');
           polTd.classList.toggle('cell-excluded', cState === 'excluded');
           polTd.classList.toggle('cell-partial', cState === 'partial');
-          polTd.classList.toggle('td-zero', rawVal <= 0 && cState === 'normal');
+          polTd.classList.toggle('td-zero', !hasAnyCol && cState === 'normal');
           const txt = rawVal > 0 ? formatManOnly(rawVal) : '-';
-          const innerDisplay = cState === 'partial'
-            ? formatPartialCellHtml(effVal, rawVal)
-            : esc(txt);
+          const innerDisplay = cd
+            ? (cd.perExistHtml[pIdx] || '-')
+            : (cState === 'partial' ? formatPartialCellHtml(effVal, rawVal) : esc(txt));
           if (cState === 'partial') {
-            polTd.title = `동일 상품 내 중복 특약 일부 삭제 반영 (기존 ${formatManOnly(rawVal)}만 → 잔여 ${formatManOnly(effVal)}만)`;
+            polTd.title = cd
+              ? `간병인(일반/요양/간호) 중 일부 특약 삭제 반영`
+              : `동일 상품 내 중복 특약 일부 삭제 반영 (기존 ${formatManOnly(rawVal)}만 → 잔여 ${formatManOnly(effVal)}만)`;
           } else {
             polTd.removeAttribute('title');
           }
@@ -10945,9 +11245,10 @@ ${JSON.stringify(indexedPlans)}`;
       const extraChangedCnt = Math.max(0, changedRows.length - topChanged.length);
 
       const tblBody = topChanged.length ? topChanged.map(({ r, st, diffW }) => {
-        const beforeTxt = st.existOrigSum > 0 ? formatManOnly(st.existOrigSum) : '-';
-        const afterTxt = st.afterWon > 0 ? formatManOnly(st.afterWon) : '-';
-        const diffTxt = st.isProp ? st.diffText : (diffW !== 0 ? formatSignedManOnly(diffW) : st.diffText);
+        const cd = st.careDisplay;
+        const beforeTxt = cd ? cd.origText : (st.existOrigSum > 0 ? formatManOnly(st.existOrigSum) : '-');
+        const afterTxt = cd ? cd.afterText : (st.afterWon > 0 ? formatManOnly(st.afterWon) : '-');
+        const diffTxt = cd ? cd.diffText : (st.isProp ? st.diffText : (diffW !== 0 ? formatSignedManOnly(diffW) : st.diffText));
         const diffCls = st.diffClass === 'up' ? 'up' : (st.diffClass === 'down' ? 'dn' : '');
         return `
           <tr>
@@ -11096,11 +11397,14 @@ ${JSON.stringify(indexedPlans)}`;
       const CORE_KEYS = [
         '일반암', '유사암', '뇌혈관질환', '허혈성심장질환',
         '질병입원의료비', '상해수술비', '질병수술비', '종수술비(1~5종)',
-        '간병인/간호간병질병일당', '교통사고처리지원금'
+        '간병인/요양/간호(질병)', '교통사고처리지원금'
       ];
       const picked = [];
       CORE_KEYS.forEach(nm => {
-        const found = targetRows.find(r => String(r.coverageName || '').trim() === nm);
+        const found = targetRows.find(r => {
+          const rn = String(r.coverageName || '').trim();
+          return rn === nm || (nm === '간병인/요양/간호(질병)' && rn === '간병인/간호간병질병일당');
+        });
         if (found) picked.push(found);
       });
       if (picked.length < 8) {
@@ -11112,8 +11416,9 @@ ${JSON.stringify(indexedPlans)}`;
       const rowsHtml = picked.slice(0, 10).map(r => {
         const curW = parseWonAmount(r.currentAmount);
         const recW = parseWonAmount(r.recommended);
-        const amtTxt = curW > 0 ? `${formatManOnly(curW)}만` : '미가입';
-        const isZero = curW <= 0;
+        const hasCareSplit = Boolean(r.careTotalTriple && r.careHasSplit);
+        const isZero = hasCareSplit ? !hasAnyCareTriple(r.careTotalTriple) : (curW <= 0);
+        const amtTxt = isZero ? '미가입' : (hasCareSplit ? `${formatCareTriple(r.careTotalTriple, true)}만` : `${formatManOnly(curW)}만`);
         return `
           <div class="mc-row">
             <div class="mc-row-l">

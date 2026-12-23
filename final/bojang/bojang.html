@@ -1094,8 +1094,12 @@
     table.sheet-39 tbody td.td-diff.down { color: var(--rp-danger); }
     table.sheet-39 tbody td.td-zero, table.sheet-39 tbody td.none-cell { color: #94a3b8; text-align: center; font-weight: 500; }
     table.sheet-39 tbody td.new-col-cell { background: var(--rp-accent-soft); color: var(--rp-accent); font-weight: 800; }
-    table.sheet-39 tbody td.cell-surrendered { background: var(--rp-danger-bg) !important; color: var(--rp-danger) !important; text-decoration: line-through; }
-    table.sheet-39 tbody td.cell-excluded { background: var(--rp-warn-bg) !important; color: var(--rp-warn) !important; text-decoration: line-through; }
+    table.sheet-39 tbody td.cell-surrendered,
+    table.sheet-39 tbody td.cell-surrendered .ba-pol-val { background: var(--rp-danger-bg) !important; color: var(--rp-danger) !important; text-decoration: line-through !important; }
+    table.sheet-39 tbody td.cell-excluded,
+    table.sheet-39 tbody td.cell-excluded .ba-pol-val { background: var(--rp-warn-bg) !important; color: var(--rp-warn) !important; text-decoration: line-through !important; }
+    table.sheet-39 tbody td.cell-surrendered .ba-pol-val,
+    table.sheet-39 tbody td.cell-excluded .ba-pol-val { display: inline-block; background: transparent !important; }
     table.sheet-39 tbody td.cell-partial { background: var(--rp-warn-bg) !important; color: var(--rp-warn) !important; font-weight: 800; font-size: 9.8px; line-height: 1.02; padding-top: 1px; padding-bottom: 1px; }
     .cell-part-sub { display: block; font-size: 7.2px; font-weight: 700; color: #9a3412; letter-spacing: -0.35px; line-height: 1.02; margin-top: 0.5px; white-space: nowrap; }
     table.sheet-39 tbody tr.cat-top-border td { border-top: 1.2px solid var(--rp-line); }
@@ -8843,7 +8847,7 @@ ${JSON.stringify(indexedPlans)}`;
           diffClass = 'down';
           isChanged = true;
         } else if (totalDeducted > 0 && addedWon > 0) {
-          diffText = '대체 완료';
+          diffText = '동일';
           diffClass = 'prop';
           isChanged = true;
         } else if (anyCellExcludedOrSurr && addedWon === 0) {

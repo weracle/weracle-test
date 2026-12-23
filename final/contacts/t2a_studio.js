@@ -1577,7 +1577,7 @@
       const extraTiles = [
         {
           id: 't2aTouchBatchBtn', onclick: "openT2AQuickAssign('touch')",
-          icon: HUB_SVG.stetho, color: '#0284c7', title: '상품인사이트', sub: '건강 · 라이프 · 자산',
+          icon: HUB_SVG.stetho, color: '#0284c7', title: '상품인사이트', sub: '보장성 · 손보 · 생보 · 기타',
           badgeText: isUnsetTab ? (noTouchCnt > 0 ? `미분류 ${noTouchCnt}` : '완료 ✓') : '27개',
           badgeCls: isUnsetTab ? (noTouchCnt > 0 ? 'amber' : 'mint') : 'sky'
         },
@@ -3395,7 +3395,7 @@
           <button type="button" class="t2a-stab ${curTab === 'etc' ? 'on' : ''}" onclick="setT2ALookupTouchTab('etc')">보장성기타</button>
           </div>
         </div>
-        <div class="t2a-touch-grid ${curTab === 'life' ? 'cols-6' : ''}">
+        <div class="t2a-touch-grid ${curTab === 'health' ? 'cols-5' : (curTab === 'asset' ? 'cols-3' : '')}">
           ${list.map(t => {
             const on = state.filters.insights.has(t);
             const cnt = countMap.get(t) || 0;

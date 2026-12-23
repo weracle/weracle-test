@@ -3732,7 +3732,7 @@ const safeJumin = String(formatJumin(member["주민번호"] || member["사업자
             <div class="detail-item"><strong>대표자명 / 주민번호</strong><span>${member["대표자명"] || "-"} / ${member["대표자주민번호"] ? renderJuminInteractive(member["대표자주민번호"], 'fam-corp-' + (member["고객번호"] || mId || '0')) : "-"}</span></div>
             <div class="detail-item" style="grid-column: 1 / -1;"><strong>사업장주소(대표주소)</strong><span>${member["사업장주소"] || member["대표주소"] || member["주소"] || "-"}</span></div>
             <div class="detail-item"><strong>폰번호 / 회사전화번호</strong><span>${formatPhone(member["대표자폰번호"] || member["대표자핸드폰"] || member["대표핸드폰"]) || "-"} / ${formatPhone(member["사업자전화번호"] || member["사업장전화번호"] || member["회사전화번호"]) || "-"}</span></div>
-            <div class="detail-item" style="grid-column: 1 / -1;"><strong>터치인사이트</strong><span>${cleanTouchInsight(member["터치인사이트"] || "-")}</span></div>
+            <div class="detail-item" style="grid-column: 1 / -1;"><strong>상품인사이트</strong><span>${cleanTouchInsight(member["터치인사이트"] || "-")}</span></div>
         </div>`;
         info2Html = `<div style="padding:15px; color:#64748b;">법인 고객은 2차 정보가 없습니다.</div>`;
     } else {
@@ -3747,7 +3747,7 @@ const safeJumin = String(formatJumin(member["주민번호"] || member["사업자
             <div class="detail-item"><strong>가족사항</strong><span>${member["가족사항"] || "-"}</span></div>
             <div class="detail-item"><strong>반려동물(종/이름/코드)</strong><span>${member["반려동물"] || "-"} / ${member["동물이름"] || "-"} / ${member["코드"] || "-"}</span></div>
             <div class="detail-item"><strong>운전여부 / 차량용도</strong><span>${member["운전여부"] || "-"} / ${member["차량용도"] || member["차종류"] || "-"}</span></div>
-            <div class="detail-item" style="grid-column: 1 / -1;"><strong>터치인사이트</strong><span>${cleanTouchInsight(member["터치인사이트"] || "-")}</span></div>
+            <div class="detail-item" style="grid-column: 1 / -1;"><strong>상품인사이트</strong><span>${cleanTouchInsight(member["터치인사이트"] || "-")}</span></div>
         </div>`;
     }
     
@@ -6191,7 +6191,7 @@ const htmlContent = `
          </tr>
      </table>
 
-     <div class="section-title"> 터치인사이트</div>
+     <div class="section-title"> 상품인사이트</div>
      <table class="print-table">
          <tr>
              <th width="15%">가족사항</th>
@@ -6206,7 +6206,7 @@ const htmlContent = `
              <td>${getVal('코드')}</td>
          </tr>
          <tr>
-             <th>터치인사이트</th>
+             <th>상품인사이트</th>
              <td colspan="3">${getVal('터치인사이트')}</td>
          </tr>
      </table>
@@ -9371,7 +9371,7 @@ window.generateProfileHtml = function(client) {
         <!-- Tab Navigation -->
         <div style="display:flex; gap:32px; border-bottom: 1px solid #e2e8f0; margin-bottom: 32px; padding: 0 8px;">
             <button onclick="switchProfileTab(this, 'tab-basic')" class="profile-tab-btn" style="background:none; border:none; border-bottom:3px solid #3b82f6; color:#3b82f6; font-weight:800; font-size:16px; padding:12px 4px; cursor:pointer; transition:0.2s;">기본정보(1차정보)</button>
-            <button onclick="switchProfileTab(this, 'tab-touch')" class="profile-tab-btn" style="background:none; border:none; border-bottom:3px solid transparent; color:#64748b; font-weight:600; font-size:16px; padding:12px 4px; cursor:pointer; transition:0.2s;">터치인사이트</button>
+            <button onclick="switchProfileTab(this, 'tab-touch')" class="profile-tab-btn" style="background:none; border:none; border-bottom:3px solid transparent; color:#64748b; font-weight:600; font-size:16px; padding:12px 4px; cursor:pointer; transition:0.2s;">상품인사이트</button>
             <button onclick="switchProfileTab(this, 'tab-ins')" class="profile-tab-btn" style="background:none; border:none; border-bottom:3px solid transparent; color:#64748b; font-weight:600; font-size:16px; padding:12px 4px; cursor:pointer; transition:0.2s;">보험가입내역</button>
             <button onclick="switchProfileTab(this, 'tab-bojang')" class="profile-tab-btn" style="background:none; border:none; border-bottom:3px solid transparent; color:#64748b; font-weight:600; font-size:16px; padding:12px 4px; cursor:pointer; transition:0.2s;">보장분석</button>
         </div>
@@ -9440,7 +9440,7 @@ window.generateProfileHtml = function(client) {
         <!-- Tab Content: Touch Insight --><!-- Tab Content: Touch Insight -->
         <div id="tab-touch" class="profile-tab-content" style="display:none; animation: fadeIn 0.3s ease;">
             <div style="background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 40px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); min-height: 300px;">
-                <h3 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 24px 0;"><i class="fa-solid fa-tags" style="color:#3b82f6; margin-right:8px;"></i> 터치인사이트</h3>
+                <h3 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 24px 0;"><i class="fa-solid fa-tags" style="color:#3b82f6; margin-right:8px;"></i> 상품인사이트</h3>
                 <div style="color: #475569; font-size: 16px; display: flex; flex-wrap: wrap; gap: 12px;">
                     ` + touchTags + `
                 </div>

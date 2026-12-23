@@ -1140,7 +1140,7 @@
       .split-mgr { grid-template-columns: 1fr; overflow-y: auto; }
       .modal-card.wide { height: 92vh; }
     }
-    /* ===== 상품인사이트 (27종) & 계약고객 연동 스타일 ===== */
+    /* ===== 상품인사이트 (22종) & 계약고객 연동 스타일 ===== */
     .contract-seg {
       display: inline-flex;
       gap: 4px;
@@ -2890,8 +2890,10 @@
     .t2a-shelf-add-btn:hover { background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%); border-color: #0284c7; color: #ffffff; }
 
     .t2a-touch-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+    .t2a-touch-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+    .t2a-touch-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
     .t2a-touch-grid.cols-6 { grid-template-columns: repeat(6, 1fr); }
-    @media (max-width: 960px) { .t2a-touch-grid, .t2a-touch-grid.cols-6 { grid-template-columns: repeat(4, 1fr); } }
+    @media (max-width: 960px) { .t2a-touch-grid, .t2a-touch-grid.cols-5, .t2a-touch-grid.cols-3, .t2a-touch-grid.cols-6 { grid-template-columns: repeat(4, 1fr); } }
     .t2a-tcard {
       background: linear-gradient(180deg, #f2f9ff 0%, #dff0fe 100%);
       border: 1px solid #9bd0f9; border-radius: 10px;
@@ -4898,7 +4900,7 @@
         <div class="ins-picker" style="border-color:#bae6fd; background:#f8fbff;">
           <div class="ins-main-tabs" id="cmInsightMainTabs">
             <button type="button" class="ins-main-tab on" data-cmmtab="touch" onclick="switchCmInsightMainTab('touch')">
-              <i class="fa-solid fa-bullseye"></i>상품인사이트 (27종)<span class="tab-cnt" id="cmTouchSelCnt"></span>
+              <i class="fa-solid fa-bullseye"></i>상품인사이트 (22종)<span class="tab-cnt" id="cmTouchSelCnt"></span>
             </button>
             <button type="button" class="ins-main-tab" data-cmmtab="custom" onclick="switchCmInsightMainTab('custom')">
               <i class="fa-solid fa-sparkles"></i>나만의 인사이트<span class="tab-cnt" id="cmCustomSelCnt"></span>
@@ -4907,9 +4909,10 @@
 
           <div id="cmTouchPane">
             <div class="ti-tabs" id="cmTouchTabs" style="margin-bottom:8px;">
-              <button type="button" class="ti-tab on" data-cmtitab="health" onclick="switchCmTouchTab('health')">건강의료 (14)</button>
-              <button type="button" class="ti-tab" data-cmtitab="life" onclick="switchCmTouchTab('life')">라이프 (6)</button>
-              <button type="button" class="ti-tab" data-cmtitab="asset" onclick="switchCmTouchTab('asset')">노후자산 (7)</button>
+              <button type="button" class="ti-tab on" data-cmtitab="health" onclick="switchCmTouchTab('health')">보장성 (5)</button>
+              <button type="button" class="ti-tab" data-cmtitab="life" onclick="switchCmTouchTab('life')">손보전략 (7)</button>
+              <button type="button" class="ti-tab" data-cmtitab="asset" onclick="switchCmTouchTab('asset')">생보전략 (3)</button>
+              <button type="button" class="ti-tab" data-cmtitab="etc" onclick="switchCmTouchTab('etc')">보장성기타 (7)</button>
             </div>
             <div class="ip-grid" id="cmTouchGrid" style="grid-template-columns:repeat(3,1fr);"></div>
           </div>
@@ -5035,9 +5038,10 @@
           </button>
         </div>
         <div class="ti-tabs" id="bulkTouchTabs" style="margin-bottom:4px;">
-          <button type="button" class="ti-tab on" data-bulktitab="health" onclick="switchBulkTouchTab('health')">건강의료 14</button>
-          <button type="button" class="ti-tab" data-bulktitab="life" onclick="switchBulkTouchTab('life')">라이프 6</button>
-          <button type="button" class="ti-tab" data-bulktitab="asset" onclick="switchBulkTouchTab('asset')">노후자산 7</button>
+          <button type="button" class="ti-tab on" data-bulktitab="health" onclick="switchBulkTouchTab('health')">보장성 5</button>
+          <button type="button" class="ti-tab" data-bulktitab="life" onclick="switchBulkTouchTab('life')">손보전략 7</button>
+          <button type="button" class="ti-tab" data-bulktitab="asset" onclick="switchBulkTouchTab('asset')">생보전략 3</button>
+          <button type="button" class="ti-tab" data-bulktitab="etc" onclick="switchBulkTouchTab('etc')">보장성기타 7</button>
         </div>
         <div class="ip-grid" id="bulkInsightGrid"></div>
       </div>
@@ -5336,7 +5340,8 @@
         }
         if (tok === '보장분석완료' && !analysisStatus) analysisStatus = '완료';
         else if (tok === '보장분석예정' && !analysisStatus) analysisStatus = '예정';
-        insights.push(tok);
+        const normTok = normalizeTouchInsightTag(tok);
+        if (normTok && !insights.includes(normTok)) insights.push(normTok);
       });
       const uid = String(row.uid || row.UID || row['UID'] || '').trim();
       return {
@@ -8149,6 +8154,6 @@
     </div>
   </div>
 
-  <script src="t2a_studio.js?v=20261223_v3" charset="UTF-8"></script>
+  <script src="t2a_studio.js?v=20261223_v4" charset="UTF-8"></script>
 </body>
 </html>

@@ -113,6 +113,10 @@
     '보장성기타': ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타']
   };
   const TOUCH_INSIGHT_SET = new Set(Object.values(TOUCH_INSIGHT_CATS).flat());
+  const LEGACY_TOUCH_ALIAS = {
+    '종합': '종합플랜', '진단비': '3대 진단비', '주요치료비': '3대 치료&생활비', '생활비': '3대 치료&생활비',
+    '입원': '간병&입원', '간병': '간병&입원', '치매': '치매장기요양', '장기요양': '치매장기요양'
+  };
   const WLS_TEMP_LIST = [
     { id: 'A', label: '🔥 상품 제안 가능', short: '상품제안', bg: '#fff1f2', col: '#be123c', bd: '#fda4af' },
     { id: 'B', label: '🟢 보험 상담 가능', short: '보험상담', bg: '#ecfdf5', col: '#047857', bd: '#6ee7b7' },
@@ -481,9 +485,9 @@
       if (phone && blSet.has(phone)) return;
       const key = phone ? ('p:' + phone) : ('n:' + name.toLowerCase());
       const tokens = parseInsightsTokens(item.insights !== undefined ? item.insights : (item['인사이트'] || item['그룹'] || item.groups || ''));
-      const touchInsights = tokens.filter(t => TOUCH_INSIGHT_SET.has(t));
+      const normTokens = Array.from(new Set(tokens.map(t => LEGACY_TOUCH_ALIAS[t] || t))); const touchInsights = normTokens.filter(t => TOUCH_INSIGHT_SET.has(t));
       const traits = tokens.filter(t => CONTACTS_SYSTEM_TRAIT_SET.has(t));
-      const customInsights = tokens.filter(t => !TOUCH_INSIGHT_SET.has(t) && !isContactsSystemMetaToken(t));
+      const customInsights = normTokens.filter(t => !TOUCH_INSIGHT_SET.has(t) && !isContactsSystemMetaToken(t));
       const salesTemp = normalizeSalesTemp(item, tokens);
       const pipelineStatus = String(item['상태'] || '').trim();
       mergeInto({

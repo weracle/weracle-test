@@ -1161,7 +1161,7 @@
     window._t2aActiveWorkTab = tab;
     if (tab === 'view') t2aState.viewSubTab = 'general';
     if (tab === 'control') t2aState.controlTab = 'home';
-    if (tab === 'register' || tab === 'view' || tab === 'control') {
+    if (tab === 'register' || tab === 'view' || tab === 'control' || tab === 'product') {
       try { localStorage.setItem(LS_LAST_TAB, tab); } catch (_) {}
     }
     if (typeof state !== 'undefined' && state.mode === 'blacklist') {
@@ -1186,6 +1186,7 @@
     const conPrev = document.getElementById('t2aContractViewPreview');
     const regHub = document.getElementById('t2aRegisterHub');
     const ctrlHub = document.getElementById('t2aControlHub');
+    const prodHub = document.getElementById('t2aProductHub');
     const cBody = document.querySelector('.c-body:not(#t2aContractViewPreview)');
     if (!ctrlHub || !cBody) return;
 
@@ -1200,11 +1201,13 @@
       if (regHub) regHub.classList.remove('open');
       cBody.style.display = '';
       ctrlHub.style.display = 'none';
+      if (prodHub) prodHub.classList.remove('open');
     } else {
       const isHome = t2aState.workTab === 'home';
       const isView = t2aState.workTab === 'view';
       const isReg = t2aState.workTab === 'register';
       const isCtrl = t2aState.workTab === 'control';
+      const isProd = t2aState.workTab === 'product';
       const isViewCon = isView && t2aState.viewSubTab === 'contract';
 
       if (landing) landing.classList.toggle('open', isHome);
@@ -1217,6 +1220,8 @@
       if (regHub) regHub.classList.toggle('open', isReg);
       cBody.style.display = (isView && !isViewCon) ? '' : 'none';
       ctrlHub.style.display = isCtrl ? 'flex' : 'none';
+      if (prodHub) prodHub.classList.toggle('open', isProd);
+      if (isProd && typeof window.renderT2AProductHub === 'function') window.renderT2AProductHub();
 
       // Sync 고객 조회 sub-tabs (일반정보 | 계약정보 + 계약정보 상단 보험사별 조회 바)
       const vGen = document.getElementById('vSubGenBtn');
@@ -1261,6 +1266,8 @@
     if (tView) tView.classList.toggle('on', !isBl && t2aState.workTab === 'view');
     if (tReg) tReg.classList.toggle('on', !isBl && t2aState.workTab === 'register');
     if (tCtrl) tCtrl.classList.toggle('on', !isBl && t2aState.workTab === 'control');
+    const tProd = document.getElementById('tabProdBtn');
+    if (tProd) tProd.classList.toggle('on', !isBl && t2aState.workTab === 'product');
 
     const contacts = (typeof state !== 'undefined' && Array.isArray(state.contacts)) ? state.contacts : [];
     const total = contacts.length;
@@ -1285,6 +1292,11 @@
     if (elVGen) elVGen.textContent = total;
     const elVCon = document.getElementById('vSubConCnt');
     if (elVCon) elVCon.textContent = contractCnt;
+    const prodUnorg = contacts.filter(c => !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t))).length;
+    const elTopProdUnorg = document.getElementById('topProdUnorgCnt');
+    if (elTopProdUnorg) elTopProdUnorg.textContent = prodUnorg > 0 ? `미분류 ${prodUnorg}` : '완료';
+    const elLandProdUnorg = document.getElementById('landProdUnorgBadge');
+    if (elLandProdUnorg) elLandProdUnorg.textContent = prodUnorg > 0 ? `미분류 ${prodUnorg}명` : '정리 완료';
     const elLandUnorg = document.getElementById('landUnorgCntBadge');
     if (elLandUnorg) elLandUnorg.textContent = unorg > 0 ? `미분류 ${unorg}명` : '정리 완료';
     const chkSkip = document.getElementById('t2aSkipHomeChk');
@@ -1556,12 +1568,6 @@
 
       const noTouchCnt = contacts.filter(c => !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t))).length;
       const extraTiles = [
-        {
-          id: 't2aTouchBatchBtn', onclick: "openT2AQuickAssign('touch')",
-          icon: HUB_SVG.stetho, color: '#0284c7', title: '상품인사이트', sub: '보장성 · 손보 · 생보 · 기타',
-          badgeText: isUnsetTab ? (noTouchCnt > 0 ? `미분류 ${noTouchCnt}` : '완료 ✓') : '22개',
-          badgeCls: isUnsetTab ? (noTouchCnt > 0 ? 'amber' : 'mint') : 'sky'
-        },
         {
           id: 't2aCustomBatchBtn', onclick: "openT2AQuickAssign('custom')",
           icon: HUB_SVG.star, color: '#e11d48', title: '나만의 인사이트', sub: '직접 만든 그룹',
@@ -6287,4 +6293,196 @@
     if (typeof showToast === 'function') showToast(`계약이 '${toC.name}' 님으로 이동되었습니다.`);
   };
 
+
+  // =========================================================================
+  // DEDICATED TAB: 상품인사이트 분류 (보장성 5 · 손보전략 7 · 생보전략 3 · 보장성기타 7)
+  // =========================================================================
+  const PROD_HUB_CATS = [
+    { id: 'health', label: '보장성', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원'] },
+    { id: 'life', label: '손보전략', items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험'] },
+    { id: 'asset', label: '생보전략', items: ['연금','종신','정기'] },
+    { id: 'etc', label: '보장성기타', items: ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타'] }
+  ];
+  const prodDraftMap = new Map(); // key -> Set<tag> (staged when prodOnlyUnset === true)
+  t2aState.prodCat = t2aState.prodCat || 'health';
+  if (typeof t2aState.prodOnlyUnset !== 'boolean') t2aState.prodOnlyUnset = true;
+  t2aState.prodPage = t2aState.prodPage || 0;
+  t2aState.prodLimit = t2aState.prodLimit || 60;
+  t2aState.prodSearch = t2aState.prodSearch || '';
+
+  window.t2aProdSetCat = function (catId) {
+    t2aState.prodCat = catId;
+    t2aState.prodPage = 0;
+    t2aState.prodLimit = 60;
+    renderT2AProductHub();
+  };
+
+  window.t2aProdSetOnlyUnset = function (flag) {
+    t2aState.prodOnlyUnset = Boolean(flag);
+    t2aState.prodPage = 0;
+    t2aState.prodLimit = 60;
+    prodDraftMap.clear();
+    renderT2AProductHub();
+  };
+
+  window.t2aProdSetPage = function (p) {
+    t2aState.prodPage = Math.max(0, p);
+    renderT2AProductHub();
+  };
+
+  window.t2aProdSetSearch = function (val) {
+    t2aState.prodSearch = String(val || '');
+    t2aState.prodPage = 0;
+    renderT2AProductHub();
+  };
+
+  window.t2aProdClearDrafts = function () {
+    prodDraftMap.clear();
+    renderT2AProductHub();
+  };
+
+  window.t2aProdToggleTag = function (key, tag) {
+    const c = (state.contacts || []).find(x => x.key === key);
+    if (!c) return;
+    if (t2aState.prodOnlyUnset) {
+      const cur = prodDraftMap.get(key) instanceof Set ? new Set(prodDraftMap.get(key)) : new Set();
+      if (cur.has(tag)) cur.delete(tag);
+      else cur.add(tag);
+      if (cur.size === 0) prodDraftMap.delete(key);
+      else prodDraftMap.set(key, cur);
+      renderT2AProductHub();
+      return;
+    }
+    toggleTagInContact(c, tag);
+    if (typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
+    syncInsightMetaFromContacts();
+    renderT2AProductHub();
+    persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
+  };
+
+  window.t2aProdCommitDrafts = function () {
+    if (prodDraftMap.size === 0) {
+      if (typeof showToast === 'function') showToast('먼저 등록할 고객의 상품인사이트를 선택해 주세요.');
+      return;
+    }
+    let cnt = 0;
+    prodDraftMap.forEach((tagSet, key) => {
+      const c = (state.contacts || []).find(x => x.key === key);
+      if (!c || !(tagSet instanceof Set) || tagSet.size === 0) return;
+      c.insights = Array.isArray(c.insights) ? c.insights : [];
+      tagSet.forEach(t => { if (!c.insights.includes(t)) c.insights.push(t); });
+      if (typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
+      cnt++;
+    });
+    prodDraftMap.clear();
+    syncInsightMetaFromContacts();
+    if (typeof persistContacts === 'function') persistContacts(true);
+    else persistT2AContacts();
+    scheduleBackgroundRenderAll(false);
+    if (typeof showToast === 'function') showToast(`${cnt}명의 상품인사이트가 등록·저장되었습니다.`);
+    renderT2AProductHub();
+    window.syncT2AStudioUI();
+  };
+
+  window.renderT2AProductHub = function () {
+    const host = document.getElementById('t2aProductHub');
+    if (!host) return;
+    const contacts = (typeof state !== 'undefined' && Array.isArray(state.contacts)) ? state.contacts : [];
+    const activeCat = PROD_HUB_CATS.find(g => g.id === t2aState.prodCat) || PROD_HUB_CATS[0];
+    const isUnset = Boolean(t2aState.prodOnlyUnset);
+    const q = (t2aState.prodSearch || '').trim().toLowerCase();
+
+    const allUnsetCnt = contacts.filter(c => !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t))).length;
+    const filtered = contacts.filter(c => {
+      if (q && ![c.name, c.phone, c.memo].join(' ').toLowerCase().includes(q)) return false;
+      if (isUnset) {
+        return !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t));
+      }
+      return true;
+    });
+
+    let shown = [];
+    let footHtml = '';
+    if (isUnset) {
+      const pageSize = 10;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (t2aState.prodPage >= totalPages) t2aState.prodPage = totalPages - 1;
+      const curPage = Math.max(0, t2aState.prodPage);
+      shown = filtered.slice(curPage * pageSize, curPage * pageSize + pageSize);
+      const draftCnt = prodDraftMap.size;
+      footHtml = `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="t2a-ab-clear" style="padding:6px 11px;font-size:12px;font-weight:800;${curPage <= 0 ? 'opacity:0.4;pointer-events:none;' : ''}" onclick="t2aProdSetPage(${curPage - 1})">‹ 이전 10명</button>
+          <span style="font-size:12px;font-weight:800;color:#475569;padding:0 4px;">${curPage + 1} / ${totalPages} 페이지 (미분류 ${filtered.length}명)</span>
+          <button type="button" class="t2a-ab-clear" style="padding:6px 11px;font-size:12px;font-weight:800;${curPage >= totalPages - 1 ? 'opacity:0.4;pointer-events:none;' : ''}" onclick="t2aProdSetPage(${curPage + 1})">다음 10명 ›</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+          ${draftCnt > 0 ? `<button type="button" class="t2a-ab-clear" style="padding:8px 12px;font-size:12px;font-weight:800;" onclick="t2aProdClearDrafts()">선택 초기화</button>` : ''}
+          <button type="button" class="t2a-cta-btn" id="t2aProdCommitBtn" style="width:auto;padding:9px 22px;font-size:13px;${draftCnt === 0 ? 'opacity:0.5;' : ''}" onclick="t2aProdCommitDrafts()">${draftCnt > 0 ? `등록 (${draftCnt}명)` : '등록'}</button>
+        </div>`;
+    } else {
+      const lim = q ? 100 : (t2aState.prodLimit || 60);
+      shown = filtered.slice(0, lim);
+      footHtml = filtered.length > lim
+        ? `<button type="button" class="t2a-ab-clear" style="padding:8px 18px;font-size:12.5px;font-weight:800;margin:0 auto;" onclick="t2aState.prodLimit=(t2aState.prodLimit||60)+60;renderT2AProductHub();">+ 60명 더 보기 (현재 ${shown.length} / ${filtered.length}명)</button>`
+        : `<span style="font-size:12px;font-weight:700;color:#64748b;">전체 보기 모드에서는 버튼 클릭 시 즉시 저장됩니다 (총 ${filtered.length}명)</span>`;
+    }
+
+    const catTabsHtml = PROD_HUB_CATS.map(g => {
+      const on = g.id === activeCat.id;
+      return `<button type="button" class="t2a-ph-cat ${on ? 'on' : ''}" onclick="t2aProdSetCat('${g.id}')">${g.label} <b>${g.items.length}</b></button>`;
+    }).join('');
+
+    const rowsHtml = shown.length === 0
+      ? `<div style="text-align:center;padding:42px 16px;color:#64748b;font-size:13.5px;font-weight:800;">${isUnset ? '상품인사이트 미분류 고객이 모두 정리되었습니다! (상단 <b>전체 고객</b>에서 수정할 수 있습니다)' : '검색 결과가 없습니다.'}</div>`
+      : shown.map(c => {
+          const k = c.key.replace(/'/g, "\\'");
+          const insSet = new Set(c.insights || []);
+          const draftSet = isUnset && prodDraftMap.get(c.key) instanceof Set ? prodDraftMap.get(c.key) : null;
+          const hasDraft = Boolean(draftSet && draftSet.size > 0);
+          const effSet = isUnset ? (draftSet || new Set()) : insSet;
+          const otherProdTags = (isUnset ? Array.from(effSet) : (c.insights || [])).filter(t => TOUCH_INSIGHT_SET.has(t) && !activeCat.items.includes(t));
+          const subTxt = [c.gender || '', c.ageGroup || ''].filter(Boolean).join(' · ') || '기본정보 미지정';
+          const pillsHtml = activeCat.items.map(t => {
+            const on = effSet.has(t);
+            return `<button type="button" class="t2a-q-pill ${on ? 'on-sky' : ''}" onclick="t2aProdToggleTag('${k}','${t.replace(/'/g, "\\'")}')">${escapeHtml(t)}</button>`;
+          }).join('');
+          return `<div class="t2a-ph-row ${hasDraft ? 'has-draft' : ''}">
+            <div style="min-width:0;">
+              <div style="font-size:13.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.name)}<span style="font-size:11.5px;font-weight:700;color:#64748b;margin-left:5px;">${escapeHtml(c.phone)}</span></div>
+              <div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:2px;">${escapeHtml(subTxt)}</div>
+              ${otherProdTags.length ? `<div class="t2a-ph-other">${otherProdTags.slice(0, 4).map(t => `<span class="t2a-ph-otag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+            </div>
+            <div class="t2a-ph-pills">${pillsHtml}</div>
+          </div>`;
+        }).join('');
+
+    host.innerHTML = `
+      <div class="t2a-ph-card">
+        <div class="t2a-ph-head">
+          <div>
+            <div class="t2a-ph-title">상품인사이트 분류 <span class="t2a-q-chbadge">상품 전략 22종 1:1 연동</span></div>
+            <div class="t2a-ph-sub">대분류를 고르고 각 고객 줄에서 제안할 상품을 바로 클릭하세요 (복수 선택 가능)</div>
+          </div>
+          <div class="t2a-ph-cats">${catTabsHtml}</div>
+        </div>
+        <div class="t2a-ph-toolbar">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="t2a-ab-cat ${isUnset ? 'on' : ''}" onclick="t2aProdSetOnlyUnset(true)">미분류만 보기 (${allUnsetCnt}명)</button>
+            <button type="button" class="t2a-ab-cat ${!isUnset ? 'on' : ''}" onclick="t2aProdSetOnlyUnset(false)">전체 고객 (${contacts.length}명)</button>
+          </div>
+          <input type="text" id="t2aProdSearchInp" class="inp" style="max-width:250px;font-size:12.5px;padding:6px 11px;" value="${escapeHtml(t2aState.prodSearch || '')}" placeholder="이름 · 번호 검색..." oninput="t2aProdSetSearch(this.value)" />
+        </div>
+        <div class="t2a-ph-list">
+          <div class="t2a-ph-colhead">
+            <div class="t2a-q-chcell cust">고객${isUnset ? ' (10명씩)' : ''}</div>
+            <div class="t2a-q-chcell"><span>${activeCat.label} 상품인사이트</span><span class="t2a-q-chbadge">${activeCat.items.length}개</span></div>
+          </div>
+          ${rowsHtml}
+        </div>
+        <div class="t2a-ph-foot">${footHtml}</div>
+      </div>
+    `;
+  };
 })();

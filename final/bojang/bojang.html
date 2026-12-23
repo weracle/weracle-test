@@ -523,37 +523,17 @@
       align-items: start; justify-content: center;
     }
     #pages-stack.spread-mode .a4-page.spread-left {
+      grid-column: 1;
       box-shadow: -4px 10px 26px rgba(15, 23, 42, 0.13), inset -12px 0 14px -12px rgba(15, 23, 42, 0.12);
     }
     #pages-stack.spread-mode .a4-page.spread-right {
+      grid-column: 2;
       box-shadow: 4px 10px 26px rgba(15, 23, 42, 0.13), inset 12px 0 14px -12px rgba(15, 23, 42, 0.12);
-    }
-    .a4-page.a4-cover-preview {
-      padding: 0 !important; border-top: none !important; overflow: hidden;
-      background: #ffffff; justify-content: center; align-items: center;
-    }
-    #pages-stack.spread-mode .a4-page.a4-cover-preview {
-      grid-column: 1 / -1; justify-self: center;
-      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22) !important;
-    }
-    .cover-preview-img {
-      width: 794px; height: 1123px; object-fit: cover; display: block;
-    }
-    .cover-preview-badge {
-      position: absolute; top: 12px; left: 12px; z-index: 6;
-      background: rgba(24, 24, 27, 0.78); color: #ffffff; backdrop-filter: blur(4px);
-      font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-      letter-spacing: -0.2px; pointer-events: none;
-    }
-    .cover-preview-placeholder {
-      width: 100%; height: 1123px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 10px; background: linear-gradient(155deg, #1c1d21 0%, #365273 100%); color: #ffffff; text-align: center; padding: 40px;
     }
     .capturing #pages-stack {
       display: flex !important; flex-direction: column !important; transform: none !important;
     }
     .capturing #pages-stack .a4-page { box-shadow: none !important; }
-    .capturing .a4-cover-preview,
     .a4-page.is-page-hidden { display: none !important; }
 
     /* =====================================================================
@@ -2099,58 +2079,21 @@
       return chunks;
     }
 
-    // 보관함 선택 표지를 #pages-stack 맨 첫 장(Page 1)으로 실시간 결합 (2쪽 펼침 시 실제 제본과 100% 동일!)
-    let coverPreviewReqSeq = 0;
-    async function syncCoverPreviewPage() {
-      const stack = document.getElementById('pages-stack');
-      if (!stack) return;
-      const existing = document.getElementById('liveCoverPreviewPage');
-      const shouldShow = Boolean(window.WeracleBojangBridge && window.WeracleBojangBridge.willIncludeCoverPage());
-
-      if (!shouldShow) {
-        if (existing) existing.remove();
-        refreshSpreadShadowClasses();
-        return;
-      }
-
-      const meta = window.WeracleBojangBridge.getSelectedCoverPreviewThumb
-        ? window.WeracleBojangBridge.getSelectedCoverPreviewThumb()
-        : { thumb: '', title: '맞춤 표지' };
-
-      let covEl = existing;
-      if (!covEl) {
-        covEl = document.createElement('div');
-        covEl.id = 'liveCoverPreviewPage';
-        covEl.className = 'a4-page a4-cover-preview';
-        stack.prepend(covEl);
-      } else if (stack.firstElementChild !== covEl) {
-        stack.prepend(covEl);
-      }
-
-      covEl.innerHTML = meta.thumb
-        ? `<span class="cover-preview-badge">Page 1 · 보관함 선택 표지 (${esc(meta.title)})</span><img class="cover-preview-img" src="${esc(meta.thumb)}" alt="선택된 표지" />`
-        : `<span class="cover-preview-badge">Page 1 · 보관함 표지 불러오는 중...</span><div class="cover-preview-placeholder"><div style="font-size:11px; letter-spacing:2px; opacity:0.75;">WERACLE LAB</div><div style="font-size:24px; font-weight:800;">${esc(currentCustomerName)} 고객님 맞춤 리포트</div><div style="font-size:13px; opacity:0.8;">${esc(meta.title)} (PDF 1페이지 자동 결합)</div></div>`;
-
-      refreshSpreadShadowClasses();
-
-      const mySeq = ++coverPreviewReqSeq;
-      try {
-        const liveDataUrl = await window.WeracleBojangBridge.captureSelectedCoverForPdf({ clientName: currentCustomerName });
-        if (mySeq !== coverPreviewReqSeq) return;
-        const target = document.getElementById('liveCoverPreviewPage');
-        if (target && liveDataUrl && liveDataUrl.startsWith('data:image/')) {
-          target.innerHTML = `<span class="cover-preview-badge">Page 1 · 보관함 선택 표지 (${esc(meta.title)})</span><img class="cover-preview-img" src="${liveDataUrl}" alt="선택된 표지" />`;
-        }
-      } catch (_) {}
-    }
-
-    function refreshSpreadShadowClasses() {
-      const visibleBodyPages = Array.from(document.querySelectorAll('#pages-stack .a4-page:not(.is-page-hidden):not(.a4-cover-preview)'));
-      visibleBodyPages.forEach((p, idx) => {
-        p.classList.toggle('spread-left', idx % 2 === 0);
-        p.classList.toggle('spread-right', idx % 2 === 1);
+    // 실제 양면 제본(표지 포함 여부) 기준 2쪽 펼침 좌·우 짝 자동 정렬
+    // (짝수 페이지 = 왼쪽, 홀수 페이지 = 오른쪽! 표지 포함 시 본문 첫 장이 2p 좌측, 표지 미포함 시 본문 첫 장이 1p 우측 단독 배치)
+    function refreshSpreadBookPairing(explicitCoverOffset) {
+      const coverOffset = typeof explicitCoverOffset === 'number'
+        ? explicitCoverOffset
+        : (window.WeracleBojangBridge && window.WeracleBojangBridge.willIncludeCoverPage() ? 1 : 0);
+      const visiblePages = Array.from(document.querySelectorAll('#pages-stack .a4-page:not(.is-page-hidden)'));
+      visiblePages.forEach((p, idx) => {
+        const actualPageNum = idx + 1 + coverOffset;
+        const isLeft = (actualPageNum % 2 === 0);
+        p.classList.toggle('spread-left', isLeft);
+        p.classList.toggle('spread-right', !isLeft);
       });
     }
+    window.refreshSpreadBookPairing = refreshSpreadBookPairing;
 
     // 대분류(39개) 외 핵심 세부 특약 보험사(상품)별 비교 매트릭스 빌더 (보장분석 · 전후 비교 공통)
     const EXTRA_DETAIL_GROUP_RULES = [
@@ -2756,7 +2699,6 @@
       }
     }
 
-    let coverNameSyncTimer = null;
     function onCustomerNameInput(val) {
       const prev = currentCustomerName;
       const next = String(val || '').trim() || '고객';
@@ -2771,8 +2713,6 @@
       }
       if (window.WeracleBojangBridge && next !== '고객') {
         window.WeracleBojangBridge.updateCoverClientName(next);
-        if (coverNameSyncTimer) clearTimeout(coverNameSyncTimer);
-        coverNameSyncTimer = setTimeout(() => { syncCoverPreviewPage(); }, 550);
       }
       scheduleAutoSaveReport();
     }
@@ -6303,7 +6243,6 @@ ${JSON.stringify(indexedPlans)}`;
       syncGuideToggleBtn();
       syncDetailToggleBtn();
       applyStudioViewPrefs();
-      syncCoverPreviewPage();
       renumber();
     }
 
@@ -6577,7 +6516,6 @@ ${JSON.stringify(indexedPlans)}`;
       syncGuideToggleBtn();
       syncDetailToggleBtn();
       applyStudioViewPrefs();
-      syncCoverPreviewPage();
       renumber();
     }
 
@@ -7731,7 +7669,6 @@ ${JSON.stringify(indexedPlans)}`;
       syncGuideToggleBtn();
       syncDetailToggleBtn();
       applyStudioViewPrefs();
-      syncCoverPreviewPage();
       renumber();
     }
 
@@ -9135,7 +9072,6 @@ ${JSON.stringify(indexedPlans)}`;
       syncGuideToggleBtn();
       syncDetailToggleBtn();
       applyStudioViewPrefs();
-      syncCoverPreviewPage();
       renumber();
       rebuildBaDomCache();
     }
@@ -9766,20 +9702,21 @@ ${JSON.stringify(indexedPlans)}`;
     }
 
     function renumber(explicitCoverOffset) {
-      refreshSpreadShadowClasses();
       if (window.WeracleBojangBridge) {
         if (currentCustomerName && currentCustomerName !== '고객') {
           window.WeracleBojangBridge.updateCoverClientName(currentCustomerName);
         }
         window.WeracleBojangBridge.applyHeaderBrandToAllPages(explicitCoverOffset);
+        refreshSpreadBookPairing(explicitCoverOffset);
         return;
       }
-      const pages = document.querySelectorAll('.a4-page:not(.is-page-hidden):not(.a4-cover-preview)');
+      const pages = document.querySelectorAll('.a4-page:not(.is-page-hidden)');
       pages.forEach((p, i) => {
         let el = p.querySelector('.p-page-num');
         if (!el) { el = document.createElement('div'); el.className = 'p-page-num'; p.querySelector('.p-header').appendChild(el); }
         el.innerText = `Page ${i + 1} / ${pages.length}`;
       });
+      refreshSpreadBookPairing(0);
     }
 
     // =========================================================================
@@ -9818,9 +9755,6 @@ ${JSON.stringify(indexedPlans)}`;
         simSets: cloneBaSimSets()
       } : null;
 
-      const stackClone = stack.cloneNode(true);
-      stackClone.querySelectorAll('.a4-cover-preview').forEach(el => el.remove());
-
       const saved = await window.WeracleBojangBridge.reportVault.save({
         id: isFresh ? null : currentReportId,
         customerName: currentCustomerName,
@@ -9829,9 +9763,9 @@ ${JSON.stringify(indexedPlans)}`;
         reportTypeLabel: currentReportMeta.reportTypeLabel || '브리핑',
         title: document.getElementById('resultModalTitle')?.innerText || currentReportMeta.title,
         metaSummary: currentReportMeta.metaSummary || '',
-        pageCount: document.querySelectorAll('#pages-stack .a4-page:not(.is-page-hidden):not(.a4-cover-preview)').length,
+        pageCount: document.querySelectorAll('#pages-stack .a4-page:not(.is-page-hidden)').length,
         auditHtml: document.getElementById('audit-banner')?.innerHTML || '',
-        html: stackClone.innerHTML,
+        html: stack.innerHTML,
         analysisViewState: analysisViewState ? { policies: analysisViewState.policies, covList: analysisViewState.covList } : null,
         baSimState: serializableBa
       });
@@ -9940,7 +9874,6 @@ ${JSON.stringify(indexedPlans)}`;
 
       document.getElementById('reopenResultBtn').style.display = 'inline-block';
       bindCategoryDragAndDrop();
-      syncCoverPreviewPage();
       renumber();
       openResultModal();
     }
@@ -9966,7 +9899,7 @@ ${JSON.stringify(indexedPlans)}`;
     async function downloadResultPdf() {
       if (baHeavyVisualTimer) { clearTimeout(baHeavyVisualTimer); baHeavyVisualTimer = null; flushBaHeavyVisuals(); }
       const statusEl = document.getElementById('status');
-      const pages = Array.from(document.querySelectorAll('#pages-stack .a4-page:not(.is-page-hidden):not(.a4-cover-preview)'));
+      const pages = Array.from(document.querySelectorAll('#pages-stack .a4-page:not(.is-page-hidden)'));
       if (!pages.length) return;
       document.body.classList.add('capturing');
       openProgressModal('PDF 문서를 생성하고 있습니다...', 5, false);

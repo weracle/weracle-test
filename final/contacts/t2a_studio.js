@@ -1,38 +1,68 @@
 /* ===== T2-A SOFT PASTEL MODE SWITCHER + CLASSIFICATION CONTROL STUDIO ===== */
 (function () {
-  // 터치 전략과 100% 1:1 동일한 24개 터치인사이트 (고객 유형 9 + 생활·관심사 7 + 취미·레저 8)
+  // 터치인사이트 분류 8개 타일 -> 각 타일 클릭 시 안에서 2~5개 세부 항목 바로 선택 -> 터치 전략 24개 자동 매칭
   const TAXONOMY_8 = [
     {
-      id: 'cat2', num: 1, name: '고객 유형', short: '고객 유형', icon: '👤', color: '#0284c7',
+      id: 'cat2', num: 1, name: '결혼 · 출산 · 자녀', short: '결혼·자녀', icon: '👨‍👩‍👧', color: '#ec4899',
       groups: [
-        { title: '고객 유형', tags: ['결혼 · 신혼', '임신 · 출산', '육아 · 자녀', '부모님 간병', '자영업', '법인대표', '부동산 · 내집마련', '연금 · 절세 관심', '점검 · 방치 고객'] }
+        { title: '결혼 · 출산 · 자녀', tags: ['결혼예정', '신혼', '임신 · 출산', '육아 · 자녀', '부모님 간병'] }
       ]
     },
     {
-      id: 'cat5', num: 2, name: '생활 · 관심사', short: '생활·관심사', icon: '🌿', color: '#059669',
+      id: 'cat3', num: 2, name: '사업 · 자산 · 보험', short: '사업·자산', icon: '💼', color: '#d97706',
       groups: [
-        { title: '생활 · 관심사', tags: ['운전 고객', '이륜차', '반려인', '여행 · 맛집', '패션 · 뷰티', '건강 · 영양제', '건강이슈 · 가족력'] }
+        { title: '사업 · 자산 · 보험', tags: ['자영업', '법인대표', '부동산 · 내집마련', '연금 · 절세 관심', '점검 · 방치 고객'] }
       ]
     },
     {
-      id: 'cat6', num: 3, name: '취미 · 레저', short: '취미·레저', icon: '⛳', color: '#7c3aed',
+      id: 'cat4', num: 3, name: '운전 · 이동', short: '운전·이동', icon: '🚗', color: '#0284c7',
       groups: [
-        { title: '취미 · 레저', tags: ['골프', '구기 · 라켓', '다이어트', '헬스 · 러닝', '등산', '캠핑', '낚시', '스키 · 보드'] }
+        { title: '운전 · 이동', tags: ['운전 고객', '이륜차'] }
+      ]
+    },
+    {
+      id: 'cat5', num: 4, name: '반려 · 일상', short: '반려·일상', icon: '🐾', color: '#059669',
+      groups: [
+        { title: '반려 · 일상', tags: ['강아지', '고양이', '여행', '맛집 · 카페', '패션 · 뷰티'] }
+      ]
+    },
+    {
+      id: 'cat7', num: 5, name: '건강', short: '건강', icon: '🩺', color: '#e11d48',
+      groups: [
+        { title: '건강', tags: ['건강 · 영양제', '건강이슈 (유병자)', '가족력'] }
+      ]
+    },
+    {
+      id: 'cat6', num: 6, name: '구기 · 라켓', short: '구기·라켓', icon: '🎾', color: '#7c3aed',
+      groups: [
+        { title: '구기 · 라켓', tags: ['축구', '농구', '테니스', '배드민턴'] }
+      ]
+    },
+    {
+      id: 'cat8', num: 7, name: '다이어트 · 운동', short: '다이어트·운동', icon: '🏃', color: '#0ea5e9',
+      groups: [
+        { title: '다이어트 · 운동', tags: ['다이어트', '헬스', '러닝', '수영'] }
+      ]
+    },
+    {
+      id: 'cat9', num: 8, name: '골프 · 아웃도어', short: '골프·아웃도어', icon: '⛳', color: '#16a34a',
+      groups: [
+        { title: '골프 · 아웃도어', tags: ['골프', '등산', '캠핑', '낚시', '스키 · 보드'] }
       ]
     }
   ];
 
   // 기존 고객 시트에 남아 있을 수 있는 구(legacy) 세부 태그가 '나만의 인사이트'로 섞이지 않도록 보호
   const LEGACY_SYSTEM_TRAIT_SET = new Set([
-    '결혼예정 · 신혼','출산 · 육아 · 자녀','출산 · 자녀','이사 · 내집마련','운동 · 레저','다이어트 · 헬스','등산 · 캠핑','낚시 · 스키 · 레저',
+    '결혼 · 신혼','결혼예정 · 신혼','출산 · 육아 · 자녀','출산 · 자녀','이사 · 내집마련','운동 · 레저','다이어트 · 헬스','등산 · 캠핑','낚시 · 스키 · 레저','구기 · 라켓','헬스 · 러닝','반려인','여행 · 맛집','건강이슈 · 가족력',
     '핵심지인(VIP)','가끔연락','오랜연락없음','얼굴만아는사이','동창(초/중/고/대)','전·현직장','모임/동호회','이웃/학부모','거래처',
     '카톡선호','전화선호','만남선호','읽씹/소극적','마당발(인맥넓음)','모임총무/회장','결정은배우자가','부모님과상의',
-    '미혼','결혼예정','신혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','임신/출산예정','영유아','초등','중·고등','성인/취업','건강하심','편찮으심/간병이슈','부모님부양중','함께거주',
+    '미혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','임신/출산예정','영유아','초등','중·고등','성인/취업','건강하심','편찮으심/간병이슈','부모님부양중','함께거주',
     '자가','전세','월세','부모님집','아파트','빌라/다세대','단독주택','오피스텔','이사예정','신규입주','내집마련','대출있음','저축/예적금관심','연금/노후관심','주식/부동산관심','절세/비과세관심','목돈마련중',
     '직장인(사무)','공무원/교사','프리랜서','아르바이트','식당/고기집','카페/베이커리','술집/포차','배달전문','미용실/네일/피부','편의점/소매점','학원/과외','헬스/필라테스','병원/약국','세무/법무','부동산','차량정비/세차',
     '인테리어/설비','건설/현장직','화물/택시/버스','배달/라이더','영업직(외근)',
-    '자가용운전','영업용운전','초보운전','장롱면허/비운전','오토바이(출퇴근/배달)','전동킥보드/자전거','강아지','고양이','기타반려동물',
-    '스키/보드','테니스/배드민턴','러닝/헬스','수영','맛집/카페','여행','해외여행자주','해외출장잦음','해외거주/유학',
+    '자가용운전','영업용운전','초보운전','장롱면허/비운전','오토바이(출퇴근/배달)','전동킥보드/자전거','기타반려동물',
+    '스키/보드','테니스/배드민턴','러닝/헬스','맛집/카페','해외여행자주','해외출장잦음','해외거주/유학',
     '애주가(자주)','가끔음주','비음주','흡연','비흡연','육아/교육','패션/뷰티','건강관리/영양제',
     '암가족력','심장/뇌혈관가족력','고혈압/당뇨가족력','치매가족력','혈압/당뇨약복용','갑상선','디스크/관절','수술이력있음','병원자주감',
     '건강함/운동맨','치과자주감/치주질환','임플란트고민/예정','치아건강',
@@ -47,12 +77,12 @@
     });
   });
 
-  // 고객 유형 (터치 전략과 1:1 통일 — 9개, 기존 세부 태그도 자동 호환)
+  // 고객 유형 (터치 전략과 1:1 통일 — 9개, 세부 태그 자동 매칭)
   const CUSTOMER_TYPE_TABS = [
     { id: 'all', label: '고객 유형 (9)' }
   ];
   const SMART_TRAIT_BUTTONS = [
-    { id: 'life_newlywed', tab: 'all', ico: '💍', title: '결혼 · 신혼', sub: '결혼 준비 · 신혼부부', tags: ['결혼 · 신혼', '결혼예정 · 신혼', '결혼예정', '신혼'] },
+    { id: 'life_newlywed', tab: 'all', ico: '💍', title: '결혼 · 신혼', sub: '결혼예정 · 신혼', tags: ['결혼 · 신혼', '결혼예정 · 신혼', '결혼예정', '신혼'] },
     { id: 'preg', tab: 'all', ico: '🤰', title: '임신 · 출산', sub: '임신 · 출산예정 · 태아', tags: ['임신 · 출산', '임신/출산예정'] },
     { id: 'child', tab: 'all', ico: '🍼', title: '육아 · 자녀', sub: '영유아 · 초중고 · 육아', tags: ['육아 · 자녀', '출산 · 육아 · 자녀', '출산 · 자녀', '육아/교육', '영유아', '초등', '중·고등'] },
     { id: 'care', tab: 'all', ico: '🩺', title: '부모님 간병', sub: '간병이슈 · 부양중', tags: ['부모님 간병', '편찮으심/간병이슈', '부모님부양중'] },
@@ -63,7 +93,7 @@
     { id: 'neglect', tab: 'all', ico: '📋', title: '점검 · 방치 고객', sub: '관리방치 · 미확인 · 다이렉트', tags: ['점검 · 방치 고객', '관리못받음(방치)', '보험없음', '모름(확인필요)', '실손없음', '다이렉트/홈쇼핑'] }
   ];
 
-  // 생활 · 관심사 (7) + 취미 · 레저 (8) = 15개
+  // 생활 · 관심사 (7) + 취미 · 레저 (8) = 15개 (세부 체크 값 자동 매칭)
   const LIFE_TYPE_TABS = [
     { id: 'life', label: '생활 · 관심사 (7)' },
     { id: 'hobby', label: '취미 · 레저 (8)' }
@@ -73,15 +103,15 @@
     { id: 'driver', tab: 'life', ico: '🚗', title: '운전 고객', sub: '자가용 · 영업용 · 초보', tags: ['운전 고객', '자가용운전', '영업용운전', '초보운전'] },
     { id: 'bike', tab: 'life', ico: '🛵', title: '이륜차', sub: '오토바이 · 킥보드', tags: ['이륜차', '오토바이(출퇴근/배달)', '전동킥보드/자전거'] },
     { id: 'pet', tab: 'life', ico: '🐾', title: '반려인', sub: '강아지 · 고양이', tags: ['반려인', '강아지', '고양이', '기타반려동물'] },
-    { id: 'life_travel', tab: 'life', ico: '✈️', title: '여행 · 맛집', sub: '맛집 · 카페 · 국내/해외여행', tags: ['여행 · 맛집', '맛집/카페', '여행', '해외여행자주', '해외출장잦음', '해외거주/유학'] },
+    { id: 'life_travel', tab: 'life', ico: '✈️', title: '여행 · 맛집', sub: '여행 · 맛집 · 카페', tags: ['여행 · 맛집', '여행', '맛집 · 카페', '맛집/카페', '해외여행자주', '해외출장잦음', '해외거주/유학'] },
     { id: 'life_beauty', tab: 'life', ico: '✨', title: '패션 · 뷰티', sub: '패션 · 뷰티 관심', tags: ['패션 · 뷰티', '패션/뷰티'] },
     { id: 'life_wellness', tab: 'life', ico: '🥗', title: '건강 · 영양제', sub: '일반 건강관리 · 영양제', tags: ['건강 · 영양제', '건강관리/영양제', '건강함/운동맨'] },
-    { id: 'life_health', tab: 'life', ico: '💊', title: '건강이슈 · 가족력', sub: '병력 · 가족력 · 약복용 · 수술이력', tags: ['건강이슈 · 가족력', '암가족력', '심장/뇌혈관가족력', '고혈압/당뇨가족력', '치매가족력', '혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감'] },
+    { id: 'life_health', tab: 'life', ico: '💊', title: '건강이슈 · 가족력', sub: '유병자 · 가족력', tags: ['건강이슈 · 가족력', '건강이슈 (유병자)', '가족력', '암가족력', '심장/뇌혈관가족력', '고혈압/당뇨가족력', '치매가족력', '혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감'] },
     // 취미 · 레저 (8)
     { id: 'hobby_golf', tab: 'hobby', ico: '⛳', title: '골프', sub: '필드 · 스크린 · 골프보험', tags: ['골프'] },
-    { id: 'hobby_ball', tab: 'hobby', ico: '🎾', title: '구기 · 라켓', sub: '축구 · 농구 · 테니스 · 배드민턴', tags: ['구기 · 라켓', '테니스/배드민턴'] },
+    { id: 'hobby_ball', tab: 'hobby', ico: '🎾', title: '구기 · 라켓', sub: '축구 · 농구 · 테니스 · 배드민턴', tags: ['구기 · 라켓', '축구', '농구', '테니스', '배드민턴', '테니스/배드민턴'] },
     { id: 'hobby_diet', tab: 'hobby', ico: '🥗', title: '다이어트', sub: '식단 · 체중관리', tags: ['다이어트', '다이어트 · 헬스'] },
-    { id: 'hobby_fitness', tab: 'hobby', ico: '🏃', title: '헬스 · 러닝', sub: '헬스 · 러닝 · 수영 · 필라테스', tags: ['헬스 · 러닝', '러닝/헬스', '수영', '헬스/필라테스', '다이어트 · 헬스'] },
+    { id: 'hobby_fitness', tab: 'hobby', ico: '🏃', title: '헬스 · 러닝', sub: '헬스 · 러닝 · 수영', tags: ['헬스 · 러닝', '헬스', '러닝', '수영', '러닝/헬스', '헬스/필라테스', '다이어트 · 헬스'] },
     { id: 'hobby_hiking', tab: 'hobby', ico: '⛰️', title: '등산', sub: '산행 · 트레킹', tags: ['등산', '등산 · 캠핑'] },
     { id: 'hobby_camp', tab: 'hobby', ico: '⛺', title: '캠핑', sub: '오토캠핑 · 백패킹', tags: ['캠핑', '등산 · 캠핑'] },
     { id: 'hobby_fish', tab: 'hobby', ico: '🎣', title: '낚시', sub: '바다 · 민물 낚시', tags: ['낚시', '낚시 · 스키 · 레저'] },
@@ -1471,7 +1501,8 @@
         cat5: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`,
         cat6: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
         cat7: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
-        cat8: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+        cat8: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
+        cat9: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
         stetho: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>`,
         star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
       };
@@ -1531,7 +1562,7 @@
         }).length;
         const unsetCnt = Math.max(0, total - filledCnt);
         const st = catStyles[i % catStyles.length];
-        const subPreview = cat.groups.slice(0, 2).map(g => g.title).join(' · ');
+        const subPreview = allCatTags.slice(0, 4).join(' · ') + (allCatTags.length > 4 ? ' 외' : '');
         return {
           dataCat: cat.id,
           onclick: `openT2AQuickAssign('${cat.id}')`,
@@ -2699,11 +2730,12 @@
         return `<span style="display:inline-block;width:3.5px;height:${h}px;border-radius:2px;background:${bg};"></span>`;
       }).join('');
       const custSubGroups = [
-        { id: 'family', label: '고객 유형 (9)', items: ['결혼 · 신혼','임신 · 출산','육아 · 자녀','부모님 간병','자영업','법인대표','부동산 · 내집마련','연금 · 절세 관심','점검 · 방치 고객'] }
+        { id: 'family', label: '결혼 · 출산 · 자녀', items: ['결혼예정','신혼','임신 · 출산','육아 · 자녀','부모님 간병'] },
+        { id: 'asset', label: '사업 · 자산 · 보험', items: ['자영업','법인대표','부동산 · 내집마련','연금 · 절세 관심','점검 · 방치 고객'] }
       ];
       const lifeSubGroups = [
-        { id: 'drive', label: '생활 · 관심사 (7)', items: ['운전 고객','이륜차','반려인','여행 · 맛집','패션 · 뷰티','건강 · 영양제','건강이슈 · 가족력'] },
-        { id: 'hobby', label: '취미 · 레저 (8)', items: ['골프','구기 · 라켓','다이어트','헬스 · 러닝','등산','캠핑','낚시','스키 · 보드'] }
+        { id: 'drive', label: '운전 · 반려 · 일상', items: ['운전 고객','이륜차','강아지','고양이','여행','맛집 · 카페','패션 · 뷰티','건강 · 영양제','건강이슈 (유병자)','가족력'] },
+        { id: 'hobby', label: '취미 · 레저', items: ['축구','농구','테니스','배드민턴','다이어트','헬스','러닝','수영','골프','등산','캠핑','낚시','스키 · 보드'] }
       ];
       const openSec = t2aState.profOpenInsSec || '';
       const activeCTab = t2aState.profCustTab || 'family';
@@ -3771,9 +3803,9 @@
 
       `;
     } else if (step.id === 'tab2') {
-      stageInner = renderCatBlock('cat2');
+      stageInner = renderCatBlock('cat2') + renderCatBlock('cat3');
     } else if (step.id === 'tab3') {
-      stageInner = renderCatBlock('cat5') + renderCatBlock('cat6');
+      stageInner = renderCatBlock('cat4') + renderCatBlock('cat5') + renderCatBlock('cat7') + renderCatBlock('cat6') + renderCatBlock('cat8') + renderCatBlock('cat9');
     } else {
       const autoTopics = computeCoachAutoTopics(c);
       const myGroups = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
@@ -3818,9 +3850,14 @@
       { id: 'analysis', label: '보장분석' }
     ],
     trait: [
-      { id: 'cat2', label: '고객 유형 (9)' },
-      { id: 'cat5', label: '생활 · 관심사 (7)' },
-      { id: 'cat6', label: '취미 · 레저 (8)' }
+      { id: 'cat2', label: '결혼·자녀' },
+      { id: 'cat3', label: '사업·자산' },
+      { id: 'cat4', label: '운전·이동' },
+      { id: 'cat5', label: '반려·일상' },
+      { id: 'cat7', label: '건강' },
+      { id: 'cat6', label: '구기·라켓' },
+      { id: 'cat8', label: '다이어트·운동' },
+      { id: 'cat9', label: '골프·아웃도어' }
     ],
     insight: [
       { id: 'custom', label: '나만의 인사이트' }

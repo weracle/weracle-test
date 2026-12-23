@@ -2656,6 +2656,13 @@
       return `${renderSlot(og, eg)}/${renderSlot(oy, ey)}/${renderSlot(on, en)}`;
     }
 
+    function formatCareRecommendedText(coverageName, recWon) {
+      if (getCareDailyAxis(coverageName) && Number(recWon || 0) > 0) {
+        return `${formatManOnly(recWon)}/6/10`;
+      }
+      return formatManOnly(recWon);
+    }
+
     // 일부 삭제(동일 상품 내 중복 특약 일부 제외) 칸 명확 표기 헬퍼 (22.4px 행 높이 유지)
     function formatPartialCellHtml(effVal, rawVal) {
       const deducted = Math.max(0, Number(rawVal || 0) - Number(effVal || 0));
@@ -7931,7 +7938,8 @@ ${JSON.stringify(indexedPlans)}`;
       if (!rowObj) return;
 
       const txt = td.innerText.trim();
-      const parsedWon = parseManCellToWon(txt);
+      const primaryTxt = txt.includes('/') ? txt.split('/')[0].trim() : txt;
+      const parsedWon = parseManCellToWon(primaryTxt);
       if (field === 'recommended') rowObj.recommended = parsedWon > 0 ? formatAmountFromNumber(parsedWon) : txt;
       else if (field === 'currentAmount') rowObj.currentAmount = parsedWon > 0 ? formatAmountFromNumber(parsedWon) : '0원';
 
@@ -8293,7 +8301,7 @@ ${JSON.stringify(indexedPlans)}`;
         const gapTxt = recW > 0 ? (diffW === 0 ? '충분' : formatSignedManOnly(diffW)) : '-';
         return `
           <td class="cov-name-cell" contenteditable="true">${esc(r.coverageName || '')}</td>
-          <td class="td-rec" data-analysis-edit="recommended" contenteditable="true">${esc(formatManOnly(recW))}</td>
+          <td class="td-rec" data-analysis-edit="recommended" contenteditable="true">${esc(formatCareRecommendedText(r.coverageName, recW))}</td>
           <td class="${hasAnyVal ? 'td-sum' : 'td-zero'}" data-analysis-edit="currentAmount" contenteditable="true">${esc(curDisp)}</td>
           <td class="js-gap-cell td-diff ${gapCls}" contenteditable="true">${esc(gapTxt)}</td>
           <td class="js-mark-cell row-actions-wrap" style="text-align:center;">
@@ -9985,7 +9993,7 @@ ${JSON.stringify(indexedPlans)}`;
         const afterCls = afterHasAny ? `td-after ${st.diffClass === 'down' ? 'is-down' : ''}` : 'td-zero';
         return `
           <td class="cov-name-cell" contenteditable="true">${row.isProp ? '<span class="tag-mini tag-prop">비례</span>' : ''}${esc(row.coverageName)}</td>
-          <td class="td-rec" contenteditable="true">${esc(formatManOnly(recW))}</td>
+          <td class="td-rec" contenteditable="true">${esc(formatCareRecommendedText(row.coverageName, recW))}</td>
           <td class="ba-cell-before ${origHasAny ? 'td-sum' : 'td-zero'}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(origDisp)}</td>
           <td style="text-align:center;">${renderMarkBadge(origMark)}</td>
           <td class="ba-cell-after ${afterCls}" data-row-idx="${row.rIdx}" contenteditable="true">${esc(afterDisp)}</td>
@@ -11423,7 +11431,7 @@ ${JSON.stringify(indexedPlans)}`;
           <div class="mc-row">
             <div class="mc-row-l">
               <div class="mc-row-name" contenteditable="true">${esc(r.coverageName || '')}</div>
-              ${recW > 0 ? `<div class="mc-row-sub">권장 ${esc(formatManOnly(recW))}만</div>` : ''}
+              ${recW > 0 ? `<div class="mc-row-sub">권장 ${esc(formatCareRecommendedText(r.coverageName, recW))}만</div>` : ''}
             </div>
             <div class="mc-row-r">
               <span class="mc-row-amt ${isZero ? 'is-danger' : ''}" contenteditable="true">${esc(amtTxt)}</span>

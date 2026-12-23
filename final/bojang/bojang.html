@@ -4097,7 +4097,7 @@
       const isTreat = /치료비|주요치료|통합치료|항암|표적|중입자|양성자|방사선|약물|혈전용해|혈전제거|로봇|다빈치|한방치료|검사비|호르몬|재활/.test(full) && !/암입원|암통원/.test(full);
       const isDeath = /사망|유족/.test(s);
       const isDisab = /후유장해|장해/.test(s);
-      const isCare = /간병|간호간병|장기요양|재가급여|시설급여/.test(s);
+      const isCare = /간병|간호간병|장기요양|재가급여|시설급여/.test(full);
       const isSilson = /실손|입원의료비|통원의료비|비급여도수|비급여주사|비급여mri|3대비급여/.test(full);
 
       // 0) 암입원일당 / 암통원 / 유사암입원·통원·수술 등은 진단비와 절대 혼동 금지
@@ -4123,9 +4123,9 @@
         if (/중증|cdr3/.test(full)) return 'CANON_DEMENTIA_SEV';
       }
       if (isCare) {
-        if (/간병인|간호간병|간호/.test(s) && /상해/.test(s)) return 'CANON_CARE_INJURY_DAILY';
-        if (/간병인|간호간병|간호/.test(s) && /질병/.test(s)) return 'CANON_CARE_DISEASE_DAILY';
-        if (/장기요양/.test(s) && !/재가|시설/.test(s)) return 'CANON_LTC_CARE';
+        if (/간병인|간호간병|간호/.test(full) && /상해/.test(full)) return 'CANON_CARE_INJURY_DAILY';
+        if (/간병인|간호간병|간호/.test(full) && /질병/.test(full)) return 'CANON_CARE_DISEASE_DAILY';
+        if (/장기요양/.test(full) && !/재가|시설/.test(full)) return 'CANON_LTC_CARE';
       }
 
       // 3) 실손의료비 (처방조제/외래는 통원의료비 중복 방지 위해 입원/통원 명확 구분)

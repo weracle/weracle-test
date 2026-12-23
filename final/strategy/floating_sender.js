@@ -18,7 +18,7 @@
     mode: 'content', // 'content' | 'upload'
     editorOpen: false,
     uploadCollapsed: false,
-    activeTab: 'all', // top 2 tabs: 'target' | 'all'
+    activeTab: 'target', // top 2 tabs: 'target' | 'all'
     railTab: 'all', // inside 'all' tab: 'all' | 'temp' | 'care' | 'insurer' | 'custom' | 'touch' | 'trait'
     targetPreset: 'contract',
     tempMode: 'grade', // 'grade' (영업온도 A~D) | 'pipeline' (영업 파이프라인)
@@ -1716,6 +1716,7 @@
 
   function getActiveRawList() {
     if (state.activeTab === 'target') return getTargetList();
+    return state.lists.all || [];
     const all = state.lists.all || [];
     const rt = state.railTab || 'all';
     if (rt === 'temp') {
@@ -1944,7 +1945,7 @@
     if (el) {
       const targetCnt = getTargetList().length;
       const allCnt = (state.lists.all || []).length;
-      if (state.activeTab !== 'target' && state.activeTab !== 'all') state.activeTab = 'all';
+      if (state.activeTab !== 'target' && state.activeTab !== 'all') state.activeTab = 'target';
       const topTabs = [
         { id: 'target', label: `타겟팅 리스트 (${targetCnt})` },
         { id: 'all', label: `전체 리스트 (${allCnt})` }
@@ -1965,36 +1966,10 @@
     }
 
     if (rail) {
-      if (state.activeTab !== 'all') {
-        rail.style.display = 'none';
-        rail.innerHTML = '';
-      } else {
-        rail.style.display = 'flex';
-        const railItems = [
-          { id: 'all', ic: '👥', lb: '전체' },
-          { id: 'temp', ic: '🔥', lb: '온도' },
-          { id: 'care', ic: '🎂', lb: '케어' },
-          { id: 'insurer', ic: '🏢', lb: '보험사' },
-          { id: 'custom', ic: '⭐', lb: '나만의' },
-          { id: 'touch', ic: '💡', lb: '상품' },
-          { id: 'trait', ic: '🏷', lb: '특성' }
-        ];
-        if (!railItems.some(t => t.id === state.railTab)) state.railTab = 'all';
-        rail.innerHTML = railItems.map(t => `
-          <button type="button" class="wls-rail-btn ${state.railTab === t.id ? 'active' : ''}" data-wls-rail="${t.id}" title="${t.lb}">
-            <span class="wls-rail-ic">${t.ic}</span>
-            <span class="wls-rail-lb">${t.lb}</span>
-          </button>
-        `).join('');
-        rail.querySelectorAll('[data-wls-rail]').forEach(btn => {
-          btn.onclick = () => {
-            state.railTab = btn.getAttribute('data-wls-rail');
-            state.pageIndex = 0;
-            renderTabs();
-            renderList();
-          };
-        });
-      }
+      // 전략 페이지 전송 프로그램은 타겟팅 리스트 중심으로 깔끔하게 유지 (좌측 7종 레일 숨김)
+      rail.style.display = 'none';
+      rail.innerHTML = '';
+      state.railTab = 'all';
     }
   }
 
@@ -2002,7 +1977,7 @@
     const box = document.getElementById('wls-rail-chips');
     if (!box) return;
     const all = state.lists.all || [];
-    const tab = state.activeTab === 'target' ? 'target' : (state.railTab || 'all');
+    const tab = state.activeTab === 'target' ? 'target' : 'all';
 
     if (tab === 'all') {
       box.style.display = 'none';

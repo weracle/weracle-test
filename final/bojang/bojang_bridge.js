@@ -257,7 +257,7 @@
   }
 
   function applyHeaderBrandToAllPages(explicitCoverOffset) {
-    const pages = document.querySelectorAll('.a4-page');
+    const pages = document.querySelectorAll('.a4-page:not(.is-page-hidden)');
     const brandHtml = buildHeaderBrandHtml();
     const coverOffset = typeof explicitCoverOffset === 'number'
       ? explicitCoverOffset

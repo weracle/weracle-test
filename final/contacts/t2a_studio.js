@@ -2738,7 +2738,7 @@
       const activeCustItems = (custSubGroups.find(g => g.id === activeCTab) || custSubGroups[0]).items;
       const activeLifeItems = (lifeSubGroups.find(g => g.id === activeLTab) || lifeSubGroups[0]).items;
       const activeTouchItems = (EXACT_TOUCH_GROUPS.find(g => g.id === activeTTab) || EXACT_TOUCH_GROUPS[0]).items;
-      const allCustomMeta = (state.insightsMeta || []).filter(m => m && m.name && !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
+      const allCustomMeta = (state.insightsMeta || []).filter(m => m && m.name && !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
       const customNames = Array.from(new Set([...allCustomMeta.map(m => m.name), ...myGroupList]));
       const curInsSet = new Set(c.insights || []);
       const curTempObj = tempOpts.find(x => x.id === pGrade.id);
@@ -3070,10 +3070,10 @@
     const selLifeCnt = smartArr.filter(x => LIFE_TRAIT_ID_SET.has(x)).length;
     const selProb = state.filters.probFilter || '';
     const selPipe = state.filters.pipelineStatus || '';
-    const selCustomCnt = activeInsArr.filter(x => !TOUCH_INSIGHT_SET.has(x) && !TAG_LOOKUP.has(x) && x !== '보장분석완료' && x !== '보장분석예정').length;
+    const selCustomCnt = activeInsArr.filter(x => !TOUCH_INSIGHT_SET.has(x) && !window.isT2ASystemTraitTag(x) && x !== '보장분석완료' && x !== '보장분석예정').length;
     const hasAnyFilter = Boolean(genderSel || ageSelCnt > 0 || smartArr.length > 0 || selProb || selPipe || activeInsArr.length > 0 || state.filters.contractStatus !== 'all');
 
-    const myGroupCnt = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정').length;
+    const myGroupCnt = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정').length;
 
     const NAV_SVG = {
       all: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
@@ -3338,7 +3338,7 @@
     if (menu === 'insight') {
       const countMap = new Map();
       contacts.forEach(c => (c.insights || []).forEach(n => countMap.set(n, (countMap.get(n) || 0) + 1)));
-      const myList = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
+      const myList = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
       const cardsHtml = myList.length
         ? `<div class="t2a-my-grid ${myList.length <= 3 ? 'cols-3' : ''}">${myList.map(m => {
             const on = state.filters.insights.has(m.name);
@@ -3802,7 +3802,7 @@
       stageInner = renderCatBlock('cat5') + renderCatBlock('cat6') + renderCatBlock('cat7');
     } else {
       const autoTopics = computeCoachAutoTopics(c);
-      const myGroups = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
+      const myGroups = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정');
       stageInner = `
         ${renderCatBlock('cat8')}
 
@@ -3898,7 +3898,7 @@
         if (cat === 'prob') return !hasAnyProb(c);
         if (cat === 'analysis') return !getAnalysisVal(c);
         if (cat === 'touch') return !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t));
-        if (cat === 'custom') return !(c.insights || []).some(t => !TOUCH_INSIGHT_SET.has(t) && !TAG_LOOKUP.has(t) && t !== '보장분석완료' && t !== '보장분석예정');
+        if (cat === 'custom') return !(c.insights || []).some(t => !TOUCH_INSIGHT_SET.has(t) && !window.isT2ASystemTraitTag(t) && t !== '보장분석완료' && t !== '보장분석예정');
         if (isCatMode && subs.length) {
           const allCatTags = subs.flatMap(sg => sg.tags || []);
           return !allCatTags.some(t => s.has(t));
@@ -4080,7 +4080,7 @@
         btnsHtml = tList.map(t => mkPlusBtn(t, `t2aAbApply('${t}')`, allHave(c => (c.insights || []).includes(t)))).join('');
       } else if (cat === 'custom') {
         const myGroups = (state.insightsMeta || []).filter(m =>
-          !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정'
+          !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정'
         );
         topLeftHtml = `
           <div class="t2a-ab-subtabs">
@@ -4218,7 +4218,7 @@
               ? matched.map(t => `<span class="t2a-ab-tag">${escapeHtml(t)}</span>`).join('')
               : `<span class="t2a-ab-muted">미지정</span>`;
           } else if (cat === 'custom') {
-            const matched = ins.filter(t => !TOUCH_INSIGHT_SET.has(t) && !TAG_LOOKUP.has(t) && t !== '보장분석완료' && t !== '보장분석예정');
+            const matched = ins.filter(t => !TOUCH_INSIGHT_SET.has(t) && !window.isT2ASystemTraitTag(t) && t !== '보장분석완료' && t !== '보장분석예정');
             statusHtml = matched.length
               ? matched.map(t => `<span class="t2a-ab-tag">${escapeHtml(t)}</span>`).join('')
               : `<span class="t2a-ab-muted">미지정</span>`;
@@ -4462,7 +4462,7 @@
       if (typeof showToast === 'function') showToast('새 인사이트 이름을 입력해 주세요.');
       return;
     }
-    if (TOUCH_INSIGHT_SET.has(name) || TAG_LOOKUP.has(name)) {
+    if (TOUCH_INSIGHT_SET.has(name) || window.isT2ASystemTraitTag(name)) {
       if (typeof showToast === 'function') showToast('이미 기본 분류에 포함된 이름입니다. 다른 그룹명을 입력해 주세요.');
       return;
     }
@@ -4821,6 +4821,7 @@
     });
 
     quickDraftMap.clear();
+    window._t2aViewDirty = true;
     if (typeof persistContacts === 'function') persistContacts(true);
     else persistT2AContacts();
     scheduleBackgroundRenderAll(false);
@@ -4900,7 +4901,7 @@
       topicBar.style.display = 'flex';
       const customNames = (state.insightsMeta || [])
         .map(m => m.name)
-        .filter(n => !TOUCH_INSIGHT_SET.has(n) && !TAG_LOOKUP.has(n) && n !== '보장분석완료' && n !== '보장분석예정');
+        .filter(n => !TOUCH_INSIGHT_SET.has(n) && !window.isT2ASystemTraitTag(n) && n !== '보장분석완료' && n !== '보장분석예정');
       if (customNames.length && !customNames.includes(t2aState.quickSelectedCustom)) t2aState.quickSelectedCustom = customNames[0];
       if (!customNames.length) t2aState.quickSelectedCustom = '';
       topicBar.innerHTML = `
@@ -4973,7 +4974,7 @@
         if (mode === 'prob') return !hasAnyProb(c);
         if (mode === 'analysis') return !getAnalysisVal(c);
         if (mode === 'touch') return !(c.insights || []).some(t => TOUCH_INSIGHT_SET.has(t));
-        if (mode === 'custom') return !(c.insights || []).some(t => !TOUCH_INSIGHT_SET.has(t) && !TAG_LOOKUP.has(t) && t !== '보장분석완료' && t !== '보장분석예정');
+        if (mode === 'custom') return !(c.insights || []).some(t => !TOUCH_INSIGHT_SET.has(t) && !window.isT2ASystemTraitTag(t) && t !== '보장분석완료' && t !== '보장분석예정');
         if (isCatMode && activeSg) {
           if (activeSg.isAnalysis) return !getAnalysisVal(c);
           return !activeSg.tags.some(t => s.has(t));
@@ -5152,7 +5153,7 @@
     if (typeof state === 'undefined' || !Array.isArray(state.insightsMeta)) return;
     const before = state.insightsMeta.length;
     state.insightsMeta = state.insightsMeta.filter(m =>
-      m && m.name && !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) &&
+      m && m.name && !TOUCH_INSIGHT_SET.has(m.name) && !window.isT2ASystemTraitTag(m.name) &&
       m.name !== '보장분석완료' && m.name !== '보장분석예정' && !String(m.name).startsWith('영업온도:')
     );
     if (state.insightsMeta.length !== before && typeof saveInsightsMetaLocal === 'function') {
@@ -6364,7 +6365,7 @@
   window.t2aProdSetSearch = function (val) {
     t2aState.prodSearch = String(val || '');
     t2aState.prodPage = 0;
-    renderT2AProductHub();
+    renderT2AProductHub(true);
   };
 
   window.t2aProdClearDrafts = function () {
@@ -6385,6 +6386,7 @@
       return;
     }
     toggleTagInContact(c, tag);
+    window._t2aViewDirty = true;
     if (typeof markContactTouchEdited === 'function') markContactTouchEdited(c);
     syncInsightMetaFromContacts();
     renderT2AProductHub();
@@ -6407,6 +6409,7 @@
       cnt++;
     });
     prodDraftMap.clear();
+    window._t2aViewDirty = true;
     syncInsightMetaFromContacts();
     if (typeof persistContacts === 'function') persistContacts(true);
     else persistT2AContacts();
@@ -6416,7 +6419,7 @@
     window.syncT2AStudioUI();
   };
 
-  window.renderT2AProductHub = function () {
+  window.renderT2AProductHub = function (listOnly) {
     const host = document.getElementById('t2aProductHub');
     if (!host) return;
     const contacts = (typeof state !== 'undefined' && Array.isArray(state.contacts)) ? state.contacts : [];
@@ -6523,6 +6526,21 @@
           </div>`;
         }).join('');
 
+    const listInnerHtml = `
+      <div class="t2a-ph-colhead">
+        <div class="t2a-q-chcell cust">고객${isUnset ? ' (10명씩)' : ''}</div>
+        <div class="t2a-q-chcell"><span>${activeCat.label} 상품인사이트</span><span class="t2a-q-chbadge">${activeCat.items.length}개</span></div>
+      </div>
+      ${rowsHtml}`;
+    if (listOnly) {
+      const listEl = document.getElementById('t2aProdListWrap');
+      const footEl = document.getElementById('t2aProdFootWrap');
+      if (listEl && footEl) {
+        listEl.innerHTML = listInnerHtml;
+        footEl.innerHTML = footHtml;
+        return;
+      }
+    }
     host.innerHTML = `
       <div class="t2a-ph-card">
         <div class="t2a-ph-head">
@@ -6542,14 +6560,8 @@
           </div>
           <input type="text" id="t2aProdSearchInp" class="inp" style="max-width:250px;font-size:12.5px;padding:6px 11px;" value="${escapeHtml(t2aState.prodSearch || '')}" placeholder="이름 · 번호 검색..." oninput="t2aProdSetSearch(this.value)" />
         </div>
-        <div class="t2a-ph-list">
-          <div class="t2a-ph-colhead">
-            <div class="t2a-q-chcell cust">고객${isUnset ? ' (10명씩)' : ''}</div>
-            <div class="t2a-q-chcell"><span>${activeCat.label} 상품인사이트</span><span class="t2a-q-chbadge">${activeCat.items.length}개</span></div>
-          </div>
-          ${rowsHtml}
-        </div>
-        <div class="t2a-ph-foot">${footHtml}</div>
+        <div class="t2a-ph-list" id="t2aProdListWrap">${listInnerHtml}</div>
+        <div class="t2a-ph-foot" id="t2aProdFootWrap">${footHtml}</div>
       </div>
     `;
   };

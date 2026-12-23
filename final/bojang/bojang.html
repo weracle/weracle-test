@@ -1777,7 +1777,7 @@
                   <span>각사 A~E 상품 비교</span>
                   <span class="limit-chip">최대 5건</span>
                 </div>
-                <div class="mode-card-desc">2~3건 세로 A4 / 4~5건 가로 A4 · 특약별 월보험료 &amp; 최저가 비교</div>
+                <div class="mode-card-desc">전 페이지 세로 A4 통일 · 4~5건 좌·우 펼침 · 특약별 월보험료 &amp; 동일보장 최저가</div>
               </div>
             </div>
 
@@ -1787,7 +1787,7 @@
                   <span>위라클랩 보장분석지</span>
                   <span class="limit-chip">파일 1개</span>
                 </div>
-                <div class="mode-card-desc">보장분석 리포트(차트·7단계·납입진행률) + 37개 표준진단 + 상품별 매트릭스</div>
+                <div class="mode-card-desc">보장분석 리포트(차트·상담가이드·납입진행률) + 39개 표준진단 + 세부 특약 1:1 비교</div>
               </div>
               <div class="mode-card" id="modeCardBeforeAfter" onclick="selectAnalysisMode('before_after')">
                 <div class="mode-card-title">
@@ -1827,7 +1827,7 @@
         <div class="vd-feature-strip">
           <div class="vd-feat">
             <div class="vd-feat-ico">01</div>
-            <div><h4>A~E 5건 비교 &amp; 가로 A4</h4><p>4건 이상 상품 비교·보장분석은 가로 A4로 자동 전환되어 한눈에 확인</p></div>
+            <div><h4>전 페이지 세로 A4 &amp; 2쪽 펼침</h4><p>다건 계약·5건 비교도 세로 A4 좌·우 펼침으로 통일해 실제 제본처럼 한눈에 비교</p></div>
           </div>
           <div class="vd-feat">
             <div class="vd-feat-ico">02</div>
@@ -3063,9 +3063,52 @@
     // 카테고리 / 파일 큐 UI (비교 최대 5건, 전후비교 신규 최대 3건)
     // =========================================================================
     function selectMainCategory(cat) {
+      const prevCat = mainCategory;
       mainCategory = cat;
       document.getElementById('catBtnProposal').classList.toggle('active', cat === 'proposal');
       document.getElementById('catBtnAnalysis').classList.toggle('active', cat === 'analysis');
+
+      // 실수로 반대 탭에 PDF를 첨부한 뒤 탭을 바꾼 경우, 파일이 사라지지 않도록 자동 이동!
+      const statusEl = document.getElementById('status');
+      if (prevCat === 'proposal' && cat === 'analysis' && proposalFiles.length > 0 && !existingAnalysisFile && newProposalFiles.length === 0) {
+        if (proposalFiles.length === 1) {
+          existingAnalysisFile = proposalFiles[0];
+          proposalFiles = [];
+          if (statusEl) statusEl.innerText = `✨ 가입제안서 탭에 담아둔 [${existingAnalysisFile.name}]을 보장분석 파일로 자동 이동했습니다.`;
+        } else {
+          // 2건 이상 담겨 있던 경우: 파일명에 '보장분석'이 있으면 기존 보장분석으로, 나머지는 신규 제안서(전·후 비교)로 자동 분류
+          const analIdx = proposalFiles.findIndex(f => /보장분석|보장현황|가입내역/i.test(f.name || ''));
+          if (analIdx >= 0) {
+            existingAnalysisFile = proposalFiles[analIdx];
+            const rest = proposalFiles.filter((_, idx) => idx !== analIdx).slice(0, 3);
+            newProposalFiles = rest;
+            proposalFiles = [];
+            if (rest.length > 0) analysisMode = 'before_after';
+            if (statusEl) statusEl.innerText = `✨ 담아둔 파일을 보장분석([${existingAnalysisFile.name}]${rest.length ? ` + 신규 제안서 ${rest.length}건` : ''})으로 자동 이동했습니다.`;
+          } else {
+            existingAnalysisFile = proposalFiles[0];
+            const rest = proposalFiles.slice(1, 4);
+            newProposalFiles = rest;
+            proposalFiles = [];
+            if (rest.length > 0) analysisMode = 'before_after';
+            if (statusEl) statusEl.innerText = `✨ 담아둔 파일 ${1 + rest.length}건을 보장분석·전후 비교 탭으로 자동 이동했습니다. (위치를 확인해 주세요)`;
+          }
+          document.getElementById('modeCardAnalysisOnly')?.classList.toggle('active', analysisMode === 'analysis');
+          document.getElementById('modeCardBeforeAfter')?.classList.toggle('active', analysisMode === 'before_after');
+        }
+      } else if (prevCat === 'analysis' && cat === 'proposal' && proposalFiles.length === 0 && (existingAnalysisFile || newProposalFiles.length > 0)) {
+        const moved = [];
+        if (existingAnalysisFile) { moved.push(existingAnalysisFile); existingAnalysisFile = null; }
+        if (newProposalFiles.length > 0) {
+          newProposalFiles.forEach(f => { if (moved.length < 5) moved.push(f); });
+          newProposalFiles = [];
+        }
+        if (moved.length > 0) {
+          proposalFiles = moved;
+          if (statusEl) statusEl.innerText = `✨ 보장분석 탭에 담아둔 파일 ${moved.length}건([${moved[0].name}] 등)을 가입제안서 탭으로 자동 이동했습니다.`;
+        }
+      }
+
       syncCategoryUI();
       if (window.WeracleBojangBridge) window.WeracleBojangBridge.setActiveDocCategory(cat);
     }
@@ -3132,9 +3175,9 @@
         compare: {
           title: '각사 A~E 상품 비교표 (최대 5건)',
           items: [
-            '2~3건 세로 A4 / 4~5건 가로 A4 자동 전환',
+            '전 페이지 세로 A4 통일 · 4~5건 좌·우 펼침(A~C / D~E)',
             '전 상품군(연금·종신·펫·화재·암·간병·운전자) 맞춤 비교 변수',
-            '특약별 월 보험료 병기 + 최저가(가성비) & BEST 자동 하이라이트',
+            '특약별 월 보험료 병기 + 동일보장 최저가 & BEST 자동 하이라이트',
             '차이 항목 우선 강조 + 팝업 내「차이 항목만 보기」토글',
             '카테고리별 월 보험료 소계 + 단독/조합설계 선택 가이드'
           ]
@@ -3143,20 +3186,20 @@
           title: '위라클랩 시그니처 보장분석지',
           items: [
             '원수사(KB·메리츠·한화·삼성 등) 흔적 제거, 개인 로고 일원화',
-            '1p 보장분석 리포트: 7대 영역 차트 + 위험의 7단계 우선순위 + 보험료 6대 공식',
-            '계약별 납입횟수·진행률·추정 기납입/잔여 예정액 자동 계산',
-            '37개 표준 담보(0원 미가입 포함) + 4건 이상 가로 A4(6상품/장)',
-            '권장금액·가입금액 팝업 수정 시 과부족·차트·7단계 신호등 실시간 재계산'
+            '1p 보장분석 리포트 + 2p PB 상담 가이드(은은한 일러스트 · 보험료 공식)',
+            '계약별 납입횟수·잔여회차·추정 기납입/잔여 예정액 (1장 최대 10건)',
+            '39개 표준 담보(종수술비 포함) + 대분류 외 세부 특약 1:1 비교 + 2단 전체 상세',
+            '권장금액·가입금액 팝업 수정 시 과부족·차트·7단계 실시간 재계산'
           ]
         },
         before_after: {
           title: '기존 + 신규 병렬 전·후 비교 (신규 최대 3건)',
           items: [
-            '1p 리모델링 대시보드: 최종 월 보험료·순증감·계약 조정 현황표',
-            '기존 상품별 + 신규 제안별 병렬 매트릭스 (4열 이상 가로 A4)',
-            '상품 해지 시 열 전체 취소선 / 특약 제외 시 해당 셀 취소선 반영',
+            '1p 리모델링 대시보드: 최종 월 보험료·순증감·계약 조정 현황',
+            '기존 상품별 + 신규 제안별 세로 A4 좌·우 펼침 · 세부 특약 1:1 비교 연동',
+            '상품 해지 시 열 전체 취소선 / 특약 제외 시 즉시 반영 (렉 ZERO)',
             '실손 공제액 자동 제외 및 비례보상 중복 합산 방지',
-            '수정·시뮬레이션 상태 그대로 표지 결합 PDF 출력 및 자동 보관'
+            '수정·시뮬레이션 상태 그대로 표지 결합 PDF 출력 및 30일 자동 보관'
           ]
         }
       };
@@ -7127,11 +7170,11 @@ ${JSON.stringify(indexedPlans)}`;
           <text x="34" y="33" text-anchor="end" font-size="9" font-weight="700" fill="${tc.brand}">1억</text>
           <text x="34" y="72" text-anchor="end" font-size="8.6" font-weight="700" fill="${tc.ok}">적정</text>
           <text x="217" y="123" font-size="9.6" font-weight="800" fill="${tc.brand}">만기</text>
-          <text x="142" y="136" text-anchor="middle" font-size="8.8" font-weight="700" fill="${tc.accent}">80세 집중</text>
-          <text x="192" y="136" text-anchor="middle" font-size="8.8" font-weight="600" fill="${tc.before}">100세</text>
+          <text x="142" y="136" text-anchor="middle" font-size="8.6" font-weight="700" fill="${tc.accent}">집중 보강(갱신 등)</text>
+          <text x="192" y="136" text-anchor="middle" font-size="8.6" font-weight="600" fill="${tc.before}">장기(비갱신)</text>
           <text x="204" y="17" font-size="9.5" font-weight="800" fill="${tc.danger}">보험료↑</text>
-          <text x="90" y="50" text-anchor="middle" font-size="8.6" font-weight="700" fill="${tc.accent}">보장↑ · 기간집중</text>
-          <text x="118" y="99" text-anchor="middle" font-size="8.6" font-weight="700" fill="${tc.ok}">적정 · 장기베이스</text>
+          <text x="90" y="50" text-anchor="middle" font-size="8.6" font-weight="700" fill="${tc.accent}">보장↑ · 집중 보강</text>
+          <text x="118" y="99" text-anchor="middle" font-size="8.6" font-weight="700" fill="${tc.ok}">적정 · 안정 베이스</text>
         </svg>
       `;
     }
@@ -7275,16 +7318,16 @@ ${JSON.stringify(indexedPlans)}`;
                   </div>
                   <div class="js-guide-lever-svg-slot">${buildPremiumLeverSvg()}</div>
                   <div style="font-size:9.8px; color:var(--rp-ink-700); line-height:1.42; text-align:center; margin-top:4px; word-break:keep-all;">
-                    보장과 만기를 모두 최대로 잡으면 보험료가 급증합니다.<br>기존 베이스 유무에 따라 <b>80세 집중</b> 또는 <b>100세 베이스</b>를 선택하세요.
+                    보장과 만기를 모두 최대로 잡으면 보험료가 급증합니다.<br>여력과 목적에 맞춰 <b>비갱신형(베이스)</b>과 <b>갱신형(보강)</b>을 적절히 조합하세요.
                   </div>
                 </div>
                 <div class="ed-guide-formula-card">
-                  <div class="ed-guide-f-row"><span class="ed-guide-f-num">1</span><span contenteditable="true"><b>만기 조절</b> · 기존 베이스 유무에 따라 70~80세 집중 보강 vs 90~100세 안정화</span></div>
+                  <div class="ed-guide-f-row"><span class="ed-guide-f-num">1</span><span contenteditable="true"><b>기간 · 만기 조절</b> · 모든 담보를 똑같이 길게 잡기보다 생애주기와 보유계약에 맞춰 유연하게 조절</span></div>
                   <div class="ed-guide-f-row"><span class="ed-guide-f-num">2</span><span contenteditable="true"><b>우선순위 집중</b> · 1p 7단계 기준, 생존 핵심(치료·진단·수술)부터 예산에 맞춰 단계별 준비</span></div>
                   <div class="ed-guide-f-row"><span class="ed-guide-f-num">3</span><span contenteditable="true"><b>해지환급금 미지급형</b> · 중도 해지 환급을 낮추는 대신 동일 보장 보험료 20~30% 절감</span></div>
                   <div class="ed-guide-f-row"><span class="ed-guide-f-num">4</span><span contenteditable="true"><b>납입면제 옵션 조율</b> · 보장 기능은 동일! 옵션 축소·제외로 절감하거나 폭넓은 면제 선택</span></div>
                   <div class="ed-guide-f-row"><span class="ed-guide-f-num">5</span><span contenteditable="true"><b>납입기간(20→30년)</b> · 30년납은 월 부담↓ · 납면 옵션 포함 시 최대 30년간 잔여 면제 혜택</span></div>
-                  <div class="ed-guide-f-row"><span class="ed-guide-f-num">6</span><span contenteditable="true"><b>갱신형 vs 비갱신형</b> · 기본 베이스는 비갱신 고정, 단기 보강·예산 절감은 갱신형 활용</span></div>
+                  <div class="ed-guide-f-row"><span class="ed-guide-f-num">6</span><span contenteditable="true"><b>갱신형 · 비갱신형 적절 배분</b> · 핵심 베이스는 비갱신으로 안정화, 추가 보강·절감 영역은 갱신형을 적절히 혼합</span></div>
                 </div>
               </div>
             </div>

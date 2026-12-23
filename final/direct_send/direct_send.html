@@ -4217,7 +4217,7 @@
     }
 
     function parseInsightsTokens(raw) {
-      if (Array.isArray(raw)) return raw.map(s => String(s || '').trim()).filter(Boolean);
+      if (Array.isArray(raw)) return raw.map(s => { const t = String(s || '').trim(); return LEGACY_TOUCH_ALIAS[t] || t; }).filter(Boolean);
       return String(raw || '').split(/[,/|]/).map(s => { const t = s.trim(); return LEGACY_TOUCH_ALIAS[t] || t; }).filter(Boolean);
     }
 

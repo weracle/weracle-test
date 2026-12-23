@@ -2,76 +2,69 @@
 (function () {
   const TAXONOMY_8 = [
     {
-      id: 'cat1', num: 1, name: '관계 · 성향', short: '관계·성향', icon: '🤝', color: '#0284c7',
+      id: 'cat2', num: 1, name: '가족 · 가구', short: '가족·가구', icon: '👨‍👩‍👧', color: '#ec4899',
       groups: [
-        { title: '친밀도', tags: ['핵심지인(VIP)', '가끔연락', '오랜연락없음', '얼굴만아는사이'] },
-        { title: '인연', tags: ['동창(초/중/고/대)', '전·현직장', '모임/동호회', '이웃/학부모', '거래처'] },
-        { title: '소통성향', tags: ['카톡선호', '전화선호', '만남선호', '읽씹/소극적'] },
-        { title: '영향력', tags: ['마당발(인맥넓음)', '모임총무/회장', '결정은배우자가', '부모님과상의'] }
+        { title: '결혼예정 · 신혼', tags: ['결혼예정', '신혼'] },
+        { title: '출산 · 자녀', tags: ['임신/출산예정', '영유아', '초등', '중·고등'] },
+        { title: '부모님 간병', tags: ['편찮으심/간병이슈', '부모님부양중'] }
       ]
     },
     {
-      id: 'cat2', num: 2, name: '가족 · 라이프', short: '가족·라이프', icon: '👨‍👩‍👧', color: '#ec4899',
+      id: 'cat4', num: 2, name: '사업자 (자영업 · 법인)', short: '사업자', icon: '💼', color: '#7c3aed',
       groups: [
-        { title: '결혼', tags: ['미혼', '결혼예정', '신혼', '기혼', '돌싱'] },
-        { title: '소득', tags: ['맞벌이', '외벌이', '주부', '취준/휴직'] },
-        { title: '자녀', tags: ['무자녀', '임신/출산예정', '영유아', '초등', '중·고등', '성인/취업'] },
-        { title: '부모님', tags: ['건강하심', '편찮으심/간병이슈', '부모님부양중', '함께거주'] },
-        { title: '반려동물', tags: ['강아지', '고양이', '기타반려동물'] }
+        { title: '자영업', tags: ['자영업', '식당/고기집', '카페/베이커리', '술집/포차', '배달전문', '미용실/네일/피부', '편의점/소매점'] },
+        { title: '법인대표', tags: ['법인대표'] }
       ]
     },
     {
-      id: 'cat3', num: 3, name: '주거 · 자산관심', short: '주거·자산', icon: '🏠', color: '#d97706',
+      id: 'cat3', num: 3, name: '주거 · 자산', short: '주거·자산', icon: '🏠', color: '#d97706',
       groups: [
-        { title: '거주형태', tags: ['자가', '전세', '월세', '부모님집'] },
-        { title: '주택종류', tags: ['아파트', '빌라/다세대', '단독주택', '오피스텔'] },
-        { title: '최근이슈', tags: ['이사예정', '신규입주', '내집마련', '대출있음'] },
-        { title: '재테크·노후', tags: ['저축/예적금관심', '연금/노후관심', '주식/부동산관심', '절세/비과세관심', '목돈마련중'] }
+        { title: '이사 · 내집마련', tags: ['이사예정', '신규입주', '내집마련', '자가', '대출있음'] },
+        { title: '연금 · 절세 관심', tags: ['연금/노후관심', '절세/비과세관심'] }
       ]
     },
     {
-      id: 'cat4', num: 4, name: '직업 · 사업 (상세)', short: '직업·사업', icon: '💼', color: '#7c3aed',
+      id: 'cat8', num: 4, name: '보험 점검 · 방치', short: '점검·방치', icon: '🛡️', color: '#4f46e5',
       groups: [
-        { title: '근무형태', tags: ['직장인(사무)', '공무원/교사', '프리랜서', '아르바이트', '자영업', '법인대표'] },
-        { title: '요식·매장', tags: ['식당/고기집', '카페/베이커리', '술집/포차', '배달전문', '미용실/네일/피부', '편의점/소매점'] },
-        { title: '서비스·전문', tags: ['학원/과외', '헬스/필라테스', '병원/약국', '세무/법무', '부동산', '차량정비/세차'] },
-        { title: '현장·이동', tags: ['인테리어/설비', '건설/현장직', '화물/택시/버스', '배달/라이더', '영업직(외근)'] }
+        { title: '점검 · 방치 고객', tags: ['관리못받음(방치)', '보험없음', '모름(확인필요)', '실손없음', '다이렉트/홈쇼핑'] }
       ]
     },
     {
-      id: 'cat5', num: 5, name: '운전 · 이동', short: '운전·이동', icon: '🚗', color: '#0ea5e9',
+      id: 'cat5', num: 5, name: '운전 · 반려', short: '운전·반려', icon: '🚗', color: '#0ea5e9',
       groups: [
-        { title: '운전여부', tags: ['자가용운전', '영업용운전', '초보운전', '장롱면허/비운전'] },
+        { title: '운전 고객', tags: ['자가용운전', '영업용운전', '초보운전'] },
         { title: '이륜차', tags: ['오토바이(출퇴근/배달)', '전동킥보드/자전거'] },
-        { title: '해외', tags: ['해외여행자주', '해외출장잦음', '해외거주/유학'] }
+        { title: '반려인', tags: ['강아지', '고양이', '기타반려동물'] }
       ]
     },
     {
-      id: 'cat6', num: 6, name: '취미 · 일상습관', short: '취미·습관', icon: '⛳', color: '#059669',
+      id: 'cat6', num: 6, name: '운동 · 여행 · 맛집', short: '운동·여행', icon: '⛳', color: '#059669',
       groups: [
-        { title: '운동/레저', tags: ['골프', '등산', '캠핑', '낚시', '스키/보드', '테니스/배드민턴', '러닝/헬스', '수영'] },
-        { title: '음주/흡연', tags: ['애주가(자주)', '가끔음주', '비음주', '흡연', '비흡연'] },
-        { title: '관심사', tags: ['맛집/카페', '여행', '육아/교육', '패션/뷰티', '건강관리/영양제'] }
+        { title: '운동 · 레저', tags: ['골프', '등산', '캠핑', '낚시', '스키/보드', '테니스/배드민턴', '러닝/헬스', '수영'] },
+        { title: '여행 · 맛집', tags: ['맛집/카페', '여행', '해외여행자주', '해외출장잦음', '해외거주/유학'] }
       ]
     },
     {
-      id: 'cat7', num: 7, name: '건강 · 가족력', short: '건강·가족력', icon: '🩺', color: '#e11d48',
+      id: 'cat7', num: 7, name: '건강이슈 · 가족력', short: '건강·가족력', icon: '🩺', color: '#e11d48',
       groups: [
         { title: '가족력', tags: ['암가족력', '심장/뇌혈관가족력', '고혈압/당뇨가족력', '치매가족력'] },
-        { title: '알고있는 건강이슈', tags: ['혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감', '건강함/운동맨'] },
-        { title: '치아', tags: ['치과자주감/치주질환', '임플란트고민/예정', '치아건강'] }
-      ]
-    },
-    {
-      id: 'cat8', num: 8, name: '보험 상태 (단순)', short: '보험 상태', icon: '🛡️', color: '#4f46e5',
-      groups: [
-        { title: '가입여부', tags: ['보험있음', '보험없음', '모름(확인필요)'] },
-        { title: '실손여부', tags: ['실손있음', '실손없음', '모름'] },
-        { title: '관리상태', tags: ['담당설계사있음', '관리못받음(방치)', '가족이들어줌', '다이렉트/홈쇼핑'] },
-        { title: '보험태도', tags: ['관심많음', '무관심/귀찮음', '거부감있음(보험싫어함)'] }
+        { title: '건강이슈', tags: ['혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감'] }
       ]
     }
   ];
+
+  // 기존 고객 시트에 남아 있을 수 있는 구(legacy) 시스템 태그가 '나만의 인사이트'로 섞이지 않도록 보호
+  const LEGACY_SYSTEM_TRAIT_SET = new Set([
+    '핵심지인(VIP)','가끔연락','오랜연락없음','얼굴만아는사이','동창(초/중/고/대)','전·현직장','모임/동호회','이웃/학부모','거래처',
+    '카톡선호','전화선호','만남선호','읽씹/소극적','마당발(인맥넓음)','모임총무/회장','결정은배우자가','부모님과상의',
+    '미혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','성인/취업','건강하심','함께거주',
+    '전세','월세','부모님집','아파트','빌라/다세대','단독주택','오피스텔','저축/예적금관심','주식/부동산관심','목돈마련중',
+    '직장인(사무)','공무원/교사','프리랜서','아르바이트','학원/과외','헬스/필라테스','병원/약국','세무/법무','부동산','차량정비/세차',
+    '인테리어/설비','건설/현장직','화물/택시/버스','배달/라이더','영업직(외근)',
+    '장롱면허/비운전','애주가(자주)','가끔음주','비음주','흡연','비흡연','육아/교육','패션/뷰티','건강관리/영양제',
+    '건강함/운동맨','치과자주감/치주질환','임플란트고민/예정','치아건강',
+    '보험있음','실손있음','모름','담당설계사있음','가족이들어줌','관심많음','무관심/귀찮음','거부감있음(보험싫어함)'
+  ]);
 
   // Reverse lookup: tag -> { cat, group }
   const TAG_LOOKUP = new Map();
@@ -81,54 +74,42 @@
     });
   });
 
-  // 고객 유형 (배경 · 조건 · 관계 — 4개 서브탭 · 총 15개)
+  // 고객 유형 (터치 전략과 1:1 통일 — 3개 서브탭 · 총 8개)
   const CUSTOMER_TYPE_TABS = [
     { id: 'family', label: '가족 · 가구' },
     { id: 'job', label: '직업 · 사업' },
-    { id: 'asset', label: '자산 · 보험' },
-    { id: 'relation', label: '인맥 · 관계' }
+    { id: 'asset', label: '자산 · 보험' }
   ];
   const SMART_TRAIT_BUTTONS = [
-    // 가족 · 가구 (4)
+    // 가족 · 가구 (3)
     { id: 'life_newlywed', tab: 'family', ico: '💍', title: '결혼예정 · 신혼', sub: '결혼 준비 · 신혼부부', tags: ['결혼예정', '신혼'] },
     { id: 'child', tab: 'family', ico: '🍼', title: '출산 · 자녀', sub: '임신 · 영유아 · 학령기', tags: ['임신/출산예정', '영유아', '초등', '중·고등'] },
-    { id: 'life_income', tab: 'family', ico: '💼', title: '맞벌이 · 외벌이', sub: '가구 소득 형태', tags: ['맞벌이', '외벌이'] },
     { id: 'care', tab: 'family', ico: '🩺', title: '부모님 간병', sub: '간병이슈 · 부양중', tags: ['편찮으심/간병이슈', '부모님부양중'] },
-    // 직업 · 사업 (5)
-    { id: 'life_office', tab: 'job', ico: '🏢', title: '직장인 · 공무원', sub: '사무직 · 공무원 · 교사', tags: ['직장인(사무)', '공무원/교사'] },
-    { id: 'life_pro', tab: 'job', ico: '🧑‍💻', title: '프리랜서 · 전문직', sub: '전문 · 서비스 · 프리', tags: ['프리랜서', '학원/과외', '헬스/필라테스', '병원/약국', '세무/법무', '부동산'] },
-    { id: 'life_field', tab: 'job', ico: '🛠️', title: '현장 · 외근직', sub: '건설 · 설비 · 운송 · 외근', tags: ['인테리어/설비', '건설/현장직', '화물/택시/버스', '배달/라이더', '영업직(외근)'] },
+    // 직업 · 사업 (2)
     { id: 'sole', tab: 'job', ico: '🏪', title: '자영업', sub: '매장 · 요식 · 개인사업', tags: ['자영업', '식당/고기집', '카페/베이커리', '술집/포차', '배달전문', '미용실/네일/피부', '편의점/소매점'] },
     { id: 'corp', tab: 'job', ico: '🏢', title: '법인대표', sub: '법인 사업자', tags: ['법인대표'] },
-    // 자산 · 보험 (4)
-    { id: 'move', tab: 'asset', ico: '🏠', title: '이사 · 내집마련', sub: '이사예정 · 신규입주', tags: ['이사예정', '신규입주', '내집마련'] },
-    { id: 'life_home', tab: 'asset', ico: '🏡', title: '자가 · 대출 보유', sub: '자가 거주 · 대출 있음', tags: ['자가', '대출있음'] },
+    // 자산 · 보험 (3)
+    { id: 'move', tab: 'asset', ico: '🏠', title: '이사 · 내집마련', sub: '이사 · 신규입주 · 자가 · 대출', tags: ['이사예정', '신규입주', '내집마련', '자가', '대출있음'] },
     { id: 'asset', tab: 'asset', ico: '💰', title: '연금 · 절세 관심', sub: '노후 · 비과세', tags: ['연금/노후관심', '절세/비과세관심'] },
-    { id: 'neglect', tab: 'asset', ico: '📋', title: '점검 · 방치 고객', sub: '관리방치 · 미확인 · 다이렉트', tags: ['관리못받음(방치)', '보험없음', '모름(확인필요)', '실손없음', '다이렉트/홈쇼핑'] },
-    // 인맥 · 관계 (2)
-    { id: 'vip', tab: 'relation', ico: '👑', title: 'VIP · 마당발', sub: '핵심지인 · 모임총무', tags: ['핵심지인(VIP)', '마당발(인맥넓음)', '모임총무/회장'] },
-    { id: 'life_bond', tab: 'relation', ico: '🤝', title: '동창 · 직장 · 모임', sub: '인연별 모아보기', tags: ['동창(초/중/고/대)', '전·현직장', '모임/동호회', '이웃/학부모', '거래처'] }
+    { id: 'neglect', tab: 'asset', ico: '📋', title: '점검 · 방치 고객', sub: '관리방치 · 미확인 · 다이렉트', tags: ['관리못받음(방치)', '보험없음', '모름(확인필요)', '실손없음', '다이렉트/홈쇼핑'] }
   ];
 
-  // 생활 유형 (일상 · 취미 · 건강습관 — 3개 서브탭 · 총 9개)
+  // 생활 유형 (터치 전략과 1:1 통일 — 3개 서브탭 · 총 6개)
   const LIFE_TYPE_TABS = [
     { id: 'drive', label: '운전 · 반려' },
     { id: 'hobby', label: '취미 · 일상' },
-    { id: 'health', label: '건강 · 습관' }
+    { id: 'health', label: '건강 · 가족력' }
   ];
   const LIFE_TRAIT_BUTTONS = [
     // 운전 · 반려 (3)
     { id: 'driver', tab: 'drive', ico: '🚗', title: '운전 고객', sub: '자가용 · 영업용 · 초보', tags: ['자가용운전', '영업용운전', '초보운전'] },
     { id: 'bike', tab: 'drive', ico: '🛵', title: '이륜차', sub: '오토바이 · 킥보드', tags: ['오토바이(출퇴근/배달)', '전동킥보드/자전거'] },
     { id: 'pet', tab: 'drive', ico: '🐾', title: '반려인', sub: '강아지 · 고양이', tags: ['강아지', '고양이', '기타반려동물'] },
-    // 취미 · 일상 (3)
+    // 취미 · 일상 (2)
     { id: 'life_sports', tab: 'hobby', ico: '⛳', title: '운동 · 레저', sub: '골프 · 등산 · 캠핑 · 헬스', tags: ['골프', '등산', '캠핑', '낚시', '스키/보드', '테니스/배드민턴', '러닝/헬스', '수영'] },
-    { id: 'life_hobby', tab: 'hobby', ico: '☕', title: '맛집 · 여행 · 건강', sub: '일상 관심사 · 영양제', tags: ['맛집/카페', '여행', '육아/교육', '패션/뷰티', '건강관리/영양제'] },
-    { id: 'life_overseas', tab: 'hobby', ico: '✈️', title: '해외여행 · 출장', sub: '여행 · 출장 · 유학', tags: ['해외여행자주', '해외출장잦음', '해외거주/유학'] },
-    // 건강 · 습관 (3)
-    { id: 'famhist', tab: 'health', ico: '❤️', title: '가족력 보유', sub: '암 · 뇌심 · 당뇨 · 치매', tags: ['암가족력', '심장/뇌혈관가족력', '고혈압/당뇨가족력', '치매가족력'] },
-    { id: 'life_health', tab: 'health', ico: '💊', title: '건강이슈 보유', sub: '약복용 · 디스크 · 수술이력', tags: ['혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감'] },
-    { id: 'life_habit', tab: 'health', ico: '🍷', title: '애주가 · 흡연', sub: '음주 · 흡연 습관', tags: ['애주가(자주)', '흡연'] }
+    { id: 'life_hobby', tab: 'hobby', ico: '✈️', title: '여행 · 맛집', sub: '맛집 · 카페 · 국내/해외여행', tags: ['맛집/카페', '여행', '해외여행자주', '해외출장잦음', '해외거주/유학'] },
+    // 건강 · 가족력 (1)
+    { id: 'life_health', tab: 'health', ico: '💊', title: '건강이슈 · 가족력', sub: '가족력 · 약복용 · 디스크 · 수술이력', tags: ['암가족력', '심장/뇌혈관가족력', '고혈압/당뇨가족력', '치매가족력', '혈압/당뇨약복용', '갑상선', '디스크/관절', '수술이력있음', '병원자주감'] }
   ];
 
   const ALL_TYPE_BUTTONS = [...SMART_TRAIT_BUTTONS, ...LIFE_TRAIT_BUTTONS];
@@ -136,7 +117,7 @@
   const LIFE_TRAIT_ID_SET = new Set(LIFE_TRAIT_BUTTONS.map(b => b.id));
 
   window.isT2ASystemTraitTag = function (tag) {
-    return TAG_LOOKUP.has(tag);
+    return TAG_LOOKUP.has(tag) || LEGACY_SYSTEM_TRAIT_SET.has(tag);
   };
 
   window.getSmartTraitLabel = function (tid) {
@@ -346,7 +327,7 @@
     lookupCustomerTab: 'family',
     lookupLifeTab: 'drive',
     coachKey: null,
-    coachCatId: 'cat1',
+    coachCatId: 'cat2',
     quickMode: null,         // 'gender' | 'age' | 'prob' | 'analysis' | 'blacklist' | 'cat1'..'cat8' | 'touch' | 'custom'
     quickOnlyUnset: true,
     quickBlacklistTab: 'active',
@@ -1327,7 +1308,7 @@
     const elCoachCta = document.getElementById('t2aCoachCtaBtn');
     if (elCoachCta) elCoachCta.textContent = unorg > 0 ? `정리 시작하기 (${unorg}명) →` : `전체 고객 살펴보기 (${total}명) →`;
 
-    const myGroupCnt = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정').length;
+    const myGroupCnt = (state.insightsMeta || []).filter(m => !TOUCH_INSIGHT_SET.has(m.name) && !TAG_LOOKUP.has(m.name) && !LEGACY_SYSTEM_TRAIT_SET.has(m.name) && !LEGACY_SYSTEM_TRAIT_SET.has(m.name) && m.name !== '보장분석완료' && m.name !== '보장분석예정').length;
     const noProb = contacts.filter(c => !hasAnyProb(c)).length;
 
     const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
@@ -1578,7 +1559,7 @@
         {
           id: 't2aTouchBatchBtn', onclick: "openT2AQuickAssign('touch')",
           icon: HUB_SVG.stetho, color: '#0284c7', title: '상품인사이트', sub: '보장성 · 손보 · 생보 · 기타',
-          badgeText: isUnsetTab ? (noTouchCnt > 0 ? `미분류 ${noTouchCnt}` : '완료 ✓') : '27개',
+          badgeText: isUnsetTab ? (noTouchCnt > 0 ? `미분류 ${noTouchCnt}` : '완료 ✓') : '22개',
           badgeCls: isUnsetTab ? (noTouchCnt > 0 ? 'amber' : 'mint') : 'sky'
         },
         {
@@ -2734,15 +2715,14 @@
         return `<span style="display:inline-block;width:3.5px;height:${h}px;border-radius:2px;background:${bg};"></span>`;
       }).join('');
       const custSubGroups = [
-        { id: 'family', label: '가족 · 가구', items: ['미혼','결혼예정','신혼','기혼','돌싱','맞벌이','외벌이','주부','취준/휴직','무자녀','임신/출산예정','영유아','초등','중·고등','성인/취업','건강하심','편찮으심/간병이슈','부모님부양중','함께거주'] },
-        { id: 'job', label: '직업 · 사업', items: ['직장인(사무)','공무원/교사','프리랜서','아르바이트','자영업','법인대표','식당/고기집','카페/베이커리','술집/포차','배달전문','미용실/네일/피부','편의점/소매점','학원/과외','헬스/필라테스','병원/약국','세무/법무','부동산','차량정비/세차','인테리어/설비','건설/현장직','화물/택시/버스','배달/라이더','영업직(외근)'] },
-        { id: 'asset', label: '자산 · 보험', items: ['자가','전세','월세','부모님집','아파트','빌라/다세대','단독주택','오피스텔','이사예정','신규입주','내집마련','대출있음','저축/예적금관심','연금/노후관심','주식/부동산관심','절세/비과세관심','목돈마련중','보험있음','보험없음','모름(확인필요)','실손있음','실손없음','모름','담당설계사있음','관리못받음(방치)','가족이들어줌','다이렉트/홈쇼핑','관심많음','무관심/귀찮음','거부감있음(보험싫어함)'] },
-        { id: 'relation', label: '인맥 · 관계', items: ['핵심지인(VIP)','가끔연락','오랜연락없음','얼굴만아는사이','동창(초/중/고/대)','전·현직장','모임/동호회','이웃/학부모','거래처','카톡선호','전화선호','만남선호','읽씹/소극적','마당발(인맥넓음)','모임총무/회장','결정은배우자가','부모님과상의'] }
+        { id: 'family', label: '가족 · 가구', items: ['결혼예정','신혼','임신/출산예정','영유아','초등','중·고등','편찮으심/간병이슈','부모님부양중'] },
+        { id: 'job', label: '직업 · 사업', items: ['자영업','식당/고기집','카페/베이커리','술집/포차','배달전문','미용실/네일/피부','편의점/소매점','법인대표'] },
+        { id: 'asset', label: '자산 · 보험', items: ['이사예정','신규입주','내집마련','자가','대출있음','연금/노후관심','절세/비과세관심','관리못받음(방치)','보험없음','모름(확인필요)','실손없음','다이렉트/홈쇼핑'] }
       ];
       const lifeSubGroups = [
-        { id: 'drive', label: '운전 · 반려', items: ['자가용운전','영업용운전','초보운전','장롱면허/비운전','오토바이(출퇴근/배달)','전동킥보드/자전거','강아지','고양이','기타반려동물'] },
-        { id: 'hobby', label: '취미 · 일상', items: ['등산','캠핑','낚시','스키/보드','테니스/배드민턴','러닝/헬스','수영','맛집/카페','여행','육아/교육','패션/뷰티','건강관리/영양제','해외여행자주','해외출장잦음','해외거주/유학'] },
-        { id: 'health', label: '건강 · 습관', items: ['암가족력','심장/뇌혈관가족력','고혈압/당뇨가족력','치매가족력','혈압/당뇨약복용','갑상선','디스크/관절','수술이력있음','병원자주감','건강함/운동맨','치과자주감/치주질환','임플란트고민/예정','치아건강','애주가(자주)','가끔음주','비음주','흡연','비흡연'] }
+        { id: 'drive', label: '운전 · 반려', items: ['자가용운전','영업용운전','초보운전','오토바이(출퇴근/배달)','전동킥보드/자전거','강아지','고양이','기타반려동물'] },
+        { id: 'hobby', label: '취미 · 일상', items: ['골프','등산','캠핑','낚시','스키/보드','테니스/배드민턴','러닝/헬스','수영','맛집/카페','여행','해외여행자주','해외출장잦음','해외거주/유학'] },
+        { id: 'health', label: '건강 · 가족력', items: ['암가족력','심장/뇌혈관가족력','고혈압/당뇨가족력','치매가족력','혈압/당뇨약복용','갑상선','디스크/관절','수술이력있음','병원자주감'] }
       ];
       const openSec = t2aState.profOpenInsSec || '';
       const activeCTab = t2aState.profCustTab || 'family';
@@ -3808,7 +3788,6 @@
           </div>
         </div>
 
-        ${renderCatBlock('cat1')}
       `;
     } else if (step.id === 'tab2') {
       stageInner = renderCatBlock('cat2') + renderCatBlock('cat4') + renderCatBlock('cat3');
@@ -3877,14 +3856,13 @@
       { id: 'analysis', label: '보장분석' }
     ],
     trait: [
-      { id: 'cat1', label: '관계' },
-      { id: 'cat2', label: '가족·라이프' },
-      { id: 'cat3', label: '주거' },
-      { id: 'cat4', label: '직업' },
-      { id: 'cat5', label: '운전' },
-      { id: 'cat6', label: '취미' },
-      { id: 'cat7', label: '건강' },
-      { id: 'cat8', label: '보험' }
+      { id: 'cat2', label: '가족·가구' },
+      { id: 'cat4', label: '사업자' },
+      { id: 'cat3', label: '주거·자산' },
+      { id: 'cat8', label: '점검·방치' },
+      { id: 'cat5', label: '운전·반려' },
+      { id: 'cat6', label: '운동·여행' },
+      { id: 'cat7', label: '건강·가족력' }
     ],
     insight: [
       { id: 'touch', label: '상품인사이트' },

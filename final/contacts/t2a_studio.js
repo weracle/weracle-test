@@ -1672,11 +1672,11 @@
   const EXACT_LIFE_COMPANIES = ["삼성생명","한화생명","교보생명","농협생명","메트라이프","KDB생명","DB생명","흥국생명","동양생명","미래에셋생명","라이나생명","푸폰현대생명","신한라이프","ABL생명","IM라이프","KB라이프","IBK연금보험","처브라이프","카디프생명","하나생명","AIA생명"];
   const EXACT_NONLIFE_COMPANIES = ["삼성화재","메리츠화재","DB손해보험","KB손해보험","현대해상","한화손해보험","롯데손해보험","흥국화재","하나손해보험","NH농협손해보험","라이나손보","AIG손보","MG손해보험"];
   const EXACT_COV_20 = ['운전자','자동차','바이크','펫보험','주택화재','재물보험','연금','종신','정기','진단비','주요치료비&생활비','수술비','간병&입원','치매장기요양','후유장해','치아','질병상해통합치료비','실손의료보험','종합보험','종합간편'];
-  // Exact 23 Product Insights unified 1:1 with 상품 전략 (보장성 8 · 손보전략 7 · 생보전략 4 · 보장성기타 4)
+  // Exact 23 Product Insights unified 1:1 with 상품 전략 (보장성 8 · 손보전략 7 · 생보전략 3 · 보장성기타 4)
   const EXACT_TOUCH_GROUPS = [
     { id: 'health', label: '보장성 (8)', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원','실손','어무디','고당대통'] },
     { id: 'life', label: '손보전략 (7)', items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험'] },
-    { id: 'asset', label: '생보전략 (4)', items: ['연금','종신','정기','재테크'] },
+    { id: 'asset', label: '생보전략 (3)', items: ['연금','종신','정기'] },
     { id: 'etc', label: '보장성기타 (4)', items: ['치매장기요양','후유장해','치아','기타'] }
   ];
 
@@ -4903,7 +4903,7 @@
           <div class="t2a-shelf-tabs">
             <button type="button" class="t2a-stab ${quickTouchCatTab === 'health' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('health')">보장성 8</button>
             <button type="button" class="t2a-stab ${quickTouchCatTab === 'life' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('life')">손보전략 7</button>
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'asset' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('asset')">생보전략 4</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'asset' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('asset')">생보전략 3</button>
             <button type="button" class="t2a-stab ${quickTouchCatTab === 'etc' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('etc')">보장성기타 4</button>
           </div>
           <span style="font-size:11.5px;font-weight:800;color:#0369a1;">선택 주제: [${escapeHtml(t2aState.quickSelectedTopic)}]</span>

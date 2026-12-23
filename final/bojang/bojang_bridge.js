@@ -257,7 +257,7 @@
   }
 
   function applyHeaderBrandToAllPages(explicitCoverOffset) {
-    const pages = document.querySelectorAll('.a4-page:not(.is-page-hidden):not(.a4-cover-preview)');
+    const pages = document.querySelectorAll('.a4-page:not(.is-page-hidden)');
     const brandHtml = buildHeaderBrandHtml();
     const coverOffset = typeof explicitCoverOffset === 'number'
       ? explicitCoverOffset
@@ -292,6 +292,9 @@
       const totalWithCover = pages.length + coverOffset;
       numEl.innerText = `Page ${i + 1 + coverOffset} / ${totalWithCover}`;
     });
+    if (typeof window.refreshSpreadBookPairing === 'function') {
+      window.refreshSpreadBookPairing(coverOffset);
+    }
   }
 
   // =========================================================================
@@ -404,7 +407,6 @@
 
     renderVaultSelectorUI();
     applySelectedCoverToPreview();
-    if (typeof window.syncCoverPreviewPage === 'function') window.syncCoverPreviewPage();
     applyHeaderBrandToAllPages();
   }
 
@@ -429,7 +431,6 @@
     }
     renderVaultSelectorUI();
     applySelectedCoverToPreview();
-    if (typeof window.syncCoverPreviewPage === 'function') window.syncCoverPreviewPage();
     applyHeaderBrandToAllPages();
   }
 
@@ -453,7 +454,6 @@
       badge.style.background = state.includeCover ? '#dbeafe' : '#f1f5f9';
       badge.style.color = state.includeCover ? '#1d4ed8' : '#64748b';
     }
-    if (typeof window.syncCoverPreviewPage === 'function') window.syncCoverPreviewPage();
     applyHeaderBrandToAllPages();
   }
 
@@ -467,7 +467,6 @@
     }
     renderVaultSelectorUI();
     applySelectedCoverToPreview();
-    if (typeof window.syncCoverPreviewPage === 'function') window.syncCoverPreviewPage();
     applyHeaderBrandToAllPages();
   }
 

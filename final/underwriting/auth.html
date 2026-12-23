@@ -304,6 +304,37 @@
             margin-top: 1px;
         }
 
+        .status-panel.is-anyid {
+            background: #fffbeb;
+            border-color: #f59e0b;
+        }
+        .status-panel.is-anyid .status-title {
+            color: #92400e;
+        }
+        .anyid-go-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            height: 48px;
+            margin-top: 12px;
+            border-radius: 11px;
+            background: #113f67;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 14.5px;
+            font-weight: 800;
+            box-shadow: 0 4px 12px rgba(17, 63, 103, 0.2);
+        }
+        .anyid-sub-note {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.5;
+            text-align: center;
+        }
+
         .done-view { display: none; text-align: center; padding: 26px 8px; }
         .done-icon {
             width: 68px; height: 68px; border-radius: 50%;
@@ -645,6 +676,7 @@
 
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 스마트폰 인증 대기 및 전송 중...';
+        statusPanel.classList.remove('is-anyid');
         statusPanel.style.display = 'block';
         guideList.innerHTML = buildStepGuideHtml(selectedOrg);
         statusPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -704,9 +736,28 @@
             statusPanel.style.display = 'none';
             document.getElementById('doneView').style.display = 'block';
         } catch (err) {
-            statusTitle.innerText = '인증 확인 안내';
-            statusSub.innerText = err.message;
-            alert(err.message);
+            const rawMsg = String(err.message || '인증 중 오류가 발생했습니다.');
+            const isAnyIdErr = /LOGIN-004|AnyID|Any-ID|최초 등록/i.test(rawMsg);
+            if (isAnyIdErr) {
+                statusPanel.classList.add('is-anyid');
+                statusTitle.innerText = '심평원 최초 등록(Any-ID) 1회가 필요합니다';
+                statusSub.innerHTML = '건강보험심사평가원 정책으로 <b>최초 1회 웹 로그인·열람</b> 후 조회가 가능합니다.';
+                guideList.innerHTML = `
+                    <div class="step-guide-item"><span class="step-num">1</span><span>아래 버튼을 눌러 <b>심평원 웹사이트(www.hira.or.kr)</b>로 이동해 주세요. <em>(건강e음 앱 X)</em></span></div>
+                    <div class="step-guide-item"><span class="step-num">2</span><span>로그인 화면의 <b>[정부 통합로그인(Any-ID) 사용]</b>을 켠 상태로 <b>${appName}</b> 로그인을 진행해 주세요.</span></div>
+                    <div class="step-guide-item"><span class="step-num">3</span><span><b>[내 진료정보 열람]</b> 메뉴를 1회 조회한 뒤, 이 화면으로 돌아와 <b>${appName}</b>으로 다시 눌러주세요.</span></div>
+                    <a href="https://www.hira.or.kr" target="_blank" rel="noopener noreferrer" class="anyid-go-btn">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> 심평원(hira.or.kr) 최초 등록하러 가기
+                    </a>
+                    <div class="anyid-sub-note">※ 인증서 비밀번호(6자리) 5회 오류 시 휴대폰이 아닌 인증서만 일시 잠금됩니다.</div>
+                `;
+                statusPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+                statusPanel.classList.remove('is-anyid');
+                statusTitle.innerText = '인증 확인 안내';
+                statusSub.innerText = rawMsg;
+                alert(rawMsg);
+            }
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> 다시 간편인증 요청하기';
         } finally {

@@ -1,0 +1,3626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>유병자 예외질환 쉬운 조회 - 위라클랩</title>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        :root {
+            --brand-navy: #113f67;
+            --brand-navy-dark: #0c2e4d;
+            --brand-sky: #0284c7;
+            --brand-mint: #00e6f6;
+            --brand-green: #059669;
+            --brand-amber: #b45309;
+            --brand-purple: #6d28d9;
+            --brand-red: #dc2626;
+            --bg-page: #f4f7fb;
+            --bg-card: #ffffff;
+            --border: #e2e8f0;
+            --border-light: #f1f5f9;
+            --text-title: #0f172a;
+            --text-body: #334155;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+
+        html, body {
+            background: var(--bg-page);
+            color: var(--text-body);
+            line-height: 1.5;
+            min-height: 100%;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            padding: 18px 20px 56px;
+        }
+
+        .exc-shell {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* =========================================================
+           1. 상단 검색 허브 (질문형 초직관 인터페이스)
+           ========================================================= */
+        .search-hub-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 22px 24px 20px;
+            box-shadow: 0 3px 16px rgba(15, 23, 42, 0.04);
+            margin-bottom: 18px;
+        }
+
+        .hub-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .hub-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hub-title {
+            font-size: 20px;
+            font-weight: 900;
+            color: var(--text-title);
+            letter-spacing: -0.4px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .hub-title-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: var(--brand-navy);
+            color: var(--brand-mint);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        .hub-subtitle {
+            font-size: 13px;
+            color: var(--text-sub);
+            font-weight: 500;
+        }
+
+        .db-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-sub);
+        }
+
+        .db-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+        .db-dot.ok { background: #10b981; }
+        .db-dot.err { background: #ef4444; }
+
+        /* 메인 검색 입력바 */
+        .search-bar-wrap {
+            position: relative;
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .search-input-box {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .search-input-ico {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 15px;
+            pointer-events: none;
+        }
+
+        .search-main-input {
+            width: 100%;
+            height: 50px;
+            padding: 0 42px 0 44px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 13px;
+            font-size: 15.5px;
+            font-weight: 600;
+            color: var(--text-title);
+            background: #f8fafc;
+            outline: none;
+            transition: all 0.15s ease;
+        }
+
+        .search-main-input:focus {
+            border-color: var(--brand-navy);
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(17, 63, 103, 0.1);
+        }
+
+        .search-clear-btn {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 50%;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 12px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .search-clear-btn.show { display: inline-flex; }
+        .search-clear-btn:hover { background: #cbd5e1; color: #0f172a; }
+
+        /* 버튼 */
+        .btn {
+            border: 1px solid var(--border);
+            background: #ffffff;
+            color: var(--text-body);
+            border-radius: 12px;
+            padding: 0 18px;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.14s ease;
+        }
+        .btn:hover { background: #f8fafc; border-color: #cbd5e1; color: var(--text-title); }
+        .btn-navy {
+            background: linear-gradient(135deg, #0f2942 0%, #0284c7 100%);
+            border-color: transparent;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22);
+        }
+        .btn-navy:hover {
+            background: linear-gradient(135deg, #0c2238 0%, #0369a1 100%);
+            border-color: transparent;
+            color: #ffffff;
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.30);
+        }
+        .btn-add { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
+        .btn-add:hover { background: #e0f2fe; border-color: #7dd3fc; color: #0c4a6e; }
+        .btn-sm { height: 32px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+
+        /* 자동완성 드롭다운 */
+        .ac-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 13px;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+            z-index: 80;
+            max-height: 310px;
+            overflow-y: auto;
+            display: none;
+        }
+        .ac-dropdown.open { display: block; }
+        .ac-head {
+            padding: 8px 14px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            justify-content: space-between;
+        }
+        .ac-item {
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-light);
+        }
+        .ac-item:last-child { border-bottom: none; }
+        .ac-item:hover, .ac-item.active { background: #f0f9ff; }
+        .ac-item-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .ac-code {
+            font-size: 11.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
+            background: #e0f2fe; color: #0369a1; flex-shrink: 0;
+        }
+        .ac-code.nocode { background: #f1f5f9; color: #64748b; }
+        .ac-name {
+            font-size: 14px; font-weight: 700; color: var(--text-title);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .ac-cnt {
+            font-size: 11px; font-weight: 800; color: #059669; background: #ecfdf5;
+            padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
+        }
+        .ac-right {
+            display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+        }
+        .ac-add-btn {
+            border: 1px solid #7dd3fc; background: #f0f9ff; color: #0369a1;
+            font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+            cursor: pointer; white-space: nowrap;
+        }
+        .ac-add-btn:hover { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+        .btn-add.add-mode-on {
+            background: #0284c7; border-color: #0284c7; color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+        }
+
+        /* 질문형 필터 영역 (드롭다운 대신 원클릭 버튼!) */
+        .question-filter-box {
+            margin-top: 15px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-light);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .q-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .q-label {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--text-title);
+            min-width: 152px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .q-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            flex: 1;
+        }
+
+        .q-pill {
+            border: 1px solid var(--border);
+            background: #ffffff;
+            color: var(--text-body);
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.13s;
+            white-space: nowrap;
+        }
+        .q-pill:hover { border-color: #94a3b8; background: #f8fafc; }
+        .q-pill.active {
+            background: var(--brand-navy);
+            border-color: var(--brand-navy);
+            color: #ffffff;
+            font-weight: 800;
+        }
+
+        .q-date-helper {
+            font-size: 12px;
+            font-weight: 700;
+            color: #0369a1;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            padding: 4px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        .q-row-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-top: 4px;
+        }
+
+        .q-sub-group {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .seg-tabs {
+            display: inline-flex;
+            background: #f1f5f9;
+            border-radius: 9px;
+            padding: 3px;
+            gap: 2px;
+        }
+
+        .seg-btn {
+            border: none;
+            background: transparent;
+            border-radius: 7px;
+            padding: 5px 11px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-sub);
+            cursor: pointer;
+            transition: all 0.13s;
+            white-space: nowrap;
+        }
+        .seg-btn:hover { color: var(--text-title); }
+        .seg-btn.active {
+            background: #ffffff;
+            color: var(--brand-navy);
+            font-weight: 800;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+        }
+
+        /* 복합 비교 바구니 */
+        .active-basket-bar {
+            margin-top: 12px;
+            padding: 9px 13px;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 11px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .active-basket-bar.show { display: flex; }
+        .basket-left { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .basket-label { font-size: 12px; font-weight: 800; color: #0369a1; margin-right: 2px; }
+        .query-tag {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #ffffff; border: 1px solid #7dd3fc; color: var(--text-title);
+            padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+        }
+        .query-tag button {
+            border: none; background: none; color: #64748b; font-size: 14px; cursor: pointer; line-height: 1;
+        }
+        .query-tag button:hover { color: #dc2626; }
+
+        /* =========================================================
+           2. 초기 화면 (자주 찾는 질환 + 쉬운 사용법)
+           ========================================================= */
+        .empty-start-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 26px 24px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        }
+
+        .quick-section-title {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--text-title);
+            margin-bottom: 11px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .quick-chip-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 22px;
+        }
+
+        .quick-chip {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-body);
+            cursor: pointer;
+            transition: all 0.13s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .quick-chip:hover {
+            background: #f0f9ff;
+            border-color: #7dd3fc;
+            color: var(--brand-navy);
+            transform: translateY(-1px);
+        }
+        .quick-chip small { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+
+        .guide-3cols {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        @media (max-width: 760px) { .guide-3cols { grid-template-columns: 1fr; } }
+        .guide-box {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 15px 16px;
+            border: 1px solid var(--border-light);
+        }
+        .guide-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border-radius: 6px;
+            background: var(--brand-navy); color: #ffffff;
+            font-size: 11.5px; font-weight: 800; margin-bottom: 7px;
+        }
+        .guide-title { font-size: 13.5px; font-weight: 800; color: var(--text-title); margin-bottom: 4px; }
+        .guide-desc { font-size: 12.5px; color: var(--text-sub); line-height: 1.55; }
+
+        /* =========================================================
+           3. 결과 영역 — 쉬운 한글 카드 UI
+           ========================================================= */
+        .loading-box {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--text-sub);
+            font-size: 14.5px;
+            font-weight: 700;
+        }
+
+        /* 복합 병력 교집합 배너 */
+        .intersect-banner {
+            background: #ffffff;
+            border: 1px solid #86efac;
+            border-left: 5px solid var(--brand-green);
+            border-radius: 15px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 3px 14px rgba(5, 150, 105, 0.06);
+        }
+        .intersect-head {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+        }
+        .intersect-title {
+            font-size: 15.5px; font-weight: 900; color: #065f46;
+            display: flex; align-items: center; gap: 7px;
+        }
+        .intersect-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .intersect-chip {
+            padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 800;
+            cursor: pointer; transition: all 0.13s;
+        }
+        .intersect-chip.full { background: #ecfdf5; border: 1px solid #86efac; color: #065f46; }
+        .intersect-chip.full:hover { background: #d1fae5; transform: translateY(-1px); }
+        .intersect-chip.limited { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+        .intersect-chip.limited:hover { background: #fef3c7; transform: translateY(-1px); }
+        .co-matched-dx {
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 2px 7px;
+            border-radius: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 질병별 결과 카드 */
+        .result-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px 22px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+        }
+
+        .result-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-bottom: 13px;
+            border-bottom: 1px solid var(--border-light);
+            margin-bottom: 14px;
+        }
+
+        .result-disease-title {
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--text-title);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .result-headline-sub {
+            font-size: 13px;
+            color: var(--text-sub);
+            margin-top: 4px;
+            font-weight: 600;
+        }
+
+        .count-pill {
+            font-size: 12.5px; font-weight: 800; padding: 3px 10px;
+            border-radius: 999px; background: #ecfdf5; color: #047857;
+        }
+        .count-pill.zero { background: #f1f5f9; color: #64748b; }
+
+        .result-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+        /* 세부 질환 좁히기 바 */
+        .sub-match-bar {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            margin-bottom: 14px; padding: 9px 12px; background: #f8fafc; border-radius: 10px;
+        }
+        .sub-match-label { font-size: 11.5px; font-weight: 800; color: var(--text-sub); margin-right: 4px; }
+        .sub-match-chip {
+            border: 1px solid var(--border); background: #ffffff; color: var(--text-body);
+            border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+            cursor: pointer; transition: all 0.12s;
+        }
+        .sub-match-chip:hover { border-color: #94a3b8; }
+        .sub-match-chip.active { background: var(--brand-navy); border-color: var(--brand-navy); color: #ffffff; }
+
+        /* =========================================================
+           위라클랩 PB 미니멀 섹션 & 균일 4열 보험사 카드 그리드
+           ========================================================= */
+        .easy-group {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px 20px;
+            margin-bottom: 14px;
+        }
+        .easy-group:last-of-type { margin-bottom: 0; }
+
+        .easy-group-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .easy-group-title {
+            font-size: 15px;
+            font-weight: 900;
+            color: #0f2942;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .grp-step-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            color: #ffffff;
+            background: #0f2942;
+        }
+        .tone-green .grp-step-badge { background: #0f2942; color: #00e6f6; }
+        .tone-sky .grp-step-badge { background: #0284c7; color: #ffffff; }
+        .tone-purple .grp-step-badge { background: #334155; color: #ffffff; }
+        .tone-amber .grp-step-badge { background: #b45309; color: #ffffff; }
+
+        .grp-count-badge {
+            font-size: 12px;
+            font-weight: 800;
+            color: #0284c7;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .tone-amber .grp-count-badge {
+            color: #b45309;
+            background: #fffbeb;
+            border-color: #fde68a;
+        }
+
+        .easy-group-hint {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-sub);
+        }
+
+        /* 균일 4열 위라클랩 보험사 카드 */
+        .co-card-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+        @media (max-width: 1060px) { .co-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 780px)  { .co-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 520px)  { .co-card-grid { grid-template-columns: 1fr; } }
+
+        .co-card {
+            background: #fafcff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 13px 14px 11px;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 9px;
+            min-height: 104px;
+            position: relative;
+        }
+        .co-card:hover {
+            background: #ffffff;
+            border-color: #0284c7;
+            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.10);
+            transform: translateY(-2px);
+        }
+        .co-card:hover .co-detail-link { color: #0284c7; }
+
+        .co-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .co-name-wrap {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .co-name {
+            font-size: 14.5px;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.25px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .co-type-txt {
+            font-size: 11px;
+            font-weight: 600;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+
+        .co-status-mini {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .co-status-mini.full {
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #d1fae5;
+        }
+        .co-status-mini.limited {
+            background: #fffbeb;
+            color: #b45309;
+            border: 1px solid #fde68a;
+        }
+        .co-status-mini.silson {
+            background: #eff6ff;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+
+        .co-key-line {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #334155;
+            line-height: 1.4;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-height: 18px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .co-key-line.is-warn { color: #b45309; }
+        .co-key-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: #059669;
+        }
+        .co-key-line.is-warn .co-key-dot { background: #d97706; }
+        .co-key-line.is-sky .co-key-dot { background: #0284c7; }
+
+        .co-wait-mini {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #0369a1;
+            background: #e0f2fe;
+            padding: 1px 6px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .co-card-foot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding-top: 8px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 11.5px;
+        }
+
+        .co-prod-txt {
+            color: #64748b;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .co-detail-link {
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: color 0.14s;
+        }
+
+        /* 경과 미달 접기 */
+        .unmet-details {
+            margin-top: 10px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 10px 14px;
+        }
+        .unmet-details summary {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-sub);
+            cursor: pointer;
+            user-select: none;
+        }
+        .unmet-pills {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .unmet-pill-btn {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            cursor: pointer;
+        }
+        .unmet-pill-btn:hover { border-color: var(--brand-navy); color: var(--text-title); }
+
+        /* 상세 비교표 */
+        .tbl-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+        }
+        table.exc-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+            text-align: left;
+            min-width: 780px;
+        }
+        table.exc-tbl th {
+            background: #f8fafc;
+            color: var(--text-sub);
+            font-weight: 800;
+            font-size: 11.5px;
+            padding: 10px 11px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        table.exc-tbl td {
+            padding: 10px 11px;
+            border-bottom: 1px solid var(--border-light);
+            vertical-align: top;
+            color: var(--text-title);
+            background: #ffffff;
+        }
+        table.exc-tbl tr:last-child td { border-bottom: none; }
+        table.exc-tbl tr:hover td { background: #f8fafc; }
+
+        .tag-badge {
+            display: inline-block;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 5px;
+            white-space: nowrap;
+        }
+        .tag-pass { background: #ecfdf5; color: #047857; }
+        .tag-warn { background: #fffbeb; color: #b45309; }
+        .tag-silson { background: #eff6ff; color: #1d4ed8; }
+        .tag-muted { background: #f1f5f9; color: #475569; }
+
+        .result-foot {
+            margin-top: 12px;
+            padding-top: 9px;
+            border-top: 1px solid var(--border-light);
+            font-size: 11.5px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .empty-result-box {
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--text-sub);
+            font-size: 13.5px;
+            background: #f8fafc;
+            border-radius: 11px;
+            line-height: 1.6;
+        }
+
+        /* =========================================================
+           4. 쉬운 한글 체크리스트 상세 모달
+           ========================================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 16px 12px;
+            overflow-y: auto;
+        }
+        .modal-backdrop.open { display: flex; }
+
+        .modal-box {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 660px;
+            max-height: 88dvh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 22px 44px rgba(15, 23, 42, 0.22);
+            overflow: hidden;
+        }
+        .modal-head {
+            padding: 17px 21px 13px;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .modal-title { font-size: 17px; font-weight: 900; color: var(--text-title); }
+        .modal-sub { font-size: 12.5px; color: var(--text-sub); margin-top: 2px; }
+        .modal-close {
+            border: none; background: none; font-size: 24px; line-height: 1;
+            color: var(--text-muted); cursor: pointer;
+        }
+        .modal-close:hover { color: var(--text-title); }
+
+        .modal-body { padding: 16px 21px; overflow-y: auto; flex: 1; }
+
+        .easy-rule-card {
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 15px 17px;
+            margin-bottom: 12px;
+            background: #ffffff;
+        }
+        .easy-rule-card:last-child { margin-bottom: 0; }
+
+        .easy-verdict-bar {
+            padding: 10px 13px;
+            border-radius: 9px;
+            font-size: 13.5px;
+            font-weight: 800;
+            margin-bottom: 12px;
+            line-height: 1.45;
+        }
+        .easy-verdict-bar.full { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .easy-verdict-bar.limited { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+        .easy-verdict-bar.silson { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+        .easy-verdict-bar.unmet { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+        .qa-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .qa-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 7px 10px;
+            background: #f8fafc;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .qa-q {
+            min-width: 145px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-sub);
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+        .qa-a {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-title);
+            flex: 1;
+            word-break: keep-all;
+        }
+        .qa-a.warn-text { color: #b45309; }
+
+        .plan-breakdown-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            font-size: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .plan-breakdown-tbl th {
+            background: #f1f5f9; color: #475569; padding: 6px 8px; font-weight: 800; text-align: left;
+        }
+        .plan-breakdown-tbl td {
+            padding: 6px 8px; border-top: 1px solid var(--border-light); background: #ffffff; font-weight: 600;
+        }
+
+        .raw-toggle {
+            margin-top: 10px;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+        .raw-toggle summary { cursor: pointer; font-weight: 700; }
+        .raw-toggle-body {
+            margin-top: 6px;
+            padding: 8px 10px;
+            background: #f8fafc;
+            border-radius: 7px;
+            color: #64748b;
+            line-height: 1.6;
+        }
+
+        .modal-foot {
+            padding: 12px 21px;
+            background: #f8fafc;
+            border-top: 1px solid var(--border-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* 토스트 */
+        .toast-bar {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #0f172a;
+            color: #ffffff;
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.2s ease;
+            z-index: 10000;
+        }
+        .toast-bar.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        @media (max-width: 680px) {
+            body { padding: 12px 12px 48px; }
+            .search-hub-card { padding: 16px 14px; }
+            .search-bar-wrap { flex-wrap: wrap; }
+            .search-input-box { width: 100%; flex: 1 1 100%; }
+            .search-bar-wrap .btn { flex: 1; height: 44px; }
+            .q-label { min-width: 100%; }
+            .qa-row { flex-direction: column; gap: 3px; }
+            .qa-q { min-width: auto; }
+            .co-card-grid { grid-template-columns: 1fr; }
+        }
+
+        /* ===== WERACLE E2F_v2 DESIGN SYSTEM (좌우 분할 + 4열 파스텔 헤더 카드 + 모바일 자동 상하 반응형) ===== */
+        body {
+            background: #f4f7fb !important;
+            padding: 14px 18px 48px !important;
+        }
+        .exc-shell {
+            max-width: 1460px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            display: grid !important;
+            grid-template-columns: 344px minmax(0, 1fr) !important;
+            gap: 16px !important;
+            align-items: start !important;
+        }
+        .exc-shell > * { min-width: 0 !important; }
+
+        /* Left Sidebar: Clean Search Console */
+        .search-hub-card {
+            position: sticky !important;
+            top: 14px !important;
+            background: #ffffff !important;
+            border: 1px solid #dbe5f0 !important;
+            border-radius: 18px !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.045) !important;
+            margin-bottom: 0 !important;
+        }
+        .hub-top-row {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 8px !important;
+            padding: 18px 18px 14px !important;
+            margin-bottom: 0 !important;
+            background: linear-gradient(180deg, #eff7ff 0%, #ffffff 100%) !important;
+            border-bottom: 1px solid #e6effa !important;
+            border-radius: 18px 18px 0 0 !important;
+        }
+        .hub-title-group { display: flex !important; flex-direction: column !important; gap: 4px !important; }
+        .hub-title { font-size: 18px !important; font-weight: 900 !important; color: #0284c7 !important; letter-spacing: -0.5px !important; }
+        .hub-title-icon { width: 28px !important; height: 28px !important; border-radius: 8px !important; background: #0284c7 !important; color: #ffffff !important; font-size: 13px !important; }
+        .hub-subtitle { font-size: 11.5px !important; color: #64748b !important; line-height: 1.45 !important; }
+        .db-status-pill { font-size: 11px !important; padding: 3px 9px !important; background: #ffffff !important; border: 1px solid #dbeafe !important; }
+
+        .search-bar-wrap {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 8px !important;
+            padding: 15px 18px 14px !important;
+            margin-bottom: 0 !important;
+        }
+        .search-input-box {
+            grid-column: 1 / -1 !important;
+            height: 50px !important;
+            border-radius: 13px !important;
+            background: #f8fbff !important;
+            border: 2px solid #7dd3fc !important;
+            padding: 0 12px !important;
+            display: flex !important;
+            align-items: center !important;
+            box-shadow: 0 3px 10px rgba(2, 132, 199, 0.08) !important;
+        }
+        .search-input-box:focus-within {
+            background: #ffffff !important;
+            border-color: #0284c7 !important;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14) !important;
+        }
+        .search-input-ico { font-size: 15px !important; color: #0284c7 !important; left: 14px !important; }
+        .search-main-input {
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            height: 100% !important;
+            padding: 0 28px 0 28px !important;
+            color: #0f172a !important;
+        }
+        .search-bar-wrap .btn {
+            height: 40px !important;
+            font-size: 13px !important;
+            font-weight: 800 !important;
+            border-radius: 11px !important;
+            justify-content: center !important;
+            padding: 0 10px !important;
+        }
+        .btn-navy { background: #0284c7 !important; color: #ffffff !important; border: none !important; box-shadow: 0 3px 10px rgba(2,132,199,0.22) !important; }
+        .btn-navy:hover { background: #0369a1 !important; }
+        .btn-add { background: #f0f9ff !important; color: #0284c7 !important; border: 1.5px solid #bae6fd !important; }
+        .btn-add:hover { background: #e0f2fe !important; }
+
+        .question-filter-box {
+            background: #fafcff !important;
+            border: none !important;
+            border-top: 1px solid #eef4fa !important;
+            border-radius: 0 0 18px 18px !important;
+            padding: 14px 18px 16px !important;
+            margin: 0 !important;
+        }
+        .q-row { flex-direction: column !important; align-items: flex-start !important; gap: 7px !important; margin-bottom: 12px !important; }
+        .q-row-sub { flex-direction: column !important; align-items: flex-start !important; gap: 9px !important; }
+        .q-label { font-size: 11.5px !important; font-weight: 800 !important; color: #475569 !important; }
+        .q-pills {
+            display: grid !important;
+            grid-template-columns: repeat(3, 1fr) !important;
+            gap: 5px !important;
+            width: 100% !important;
+        }
+        .q-pill {
+            border-radius: 8px !important;
+            padding: 6px 4px !important;
+            font-size: 11.5px !important;
+            font-weight: 700 !important;
+            text-align: center !important;
+            justify-content: center !important;
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            color: #475569 !important;
+        }
+        .q-pill.active { background: #0284c7 !important; color: #ffffff !important; border-color: #0284c7 !important; font-weight: 800 !important; }
+
+        /* Right Result Card: Pastel Gradient Header + Framed Sub-Disease Picker + 4-Col Tinted Header Cards */
+        .result-card {
+            background: #ffffff !important;
+            border: 1px solid #dbe5f0 !important;
+            border-radius: 18px !important;
+            padding: 0 0 18px !important;
+            overflow: hidden !important;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04) !important;
+        }
+        .result-card-head {
+            background: linear-gradient(135deg, #edf6ff 0%, #f8fbff 60%, #ffffff 100%) !important;
+            border-bottom: 1px solid #dbeafe !important;
+            padding: 16px 20px !important;
+            margin-bottom: 0 !important;
+        }
+        .result-disease-title { font-size: 21px !important; font-weight: 900 !important; color: #0f172a !important; letter-spacing: -0.5px !important; }
+        .result-headline-sub { font-size: 12px !important; color: #64748b !important; margin-top: 3px !important; }
+        .result-card-actions .btn-sm { background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 9px !important; color: #334155 !important; font-weight: 800 !important; }
+        .sub-match-bar {
+            margin: 14px 18px 6px !important;
+            padding: 11px 14px !important;
+            background: #f8fbff !important;
+            border: 1px solid #e2ecf8 !important;
+            border-radius: 12px !important;
+            gap: 6px !important;
+        }
+        .sub-match-label { font-size: 11.5px !important; font-weight: 800 !important; color: #0369a1 !important; }
+        .sub-match-chip {
+            background: #ffffff !important;
+            border: 1px solid #dbeafe !important;
+            border-radius: 8px !important;
+            padding: 4px 10px !important;
+            font-size: 11.5px !important;
+            font-weight: 700 !important;
+            color: #334155 !important;
+        }
+        .sub-match-chip.active { background: #0284c7 !important; border-color: #0284c7 !important; color: #ffffff !important; font-weight: 800 !important; }
+        .easy-group, .easy-section {
+            margin: 14px 18px 0 !important;
+            padding: 14px 16px !important;
+            border: 1px solid #e6effa !important;
+            border-radius: 14px !important;
+            background: #ffffff !important;
+        }
+        .easy-group-head {
+            background: #f8fbff !important;
+            border: 1px solid #e6effa !important;
+            border-radius: 10px !important;
+            padding: 8px 12px !important;
+            margin-bottom: 12px !important;
+        }
+        .easy-step-num, .step-badge { background: #0284c7 !important; color: #ffffff !important; border-radius: 6px !important; }
+
+        .co-card-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+        }
+        .co-card {
+            background: #ffffff !important;
+            border: 1px solid #dce6f2 !important;
+            border-radius: 13px !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+            gap: 8px !important;
+        }
+        .co-card:hover {
+            border-color: #38bdf8 !important;
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.1) !important;
+            transform: translateY(-1px) !important;
+        }
+        .co-card-top {
+            background: #f1f7fe !important;
+            border-bottom: 1px solid #e2ecf8 !important;
+            padding: 9px 12px !important;
+        }
+        .co-card > :not(.co-card-top) { margin-left: 12px !important; margin-right: 12px !important; }
+        .co-card-foot { padding-top: 7px !important; margin-bottom: 10px !important; border-top: 1px solid #f1f5f9 !important; }
+        .co-name { font-size: 13.5px !important; font-weight: 900 !important; color: #0f172a !important; }
+
+        /* Responsive: Tablet & Mobile automatic top-down stacking */
+        @media (max-width: 1240px) {
+            .exc-shell { grid-template-columns: 310px minmax(0, 1fr) !important; }
+            .co-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 960px) {
+            body { padding: 10px 12px 44px !important; }
+            .exc-shell { grid-template-columns: 1fr !important; gap: 14px !important; }
+            .search-hub-card { position: static !important; }
+            .co-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            .easy-group, .easy-section { margin: 12px 12px 0 !important; padding: 12px !important; }
+            .sub-match-bar { margin: 12px 12px 4px !important; }
+        }
+        @media (max-width: 580px) {
+            .co-card-grid { grid-template-columns: 1fr !important; }
+            .result-card-head { flex-direction: column !important; align-items: flex-start !important; gap: 10px !important; padding: 14px !important; }
+            .result-disease-title { font-size: 18px !important; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="exc-shell">
+    <!-- 1. 상단 검색 허브 -->
+    <section class="search-hub-card">
+        <div class="hub-top-row">
+            <div class="hub-title-group">
+                <h1 class="hub-title">
+                    <span class="hub-title-icon"><i class="fa-solid fa-shield-heart"></i></span>
+                    유병자 예외질환 쉬운 조회
+                </h1>
+                <span class="hub-subtitle">질병명이나 코드만 입력하면 어느 보험사에서 언제부터 받아주는지 쉬운 말로 알려드려요</span>
+            </div>
+            <div class="db-status-pill" id="dbStatusPill">
+                <span class="db-dot" id="dbDot"></span>
+                <span id="dbStatusText">DB 연결 확인 중...</span>
+            </div>
+        </div>
+
+        <div class="search-bar-wrap">
+            <div class="search-input-box">
+                <i class="fa-solid fa-magnifying-glass search-input-ico"></i>
+                <input
+                    type="text"
+                    id="searchInput"
+                    class="search-main-input"
+                    placeholder="질병명 · 코드 입력 (예: 디스크, K65)"
+                    autocomplete="off"
+                />
+                <button type="button" id="btnClearInput" class="search-clear-btn" title="지우기" onclick="clearSearchInput()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div id="acDropdown" class="ac-dropdown"></div>
+            </div>
+            <button type="button" id="btnSearchNow" class="btn btn-navy" onclick="runSearchFromInput(false)">
+                <i class="fa-solid fa-magnifying-glass"></i> 찾기
+            </button>
+            <button type="button" id="btnAddCompare" class="btn btn-add" title="병력이 여러 개일 때 함께 담아서 공통 보험사 찾기" onclick="runSearchFromInput(true)">
+                <i class="fa-solid fa-plus"></i> 다른 병 추가
+            </button>
+        </div>
+
+        <!-- 질문형 원클릭 필터 (어려운 드롭다운 제거!) -->
+        <div class="question-filter-box">
+            <div class="q-row">
+                <span class="q-label"><i class="fa-regular fa-clock" style="color:#0284c7;"></i> 치료 끝난 지 얼마나 됐나요?</span>
+                <div class="q-pills" id="elapsedPillGroup">
+                    <button type="button" class="q-pill active" data-val="all" onclick="setElapsedFilter('all', this)">전체 보기</button>
+                    <button type="button" class="q-pill" data-val="0" onclick="setElapsedFilter(0, this)">방금 끝남 (바로)</button>
+                    <button type="button" class="q-pill" data-val="30" onclick="setElapsedFilter(30, this)">1개월 지남</button>
+                    <button type="button" class="q-pill" data-val="90" onclick="setElapsedFilter(90, this)">3개월 지남</button>
+                    <button type="button" class="q-pill" data-val="180" onclick="setElapsedFilter(180, this)">6개월 지남</button>
+                    <button type="button" class="q-pill" data-val="365" onclick="setElapsedFilter(365, this)">1년 지남</button>
+                    <button type="button" class="q-pill" data-val="730" onclick="setElapsedFilter(730, this)">2년 지남</button>
+                    <button type="button" class="q-pill" data-val="1095" onclick="setElapsedFilter(1095, this)">3년 지남</button>
+                    <button type="button" class="q-pill" data-val="1825" onclick="setElapsedFilter(1825, this)">5년 이상</button>
+                </div>
+                <span id="elapsedDateHelper" class="q-date-helper" style="display:none;"></span>
+            </div>
+
+            <div class="q-row-bottom">
+                <div class="q-sub-group">
+                    <span style="font-size:12px; font-weight:800; color:#475569;">수술 여부:</span>
+                    <div class="seg-tabs" id="surgeryFilterTabs">
+                        <button type="button" class="seg-btn active" data-val="all" onclick="setSurgeryFilter('all', this)">전체</button>
+                        <button type="button" class="seg-btn" data-val="nosurg" onclick="setSurgeryFilter('nosurg', this)">수술 안 함</button>
+                        <button type="button" class="seg-btn" data-val="surg" onclick="setSurgeryFilter('surg', this)">수술 완료함</button>
+                    </div>
+
+                    <span style="font-size:12px; font-weight:800; color:#475569; margin-left:4px;">보험사:</span>
+                    <div class="seg-tabs" id="insurerTypeTabs">
+                        <button type="button" class="seg-btn active" data-val="all" onclick="setInsurerTypeFilter('all', this)">전체</button>
+                        <button type="button" class="seg-btn" data-val="sonbo" onclick="setInsurerTypeFilter('sonbo', this)">손보</button>
+                        <button type="button" class="seg-btn" data-val="saengbo" onclick="setInsurerTypeFilter('saengbo', this)">생보</button>
+                        <button type="button" class="seg-btn" data-val="silson" onclick="setInsurerTypeFilter('silson', this)">유병자실손</button>
+                    </div>
+                </div>
+
+                <div class="seg-tabs" id="viewModeTabs">
+                    <button type="button" class="seg-btn active" data-val="easy" onclick="setViewMode('easy', this)">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 쉽게 보기
+                    </button>
+                    <button type="button" class="seg-btn" data-val="table" onclick="setViewMode('table', this)">
+                        <i class="fa-solid fa-table"></i> 상세 표
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 복합 비교 바구니 -->
+        <div class="active-basket-bar" id="activeBasketBar">
+            <div class="basket-left" id="activeBasketTags"></div>
+            <button type="button" class="btn btn-sm" onclick="clearAllQueries()">
+                <i class="fa-solid fa-rotate-left"></i> 초기화
+            </button>
+        </div>
+    </section>
+
+    <!-- 2. 초기 화면 -->
+    <section id="emptyStartSection" class="empty-start-card">
+        <div id="recentSearchWrap" style="display:none; margin-bottom:20px;">
+            <div class="quick-section-title">
+                <i class="fa-solid fa-clock-rotate-left" style="color:#64748b;"></i> 최근에 찾아본 질환
+                <button type="button" style="margin-left:auto; border:none; background:none; font-size:11.5px; color:#94a3b8; cursor:pointer; font-weight:700;" onclick="clearRecentSearches()">기록 지우기</button>
+            </div>
+            <div class="quick-chip-grid" id="recentChipGrid" style="margin-bottom:0;"></div>
+        </div>
+
+        <div class="quick-section-title">
+            <i class="fa-solid fa-bolt" style="color:#0284c7;"></i> 자주 묻는 예외질환 (눌러서 바로 확인해 보세요)
+        </div>
+        <div class="quick-chip-grid" id="quickChipGrid"></div>
+
+        <div class="guide-3cols">
+            <div class="guide-box">
+                <div class="guide-num">1</div>
+                <div class="guide-title">어려운 약어 없이 쉬운 말로!</div>
+                <div class="guide-desc"><b>"즉시"</b> → <b>치료 끝나자마자 바로 가능</b>, <b>"1개월"</b> → <b>치료 후 1개월 지나면 가능</b>처럼 누구나 바로 이해할 수 있게 풀어드립니다.</div>
+            </div>
+            <div class="guide-box">
+                <div class="guide-num">2</div>
+                <div class="guide-title">치료 끝난 시기만 눌러보세요</div>
+                <div class="guide-desc">위에서 <b>[방금 끝남] [1개월 지남] [3개월 지남]</b> 버튼만 누르면, 오늘 날짜 기준으로 지금 되는 회사만 초록색으로 딱 뽑아줍니다.</div>
+            </div>
+            <div class="guide-box">
+                <div class="guide-num">3</div>
+                <div class="guide-title">병력이 여러 개여도 한 번에</div>
+                <div class="guide-desc">복막염 + 대장용종처럼 병력이 2~3개라면 <b>[+ 다른 병 추가]</b>를 눌러 보세요. 전부 함께 받아주는 회사를 맨 위에 알려드립니다.</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 결과 영역 -->
+    <section id="resultsRoot" style="display:none;"></section>
+</div>
+
+<!-- 보험사 쉬운 한글 상세 안내 모달 -->
+<div id="detailModal" class="modal-backdrop" onclick="if(event.target === this) closeDetailModal();">
+    <div class="modal-box">
+        <div class="modal-head">
+            <div>
+                <h3 class="modal-title" id="modalTitle">보험사 쉬운 안내</h3>
+                <p class="modal-sub" id="modalSub"></p>
+            </div>
+            <button type="button" class="modal-close" onclick="closeDetailModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-foot">
+            <span style="font-size:11.5px; color:#64748b;">※ 참고용 기준표 · 최종 가입 가능 여부는 보험사 사전심사로 확정하세요.</span>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm" id="btnCopyModalRule" onclick="copyModalRuleText()">
+                    <i class="fa-regular fa-copy"></i> 안내문 복사
+                </button>
+                <button type="button" class="btn btn-sm btn-navy" onclick="closeDetailModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toastBar" class="toast-bar"></div>
+
+<script>
+// ============================================================================
+// 1. Supabase 설정 (읽기 전용 Publishable Key — apikey 헤더만 사용)
+// ============================================================================
+const SUPABASE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
+const EXC_TABLE = 'uw_exception_diseases';
+const EXC_SELECT_COLS = 'insurer,insurer_type,code_raw,code_clean,code_prefix3,disease_name,disease_norm,min_elapsed,treat_period,surgery_cond,product_group,is_silson_only,note,has_restriction,source_date';
+
+const QUICK_DISEASES = [
+    { label: '복막염', code: 'K65', query: '복막염' },
+    { label: '충수염(맹장)', code: 'K35', query: '충수염' },
+    { label: '대장용종', code: 'D12', query: '대장용종' },
+    { label: '허리디스크(추간판)', code: 'M51', query: '추간판장애' },
+    { label: '요로결석', code: 'N20', query: '요로결석' },
+    { label: '자궁근종', code: 'D25', query: '자궁근종' },
+    { label: '갑상선결절', code: 'E04', query: '갑상선결절' },
+    { label: '백내장', code: 'H25', query: '백내장' },
+    { label: '역류성식도염', code: 'K21', query: '역류성식도염' },
+    { label: '담석증', code: 'K80', query: '담석증' },
+    { label: '치질(치핵)', code: 'K64', query: '치핵' },
+    { label: '위염', code: 'K29', query: '위염' }
+];
+
+const DISEASE_SYNONYM_GROUPS = [
+    ['복막염', '범복막염', '국소복막염', '골반복막염'],
+    ['충수염', '맹장염', '급성충수염'],
+    ['치핵', '치질', '내치핵', '외치핵'],
+    ['치루', '항문누공'],
+    ['치열', '항문열구'],
+    ['역류성식도염', '위식도역류병', '위식도역류질환'],
+    ['추간판장애', '추간판탈출증', '디스크', '허리디스크', '목디스크'],
+    ['척추관협착증', '척추협착', '협착증'],
+    ['요로결석', '신장결석', '요관결석', '신결석'],
+    ['담석증', '담낭결석', '담석'],
+    ['담낭용종', '쓸개용종', '담낭폴립'],
+    ['급성장염', '위장염', '장염', '감염성위장염'],
+    ['위염', '급성위염', '만성위염', '미란성위염', '표재성위염'],
+    ['위궤양', '십이지장궤양', '소화성궤양'],
+    ['대장용종', '결장용종', '대장폴립', '결장의양성신생물', '직장의양성신생물'],
+    ['위용종', '위폴립', '위의양성신생물'],
+    ['갑상선결절', '갑상샘결절', '갑상선양성신생물', '갑상샘의양성신생물', '갑상선종'],
+    ['갑상선기능저하증', '갑상샘기능저하증'],
+    ['갑상선기능항진증', '갑상샘기능항진증'],
+    ['자궁근종', '자궁평활근종', '자궁의평활근종', '평활근종'],
+    ['자궁내막증', '자궁선근증'],
+    ['난소낭종', '난소물혹', '난소양성신생물', '난소의양성신생물'],
+    ['유방섬유선종', '유방양성신생물', '유방의양성신생물', '유방결절', '유방낭종', '치밀유방'],
+    ['전립선비대증', '전립선증식증'],
+    ['백내장', '노년백내장'],
+    ['녹내장', '개방각녹내장'],
+    ['중이염', '급성중이염', '삼출성중이염'],
+    ['축농증', '부비동염', '급성부비동염', '만성부비동염'],
+    ['편도염', '급성편도염', '편도선염'],
+    ['비염', '알레르기비염', '혈관운동성비염'],
+    ['폐렴', '기관지폐렴'],
+    ['기관지염', '급성기관지염'],
+    ['천식', '기관지천식'],
+    ['방광염', '급성방광염'],
+    ['신우신염', '급성신우신염'],
+    ['신장낭종', '신낭종', '신장물혹'],
+    ['간낭종', '간물혹'],
+    ['대상포진', '헤르페스'],
+    ['두드러기', '알레르기두드러기'],
+    ['관절염', '퇴행성관절염', '골관절염', '관절증'],
+    ['오십견', '유착성관절낭염', '회전근개', '회전근개파열'],
+    ['반월상연골파열', '반월판파열', '연골파열'],
+    ['십자인대파열', '인대파열'],
+    ['수근관증후군', '손목터널증후군'],
+    ['하지정맥류', '정맥류'],
+    ['염좌', '삠', '긴장'],
+    ['골절', '폐쇄성골절'],
+    ['탈장', '서혜부탈장', '배꼽탈장'],
+    ['고혈압', '본태성고혈압'],
+    ['당뇨병', '제2형당뇨병', '인슐린비의존당뇨병'],
+    ['고지혈증', '이상지질혈증', '고콜레스테롤혈증'],
+    ['지방간', '비알코올성지방간'],
+    ['통풍', '통풍성관절염'],
+    ['빈혈', '철결핍빈혈'],
+    ['우울증', '우울에피소드'],
+    ['공황장애', '불안장애'],
+    ['불면증', '수면장애']
+];
+
+const GENERIC_STOPWORDS = new Set([
+    '기타', '상세불명', '질환', '질병', '증상', '소견', '이상', '수술', '검사', '처치', '염증', '장애'
+]);
+
+const RECENT_STORAGE_KEY = 'weracle_exc_recent_v1';
+
+const appState = {
+    sourceDate: '2026-12-04',
+    elapsedFilter: 'all',    // 'all' | number(days)
+    surgeryFilter: 'all',    // 'all' | 'nosurg' | 'surg'
+    insurerType: 'all',      // 'all' | 'sonbo' | 'saengbo' | 'silson'
+    viewMode: 'easy',        // 'easy' | 'table'
+    addMode: false,          // [+ 다른 병 추가] 먼저 눌렀을 때 활성화
+    queries: [],
+    acItems: [],
+    acIndex: -1,
+    modalCopyText: ''
+};
+
+// ============================================================================
+// 2. 쉬운 한글 번역기 (엑셀 암호 → 누구나 1초 만에 읽는 문장)
+// ============================================================================
+function escapeHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sanitizePostgrestToken(str) {
+    return String(str || '').replace(/[,().*"'\\;%]/g, '').trim();
+}
+
+function normalizeDisease(raw) {
+    return String(raw || '')
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/상세불명의|기타 및 상세불명의|상세불명 부위의|달리 분류되지 않은/g, '')
+        .replace(/[^가-힣a-z0-9]/g, '')
+        .trim();
+}
+
+function parseKcdInput(raw) {
+    const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    const m = cleaned.match(/^([A-Z]\d{2})(?:\.?(\d{1,3}))?$/);
+    if (!m) return null;
+    const prefix3 = m[1];
+    const codeClean = m[2] ? (prefix3 + m[2]) : prefix3;
+    const displayCode = m[2] ? (prefix3 + '.' + m[2]) : prefix3;
+    return { codeClean, prefix3, displayCode };
+}
+
+function buildSearchTokens(rawName) {
+    const tokens = new Set();
+    const full = normalizeDisease(rawName);
+    if (full.length >= 2 && !GENERIC_STOPWORDS.has(full)) tokens.add(full);
+
+    const stripped = full.replace(/^(급성|만성|단순|상세불명|기타|일차성|이차성|원발성|속발성|재발성)/, '');
+    if (stripped.length >= 2 && !GENERIC_STOPWORDS.has(stripped)) tokens.add(stripped);
+
+    for (const grp of DISEASE_SYNONYM_GROUPS) {
+        if (grp.some(term => full === term || (full.length >= 2 && (full.includes(term) || term.includes(full))))) {
+            grp.forEach(term => {
+                if (term.length >= 2 && !GENERIC_STOPWORDS.has(term)) tokens.add(term);
+            });
+        }
+    }
+    return Array.from(tokens).slice(0, 10);
+}
+
+// 오늘 기준 N일 전 날짜 계산 (예: "11월 22일 이전 치료 종료")
+function getCutoffDateText(daysAgo) {
+    if (typeof daysAgo !== 'number' || isNaN(daysAgo) || daysAgo <= 0) return '';
+    const d = new Date();
+    if (daysAgo === 30) d.setMonth(d.getMonth() - 1);
+    else if (daysAgo === 90) d.setMonth(d.getMonth() - 3);
+    else if (daysAgo === 180) d.setMonth(d.getMonth() - 6);
+    else if (daysAgo === 365) d.setFullYear(d.getFullYear() - 1);
+    else if (daysAgo === 730) d.setFullYear(d.getFullYear() - 2);
+    else if (daysAgo === 1095) d.setFullYear(d.getFullYear() - 3);
+    else if (daysAgo === 1825) d.setFullYear(d.getFullYear() - 5);
+    else d.setDate(d.getDate() - daysAgo);
+
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    const nowY = new Date().getFullYear();
+    return y === nowY ? `${m}월 ${day}일 이전 치료 종료` : `${y}년 ${m}월 ${day}일 이전 치료 종료`;
+}
+
+// 최소 경과 일수 파싱 (유병자실손 탭 & 수술 여부 컨텍스트 반영)
+function parseMinRequiredDays(minElapsed, isSurgeryOrHosp = true, isSilsonView = false) {
+    const raw = String(minElapsed || '').trim();
+    if (!raw || /^(즉시|즉시인수|무관|치료종결\s*시\s*즉시|치료종결후|치료종결\s*후\s*즉시)$/.test(raw)) return 0;
+
+    let target = raw;
+
+    // 유병자실손 탭에서는 "유병자실손:3개월" 등 실손 전용 기간을 우선 파싱
+    if (isSilsonView && /실손/.test(raw)) {
+        const mSil = raw.match(/실손[^:]*:\s*([^\s/]+)/);
+        if (mSil) target = mSil[1];
+    } else if (/입원|수술/.test(raw) && /그외|통원/.test(raw)) {
+        if (isSurgeryOrHosp) {
+            const m = raw.match(/(?:입원|수술)[^:]*:\s*([^\s/]+)/);
+            if (m) target = m[1];
+        } else {
+            const m = raw.match(/(?:그외|통원)[^:]*:\s*([^\s/]+)/);
+            if (m) target = m[1];
+        }
+    }
+
+    if (/불가/.test(target) && !/즉시|\d+\s*(년|개월|달|주|일)/.test(target)) {
+        return 99999;
+    }
+
+    const candidates = [];
+    if (/즉시|무관|치료종결\s*후/.test(target) && !/불가/.test(target)) candidates.push(0);
+    const matches = target.matchAll(/(\d+)\s*(년|개월|달|주|일)/g);
+    for (const m of matches) {
+        const n = Number(m[1] || 0);
+        const unit = m[2];
+        if (unit === '년') candidates.push(n * 365);
+        else if (unit === '개월' || unit === '달') candidates.push(n * 30);
+        else if (unit === '주') candidates.push(n * 7);
+        else candidates.push(n);
+    }
+    if (candidates.length === 0) return 0;
+    return Math.min(...candidates);
+}
+
+// 숫자를 쉬운 한국어 기간으로 ("30일" -> "1개월", "90일" -> "3개월")
+function daysToEasyKorean(days) {
+    if (days <= 0) return '바로';
+    if (days === 7) return '7일';
+    if (days === 30) return '1개월';
+    if (days === 90) return '3개월';
+    if (days === 180) return '6개월';
+    if (days === 365) return '1년';
+    if (days === 730) return '2년';
+    if (days === 1095) return '3년';
+    if (days === 1825) return '5년';
+    if (days < 30) return `${days}일`;
+    if (days < 365) return `${Math.round(days / 30)}개월`;
+    const yrs = days / 365;
+    return Number.isInteger(yrs) ? `${yrs}년` : `${yrs.toFixed(1)}년`;
+}
+
+// [번역 1] 언제부터 가입 가능한가요? (카드용 짧은 1줄 + 모달용 자세한 문장)
+function translateElapsedPlain(rawElapsed, reqDays, isSilsonView = false) {
+    const raw = String(rawElapsed || '').trim();
+    if (isSilsonView && /실손[^:]*:\s*3개월/.test(raw)) {
+        return {
+            short: '치료 끝난 뒤 3개월 지나면 가능 (유병자실손)',
+            long: `유병자 실손은 치료 종료 후 3개월이 지나야 가입 검토 가능합니다. (오늘 기준: ${getCutoffDateText(90)})`
+        };
+    }
+    if (!raw || reqDays === 0) {
+        if (/암\s*담보.*3개월|유병자실손.*3개월/.test(raw)) {
+            return {
+                short: '치료 끝나면 바로 가능 (암·실손은 3개월 후)',
+                long: '치료가 끝나면 바로 가입 검토 가능합니다. (단, 암 담보와 유병자실손은 치료 종료 후 3개월 뒤 가능)'
+            };
+        }
+        if (/뇌심급부\s*:\s*즉시.*그외.*불가/.test(raw)) {
+            return {
+                short: '치료 끝나면 바로 가능 (뇌·심장 담보만)',
+                long: '뇌·심장 담보에 한해 치료 끝나자마자 바로 가능합니다. (그 외 담보는 가입 불가)'
+            };
+        }
+        if (/사망\s*,\s*암\s*:\s*즉시.*불가/.test(raw)) {
+            return {
+                short: '치료 끝나면 바로 가능 (사망·암 담보만)',
+                long: '사망·암 담보에 한해 치료 끝나자마자 바로 가능합니다. (그 외 담보는 가입 불가)'
+            };
+        }
+        if (/암급부.*즉시.*그외.*불가|즉시\s*:\s*암\s*그외\s*:\s*검토불가/.test(raw)) {
+            return {
+                short: '치료 끝나면 바로 가능 (암 담보만)',
+                long: '암 담보에 한해 치료 끝나자마자 바로 가능합니다. (그 외 담보는 가입 불가)'
+            };
+        }
+        if (/건강급부.*불가.*암뇌심.*즉시/.test(raw)) {
+            return {
+                short: '치료 끝나면 바로 가능 (암·뇌·심장만)',
+                long: '암·뇌·심장 진단비에 한해 치료 끝나자마자 바로 가능합니다. (일반 건강급부 불가)'
+            };
+        }
+        if (/입원|수술/.test(raw) && /1개월|3개월/.test(raw)) {
+            const m = raw.match(/(\d+\s*개월|\d+\s*일)/);
+            const waitStr = m ? m[1] : '1개월';
+            return {
+                short: `바로 가능 (입원·수술 담보는 ${waitStr} 후)`,
+                long: `일반 담보는 치료 후 바로 가능하며, 입원·수술 담보는 치료 종료 후 ${waitStr} 지나면 가능합니다.`
+            };
+        }
+        if (/①.*②/.test(raw)) {
+            return {
+                short: '치료 끝나면 바로 가능 (일부 상품 1개월 후)',
+                long: '대부분 상품은 치료 끝나자마자 바로 가능하며, 일부 간편상품은 1개월 뒤 가능합니다. (아래 상품별 표 참고)'
+            };
+        }
+        return {
+            short: '치료 끝나자마자 바로 가능',
+            long: '별도 대기기간 없이 치료가 끝나면 바로 가입 검토할 수 있습니다.'
+        };
+    }
+
+    if (reqDays === 99999) {
+        return {
+            short: '일부 담보 가입 불가 (세부 확인)',
+            long: `조건부 제한이 있는 항목입니다. (${raw})`
+        };
+    }
+
+    const easySpan = daysToEasyKorean(reqDays);
+    const cutoff = getCutoffDateText(reqDays);
+    if (/①.*②/.test(raw)) {
+        return {
+            short: `치료 끝난 뒤 ${easySpan} 지나면 가능 (상품별 상이)`,
+            long: `치료 종료 후 최소 ${easySpan} 지나면 검토 가능합니다. (${cutoff} · 상품별 기간이 다르니 아래 표를 확인하세요)`
+        };
+    }
+    return {
+        short: `치료 끝난 뒤 ${easySpan} 지나면 가능`,
+        long: `치료가 완전히 끝난 날로부터 ${easySpan}이 지나면 가입 검토 가능합니다. (오늘 기준: ${cutoff})`
+    };
+}
+
+// [번역 2] 수술했어도 되나요? (46,072건 실제 패턴 전체 대응)
+function translateSurgeryPlain(rawSurg) {
+    const s = String(rawSurg || '').trim();
+    if (!s || /^(수술\s*무관|무관|제한無|제한\s*없음|상관없음|-)$/.test(s)) {
+        return { code: 'any', chip: '수술 무관', tone: 'ok', long: '수술을 했든 안 했든 상관없이 검토 가능합니다.' };
+    }
+    if (/건강급부\s*:\s*불가.*암뇌심/.test(s)) {
+        return { code: 'any', chip: '암·뇌·심장만 가능', tone: 'warn', long: '일반 건강급부는 불가하며, 암·뇌·심장 담보에 한해 검토 가능합니다.' };
+    }
+    if (/①.*수술시\s*불가/.test(s)) {
+        return { code: 'check', chip: '상품별 수술조건 상이', tone: 'warn', long: `대부분 간편상품은 비수술 기준이며 일부 상품만 수술 이력을 검토합니다. (${s})` };
+    }
+    if (/수술\s*X|수술\s*無|비수술|수술\/시술시\s*불가|수술시\s*불가/.test(s)) {
+        return { code: 'nosurg', chip: '수술 안 했을 때만', tone: 'warn', long: '수술이나 시술을 받지 않은 경우에만 예외 인수 가능합니다.' };
+    }
+    if (/^입원만$/.test(s)) {
+        return { code: 'nosurg', chip: '수술 없이 입원만', tone: 'warn', long: '수술 없이 입원 치료만 받은 경우에 예외 인수 가능합니다.' };
+    }
+    if (/수술\/시술시만|수술\s*필수|수술완료|수술\s*有|수술\(시술\)\s*有/.test(s)) {
+        return { code: 'surg_only', chip: '수술 완료 필수', tone: 'info', long: '원인 제거 등 수술(시술)을 완료한 경우에만 예외 인수 가능합니다.' };
+    }
+    if (/수술\s*존재.*가능/.test(s)) {
+        return { code: 'any', chip: '수술 이력 있어도 가능', tone: 'ok', long: `수술 이력이 있어도 예외 검토 가능합니다. (${s})` };
+    }
+    const mTimes = s.match(/(?:수술\s*)?(\d+)\s*회(?:까지)?/);
+    if (mTimes && !/①/.test(s)) {
+        return { code: 'any', chip: `수술 ${mTimes[1]}회까지 가능`, tone: 'ok', long: `수술 이력이 최대 ${mTimes[1]}회 이하일 때 예외 검토 가능합니다.` };
+    }
+    if (/①.*회까지/.test(s)) {
+        const nums = Array.from(s.matchAll(/(\d+)\s*회/g)).map(m => Number(m[1]));
+        const mn = Math.min(...nums), mx = Math.max(...nums);
+        const rng = mn === mx ? `${mn}회` : `${mn}~${mx}회`;
+        return { code: 'any', chip: `수술 ${rng}까지 가능`, tone: 'ok', long: `상품에 따라 수술 ${rng} 이하까지 예외 검토 가능합니다. (아래 표 참고)` };
+    }
+    if (/입원\/수술/.test(s)) {
+        return { code: 'any', chip: '입원·수술 가능', tone: 'ok', long: '입원이나 수술 이력이 있어도 예외 검토 가능합니다.' };
+    }
+    if (/심사자/.test(s)) {
+        return { code: 'check', chip: '수술여부 개별확인', tone: 'ok', long: '수술 여부에 따라 보험사 심사자가 개별 판단합니다.' };
+    }
+    const mGenCnt = s.match(/^(\d+)\s*(건|회)\s*:/);
+    if (mGenCnt) {
+        return { code: 'any', chip: `수술 ${mGenCnt[1]}회 이하`, tone: 'ok', long: `상품별 조건 적용 (${s})` };
+    }
+    if (s.includes(':')) {
+        return { code: 'check', chip: '상품별 수술조건 확인', tone: 'ok', long: s };
+    }
+    return { code: 'any', chip: s.length > 12 ? s.slice(0, 12) + '…' : s, tone: 'ok', long: s };
+}
+
+// [번역 3] 치료(입원) 기간 제한이 있나요?
+function translateTreatPeriodPlain(rawPeriod) {
+    const s = String(rawPeriod || '').trim();
+    if (!s || /^(무관|입원\s*무관|제한없음|제한無|-)$/.test(s)) {
+        return { short: '', long: '별도의 치료·입원 일수 제한이 없습니다.' };
+    }
+    if (/심사자/.test(s)) {
+        return { short: '', long: '치료 기간은 보험사 심사자가 개별 판단합니다.' };
+    }
+    if (/①.*②/.test(s)) {
+        const nums = Array.from(s.matchAll(/(\d+)\s*일/g)).map(m => Number(m[1]));
+        if (nums.length >= 2) {
+            const mn = Math.min(...nums), mx = Math.max(...nums);
+            const txt = mn === mx ? `입원 ${mn}일 이하` : `입원 ${mn}~${mx}일 이하`;
+            return { short: txt, long: `가입 상품에 따라 입원 ${mn}일~${mx}일 이하일 때 예외 가능합니다. (아래 상품별 표 참고)` };
+        }
+    }
+    const mColonDay = s.match(/^(\d+)\s*일\s*:/);
+    if (mColonDay) {
+        return { short: `입원 ${mColonDay[1]}일 이하`, long: `상품별 기준 적용 (${s})` };
+    }
+    const mCombo = s.match(/^(\d+)\s*일\s*\/\s*(\d+)\s*회$/);
+    if (mCombo) {
+        return {
+            short: `치료 ${mCombo[1]}일·${mCombo[2]}회 이하`,
+            long: `치료 기간 ${mCombo[1]}일 이하, 통원/입원 ${mCombo[2]}회 이하일 때 가능합니다.`
+        };
+    }
+    const mDays = s.match(/^(입원\s*)?(\d+)\s*일(이내|이하|↓)?$/);
+    if (mDays) {
+        const prefix = mDays[1] ? '입원' : '입원·치료';
+        return {
+            short: `${prefix} ${mDays[2]}일 이하`,
+            long: `${prefix} 기간이 ${mDays[2]}일 이하인 경우에 예외 인수 가능합니다.`
+        };
+    }
+    if (s.includes(':')) {
+        return { short: '상품별 기간 조건 확인', long: s };
+    }
+    return { short: s.length > 14 ? s.slice(0, 14) + '…' : s, long: s };
+}
+
+// [번역 4] 상품구분 쉬운 요약
+function translateProductPlain(rawProd) {
+    const s = String(rawProd || '').trim();
+    if (!s) return '유병자 간편 공통';
+    if (/①.*②/.test(s)) {
+        const nums = Array.from(new Set(s.match(/\d{3,4}/g) || []));
+        if (nums.length >= 2) return `간편 ${nums.slice(0, 4).join(' · ')}`;
+    }
+    if (/^3N5(간편)?$/i.test(s)) return '간편심사 3.N.5';
+    if (/간편건강공통/.test(s)) return s.replace('간편건강공통', '간편건강 공통').replace(/\(단,[^)]+\)/, '').trim();
+    return s.length > 22 ? s.slice(0, 22) + '…' : s;
+}
+
+// [번역 5] 제한·제외 담보 쉬운 요약 (긍정·상투 문구 오판 원천 차단!)
+function translateRestrictionPlain(note, minElapsed, surgeryCond = '', targetElapsed = 'all') {
+    const rawNote = String(note || '').trim();
+    const rawEl = String(minElapsed || '').trim();
+    const rawSurg = String(surgeryCond || '').trim();
+    const combined = [rawNote, rawEl, rawSurg].filter(Boolean).join(' ').trim();
+    if (!combined) return { short: '', long: '', isNoRestriction: true };
+
+    // 1) "제한無", "제한 없음", "모든담보 가입가능", "비정상적 치료이력..." 등 실제 담보 제외가 아닌 문구 판별
+    const nonRestrictiveNote = !rawNote || /^(정기\s*수술\s*제한\s*無|동일질환\s*횟수\s*제한\s*없음|모든\s*담보\s*가입\s*가능|전\s*담보\s*가입\s*가능|입원\/수술\s*무관.*수술\s*제한\s*無|동일질환\s*횟수\s*제한\s*없음.*제한\s*無|단,\s*암뇌심:\s*즉시\s*가능\s*그외\s*급부:\s*좌측\s*참고|비정상적\s*치료이력.*)$/.test(rawNote);
+    const hasElapsedOrSurgExclusion = /불가|제외|부담보/.test(rawEl + ' ' + rawSurg);
+
+    if (nonRestrictiveNote && !hasElapsedOrSurgExclusion) {
+        return { short: '', long: rawNote, isNoRestriction: true };
+    }
+
+    // 2) 명시적 불가·제외 담보 추출
+    const mNo = combined.match(/(?:단,\s*)?(?:불가|가입불가)\s*:\s*([^/*\n]+)/);
+    if (mNo) {
+        const clean = mNo[1].replace(/담보/g, '').replace(/\s+/g, ' ').trim();
+        const shortClean = clean.length > 15 ? clean.slice(0, 15) + '…' : clean;
+        return {
+            short: `${shortClean} 제외`,
+            long: `${clean} 담보는 가입이 안 되며, 그 외 담보만 검토 가능합니다.`,
+            isNoRestriction: false
+        };
+    }
+
+    // 3) 특정 담보 한정 패턴
+    if (/뇌심급부\s*:\s*즉시.*그외.*불가/.test(combined)) {
+        return { short: '뇌·심장 담보만 가능', long: '뇌·심장 관련 담보만 가입 가능하며 그 외 담보는 제외됩니다.', isNoRestriction: false };
+    }
+    if (/사망\s*,\s*암\s*:\s*즉시.*불가/.test(combined)) {
+        return { short: '사망·암 담보만 가능', long: '사망 및 암 담보만 가입 가능하며 그 외 담보는 제외됩니다.', isNoRestriction: false };
+    }
+    if (/암급부.*즉시.*그외.*불가|즉시\s*:\s*암\s*그외\s*:\s*검토불가|암급부\s*한해\s*검토/.test(combined)) {
+        return { short: '암 담보만 가능', long: '암 관련 담보만 가입 가능하며 그 외 담보는 제외됩니다.', isNoRestriction: false };
+    }
+    if (/건강급부.*불가.*암뇌심|암뇌심\s*(?:급부|담보).*한해/.test(combined)) {
+        return { short: '암·뇌·심장만 가능', long: '암·뇌·심장 담보만 가입 가능하며 입원·수술 등 일반 건강급부는 제외됩니다.', isNoRestriction: false };
+    }
+    if (/재해\s*담보에\s*한해/.test(combined)) {
+        return { short: '재해 담보만 가능', long: '재해 관련 담보에 한해서만 예외 검토 가능합니다.', isNoRestriction: false };
+    }
+    const mOnly = combined.match(/단,\s*([^/*\n]+?)\s*(?:한해|검토)/);
+    if (mOnly) {
+        const clean = mOnly[1].replace(/담보/g, '').trim();
+        if (/경과/.test(clean)) {
+            return { short: '일부 특약 경과조건 확인', long: rawNote || combined, isNoRestriction: false };
+        }
+        const shortClean = clean.length > 15 ? clean.slice(0, 15) + '…' : clean;
+        return {
+            short: `${shortClean}만 가능`,
+            long: `${clean} 담보에 한해서만 예외 가입이 가능합니다.`,
+            isNoRestriction: false
+        };
+    }
+
+    // 4) 3개월 이내 담보제한 (경과 3개월 이상 선택 시 완화 안내)
+    if (/담보제한.*3개월\s*이내/.test(rawNote)) {
+        if (typeof targetElapsed === 'number' && targetElapsed >= 90) {
+            return { short: '', long: `${rawNote} (※ 3개월 경과 시 해당 제한 해제 여부 확인)`, isNoRestriction: true };
+        }
+        return { short: '3개월 내 수술·입원 제한', long: rawNote, isNoRestriction: false };
+    }
+
+    // 5) 실무 빈출 단서 조건
+    if (/수술\s*1회만\s*가능/.test(rawNote)) {
+        return { short: '수술 1회 이하만 가능', long: rawNote, isNoRestriction: false };
+    }
+    if (/재발\s*시\s*불가/.test(combined)) {
+        return { short: '재발 시 불가', long: '재발한 병력이 있는 경우에는 예외 인수가 불가합니다.', isNoRestriction: false };
+    }
+    if (/재발력.*선별검토/.test(rawNote)) {
+        return { short: '재발·초과입원 선별심사', long: '재발 이력이나 초과 입원이 있는 경우 보험사 선별심사가 진행됩니다.', isNoRestriction: false };
+    }
+    if (/후유합병증\s*無|후유증.*합병증\s*(?:無|없음)|합병증\s*및\s*후유증\s*없음/.test(rawNote)) {
+        return { short: '후유·합병증 없을 때', long: rawNote, isNoRestriction: false };
+    }
+    if (/잔여종양\s*無/.test(rawNote)) {
+        return { short: '잔여종양 없을 때', long: '잔여 종양이 남아있지 않은 경우에만 예외 인수 가능합니다.', isNoRestriction: false };
+    }
+    if (/원인질환\s*확인/.test(combined)) {
+        return { short: '원인질환 확인 필요', long: '다른 기저·원인 질환이 없는지 확인이 필요합니다.', isNoRestriction: false };
+    }
+
+    // "제한無" / "제한 없음"을 제외한 실제 제한/제외/불가/부담보 키워드만 탐지
+    const cleanedCheck = combined.replace(/제한\s*(?:無|없음)/g, '');
+    if (/담보제한|일부\s*제한|제외|부담보|불가|거절/.test(cleanedCheck)) {
+        return { short: '일부 담보 제외', long: rawNote || rawEl, isNoRestriction: false };
+    }
+    return { short: '', long: rawNote, isNoRestriction: true };
+}
+
+// ①②③④ 번호로 묶인 상품별 조건을 자동으로 쉬운 표 배열로 풀어주는 헬퍼
+function extractCircledPlanRows(rule) {
+    const splitCircled = (txt) => {
+        const s = String(txt || '').trim();
+        if (!/①/.test(s)) return null;
+        const parts = s.split(/(?=[①②③④⑤])/).map(x => x.trim()).filter(Boolean);
+        const map = {};
+        for (const p of parts) {
+            const num = p[0];
+            map[num] = p.slice(1).trim();
+        }
+        return map;
+    };
+
+    const pMap = splitCircled(rule.product_group);
+    const eMap = splitCircled(rule.min_elapsed);
+    const tMap = splitCircled(rule.treat_period);
+    const sMap = splitCircled(rule.surgery_cond);
+
+    if (!pMap && !eMap && !tMap && !sMap) return null;
+    const keys = ['①', '②', '③', '④', '⑤'].filter(k =>
+        (pMap && pMap[k]) || (eMap && eMap[k]) || (tMap && tMap[k]) || (sMap && sMap[k])
+    );
+    if (keys.length < 2) return null;
+
+    return keys.map(k => ({
+        plan: (pMap && pMap[k]) || rule.product_group || '-',
+        elapsed: (eMap && eMap[k]) ? eMap[k].replace(/^90일$/, '3개월 후').replace(/^30일$/, '1개월 후').replace(/^즉시$/, '바로 가능') : (rule.min_elapsed || '바로 가능'),
+        treat: (tMap && tMap[k]) || rule.treat_period || '제한 없음',
+        surg: (sMap && sMap[k]) || rule.surgery_cond || '무관'
+    }));
+}
+
+function showToast(msg) {
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'SHOW_ALERT', message: String(msg), alertType: 'info' }, '*');
+        }
+    } catch (e) {}
+    const el = document.getElementById('toastBar');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function copyTextSafe(text) {
+    const str = String(text || '');
+    if (!str) return Promise.reject(new Error('복사할 내용이 없습니다.'));
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(str).catch(() => fallbackCopy(str));
+    }
+    return fallbackCopy(str);
+}
+
+function fallbackCopy(str) {
+    return new Promise((resolve, reject) => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = str;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) resolve();
+            else reject(new Error('복사 실패'));
+        } catch (e) {
+            reject(e);
+        }
+    });
+}
+
+// ============================================================================
+// 3. Supabase REST API 조회 (Publishable Key — 1,000건 상한 자동 페이지네이션 + 타임아웃)
+// ============================================================================
+async function sbSelect(queryString, timeoutMs = 12000) {
+    const url = `${SUPABASE_URL}/rest/v1/${EXC_TABLE}?${queryString}`;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+        const resp = await fetch(url, {
+            method: 'GET',
+            headers: {
+                'apikey': SUPABASE_PUBLISHABLE_KEY,
+                'Accept': 'application/json'
+            },
+            signal: controller ? controller.signal : undefined
+        });
+        if (!resp.ok) {
+            let detail = `HTTP ${resp.status}`;
+            try {
+                const errJson = await resp.json();
+                detail = errJson.message || errJson.hint || detail;
+            } catch (e) {}
+            throw new Error(`DB 조회 실패 (${detail})`);
+        }
+        return await resp.json();
+    } catch (err) {
+        if (err && err.name === 'AbortError') {
+            throw new Error('DB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.');
+        }
+        throw err;
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
+// Supabase PostgREST 기본 1,000건 상한 돌파: 1,000건이 차면 자동으로 다음 페이지 수집 (최대 4,000건)
+async function sbSelectAll(baseQueryString, maxPages = 4) {
+    const PAGE_SIZE = 1000;
+    const all = [];
+    for (let page = 0; page < maxPages; page++) {
+        const offset = page * PAGE_SIZE;
+        const batch = await sbSelect(`${baseQueryString}&order=id.asc&limit=${PAGE_SIZE}&offset=${offset}`);
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        all.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
+    }
+    return all;
+}
+
+async function checkDbConnection() {
+    const dot = document.getElementById('dbDot');
+    const txt = document.getElementById('dbStatusText');
+    try {
+        const rows = await sbSelect('select=source_date&order=source_date.desc&limit=1');
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].source_date) {
+            appState.sourceDate = rows[0].source_date;
+        }
+        dot.className = 'db-dot ok';
+        txt.textContent = `연결됨 · ${appState.sourceDate} 기준 · 26개 보험사`;
+    } catch (err) {
+        dot.className = 'db-dot err';
+        txt.textContent = 'DB 연결 오류 (인터넷 확인 필요)';
+        console.error('[DB Check Error]', err);
+    }
+}
+
+async function fetchExceptionRowsSmart(rawInput, forcedCode = '') {
+    const trimmed = String(rawInput || '').trim();
+    const kcd = parseKcdInput(forcedCode || trimmed);
+
+    if (kcd) {
+        const conds = kcd.codeClean.length === 3
+            ? `code_clean.eq.${kcd.codeClean},code_prefix3.eq.${kcd.codeClean}`
+            : `code_clean.ilike.${kcd.codeClean}*,code_clean.eq.${kcd.prefix3}`;
+
+        const codeRows = await sbSelectAll(
+            `select=${EXC_SELECT_COLS}&or=(${encodeURIComponent(conds)})`,
+            4
+        );
+
+        const nameCandidates = new Set();
+        if (!parseKcdInput(trimmed)) {
+            buildSearchTokens(trimmed).forEach(t => nameCandidates.add(t));
+        }
+        for (const r of codeRows.slice(0, 40)) {
+            const norm = r.disease_norm || normalizeDisease(r.disease_name);
+            if (norm.length >= 2 && !GENERIC_STOPWORDS.has(norm)) {
+                nameCandidates.add(norm);
+                buildSearchTokens(r.disease_name).forEach(t => nameCandidates.add(t));
+            }
+            if (nameCandidates.size >= 8) break;
+        }
+
+        let noCodeRows = [];
+        const tokens = Array.from(nameCandidates).map(sanitizePostgrestToken).filter(t => t.length >= 2).slice(0, 8);
+        if (tokens.length > 0) {
+            const orParts = tokens.map(t => `disease_norm.ilike.*${t}*`).join(',');
+            noCodeRows = await sbSelectAll(
+                `select=${EXC_SELECT_COLS}&code_clean=eq.&or=(${encodeURIComponent(orParts)})`,
+                2
+            );
+        }
+
+        return mergeUniqueRows([...codeRows, ...noCodeRows]);
+    }
+
+    const tokens = buildSearchTokens(trimmed).map(sanitizePostgrestToken).filter(t => t.length >= 2);
+    const rawClean = sanitizePostgrestToken(trimmed);
+    const orList = [];
+    tokens.forEach(t => orList.push(`disease_norm.ilike.*${t}*`));
+    if (rawClean.length >= 2) {
+        orList.push(`disease_name.ilike.*${rawClean}*`);
+    }
+    if (orList.length === 0) return [];
+
+    const rows = await sbSelectAll(
+        `select=${EXC_SELECT_COLS}&or=(${encodeURIComponent(orList.join(','))})`,
+        4
+    );
+    return mergeUniqueRows(rows);
+}
+
+function mergeUniqueRows(rows) {
+    const seen = new Set();
+    const out = [];
+    for (const r of rows || []) {
+        const key = `${r.insurer}|${r.code_clean}|${r.disease_name}|${r.min_elapsed}|${r.treat_period}|${r.surgery_cond}|${r.product_group}|${r.note}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(r);
+    }
+    return out;
+}
+
+// ============================================================================
+// 4. 실시간 자동완성
+// ============================================================================
+let _acTimer = null;
+let _acSeq = 0;
+
+function onSearchInputTyping() {
+    const input = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('btnClearInput');
+    const val = input.value.trim();
+    clearBtn.classList.toggle('show', val.length > 0);
+
+    clearTimeout(_acTimer);
+    if (val.length < 2) {
+        closeAutocomplete();
+        return;
+    }
+    _acTimer = setTimeout(() => fetchAutocomplete(val), 220);
+}
+
+async function fetchAutocomplete(val) {
+    const seq = ++_acSeq;
+    const kcd = parseKcdInput(val);
+    let qs = '';
+    if (kcd) {
+        const conds = kcd.codeClean.length === 3
+            ? `code_clean.eq.${kcd.codeClean},code_prefix3.eq.${kcd.codeClean}`
+            : `code_clean.ilike.${kcd.codeClean}*,code_clean.eq.${kcd.prefix3}`;
+        qs = `select=insurer,code_raw,code_clean,disease_name,disease_norm&or=(${encodeURIComponent(conds)})&limit=250`;
+    } else {
+        const safe = sanitizePostgrestToken(val);
+        const norm = sanitizePostgrestToken(normalizeDisease(val));
+        const parts = [];
+        if (norm.length >= 2) parts.push(`disease_norm.ilike.*${norm}*`);
+        if (safe.length >= 2) parts.push(`disease_name.ilike.*${safe}*`);
+        buildSearchTokens(val).slice(0, 4).map(sanitizePostgrestToken).forEach(t => {
+            if (t.length >= 2) parts.push(`disease_norm.ilike.*${t}*`);
+        });
+        const uniqParts = Array.from(new Set(parts)).slice(0, 6);
+        if (uniqParts.length === 0) return;
+        qs = `select=insurer,code_raw,code_clean,disease_name,disease_norm&or=(${encodeURIComponent(uniqParts.join(','))})&limit=300`;
+    }
+
+    try {
+        const rows = await sbSelect(qs);
+        if (seq !== _acSeq) return;
+
+        const map = new Map();
+        for (const r of rows || []) {
+            const codeKey = r.code_clean ? r.code_clean.slice(0, 4) : '';
+            const grpKey = codeKey ? `${codeKey}|${r.disease_norm}` : `NOCODE|${r.disease_norm}`;
+            if (!map.has(grpKey)) {
+                map.set(grpKey, {
+                    codeRaw: r.code_raw || r.code_clean || '',
+                    codeClean: r.code_clean || '',
+                    diseaseName: r.disease_name,
+                    insurers: new Set([r.insurer])
+                });
+            } else {
+                map.get(grpKey).insurers.add(r.insurer);
+            }
+        }
+
+        const list = Array.from(map.values())
+            .map(v => ({ ...v, count: v.insurers.size }))
+            .sort((a, b) => {
+                const aExact = a.diseaseName === val || a.codeClean === val.toUpperCase().replace(/\./g, '') ? 1 : 0;
+                const bExact = b.diseaseName === val || b.codeClean === val.toUpperCase().replace(/\./g, '') ? 1 : 0;
+                if (bExact !== aExact) return bExact - aExact;
+                return b.count - a.count;
+            })
+            .slice(0, 10);
+
+        appState.acItems = list;
+        appState.acIndex = -1;
+        renderAutocomplete(list);
+    } catch (e) {
+        closeAutocomplete();
+    }
+}
+
+function renderAutocomplete(list) {
+    const dd = document.getElementById('acDropdown');
+    if (!list || list.length === 0) {
+        closeAutocomplete();
+        return;
+    }
+    const hasExisting = appState.queries.length > 0;
+    const headTip = appState.addMode
+        ? '추가 모드: 클릭하면 기존 병력에 바로 추가됩니다'
+        : '추천 질환 (클릭하면 조회 · [+ 추가]로 함께 비교)';
+
+    dd.innerHTML = `
+        <div class="ac-head">
+            <span>${headTip}</span>
+            <span>ESC 닫기</span>
+        </div>
+        ${list.map((it, idx) => `
+            <div class="ac-item" data-idx="${idx}" onmousedown="pickAutocompleteItem(${idx}, event, ${appState.addMode ? 'true' : 'false'})">
+                <div class="ac-item-left">
+                    <span class="ac-code ${it.codeClean ? '' : 'nocode'}">${escapeHtml(it.codeRaw || '질환명')}</span>
+                    <span class="ac-name">${escapeHtml(it.diseaseName)}</span>
+                </div>
+                <div class="ac-right">
+                    <span class="ac-cnt">${it.count}개사+</span>
+                    ${hasExisting && !appState.addMode ? `<button type="button" class="ac-add-btn" onmousedown="pickAutocompleteItem(${idx}, event, true)">+ 추가</button>` : ''}
+                </div>
+            </div>
+        `).join('')}
+    `;
+    dd.classList.add('open');
+}
+
+function closeAutocomplete() {
+    const dd = document.getElementById('acDropdown');
+    dd.classList.remove('open');
+    dd.innerHTML = '';
+    appState.acItems = [];
+    appState.acIndex = -1;
+}
+
+function pickAutocompleteItem(idx, ev, forceAppend = false) {
+    if (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+    }
+    const it = appState.acItems[idx];
+    if (!it) return;
+    closeAutocomplete();
+    const shouldAppend = Boolean(forceAppend || appState.addMode);
+    executeSearch(it.diseaseName, {
+        append: shouldAppend,
+        forcedCode: it.codeClean,
+        displayLabel: it.codeRaw ? `${it.diseaseName} (${it.codeRaw})` : it.diseaseName
+    });
+}
+
+// ============================================================================
+// 5. 검색 & 질문형 필터 제어
+// ============================================================================
+function clearSearchInput() {
+    const input = document.getElementById('searchInput');
+    input.value = '';
+    document.getElementById('btnClearInput').classList.remove('show');
+    closeAutocomplete();
+    input.focus();
+}
+
+function setAddMode(on) {
+    appState.addMode = Boolean(on) && appState.queries.length > 0;
+    const btn = document.getElementById('btnAddCompare');
+    const input = document.getElementById('searchInput');
+    if (btn) btn.classList.toggle('add-mode-on', appState.addMode);
+    if (input) {
+        if (appState.addMode) {
+            input.placeholder = '추가할 다른 질병명·코드를 입력하고 Enter를 누르세요 (예: 대장용종, 자궁근종)';
+        } else if (appState.queries.length > 0) {
+            input.placeholder = '질병명 · 코드 입력 (예: 디스크, K65)';
+        } else {
+            input.placeholder = '질병명 또는 코드 입력 (예: 복막염, 맹장염, 디스크, 대장용종, K65)';
+        }
+    }
+}
+
+function runSearchFromInput(appendMode) {
+    const input = document.getElementById('searchInput');
+    const raw = input.value.trim();
+    closeAutocomplete();
+
+    // [+ 다른 병 추가]를 먼저 눌렀는데 입력창이 비어있거나 현재 조회된 병명 그대로인 경우 → 추가 입력 유도!
+    if (appendMode && appState.queries.length > 0) {
+        const rawNorm = normalizeDisease(raw);
+        const isSameAsExisting = raw && appState.queries.some(q => q.nameNorm === rawNorm);
+        if (!raw || isSameAsExisting) {
+            input.value = '';
+            document.getElementById('btnClearInput').classList.remove('show');
+            setAddMode(true);
+            input.focus();
+            showToast('추가할 다른 질병명(예: 대장용종)을 입력하고 Enter를 눌러주세요!');
+            return;
+        }
+    }
+
+    if (!raw) {
+        showToast('질병명 또는 코드를 입력해 주세요.');
+        input.focus();
+        return;
+    }
+    if (raw.length < 2) {
+        showToast('질병명 2글자 이상 또는 코드(예: K65)를 입력해 주세요.');
+        input.focus();
+        return;
+    }
+
+    let forcedCode = '';
+    let queryText = raw;
+    const combo = raw.match(/^\[?([A-Za-z]\d{2}(?:\.?\d{1,3})?)\]?\s+(.+)$/);
+    if (combo) {
+        forcedCode = combo[1];
+        queryText = combo[2].trim();
+    }
+
+    const shouldAppend = Boolean(appendMode || appState.addMode);
+    executeSearch(queryText, {
+        append: shouldAppend,
+        forcedCode,
+        displayLabel: forcedCode ? `${queryText} (${forcedCode.toUpperCase()})` : raw
+    });
+}
+
+function quickSearch(query, code) {
+    closeAutocomplete();
+    executeSearch(query, {
+        append: Boolean(appState.addMode),
+        forcedCode: code || '',
+        displayLabel: code ? `${query} (${code})` : query
+    });
+}
+
+function quickSearchFromEl(el) {
+    quickSearch(el.dataset.query || '', el.dataset.code || '');
+}
+
+function setSubFilterFromEl(el) {
+    setSubFilter(el.dataset.qid || '', el.dataset.sub || 'all');
+}
+
+function openDetailModalFromEl(el) {
+    openDetailModal(el.dataset.qid || '', el.dataset.insurer || '');
+}
+
+async function executeSearch(rawText, opts = {}) {
+    const append = Boolean(opts.append) && appState.queries.length > 0;
+    const forcedCode = opts.forcedCode || '';
+    const displayLabel = opts.displayLabel || rawText;
+
+    if (append && appState.queries.length >= 5) {
+        showToast('함께 비교는 최대 5개 질환까지 담을 수 있습니다.');
+        setAddMode(false);
+        return;
+    }
+
+    const nameNorm = normalizeDisease(rawText);
+    const codeNorm = (forcedCode || (parseKcdInput(rawText)?.codeClean || '')).toUpperCase().replace(/\./g, '');
+    const isDup = append && appState.queries.some(q =>
+        (nameNorm && q.nameNorm === nameNorm) ||
+        (codeNorm && q.codeNorm && q.codeNorm === codeNorm)
+    );
+    if (isDup) {
+        showToast('이미 목록에 담긴 질환입니다. 다른 질병을 입력해 주세요.');
+        document.getElementById('searchInput').value = '';
+        document.getElementById('btnClearInput').classList.remove('show');
+        document.getElementById('searchInput').focus();
+        return;
+    }
+
+    saveRecentSearch(rawText);
+
+    const qObj = {
+        id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        nameNorm,
+        codeNorm,
+        rawInput: rawText,
+        forcedCode,
+        label: displayLabel,
+        rows: [],
+        subFilter: 'all',
+        loading: true,
+        error: ''
+    };
+
+    if (append) {
+        appState.queries.push(qObj);
+    } else {
+        appState.queries = [qObj];
+    }
+
+    // 조회 직후 검색창을 비워 다음 질병 추가/검색이 바로 가능하게 함
+    document.getElementById('searchInput').value = '';
+    document.getElementById('btnClearInput').classList.remove('show');
+    setAddMode(false);
+
+    renderAll();
+
+    try {
+        const rows = await fetchExceptionRowsSmart(rawText, forcedCode);
+        // 사용자가 이미 이 조회를 지웠거나 새 단일 검색으로 덮었으면 무시 (경합 방지)
+        if (!appState.queries.some(q => q.id === qObj.id)) return;
+        qObj.rows = rows;
+        qObj.loading = false;
+        if (rows.length > 0 && rows[0].source_date) {
+            appState.sourceDate = rows[0].source_date;
+        }
+    } catch (err) {
+        if (!appState.queries.some(q => q.id === qObj.id)) return;
+        qObj.loading = false;
+        qObj.error = err.message || '조회 중 오류가 발생했습니다.';
+    }
+
+    renderAll();
+}
+
+function removeQuery(qid) {
+    appState.queries = appState.queries.filter(q => q.id !== qid);
+    setAddMode(false);
+    renderAll();
+}
+
+function clearAllQueries() {
+    appState.queries = [];
+    setAddMode(false);
+    clearSearchInput();
+    renderAll();
+}
+
+function setSubFilter(qid, filterVal) {
+    const q = appState.queries.find(x => x.id === qid);
+    if (!q) return;
+    q.subFilter = filterVal;
+    renderAll();
+}
+
+function setElapsedFilter(val, btn) {
+    appState.elapsedFilter = val;
+    document.querySelectorAll('#elapsedPillGroup .q-pill').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    const helper = document.getElementById('elapsedDateHelper');
+    if (val === 'all') {
+        helper.style.display = 'none';
+    } else if (val === 0) {
+        helper.style.display = 'inline-block';
+        helper.textContent = '→ 치료 끝나자마자 바로 가입 가능한 회사만 표시';
+    } else {
+        helper.style.display = 'inline-block';
+        helper.textContent = `→ 오늘 기준 ${getCutoffDateText(val)}`;
+    }
+    renderAll();
+}
+
+function setSurgeryFilter(val, btn) {
+    appState.surgeryFilter = val;
+    document.querySelectorAll('#surgeryFilterTabs .seg-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderAll();
+}
+
+function setInsurerTypeFilter(val, btn) {
+    appState.insurerType = val;
+    document.querySelectorAll('#insurerTypeTabs .seg-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderAll();
+}
+
+function setViewMode(mode, btn) {
+    appState.viewMode = mode;
+    document.querySelectorAll('#viewModeTabs .seg-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderAll();
+}
+
+// ============================================================================
+// 6. 보험사별 쉬운 분류 엔진
+// ============================================================================
+function evaluateQueryInsurers(qObj) {
+    const targetElapsed = appState.elapsedFilter; // 'all' | number
+    const isSurgSelected = appState.surgeryFilter !== 'nosurg';
+
+    const subCountMap = new Map();
+    for (const r of qObj.rows) {
+        const key = r.code_clean ? `${r.code_clean.slice(0, 4)}|${r.disease_name}` : `|${r.disease_name}`;
+        if (!subCountMap.has(key)) {
+            subCountMap.set(key, {
+                key,
+                code: r.code_raw || r.code_clean || '',
+                name: r.disease_name,
+                insurers: new Set([r.insurer])
+            });
+        } else {
+            subCountMap.get(key).insurers.add(r.insurer);
+        }
+    }
+    const subOptions = Array.from(subCountMap.values())
+        .map(v => ({ ...v, count: v.insurers.size }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+
+    // 1) 세부 질환 필터
+    let filteredRows = qObj.rows;
+    if (qObj.subFilter !== 'all') {
+        const picked = subOptions.find(s => s.key === qObj.subFilter);
+        if (picked) {
+            const pCode = picked.code.replace(/\./g, '').toUpperCase();
+            const pNorm = normalizeDisease(picked.name);
+            filteredRows = qObj.rows.filter(r =>
+                (pCode && r.code_clean && r.code_clean.startsWith(pCode)) ||
+                normalizeDisease(r.disease_name) === pNorm
+            );
+        }
+    }
+
+    // 2) 보험사 구분 필터 (한화손보 등 상품구분에 유병자실손이 포함된 3,834건도 실손 탭에 정확히 포함!)
+    const isSilsonView = appState.insurerType === 'silson';
+    const supportsSilson = (r) => {
+        if (Boolean(r.is_silson_only)) return true;
+        if (/실손/.test(String(r.product_group || ''))) {
+            // 단, 비고에 "가입불가: ...실손" 명시된 경우 제외
+            const mBan = String(r.note || '').match(/(?:불가|가입불가)\s*:\s*([^/\n]+)/);
+            if (mBan && /실손/.test(mBan[1])) return false;
+            return true;
+        }
+        return false;
+    };
+
+    filteredRows = filteredRows.filter(r => {
+        const isSilsonOnly = Boolean(r.is_silson_only);
+        if (appState.insurerType === 'sonbo') return r.insurer_type === '손보' && !isSilsonOnly;
+        if (appState.insurerType === 'saengbo') return r.insurer_type === '생보' && !isSilsonOnly;
+        if (isSilsonView) return supportsSilson(r);
+        return true;
+    });
+
+    // 3) 각 규칙을 쉬운 한글로 번역 & 조건 판정
+    const byInsurer = new Map();
+    for (const r of filteredRows) {
+        const reqDays = parseMinRequiredDays(r.min_elapsed, isSurgSelected, isSilsonView);
+        const surgInfo = translateSurgeryPlain(r.surgery_cond);
+
+        // 수술 여부 필터 반영
+        if (appState.surgeryFilter === 'surg' && surgInfo.code === 'nosurg') continue;
+        if (appState.surgeryFilter === 'nosurg' && surgInfo.code === 'surg_only') continue;
+
+        const elapsedMet = targetElapsed === 'all' ? (reqDays < 99999) : (targetElapsed >= reqDays);
+        const isSilson = isSilsonView ? true : Boolean(r.is_silson_only);
+        const restInfo = translateRestrictionPlain(r.note, r.min_elapsed, r.surgery_cond, targetElapsed);
+        const hasRest = restInfo.isNoRestriction ? false : Boolean(restInfo.short);
+        const elapsedInfo = translateElapsedPlain(r.min_elapsed, reqDays, isSilsonView);
+        const periodInfo = translateTreatPeriodPlain(r.treat_period);
+        const productPlain = translateProductPlain(r.product_group);
+
+        const enriched = {
+            ...r,
+            reqDays,
+            elapsedMet,
+            isSilson,
+            hasRestriction: hasRest,
+            elapsedInfo,
+            surgInfo,
+            periodInfo,
+            restInfo,
+            productPlain
+        };
+
+        if (!byInsurer.has(r.insurer)) {
+            byInsurer.set(r.insurer, {
+                insurer: r.insurer,
+                insurerType: r.insurer_type || '손보',
+                rules: [enriched]
+            });
+        } else {
+            byInsurer.get(r.insurer).rules.push(enriched);
+        }
+    }
+
+    const fullList = [];
+    const limitedList = [];
+    const silsonList = [];
+    const unmetList = [];
+    const allInsurers = [];
+
+    for (const ins of byInsurer.values()) {
+        ins.rules.sort((a, b) => {
+            if (a.elapsedMet !== b.elapsedMet) return a.elapsedMet ? -1 : 1;
+            if (a.isSilson !== b.isSilson) return a.isSilson ? 1 : -1;
+            if (a.hasRestriction !== b.hasRestriction) return a.hasRestriction ? 1 : -1;
+            return a.reqDays - b.reqDays;
+        });
+
+        const healthRules = ins.rules.filter(r => !r.isSilson);
+        const silsonRules = ins.rules.filter(r => r.isSilson);
+        ins.bestRule = ins.rules[0];
+        allInsurers.push(ins);
+
+        if (appState.insurerType === 'silson') {
+            ins.displayRule = silsonRules[0] || ins.rules[0];
+            ins.tier = 'silson';
+            if (ins.rules.some(r => r.elapsedMet)) silsonList.push(ins);
+            else unmetList.push(ins);
+            continue;
+        }
+
+        if (healthRules.length > 0) {
+            const metHealth = healthRules.filter(r => r.elapsedMet);
+            if (metHealth.length > 0) {
+                const fullMet = metHealth.find(r => !r.hasRestriction);
+                if (fullMet) {
+                    ins.displayRule = fullMet;
+                    ins.tier = 'full';
+                    fullList.push(ins);
+                } else {
+                    ins.displayRule = metHealth[0];
+                    ins.tier = 'limited';
+                    limitedList.push(ins);
+                }
+            } else {
+                ins.displayRule = healthRules[0];
+                ins.tier = 'unmet';
+                unmetList.push(ins);
+            }
+        } else if (silsonRules.length > 0) {
+            ins.displayRule = silsonRules[0];
+            ins.tier = 'silson';
+            if (silsonRules.some(r => r.elapsedMet)) silsonList.push(ins);
+            else unmetList.push(ins);
+        }
+    }
+
+    const sortFn = (a, b) => {
+        const ra = a.displayRule?.reqDays ?? 9999;
+        const rb = b.displayRule?.reqDays ?? 9999;
+        if (ra !== rb) return ra - rb;
+        if ((a.tier === 'full') !== (b.tier === 'full')) return a.tier === 'full' ? -1 : 1;
+        return a.insurer.localeCompare(b.insurer, 'ko');
+    };
+
+    fullList.sort(sortFn);
+    limitedList.sort(sortFn);
+    silsonList.sort(sortFn);
+    unmetList.sort(sortFn);
+    allInsurers.sort(sortFn);
+
+    return { subOptions, fullList, limitedList, silsonList, unmetList, allInsurers, filteredRows };
+}
+
+// ============================================================================
+// 7. 화면 렌더링 (초직관 시간대별 / 결론별 쉬운 카드)
+// ============================================================================
+function renderAll() {
+    renderBasketBar();
+    const emptySec = document.getElementById('emptyStartSection');
+    const resRoot = document.getElementById('resultsRoot');
+
+    if (appState.queries.length === 0) {
+        emptySec.style.display = 'block';
+        resRoot.style.display = 'none';
+        resRoot.innerHTML = '';
+        renderRecentSearches();
+        return;
+    }
+
+    emptySec.style.display = 'none';
+    resRoot.style.display = 'block';
+
+    const evaluatedList = appState.queries.map(q => ({
+        q,
+        evalRes: q.loading || q.error ? null : evaluateQueryInsurers(q)
+    }));
+
+    let html = '';
+    const readyEvaluated = evaluatedList.filter(x => x.evalRes);
+    if (readyEvaluated.length >= 2) {
+        html += renderIntersectionBanner(readyEvaluated);
+    }
+
+    for (const item of evaluatedList) {
+        html += renderSingleQueryCard(item.q, item.evalRes);
+    }
+
+    resRoot.innerHTML = html;
+}
+
+function renderBasketBar() {
+    const bar = document.getElementById('activeBasketBar');
+    const tagsEl = document.getElementById('activeBasketTags');
+    if (appState.queries.length === 0) {
+        bar.classList.remove('show');
+        return;
+    }
+    bar.classList.add('show');
+    const labelText = appState.queries.length >= 2
+        ? `함께 비교 중인 질환 (${appState.queries.length}개):`
+        : '현재 보고 있는 질환:';
+
+    tagsEl.innerHTML = `
+        <span class="basket-label">${labelText}</span>
+        ${appState.queries.map(q => `
+            <span class="query-tag">
+                ${escapeHtml(q.label)}
+                <button type="button" title="제거" onclick="removeQuery('${escapeHtml(q.id)}')">&times;</button>
+            </span>
+        `).join('')}
+    `;
+}
+
+function renderIntersectionBanner(readyList) {
+    const count = readyList.length;
+    const isSilsonMode = appState.insurerType === 'silson';
+    const setsAll = readyList.map(x => {
+        if (isSilsonMode) {
+            return new Map(x.evalRes.silsonList.map(i => [i.insurer, { tier: 'full' }]));
+        }
+        return new Map([
+            ...x.evalRes.fullList.map(i => [i.insurer, { tier: 'full' }]),
+            ...x.evalRes.limitedList.map(i => [i.insurer, { tier: 'limited' }])
+        ]);
+    });
+
+    const commonFull = [];
+    const commonMixed = [];
+    for (const insurerName of setsAll[0].keys()) {
+        if (setsAll.every(m => m.has(insurerName))) {
+            if (setsAll.every(m => m.get(insurerName).tier === 'full')) commonFull.push(insurerName);
+            else commonMixed.push(insurerName);
+        }
+    }
+    commonFull.sort((a, b) => a.localeCompare(b, 'ko'));
+    commonMixed.sort((a, b) => a.localeCompare(b, 'ko'));
+    const total = commonFull.length + commonMixed.length;
+
+    return `
+        <div class="intersect-banner">
+            <div class="intersect-head">
+                <div class="intersect-title">
+                    <i class="fa-solid fa-star" style="color:#059669;"></i>
+                    담은 ${count}개 질환을 모두 예외로 받아주는 보험사 (${total}곳)
+                </div>
+            </div>
+            ${total === 0 ? `
+                <div style="font-size:13px; color:#64748b; font-weight:600;">
+                    선택하신 조건으로 ${count}개 질환을 한 번에 모두 받아주는 회사는 없습니다. 경과기간을 넓히거나 아래 질환별 개별 회사를 확인해 보세요.
+                </div>
+            ` : `
+                ${commonFull.length > 0 ? `
+                    <div style="margin-bottom:${commonMixed.length ? '8px' : '0'};">
+                        <div style="font-size:12px; font-weight:800; color:#047857;">모두 전담보 검토 가능 <span style="font-weight:600; color:#64748b;">(클릭하면 전체 조건 비교)</span></div>
+                        <div class="intersect-chip-row">
+                            ${commonFull.map(n => `<button type="button" class="intersect-chip full" data-insurer="${escapeHtml(n)}" onclick="openCombinedInsurerModalFromEl(this)">${escapeHtml(n)}</button>`).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+                ${commonMixed.length > 0 ? `
+                    <div>
+                        <div style="font-size:12px; font-weight:800; color:#b45309;">일부 담보 제외 조건 포함 <span style="font-weight:600; color:#64748b;">(클릭하면 전체 조건 비교)</span></div>
+                        <div class="intersect-chip-row">
+                            ${commonMixed.map(n => `<button type="button" class="intersect-chip limited" data-insurer="${escapeHtml(n)}" onclick="openCombinedInsurerModalFromEl(this)">${escapeHtml(n)}</button>`).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+            `}
+        </div>
+    `;
+}
+
+function renderSingleQueryCard(qObj, evalRes) {
+    if (qObj.loading) {
+        return `
+            <div class="loading-box">
+                <i class="fa-solid fa-spinner fa-spin" style="margin-right:8px; color:var(--brand-navy);"></i>
+                "${escapeHtml(qObj.label)}" 26개 보험사 조건을 쉬운 말로 정리하고 있습니다...
+            </div>
+        `;
+    }
+    if (qObj.error) {
+        return `
+            <div class="result-card">
+                <div class="empty-result-box" style="color:#dc2626;">
+                    <i class="fa-solid fa-circle-exclamation"></i> ${escapeHtml(qObj.error)}
+                </div>
+            </div>
+        `;
+    }
+
+    const { subOptions, fullList, limitedList, silsonList, filteredRows } = evalRes;
+    const totalPass = appState.insurerType === 'silson'
+        ? silsonList.length
+        : (fullList.length + limitedList.length);
+
+    const isElapsedSelected = appState.elapsedFilter !== 'all';
+    const elapsedText = document.querySelector('#elapsedPillGroup .q-pill.active')?.textContent || '전체 보기';
+
+    let headlineSub = '';
+    if (filteredRows.length === 0) {
+        headlineSub = '해당 조건의 예외질환 기록이 없습니다.';
+    } else if (isElapsedSelected) {
+        headlineSub = `${elapsedText} 기준 · 지금 바로 가입 검토할 수 있는 보험사 ${totalPass}곳을 찾았습니다.`;
+    } else {
+        headlineSub = `언제부터 가입할 수 있는지 시간대별로 쉽게 정리했습니다. (보험사 카드를 누르면 상세 안내가 열립니다)`;
+    }
+
+    return `
+        <article class="result-card">
+            <div class="result-card-head">
+                <div>
+                    <div class="result-disease-title">
+                        <span>${escapeHtml(qObj.label)}</span>
+                        <span class="count-pill ${totalPass === 0 ? 'zero' : ''}">검토 가능 ${totalPass}곳</span>
+                    </div>
+                    <div class="result-headline-sub">${escapeHtml(headlineSub)}</div>
+                </div>
+                <div class="result-card-actions">
+                    <button type="button" class="btn btn-sm" onclick="copyQueryResult('${escapeHtml(qObj.id)}')">
+                        <i class="fa-regular fa-copy"></i> 쉬운 요약 복사
+                    </button>
+                    <button type="button" class="btn btn-sm" onclick="removeQuery('${escapeHtml(qObj.id)}')" title="닫기">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            ${subOptions.length >= 2 ? `
+                <div class="sub-match-bar">
+                    <span class="sub-match-label">정확한 병명 고르기:</span>
+                    <button type="button" class="sub-match-chip ${qObj.subFilter === 'all' ? 'active' : ''}" onclick="setSubFilter('${escapeHtml(qObj.id)}', 'all')">전체</button>
+                    ${subOptions.map(s => `
+                        <button type="button" class="sub-match-chip ${qObj.subFilter === s.key ? 'active' : ''}" data-qid="${escapeHtml(qObj.id)}" data-sub="${escapeHtml(s.key)}" onclick="setSubFilterFromEl(this)">
+                            ${s.code ? `[${escapeHtml(s.code)}] ` : ''}${escapeHtml(s.name)} (${s.count}곳)
+                        </button>
+                    `).join('')}
+                    ${qObj.subFilter === 'all' ? `<span style="width:100%; font-size:11.5px; color:#0369a1; font-weight:600; margin-top:2px;">※ 유사한 병명이 여러 건 검색되었습니다. 정확한 판정을 위해 위에서 해당 병명을 선택해 보세요.</span>` : ''}
+                </div>
+            ` : ''}
+
+            ${filteredRows.length === 0 ? `
+                <div class="empty-result-box">
+                    <b>"${escapeHtml(qObj.label)}"</b>에 해당하는 예외질환 기준이 DB에 없습니다.<br>
+                    <span style="font-size:12.5px; color:#94a3b8;">더 짧은 단어(예: "급성 복막염" → "복막염")나 앞 3자리 코드(예: K65)로 다시 검색해 보세요.</span>
+                </div>
+            ` : (appState.viewMode === 'easy'
+                ? renderEasyView(qObj, evalRes, isElapsedSelected)
+                : renderTableView(qObj, evalRes)
+            )}
+
+            <div class="result-foot">
+                <span>※ 각 보험사 카드를 누르면 <b>"언제부터 · 수술 여부 · 치료기간 · 제외 담보"</b>를 쉬운 체크리스트로 볼 수 있습니다.</span>
+                <span>기준일: ${escapeHtml(appState.sourceDate)}</span>
+            </div>
+        </article>
+    `;
+}
+
+// 핵심: 위라클랩 PB 미니멀 "쉽게 보기" 렌더링
+function renderEasyView(qObj, evalRes, isElapsedSelected) {
+    const { fullList, limitedList, silsonList, unmetList } = evalRes;
+    let html = '';
+
+    // 유병자실손 전용 필터일 때
+    if (appState.insurerType === 'silson') {
+        if (silsonList.length > 0) {
+            html += `
+                <div class="easy-group tone-sky">
+                    <div class="easy-group-head">
+                        <div class="easy-group-title">
+                            <span class="grp-step-badge">실손</span>
+                            <span>유병자 실손 예외 검토 가능</span>
+                            <span class="grp-count-badge">${silsonList.length}개사</span>
+                        </div>
+                        <span class="easy-group-hint">카드를 누르면 상세 조건이 열립니다</span>
+                    </div>
+                    <div class="co-card-grid">
+                        ${silsonList.map(ins => renderEasyCoCard(qObj.id, ins, 'silson', true)).join('')}
+                    </div>
+                </div>
+            `;
+        } else {
+            html += `<div class="empty-result-box">선택 조건에 해당하는 유병자 실손 예외 보험사가 없습니다.</div>`;
+        }
+        return html + renderUnmetToggle(qObj.id, unmetList);
+    }
+
+    // [모드 A] 경과기간을 선택한 경우 → "지금 전담보 가능" vs "일부 담보 제외" 2단 정리
+    if (isElapsedSelected) {
+        if (fullList.length > 0) {
+            html += `
+                <div class="easy-group tone-green">
+                    <div class="easy-group-head">
+                        <div class="easy-group-title">
+                            <span class="grp-step-badge">추천</span>
+                            <span>지금 바로 가입 검토 가능 · 전담보</span>
+                            <span class="grp-count-badge">${fullList.length}개사</span>
+                        </div>
+                        <span class="easy-group-hint">별도 담보 제외 없이 검토 가능</span>
+                    </div>
+                    <div class="co-card-grid">
+                        ${fullList.map(ins => renderEasyCoCard(qObj.id, ins, 'full', true)).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (limitedList.length > 0) {
+            html += `
+                <div class="easy-group tone-amber">
+                    <div class="easy-group-head">
+                        <div class="easy-group-title">
+                            <span class="grp-step-badge">주의</span>
+                            <span>가입 가능하지만 일부 담보 제외</span>
+                            <span class="grp-count-badge">${limitedList.length}개사</span>
+                        </div>
+                        <span class="easy-group-hint">제외되는 담보를 확인 후 설계하세요</span>
+                    </div>
+                    <div class="co-card-grid">
+                        ${limitedList.map(ins => renderEasyCoCard(qObj.id, ins, 'limited', true)).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (fullList.length === 0 && limitedList.length === 0) {
+            if (silsonList.length > 0) {
+                html += `
+                    <div class="easy-group tone-sky">
+                        <div class="easy-group-head">
+                            <div class="easy-group-title">
+                                <span class="grp-step-badge">실손</span>
+                                <span>유병자 실손만 예외 가능</span>
+                                <span class="grp-count-badge">${silsonList.length}개사</span>
+                            </div>
+                        </div>
+                        <div class="co-card-grid">
+                            ${silsonList.map(ins => renderEasyCoCard(qObj.id, ins, 'silson', true)).join('')}
+                        </div>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div class="empty-result-box">
+                        선택하신 경과기간에는 바로 되는 보험사가 없습니다.<br>
+                        아래 <b>"조금 더 기다려야 하는 보험사"</b>를 펼쳐보거나, 위에서 경과기간을 늘려 확인해 보세요.
+                    </div>
+                `;
+            }
+        }
+        return html + renderUnmetToggle(qObj.id, unmetList);
+    }
+
+    // [모드 B] "전체 보기" → 깔끔한 01 / 02 / 03 시간대별 위라클랩 섹션 (중복 문구 제거!)
+    const combinedHealth = [...fullList, ...limitedList];
+    const grpImmediate = [];
+    const grp1Month = [];
+    const grp3Months = [];
+    const grpLonger = [];
+
+    for (const ins of combinedHealth) {
+        const d = ins.displayRule?.reqDays ?? 0;
+        if (d <= 0) grpImmediate.push(ins);
+        else if (d <= 35) grp1Month.push(ins);
+        else if (d <= 95) grp3Months.push(ins);
+        else grpLonger.push(ins);
+    }
+
+    const sortWithinGroup = (arr) => arr.sort((a, b) => {
+        if ((a.tier === 'full') !== (b.tier === 'full')) return a.tier === 'full' ? -1 : 1;
+        const ra = a.displayRule?.reqDays ?? 0;
+        const rb = b.displayRule?.reqDays ?? 0;
+        if (ra !== rb) return ra - rb;
+        return a.insurer.localeCompare(b.insurer, 'ko');
+    });
+
+    let stepNum = 1;
+    const nextStep = () => String(stepNum++).padStart(2, '0');
+
+    if (grpImmediate.length > 0) {
+        sortWithinGroup(grpImmediate);
+        html += `
+            <div class="easy-group tone-green">
+                <div class="easy-group-head">
+                    <div class="easy-group-title">
+                        <span class="grp-step-badge">${nextStep()}</span>
+                        <span>치료 끝나자마자 바로 가입 가능</span>
+                        <span class="grp-count-badge">${grpImmediate.length}개사</span>
+                    </div>
+                    <span class="easy-group-hint">대기기간 없음 · 치료 종료 직후 검토</span>
+                </div>
+                <div class="co-card-grid">
+                    ${grpImmediate.map(ins => renderEasyCoCard(qObj.id, ins, ins.tier, false)).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    if (grp1Month.length > 0) {
+        sortWithinGroup(grp1Month);
+        html += `
+            <div class="easy-group tone-sky">
+                <div class="easy-group-head">
+                    <div class="easy-group-title">
+                        <span class="grp-step-badge">${nextStep()}</span>
+                        <span>치료 끝난 뒤 7일 ~ 1개월 지나면 가능</span>
+                        <span class="grp-count-badge">${grp1Month.length}개사</span>
+                    </div>
+                    <span class="easy-group-hint">오늘 기준 · ${escapeHtml(getCutoffDateText(30))}</span>
+                </div>
+                <div class="co-card-grid">
+                    ${grp1Month.map(ins => renderEasyCoCard(qObj.id, ins, ins.tier, true)).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    if (grp3Months.length > 0) {
+        sortWithinGroup(grp3Months);
+        html += `
+            <div class="easy-group tone-purple">
+                <div class="easy-group-head">
+                    <div class="easy-group-title">
+                        <span class="grp-step-badge">${nextStep()}</span>
+                        <span>치료 끝난 뒤 3개월 지나면 가능</span>
+                        <span class="grp-count-badge">${grp3Months.length}개사</span>
+                    </div>
+                    <span class="easy-group-hint">오늘 기준 · ${escapeHtml(getCutoffDateText(90))}</span>
+                </div>
+                <div class="co-card-grid">
+                    ${grp3Months.map(ins => renderEasyCoCard(qObj.id, ins, ins.tier, false)).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    if (grpLonger.length > 0) {
+        sortWithinGroup(grpLonger);
+        html += `
+            <div class="easy-group tone-amber">
+                <div class="easy-group-head">
+                    <div class="easy-group-title">
+                        <span class="grp-step-badge">${nextStep()}</span>
+                        <span>치료 끝난 뒤 6개월 이상 지나야 가능</span>
+                        <span class="grp-count-badge">${grpLonger.length}개사</span>
+                    </div>
+                    <span class="easy-group-hint">장기 경과 후 검토 가능</span>
+                </div>
+                <div class="co-card-grid">
+                    ${grpLonger.map(ins => renderEasyCoCard(qObj.id, ins, ins.tier, true)).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    if (combinedHealth.length === 0 && silsonList.length > 0) {
+        html += `
+            <div class="easy-group tone-sky">
+                <div class="easy-group-head">
+                    <div class="easy-group-title">
+                        <span class="grp-step-badge">실손</span>
+                        <span>유병자 실손 예외 가능</span>
+                        <span class="grp-count-badge">${silsonList.length}개사</span>
+                    </div>
+                </div>
+                <div class="co-card-grid">
+                    ${silsonList.map(ins => renderEasyCoCard(qObj.id, ins, 'silson', true)).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    return html + renderUnmetToggle(qObj.id, unmetList);
+}
+
+// 위라클랩 미니멀 3단 균일 보험사 카드 (중복 문구 제거 · 넓은 검색어 시 기준 병명 명시!)
+function renderEasyCoCard(qid, ins, tone, showWaitTag) {
+    const r = ins.displayRule || ins.bestRule;
+    const statusLabel = tone === 'silson'
+        ? '유병자실손'
+        : (tone === 'full' ? '전담보' : '일부제한');
+
+    const qObj = appState.queries.find(q => q.id === qid);
+    const isBroadMultiDx = qObj && qObj.subFilter === 'all' && new Set(ins.rules.map(x => x.disease_name)).size >= 2;
+    const matchedDxHint = isBroadMultiDx
+        ? `<div class="co-matched-dx" title="${escapeHtml(r.disease_name)}">기준: ${escapeHtml(r.disease_name)}${ins.rules.length > 1 ? ` 외 ${ins.rules.length - 1}건` : ''}</div>`
+        : '';
+
+    let keyLineText = '';
+    let keyLineCls = '';
+    if (tone === 'limited' && r.restInfo.short) {
+        keyLineText = r.restInfo.short;
+        if (r.periodInfo.short) keyLineText += ` · ${r.periodInfo.short}`;
+        keyLineCls = 'is-warn';
+    } else {
+        const parts = [];
+        if (r.surgInfo.code !== 'any' && r.surgInfo.chip) parts.push(r.surgInfo.chip);
+        if (r.periodInfo.short) parts.push(r.periodInfo.short);
+        if (parts.length === 0) parts.push(r.surgInfo.chip || '수술 무관 · 별도 제한 없음');
+        keyLineText = parts.join(' · ');
+        keyLineCls = tone === 'silson' ? 'is-sky' : '';
+    }
+
+    const waitTagHtml = (showWaitTag && r.reqDays > 0 && r.reqDays < 99999)
+        ? `<span class="co-wait-mini">${escapeHtml(daysToEasyKorean(r.reqDays))} 후</span>`
+        : (showWaitTag && r.reqDays === 0 ? `<span class="co-wait-mini">바로</span>` : '');
+
+    return `
+        <button type="button" class="co-card" data-qid="${escapeHtml(qid)}" data-insurer="${escapeHtml(ins.insurer)}" onclick="openDetailModalFromEl(this)">
+            <div class="co-card-top">
+                <div class="co-name-wrap">
+                    <span class="co-name">${escapeHtml(ins.insurer)}</span>
+                    <span class="co-type-txt">${escapeHtml(ins.insurerType)}</span>
+                </div>
+                <span class="co-status-mini ${tone}">${statusLabel}</span>
+            </div>
+            ${matchedDxHint}
+            <div class="co-key-line ${keyLineCls}">
+                <span class="co-key-dot"></span>
+                ${waitTagHtml}
+                <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(keyLineText)}</span>
+            </div>
+            <div class="co-card-foot">
+                <span class="co-prod-txt">${escapeHtml(r.productPlain)}</span>
+                <span class="co-detail-link">상세 ›</span>
+            </div>
+        </button>
+    `;
+}
+
+function renderUnmetToggle(qid, unmetList) {
+    if (!unmetList || unmetList.length === 0) return '';
+    return `
+        <details class="unmet-details">
+            <summary>⏳ 조금 더 기다려야 하는 보험사 ${unmetList.length}곳 보기 (눌러서 펼치기)</summary>
+            <div class="unmet-pills">
+                ${unmetList.map(ins => {
+                    const r = ins.displayRule || ins.bestRule;
+                    const waitTxt = r.reqDays === 99999 ? '조건부 불가' : `${daysToEasyKorean(r.reqDays)} 지나야 가능`;
+                    return `
+                        <button type="button" class="unmet-pill-btn" data-qid="${escapeHtml(qid)}" data-insurer="${escapeHtml(ins.insurer)}" onclick="openDetailModalFromEl(this)">
+                            ${escapeHtml(ins.insurer)} · ${escapeHtml(waitTxt)}
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+        </details>
+    `;
+}
+
+function renderTableView(qObj, evalRes) {
+    const allRows = [];
+    for (const ins of evalRes.allInsurers) {
+        for (const r of ins.rules) allRows.push(r);
+    }
+
+    return `
+        <div class="tbl-wrap">
+            <table class="exc-tbl">
+                <thead>
+                    <tr>
+                        <th style="width:110px;">보험사</th>
+                        <th style="width:145px;">코드 / 질환명</th>
+                        <th style="width:170px;">언제부터 가능?</th>
+                        <th style="width:115px;">수술 조건</th>
+                        <th style="width:110px;">치료기간</th>
+                        <th style="width:130px;">가능 상품</th>
+                        <th>제외 담보 · 주의사항</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${allRows.map(r => {
+                        const badge = r.isSilson
+                            ? '<span class="tag-badge tag-silson">유병자실손</span>'
+                            : (r.elapsedMet
+                                ? (r.hasRestriction ? '<span class="tag-badge tag-warn">일부제외</span>' : '<span class="tag-badge tag-pass">전담보</span>')
+                                : '<span class="tag-badge tag-muted">기간미달</span>');
+                        return `
+                            <tr style="cursor:pointer;" data-qid="${escapeHtml(qObj.id)}" data-insurer="${escapeHtml(r.insurer)}" onclick="openDetailModalFromEl(this)">
+                                <td>
+                                    <div style="font-weight:800;">${escapeHtml(r.insurer)}</div>
+                                    <div style="margin-top:3px;">${badge}</div>
+                                </td>
+                                <td>
+                                    ${r.code_raw || r.code_clean ? `<span class="tag-badge tag-muted" style="margin-right:4px;">${escapeHtml(r.code_raw || r.code_clean)}</span>` : ''}
+                                    <b>${escapeHtml(r.disease_name)}</b>
+                                </td>
+                                <td style="font-weight:700; color:#047857;">${escapeHtml(r.elapsedInfo.short)}</td>
+                                <td>${escapeHtml(r.surgInfo.chip)}</td>
+                                <td>${escapeHtml(r.periodInfo.short || '제한 없음')}</td>
+                                <td style="font-size:12px;">${escapeHtml(r.productPlain)}</td>
+                                <td style="color:${r.restInfo.short ? '#b45309' : '#94a3b8'}; font-weight:${r.restInfo.short ? '700' : '500'};">${escapeHtml(r.restInfo.long || '-')}</td>
+                            </tr>
+                        `;
+                    }).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+// ============================================================================
+// 8. 보험사 쉬운 한글 체크리스트 모달 & 복사
+// ============================================================================
+function openDetailModal(qid, insurerName) {
+    const qObj = appState.queries.find(q => q.id === qid);
+    if (!qObj) return;
+    const evalRes = evaluateQueryInsurers(qObj);
+    const ins = evalRes.allInsurers.find(i => i.insurer === insurerName);
+    if (!ins) return;
+
+    document.getElementById('modalTitle').textContent = `${ins.insurer} (${ins.insurerType}) — 쉬운 가입 안내`;
+    document.getElementById('modalSub').textContent = `조회 질환: ${qObj.label} · ${appState.sourceDate} 기준`;
+
+    const copyLines = [
+        `[${ins.insurer} 유병자 예외질환 안내 (${appState.sourceDate} 기준)]`,
+        `■ 질환: ${qObj.label}`
+    ];
+
+    const bodyHtml = ins.rules.map((r, idx) => {
+        const tone = r.isSilson ? 'silson' : (!r.elapsedMet ? 'unmet' : (r.hasRestriction ? 'limited' : 'full'));
+        let verdictLine = '';
+        if (r.isSilson) {
+            verdictLine = `🛡️ 유병자 실손 전용 기준 — ${r.elapsedInfo.short}`;
+        } else if (!r.elapsedMet) {
+            verdictLine = `⏳ 선택하신 경과기간에는 아직 안 되며, ${r.elapsedInfo.short}`;
+        } else if (r.hasRestriction) {
+            verdictLine = `⚠️ ${r.elapsedInfo.short} (단, ${r.restInfo.short || '일부 담보 제외 확인 필요'})`;
+        } else {
+            verdictLine = `✅ ${r.elapsedInfo.short} — 별도 담보 제외 없이 전담보 검토 가능`;
+        }
+
+        const circledPlans = extractCircledPlanRows(r);
+
+        copyLines.push(
+            `${idx + 1}. ${r.code_raw || r.code_clean ? `[${r.code_raw || r.code_clean}] ` : ''}${r.disease_name}`,
+            `   • 언제부터 가능: ${r.elapsedInfo.long}`,
+            `   • 수술 조건: ${r.surgInfo.long}`,
+            `   • 치료 기간: ${r.periodInfo.long}`,
+            `   • 가능 상품: ${r.productPlain}`
+        );
+        if (r.restInfo.long) copyLines.push(`   • 주의/제외 담보: ${r.restInfo.long}`);
+
+        return `
+            <div class="easy-rule-card">
+                <div style="font-size:14.5px; font-weight:900; color:#0f172a; margin-bottom:9px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    ${r.code_raw || r.code_clean ? `<span class="tag-badge tag-silson">${escapeHtml(r.code_raw || r.code_clean)}</span>` : ''}
+                    <span>${escapeHtml(r.disease_name)}</span>
+                </div>
+
+                <div class="easy-verdict-bar ${tone}">${escapeHtml(verdictLine)}</div>
+
+                <div class="qa-list">
+                    <div class="qa-row">
+                        <div class="qa-q">📅 언제부터 가능?</div>
+                        <div class="qa-a">${escapeHtml(r.elapsedInfo.long)}</div>
+                    </div>
+                    <div class="qa-row">
+                        <div class="qa-q">🔪 수술했어도 되나요?</div>
+                        <div class="qa-a">${escapeHtml(r.surgInfo.long)}</div>
+                    </div>
+                    <div class="qa-row">
+                        <div class="qa-q">🏥 치료 기간 제한은?</div>
+                        <div class="qa-a">${escapeHtml(r.periodInfo.long)}</div>
+                    </div>
+                    <div class="qa-row">
+                        <div class="qa-q">📦 어느 상품으로?</div>
+                        <div class="qa-a">${escapeHtml(r.productPlain)}</div>
+                    </div>
+                    ${r.restInfo.long ? `
+                        <div class="qa-row" style="background:#fffbeb; border:1px solid #fde68a;">
+                            <div class="qa-q" style="color:#b45309;">⚠️ 꼭 확인할 제한</div>
+                            <div class="qa-a warn-text">${escapeHtml(r.restInfo.long)}</div>
+                        </div>
+                    ` : ''}
+                </div>
+
+                ${circledPlans ? `
+                    <table class="plan-breakdown-tbl">
+                        <thead>
+                            <tr>
+                                <th>간편 상품</th>
+                                <th>언제부터 가능</th>
+                                <th>입원·치료기간</th>
+                                <th>수술 조건</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${circledPlans.map(p => `
+                                <tr>
+                                    <td><b>${escapeHtml(p.plan)}</b></td>
+                                    <td style="color:#047857; font-weight:700;">${escapeHtml(p.elapsed)}</td>
+                                    <td>${escapeHtml(p.treat)}</td>
+                                    <td>${escapeHtml(p.surg)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                ` : ''}
+
+                <details class="raw-toggle">
+                    <summary>원본 기준표 문구 그대로 보기</summary>
+                    <div class="raw-toggle-body">
+                        최소경과: ${escapeHtml(r.min_elapsed || '-')} / 치료기간: ${escapeHtml(r.treat_period || '-')} / 수술여부: ${escapeHtml(r.surgery_cond || '-')} / 상품: ${escapeHtml(r.product_group || '-')}${r.note ? ` / 비고: ${escapeHtml(r.note)}` : ''}
+                    </div>
+                </details>
+            </div>
+        `;
+    }).join('');
+
+    appState.modalCopyText = copyLines.join('\n');
+    document.getElementById('modalBody').innerHTML = bodyHtml;
+    document.getElementById('detailModal').classList.add('open');
+}
+
+function openCombinedInsurerModalFromEl(el) {
+    openCombinedInsurerModal(el.dataset.insurer || '');
+}
+
+// 교집합 배너 보험사 클릭 시: 담은 모든 질환의 해당 보험사 조건을 한 화면에 통합 비교!
+function openCombinedInsurerModal(insurerName) {
+    if (!insurerName) return;
+    const sections = [];
+    const copyLines = [`[${insurerName} 복합 병력 예외인수 통합 안내 (${appState.sourceDate} 기준)]`];
+
+    for (const qObj of appState.queries) {
+        if (qObj.loading || qObj.error) continue;
+        const evalRes = evaluateQueryInsurers(qObj);
+        const ins = evalRes.allInsurers.find(i => i.insurer === insurerName);
+        if (!ins || !ins.rules.length) continue;
+
+        const r = ins.displayRule || ins.rules[0];
+        const tone = r.isSilson ? 'silson' : (!r.elapsedMet ? 'unmet' : (r.hasRestriction ? 'limited' : 'full'));
+        const badgeTxt = r.isSilson ? '유병자실손' : (r.hasRestriction ? '일부제한' : '전담보');
+
+        copyLines.push(
+            `\n■ ${qObj.label} (${r.disease_name})`,
+            `  • 언제부터: ${r.elapsedInfo.long}`,
+            `  • 수술조건: ${r.surgInfo.long}`,
+            `  • 치료기간: ${r.periodInfo.long}`,
+            `  • 가능상품: ${r.productPlain}`
+        );
+        if (r.restInfo.long) copyLines.push(`  • 주의사항: ${r.restInfo.long}`);
+
+        sections.push(`
+            <div class="easy-rule-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                    <div style="font-size:15px; font-weight:900; color:#0f2942;">
+                        ${escapeHtml(qObj.label)}
+                        <span style="font-size:12px; font-weight:600; color:#64748b; margin-left:4px;">(${escapeHtml(r.disease_name)})</span>
+                    </div>
+                    <span class="co-status-mini ${tone}">${badgeTxt}</span>
+                </div>
+                <div class="qa-list">
+                    <div class="qa-row">
+                        <div class="qa-q">📅 언제부터 가능?</div>
+                        <div class="qa-a">${escapeHtml(r.elapsedInfo.long)}</div>
+                    </div>
+                    <div class="qa-row">
+                        <div class="qa-q">🔪 수술 조건</div>
+                        <div class="qa-a">${escapeHtml(r.surgInfo.long)}</div>
+                    </div>
+                    <div class="qa-row">
+                        <div class="qa-q">🏥 치료 기간</div>
+                        <div class="qa-a">${escapeHtml(r.periodInfo.long)}</div>
+                    </div>
+                    <div class="qa-row">
+                        <div class="qa-q">📦 가능 상품</div>
+                        <div class="qa-a">${escapeHtml(r.productPlain)}</div>
+                    </div>
+                    ${r.restInfo.long ? `
+                        <div class="qa-row" style="background:#fffbeb; border:1px solid #fde68a;">
+                            <div class="qa-q" style="color:#b45309;">⚠️ 꼭 확인할 제한</div>
+                            <div class="qa-a warn-text">${escapeHtml(r.restInfo.long)}</div>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        `);
+    }
+
+    if (sections.length === 0) return;
+    document.getElementById('modalTitle').textContent = `${insurerName} — 복합 병력 통합 조건 (${sections.length}개 질환)`;
+    document.getElementById('modalSub').textContent = `담은 모든 질환의 ${insurerName} 예외인수 기준을 한 번에 확인하세요 · ${appState.sourceDate} 기준`;
+    appState.modalCopyText = copyLines.join('\n');
+    document.getElementById('modalBody').innerHTML = sections.join('');
+    document.getElementById('detailModal').classList.add('open');
+}
+
+function closeDetailModal() {
+    document.getElementById('detailModal').classList.remove('open');
+}
+
+function copyModalRuleText() {
+    if (!appState.modalCopyText) return;
+    copyTextSafe(appState.modalCopyText)
+        .then(() => showToast('쉬운 안내문이 복사되었습니다!'))
+        .catch(() => showToast('복사에 실패했습니다.'));
+}
+
+function copyQueryResult(qid) {
+    const qObj = appState.queries.find(q => q.id === qid);
+    if (!qObj) return;
+    const evalRes = evaluateQueryInsurers(qObj);
+    const elapsedText = document.querySelector('#elapsedPillGroup .q-pill.active')?.textContent || '전체 보기';
+
+    const lines = [
+        `[유병자 예외질환 조회 요약 · ${appState.sourceDate} 기준]`,
+        `■ 질환: ${qObj.label} (${elapsedText})`
+    ];
+
+    if (evalRes.fullList.length > 0) {
+        lines.push(
+            `✅ 전담보 검토 가능 (${evalRes.fullList.length}곳):`,
+            '   ' + evalRes.fullList.map(i => `${i.insurer}(${i.displayRule.reqDays <= 0 ? '치료 후 바로' : daysToEasyKorean(i.displayRule.reqDays) + ' 후'})`).join(', ')
+        );
+    }
+    if (evalRes.limitedList.length > 0) {
+        lines.push(
+            `⚠️ 일부 담보 제외 (${evalRes.limitedList.length}곳):`,
+            '   ' + evalRes.limitedList.map(i => `${i.insurer}(${i.displayRule.reqDays <= 0 ? '바로' : daysToEasyKorean(i.displayRule.reqDays) + ' 후'}${i.displayRule.restInfo.short ? '·' + i.displayRule.restInfo.short : ''})`).join(', ')
+        );
+    }
+    if (evalRes.fullList.length === 0 && evalRes.limitedList.length === 0) {
+        lines.push('※ 선택 조건에 해당하는 예외인수 보험사가 없습니다.');
+    }
+    lines.push('※ 참고용 기준표이며 최종 가입 가능 여부는 보험사 사전심사로 확정해 주세요.');
+
+    copyTextSafe(lines.join('\n'))
+        .then(() => showToast('쉬운 조회 요약이 복사되었습니다!'))
+        .catch(() => showToast('복사에 실패했습니다.'));
+}
+
+// ============================================================================
+// 9. 최근 검색 & 초기화
+// ============================================================================
+function loadRecentSearches() {
+    try {
+        const arr = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) || '[]');
+        return Array.isArray(arr) ? arr.slice(0, 8) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function saveRecentSearch(term) {
+    const t = String(term || '').trim();
+    if (!t) return;
+    try {
+        const list = loadRecentSearches().filter(x => x !== t);
+        list.unshift(t);
+        localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(list.slice(0, 8)));
+    } catch (e) {}
+}
+
+function clearRecentSearches() {
+    try { localStorage.removeItem(RECENT_STORAGE_KEY); } catch (e) {}
+    renderRecentSearches();
+}
+
+function renderRecentSearches() {
+    const wrap = document.getElementById('recentSearchWrap');
+    const grid = document.getElementById('recentChipGrid');
+    const list = loadRecentSearches();
+    if (list.length === 0) {
+        wrap.style.display = 'none';
+        return;
+    }
+    wrap.style.display = 'block';
+    grid.innerHTML = list.map(term => `
+        <button type="button" class="quick-chip" data-query="${escapeHtml(term)}" data-code="" onclick="quickSearchFromEl(this)">
+            <i class="fa-solid fa-clock-rotate-left" style="font-size:11px; color:#94a3b8;"></i>
+            ${escapeHtml(term)}
+        </button>
+    `).join('');
+}
+
+function renderQuickChips() {
+    const grid = document.getElementById('quickChipGrid');
+    grid.innerHTML = QUICK_DISEASES.map(d => `
+        <button type="button" class="quick-chip" data-query="${escapeHtml(d.query)}" data-code="${escapeHtml(d.code)}" onclick="quickSearchFromEl(this)">
+            ${escapeHtml(d.label)} <small>${escapeHtml(d.code)}</small>
+        </button>
+    `).join('');
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    renderQuickChips();
+    renderRecentSearches();
+    checkDbConnection();
+
+    const input = document.getElementById('searchInput');
+    input.addEventListener('input', onSearchInputTyping);
+    input.addEventListener('keydown', (e) => {
+        const dd = document.getElementById('acDropdown');
+        const isOpen = dd.classList.contains('open') && appState.acItems.length > 0;
+
+        if (e.key === 'ArrowDown' && isOpen) {
+            e.preventDefault();
+            appState.acIndex = (appState.acIndex + 1) % appState.acItems.length;
+            highlightAcItem();
+        } else if (e.key === 'ArrowUp' && isOpen) {
+            e.preventDefault();
+            appState.acIndex = (appState.acIndex - 1 + appState.acItems.length) % appState.acItems.length;
+            highlightAcItem();
+        } else if (e.key === 'Escape') {
+            closeAutocomplete();
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (isOpen && appState.acIndex >= 0) {
+                pickAutocompleteItem(appState.acIndex, null, appState.addMode);
+            } else {
+                runSearchFromInput(appState.addMode);
+            }
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-input-box')) closeAutocomplete();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDetailModal();
+    });
+});
+
+function highlightAcItem() {
+    const items = document.querySelectorAll('#acDropdown .ac-item');
+    items.forEach((el, idx) => {
+        el.classList.toggle('active', idx === appState.acIndex);
+        if (idx === appState.acIndex) el.scrollIntoView({ block: 'nearest' });
+    });
+}
+</script>
+</body>
+</html>

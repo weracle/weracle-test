@@ -4229,6 +4229,13 @@ html.is-mobile-device #mobileBottomSheetWrap.subpage-hidden {
                                                 <span class="w8c-dd-desc">병력·고지사항 인수심사 조회</span>
                                             </span>
                                         </a>
+                                        <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('업무도구함', '예외질환 조회', 'exception/exception_search.html?v=20261223_v1')">
+                                            <span class="w8c-dd-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                                            <span class="w8c-dd-txt">
+                                                <span class="w8c-dd-name">예외질환 조회</span>
+                                                <span class="w8c-dd-desc">유병자 26개 보험사 예외질환 빠른 조회</span>
+                                            </span>
+                                        </a>
                                         <a href="javascript:void(0)" class="w8c-dd-card" onclick="loadSubPage('업무도구함', '숨은보험금찾기', '/final/hiddenclaim/hiddenclaim.html?v=20261212_mob1')">
                                             <span class="w8c-dd-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
                                             <span class="w8c-dd-txt">
@@ -8922,7 +8929,7 @@ window.openDynamicList = function(type, val) {
         const isVipRequired =
             target.includes('crm/') || menuName === '고객관리' ||
             target.includes('claim/') || subName === '보험금 청구' ||
-            target.includes('underwriting/') || subName === '언더라이팅' ||
+            target.includes('underwriting/') || subName === '언더라이팅' || target.includes('exception/') || subName === '예외질환 조회' ||
             target.includes('hiddenclaim/') || subName === '숨은보험금찾기' ||
             target.includes('insight/insight_compare') || subName === '한장 비교표' || target.includes('insight/sheets/') ||
             target.includes('target/') || subName === '타겟 관리' ||
@@ -9262,7 +9269,7 @@ window.openDynamicList = function(type, val) {
         // 탭 활성화 상태 변경 (5대 테마 + 레거시 호출 호환 매핑)
         const _uLow = String(url || '').toLowerCase();
         let _mappedTab = menuName;
-        if (_uLow.includes('claim/') || _uLow.includes('underwriting/') || _uLow.includes('hiddenclaim/') || _uLow.includes('studio/') || _uLow.includes('card/')) {
+        if (_uLow.includes('claim/') || _uLow.includes('underwriting/') || _uLow.includes('exception/') || _uLow.includes('hiddenclaim/') || _uLow.includes('studio/') || _uLow.includes('card/')) {
             _mappedTab = '업무도구함';
         } else if (_uLow.includes('crm/') || _uLow.includes('contacts/') || _uLow.includes('bojang/') || _uLow.includes('target/') || _uLow.includes('strategy/')) {
             _mappedTab = '고객관리';
@@ -9588,6 +9595,9 @@ window.openDynamicList = function(type, val) {
                     </a>
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('업무도구함', '언더라이팅', 'underwriting/underwriting.html?v=20261124_2');">
                         <span>언더라이팅</span><span style="color:#94a3b8;">→</span>
+                    </a>
+                    <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('업무도구함', '예외질환 조회', 'exception/exception_search.html?v=20261223_v1');">
+                        <span>예외질환 조회</span><span style="color:#94a3b8;">→</span>
                     </a>
                     <a class="mobile-sub-btn" onclick="toggleMobileFullMenu(false); loadSubPage('업무도구함', '숨은보험금찾기', '/final/hiddenclaim/hiddenclaim.html?v=20261212_mob1');">
                         <span>숨은보험금 찾기</span><span style="color:#94a3b8;">→</span>
@@ -10956,6 +10966,7 @@ html body #topGlobalNav.top-global-nav.open {
       { group: '영업 어시스트', label: '보험금 청구', desc: '34개사 청구서 간편접수', tab: '업무도구함', sub: '보험금 청구', url: 'claim/claim.html?v=20261124_storage_direct_v2' },
       { group: '영업 어시스트', label: '실손계산기', desc: '실손 세대별 예상보험금 계산', tab: '업무도구함', sub: '실손계산기', url: 'silson/silson.html?v=20261221_v1' },
       { group: '영업 어시스트', label: '언더라이팅', desc: '병력·인수 가능 조회', tab: '업무도구함', sub: '언더라이팅', url: 'underwriting/underwriting.html?v=20261124_2' },
+      { group: '영업 어시스트', label: '예외질환 조회', desc: '유병자 26개 보험사 예외질환 조회', tab: '업무도구함', sub: '예외질환 조회', url: 'exception/exception_search.html?v=20261223_v1' },
       { group: '영업 어시스트', label: '숨은보험금 찾기', desc: '미청구 보험금 조회', tab: '업무도구함', sub: '숨은보험금찾기', url: '/final/hiddenclaim/hiddenclaim.html?v=20261212_mob1' },
       { group: '영업 스튜디오', label: '디자인 스튜디오', desc: '내 로고 · 이미지 제작', tab: '업무도구함', sub: '디자인 스튜디오', url: 'studio/studio.html?v=20261222_v1' },
       { group: '영업 스튜디오', label: '디지털 명함', desc: '모바일 명함 제작·공유', tab: '업무도구함', sub: '디지털 명함', url: 'card/card_edit.html' },
@@ -11010,7 +11021,7 @@ html body #topGlobalNav.top-global-nav.open {
       const res = _origLoadSub.apply(this, arguments);
       const u = String(url || '').toLowerCase();
       if (u === 'home' || menuName === '홈') setM1ActiveTab('홈');
-      else if (u.includes('claim/') || u.includes('underwriting/') || u.includes('hiddenclaim/') || u.includes('studio/') || u.includes('card/') || u.includes('direct_send/') || u.includes('sender_download') || u.includes('silson/') || menuName === '업무도구함') setM1ActiveTab('업무도구함');
+      else if (u.includes('claim/') || u.includes('underwriting/') || u.includes('exception/') || u.includes('hiddenclaim/') || u.includes('studio/') || u.includes('card/') || u.includes('direct_send/') || u.includes('sender_download') || u.includes('silson/') || menuName === '업무도구함') setM1ActiveTab('업무도구함');
       else if (u.includes('crm/') || u.includes('contacts/') || u.includes('bojang/') || u.includes('target/') || u.includes('strategy/') || menuName === '고객관리' || menuName === '영업전략') setM1ActiveTab('고객관리');
       else if (u.includes('insight/') || u.includes('dailynews') || menuName === '보험정보' || menuName === '보험인사이트') setM1ActiveTab('보험정보');
       else setM1ActiveTab('전체메뉴');

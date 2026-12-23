@@ -503,6 +503,189 @@
     .btn-modal-add { background: #ffffff; color: #18181b; border: 1px solid #cfd5de; border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .btn-modal-pdf { background: #1c1d21; color: #ffffff; border: none; border-radius: 7px; padding: 6px 12px; font-size: 11.5px; font-weight: 800; cursor: pointer; }
     .btn-modal-pdf:hover { background: #365273; }
+    .btn-modal-mobile { background: #2c4a6b; color: #ffffff; border: none; border-radius: 7px; padding: 6px 11px; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .btn-modal-mobile:hover { background: #1c1d21; }
+
+    /* =====================================================================
+       모바일 카톡 전송용 요약 카드 모달 & 420px 카드 스타일 (3테마 연동 · 840px 고화질 PNG)
+       ===================================================================== */
+    .mobile-card-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78);
+      z-index: 10020; align-items: center; justify-content: center; padding: 14px;
+    }
+    .mobile-card-backdrop.open { display: flex; }
+    .mobile-card-shell {
+      width: 1020px; max-width: 97vw; max-height: 94vh; background: #eef1f5;
+      border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    }
+    .mobile-card-header {
+      background: #ffffff; border-bottom: 1px solid #d8dde6; padding: 11px 18px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .mobile-card-title { margin: 0; font-size: 14.5px; font-weight: 800; color: #18181b; }
+    .mobile-card-sub { font-size: 11.2px; color: #525866; font-weight: 600; margin-top: 2px; }
+    .mobile-card-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .mobile-card-body {
+      flex: 1; overflow: auto; padding: 20px 18px 28px;
+      display: flex; justify-content: center; align-items: flex-start; gap: 22px; flex-wrap: wrap;
+    }
+    .mc-slot { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+    .mc-slot-bar {
+      width: 420px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; font-weight: 800; color: #334155;
+    }
+    .mc-dl-one-btn {
+      background: #ffffff; color: #1c1d21; border: 1px solid #cbd5e1; border-radius: 7px;
+      padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .mc-dl-one-btn:hover { background: #1c1d21; color: #ffffff; border-color: #1c1d21; }
+
+    #mobileCardModal, #mobileCardModal[data-report-theme="charcoal"] {
+      --rp-ink-900: #141418; --rp-ink-700: #2b2b32; --rp-ink-500: #45454f; --rp-ink-400: #5c5c66;
+      --rp-brand: #1c1d21; --rp-accent: #2c4a6b; --rp-accent-soft: #f2f5f8; --rp-accent-line: #c4d1df;
+      --rp-surface: #f7f6f3; --rp-surface-2: #efede8; --rp-line: #dad6ce; --rp-line-faint: #e8e5de;
+      --rp-ok: #245c4d; --rp-ok-bg: #f1f7f5; --rp-warn: #8a5c22; --rp-warn-bg: #faf6ef;
+      --rp-danger: #962f3a; --rp-danger-bg: #fbf3f4;
+    }
+    #mobileCardModal[data-report-theme="slate"] {
+      --rp-ink-900: #151b24; --rp-ink-700: #2b3544; --rp-ink-500: #475569; --rp-ink-400: #5b6778;
+      --rp-brand: #191f28; --rp-accent: #225180; --rp-accent-soft: #f2f6fa; --rp-accent-line: #c2d5e8;
+      --rp-surface: #f5f7fa; --rp-surface-2: #edf1f6; --rp-line: #d6dde8; --rp-line-faint: #e9edf3;
+      --rp-ok: #1f5f4e; --rp-ok-bg: #eff7f5; --rp-warn: #8c5c1e; --rp-warn-bg: #fbf6ee;
+      --rp-danger: #9c313d; --rp-danger-bg: #fcf3f4;
+    }
+    #mobileCardModal[data-report-theme="forest"] {
+      --rp-ink-900: #141e1a; --rp-ink-700: #283530; --rp-ink-500: #3f4f48; --rp-ink-400: #52635c;
+      --rp-brand: #1d352d; --rp-accent: #7a5a32; --rp-accent-soft: #f8f5ef; --rp-accent-line: #d9cbb6;
+      --rp-surface: #f7f6f2; --rp-surface-2: #eeece5; --rp-line: #d7d3c8; --rp-line-faint: #e7e4db;
+      --rp-ok: #1f5242; --rp-ok-bg: #eff6f3; --rp-warn: #855a22; --rp-warn-bg: #faf5ec;
+      --rp-danger: #913039; --rp-danger-bg: #faf2f3;
+    }
+
+    .mc-card {
+      width: 420px; background: #ffffff; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--rp-line); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      color: var(--rp-ink-900); display: flex; flex-direction: column;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.3px;
+    }
+    .mc-bar { height: 5px; background: var(--rp-brand); }
+    .mc-head {
+      padding: 17px 20px 13px; border-bottom: 1px solid var(--rp-line-faint);
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      background: var(--rp-surface);
+    }
+    .mc-kicker { font-size: 10.2px; font-weight: 800; color: var(--rp-accent); letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 3px; }
+    .mc-title { font-size: 18.5px; font-weight: 800; color: var(--rp-brand); line-height: 1.26; letter-spacing: -0.5px; }
+    .mc-sub { font-size: 11.8px; color: var(--rp-ink-500); margin-top: 4px; font-weight: 600; word-break: keep-all; }
+    .mc-page-pill {
+      flex-shrink: 0; font-size: 10.8px; font-weight: 800; color: var(--rp-brand);
+      background: #ffffff; border: 1px solid var(--rp-line); border-radius: 999px; padding: 3px 9px;
+    }
+    .mc-body { padding: 15px 19px 17px; display: flex; flex-direction: column; gap: 13px; }
+    .mc-hero {
+      background: var(--rp-surface); border: 1px solid var(--rp-line); border-radius: 11px; padding: 14px 15px;
+    }
+    .mc-hero.is-accent { background: var(--rp-accent-soft); border-color: var(--rp-accent-line); }
+    .mc-hero-lbl { font-size: 11.4px; font-weight: 700; color: var(--rp-ink-500); margin-bottom: 3px; }
+    .mc-hero-val { font-size: 25px; font-weight: 900; color: var(--rp-brand); letter-spacing: -0.7px; line-height: 1.15; }
+    .mc-hero-val.is-accent { color: var(--rp-accent); }
+    .mc-hero-sub { font-size: 11.8px; color: var(--rp-ink-700); margin-top: 5px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+
+    .mc-kpi-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .mc-kpi-box { background: #ffffff; border: 1px solid var(--rp-line); border-radius: 10px; padding: 10px 12px; }
+    .mc-kpi-box.is-accent { background: var(--rp-accent-soft); border-color: var(--rp-accent-line); }
+    .mc-kpi-l { font-size: 10.8px; font-weight: 700; color: var(--rp-ink-500); }
+    .mc-kpi-v { font-size: 16.5px; font-weight: 800; color: var(--rp-brand); margin-top: 3px; line-height: 1.2; }
+    .mc-kpi-v.is-accent { color: var(--rp-accent); }
+    .mc-kpi-v.is-ok { color: var(--rp-ok); }
+    .mc-kpi-v.is-danger { color: var(--rp-danger); }
+    .mc-kpi-s { font-size: 10.8px; color: var(--rp-ink-500); margin-top: 2px; font-weight: 600; }
+
+    .mc-sec-title {
+      font-size: 13px; font-weight: 800; color: var(--rp-brand);
+      padding-bottom: 5px; border-bottom: 1.5px solid var(--rp-brand);
+      display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .mc-sec-title span { font-size: 10.8px; font-weight: 600; color: var(--rp-ink-500); }
+
+    .mc-list { display: flex; flex-direction: column; }
+    .mc-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 8px 2px; border-bottom: 1px solid var(--rp-line-faint);
+    }
+    .mc-row:last-child { border-bottom: none; }
+    .mc-row-l { flex: 1; min-width: 0; }
+    .mc-row-name { font-size: 13px; font-weight: 700; color: var(--rp-ink-900); word-break: keep-all; }
+    .mc-row-sub { font-size: 11px; color: var(--rp-ink-500); margin-top: 2px; font-weight: 500; word-break: keep-all; }
+    .mc-row-r { text-align: right; flex-shrink: 0; display: flex; align-items: center; gap: 4px; }
+    .mc-row-amt { font-size: 14px; font-weight: 800; color: var(--rp-brand); white-space: nowrap; }
+    .mc-row-amt.is-accent { color: var(--rp-accent); }
+    .mc-row-amt.is-ok { color: var(--rp-ok); }
+    .mc-row-amt.is-danger { color: var(--rp-danger); }
+
+    .mc-gauge-list { display: flex; flex-direction: column; gap: 8px; }
+    .mc-g-row { display: grid; grid-template-columns: 74px 1fr 78px; align-items: center; gap: 8px; }
+    .mc-g-lbl { font-size: 12px; font-weight: 700; color: var(--rp-ink-900); }
+    .mc-g-track { height: 8.5px; background: var(--rp-surface-2); border-radius: 999px; overflow: hidden; }
+    .mc-g-fill { height: 100%; border-radius: 999px; background: var(--rp-accent); }
+    .mc-g-fill.ok { background: var(--rp-ok); }
+    .mc-g-fill.warn { background: var(--rp-warn); }
+    .mc-g-fill.danger { background: var(--rp-danger); }
+    .mc-g-num { font-size: 11.8px; font-weight: 800; text-align: right; color: var(--rp-ink-900); white-space: nowrap; }
+
+    .mc-mark {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 999px; font-size: 11.5px; font-weight: 900;
+    }
+    .mc-mark.o { background: var(--rp-ok-bg); color: var(--rp-ok); border: 1px solid #b8dcd0; }
+    .mc-mark.tri { background: var(--rp-warn-bg); color: var(--rp-warn); border: 1px solid #e7cfa8; }
+    .mc-mark.x { background: var(--rp-danger-bg); color: var(--rp-danger); border: 1px solid #e4bfc3; }
+
+    .mc-pill {
+      display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: var(--rp-surface); color: var(--rp-ink-700); border: 1px solid var(--rp-line); white-space: nowrap;
+    }
+    .mc-pill.ok { background: var(--rp-ok-bg); color: var(--rp-ok); border-color: #b8dcd0; }
+    .mc-pill.accent { background: var(--rp-accent-soft); color: var(--rp-accent); border-color: var(--rp-accent-line); }
+    .mc-pill.warn { background: var(--rp-warn-bg); color: var(--rp-warn); border-color: #e7cfa8; }
+    .mc-pill.danger { background: var(--rp-danger-bg); color: var(--rp-danger); border-color: #e4bfc3; }
+
+    .mc-tbl { width: 100%; border-collapse: collapse; font-size: 11.8px; table-layout: fixed; }
+    .mc-tbl th {
+      background: var(--rp-surface-2); color: var(--rp-brand); font-weight: 800;
+      padding: 7px 5px; text-align: center; border-bottom: 1.5px solid var(--rp-brand); font-size: 11px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mc-tbl th:first-child { text-align: left; padding-left: 7px; }
+    .mc-tbl td {
+      padding: 7.5px 5px; border-bottom: 1px solid var(--rp-line-faint); text-align: right;
+      font-weight: 700; color: var(--rp-ink-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mc-tbl td:first-child { text-align: left; padding-left: 7px; white-space: normal; word-break: keep-all; line-height: 1.25; }
+    .mc-tbl td.hi { background: var(--rp-accent-soft); color: var(--rp-accent); font-weight: 800; }
+    .mc-tbl td.up { color: var(--rp-ok); font-weight: 800; }
+    .mc-tbl td.dn { color: var(--rp-danger); font-weight: 800; }
+
+    .mc-note {
+      background: var(--rp-surface); border-left: 3.5px solid var(--rp-accent);
+      border-radius: 0 9px 9px 0; padding: 10px 12px;
+      font-size: 12px; line-height: 1.55; color: var(--rp-ink-700); word-break: keep-all;
+    }
+    .mc-note b { color: var(--rp-brand); font-weight: 800; }
+
+    .mc-foot {
+      padding: 11px 19px; background: var(--rp-surface); border-top: 1px solid var(--rp-line);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .mc-brand-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .mc-brand-logo { max-height: 28px; max-width: 112px; width: auto; height: auto; object-fit: contain; display: block; }
+    .mc-brand-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1px solid var(--rp-line); flex-shrink: 0; }
+    .mc-brand-wordmark { font-size: 13px; font-weight: 900; color: var(--rp-brand); letter-spacing: 0.4px; }
+    .mc-brand-meta { display: flex; flex-direction: column; min-width: 0; }
+    .mc-brand-name { font-size: 12.2px; font-weight: 800; color: var(--rp-brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mc-brand-sub { font-size: 10.2px; color: var(--rp-ink-500); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mc-foot-date { font-size: 10.5px; color: var(--rp-ink-500); font-weight: 600; flex-shrink: 0; }
     .btn-modal-close { background: #f3f4f6; color: #18181b; border: 1px solid #d1d5db; border-radius: 7px; padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
 
     .result-modal-body {
@@ -1916,6 +2099,7 @@
           <button type="button" class="btn-modal-filter" id="filterToggleBtn" onclick="toggleDiffOnlyFilter()">차이 항목만</button>
           <button type="button" class="btn-modal-undo" id="undoBtn" onclick="undoStackAction()" disabled>↩</button>
           <button type="button" class="btn-modal-add" onclick="appendPageToStack()">+ 페이지</button>
+          <button type="button" class="btn-modal-mobile" id="mobileCardBtn" onclick="openMobileCardModal()">📱 모바일 카드</button>
           <button type="button" class="btn-modal-pdf" id="downloadBtn" onclick="downloadResultPdf()">📄 PDF 저장</button>
           <button type="button" class="btn-modal-close" onclick="closeResultModal()">닫기</button>
         </div>
@@ -1925,6 +2109,23 @@
         <div id="audit-banner"></div>
         <div id="pages-stack"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- 모바일 카톡 전송용 요약 카드 이미지 미리보기 & 저장 모달 -->
+  <div class="mobile-card-backdrop" id="mobileCardModal" data-report-theme="charcoal" onclick="if(event.target === this) closeMobileCardModal();">
+    <div class="mobile-card-shell">
+      <div class="mobile-card-header">
+        <div>
+          <h3 class="mobile-card-title" id="mobileCardModalTitle">📱 카톡 전송용 모바일 요약 카드</h3>
+          <div class="mobile-card-sub">확대 없이 스마트폰에서 바로 읽는 고화질 PNG · 텍스트 클릭 시 수정 후 저장 가능</div>
+        </div>
+        <div class="mobile-card-actions">
+          <button type="button" class="btn-modal-pdf" id="downloadAllMobileBtn" onclick="downloadAllMobileCardsPng()">🖼️ 모바일 카드 전체 저장 (PNG)</button>
+          <button type="button" class="btn-modal-close" onclick="closeMobileCardModal()">닫기</button>
+        </div>
+      </div>
+      <div class="mobile-card-body" id="mobileCardsStage"></div>
     </div>
   </div>
 
@@ -1950,6 +2151,8 @@
     // 상태 보관 (보장분석 실시간 차트 연동 & 전·후 병렬 시뮬레이션)
     let analysisViewState = null;
     let baSimState = null;
+    let proposalViewState = null;
+    let compareViewState = null;
 
     const THEME_MAP = {
       cancer:  'theme-cancer',
@@ -2176,6 +2379,8 @@
     function applyStudioViewPrefs() {
       const modal = document.getElementById('resultModal');
       if (modal) modal.setAttribute('data-report-theme', reportEditorialTheme);
+      const mobModal = document.getElementById('mobileCardModal');
+      if (mobModal) mobModal.setAttribute('data-report-theme', reportEditorialTheme);
       ['charcoal', 'slate', 'forest'].forEach(t => {
         const b = document.getElementById(`themeBtn_${t}`);
         if (b) b.classList.toggle('active', t === reportEditorialTheme);
@@ -6396,6 +6601,8 @@ ${JSON.stringify(indexedPlans)}`;
       resetUndoSnapshot();
       analysisViewState = null;
       baSimState = null;
+      compareViewState = null;
+      proposalViewState = { data, isMulti };
       const stack = document.getElementById('pages-stack');
       stack.innerHTML = '';
 
@@ -6639,6 +6846,8 @@ ${JSON.stringify(indexedPlans)}`;
       resetUndoSnapshot();
       analysisViewState = null;
       baSimState = null;
+      proposalViewState = null;
+      compareViewState = { data };
       const stack = document.getElementById('pages-stack');
       stack.innerHTML = '';
 
@@ -7566,6 +7775,8 @@ ${JSON.stringify(indexedPlans)}`;
     function renderWeracleAnalysisView(data) {
       resetUndoSnapshot();
       baSimState = null;
+      proposalViewState = null;
+      compareViewState = null;
       const stack = document.getElementById('pages-stack');
       stack.innerHTML = '';
 
@@ -9043,6 +9254,8 @@ ${JSON.stringify(indexedPlans)}`;
     function renderBeforeAfterView(baModel, analysisData, newProposalList, mismatchNames) {
       resetUndoSnapshot();
       analysisViewState = null;
+      proposalViewState = null;
+      compareViewState = null;
       const stack = document.getElementById('pages-stack');
       stack.innerHTML = '';
 
@@ -10190,7 +10403,9 @@ ${JSON.stringify(indexedPlans)}`;
         auditHtml: document.getElementById('audit-banner')?.innerHTML || '',
         html: stackClone.innerHTML,
         analysisViewState: analysisViewState ? { policies: analysisViewState.policies, covList: analysisViewState.covList } : null,
-        baSimState: serializableBa
+        baSimState: serializableBa,
+        proposalViewState: proposalViewState || null,
+        compareViewState: compareViewState || null
       });
       if (saved && saved.id) currentReportId = saved.id;
       const chip = document.getElementById('autoSaveStatusChip');
@@ -10255,6 +10470,8 @@ ${JSON.stringify(indexedPlans)}`;
       else { audit.style.display = 'none'; }
 
       analysisViewState = rec.analysisViewState || null;
+      proposalViewState = rec.proposalViewState || null;
+      compareViewState = rec.compareViewState || null;
       if (rec.baSimState) {
         const s = rec.baSimState;
         const exclMap = {};
@@ -10402,6 +10619,743 @@ ${JSON.stringify(indexedPlans)}`;
       }
       closeProgressModal();
       notifyParentBojangBgStatus('idle', '', 0, 0);
+    }
+
+    // =========================================================================
+    // 7. 카톡 전송용 모바일 초심플 요약 카드 (4가지 모드 자동 요약 + 설계사 로고 + PNG 저장)
+    // =========================================================================
+    function buildMobileCardBrandFooterHtml() {
+      const br = (window.WeracleBojangBridge && window.WeracleBojangBridge.state) ? window.WeracleBojangBridge.state : {};
+      const src = br.brandDataUrl || br.brandImgUrl || '';
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+      const plannerLabel = [br.plannerName, br.plannerTitle].filter(Boolean).join(' ') || br.plannerCompany || '담당 설계사';
+      const subLabel = br.plannerPhone || br.plannerCompany || '위라클랩 맞춤 보장 브리핑';
+
+      let leftHtml = '';
+      if (br.brandMode === 'logo' && src) {
+        leftHtml = `
+          <div class="mc-brand-left">
+            <img class="mc-brand-logo" src="${esc(src)}" crossorigin="anonymous" alt="설계사 로고" />
+            ${br.plannerName ? `<div class="mc-brand-meta"><span class="mc-brand-name" contenteditable="true">${esc(plannerLabel)}</span><span class="mc-brand-sub" contenteditable="true">${esc(subLabel)}</span></div>` : ''}
+          </div>
+        `;
+      } else if (br.brandMode === 'avatar' && src) {
+        leftHtml = `
+          <div class="mc-brand-left">
+            <img class="mc-brand-avatar" src="${esc(src)}" crossorigin="anonymous" alt="담당 설계사" />
+            <div class="mc-brand-meta">
+              <span class="mc-brand-name" contenteditable="true">${esc(plannerLabel)}</span>
+              <span class="mc-brand-sub" contenteditable="true">${esc(subLabel)}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        leftHtml = `
+          <div class="mc-brand-left">
+            <div class="mc-brand-meta">
+              <span class="mc-brand-wordmark" contenteditable="true">${esc(br.plannerCompany || 'WERACLE LAB')}</span>
+              <span class="mc-brand-sub" contenteditable="true">${esc(plannerLabel !== '담당 설계사' ? plannerLabel : '위라클랩 맞춤 보장 브리핑')}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="mc-foot">
+          ${leftHtml}
+          <div class="mc-foot-date">${dateStr}</div>
+        </div>
+      `;
+    }
+
+    function renderMobileMarkBadge(mark) {
+      const m = String(mark || '').toUpperCase();
+      if (m === 'O' || m === '○') return '<span class="mc-mark o">○</span>';
+      if (m === 'TRI' || m === '△' || m === 'SQ' || m === '□') return '<span class="mc-mark tri">△</span>';
+      return '<span class="mc-mark x">×</span>';
+    }
+
+    function buildMobileCardsForBeforeAfter() {
+      if (!baSimState) return [];
+      const { policies, newPlans, surrenderedPolicyIndices, excludedRidersByPolicy, baseBeforeWon, baseBeforeDisplay, newAddedWon, rows } = baSimState;
+      const foot = buildMobileCardBrandFooterHtml();
+
+      let surrenderedPremWon = 0;
+      surrenderedPolicyIndices.forEach(pIdx => {
+        const pl = policies[pIdx];
+        if (pl) surrenderedPremWon += Number(pl.monthlyPremiumWon || 0);
+      });
+      const surCount = surrenderedPolicyIndices.size;
+      const partialPols = policies.filter(p => !surrenderedPolicyIndices.has(p.idx) && excludedRidersByPolicy[p.idx] && excludedRidersByPolicy[p.idx].size > 0);
+      const keepPureCount = Math.max(0, policies.length - surCount - partialPols.length);
+      const remainBeforeWon = (policies.length > 0 && surCount >= policies.length) ? 0 : Math.max(0, baseBeforeWon - surrenderedPremWon);
+      const finalAfterWon = remainBeforeWon + newAddedWon;
+      const netDiffWon = finalAfterWon - baseBeforeWon;
+      const metrics = computeBaVisualMetrics(baSimState);
+      const scoreDiff = metrics.avgAfter - metrics.avgBefore;
+
+      // 7대 영역 중 주요 6개 게이지 표시
+      const gaugeRowsHtml = (metrics.afterScores || []).map((a, idx) => {
+        const b = (metrics.beforeScores || [])[idx] || { pct: 0 };
+        const diff = a.pct - b.pct;
+        const fillCls = diff > 0 ? 'ok' : (diff < 0 ? 'danger' : (a.pct >= 75 ? 'ok' : (a.pct >= 40 ? 'warn' : 'danger')));
+        const numCol = diff > 0 ? 'var(--rp-ok)' : (diff < 0 ? 'var(--rp-danger)' : 'var(--rp-ink-900)');
+        const numTxt = diff !== 0 ? `${b.pct} → ${a.pct}%` : `${a.pct}% 유지`;
+        return `
+          <div class="mc-g-row">
+            <span class="mc-g-lbl">${esc(a.domain)}</span>
+            <div class="mc-g-track"><div class="mc-g-fill ${fillCls}" style="width:${Math.min(100, a.pct)}%;"></div></div>
+            <span class="mc-g-num" style="color:${numCol};">${numTxt}</span>
+          </div>
+        `;
+      }).join('');
+
+      const diffHighlight = netDiffWon < 0
+        ? `<b style="color:var(--rp-ok);">월 ${Math.abs(netDiffWon).toLocaleString()}원 절감</b>`
+        : (netDiffWon > 0 ? `<b style="color:var(--rp-accent);">월 +${netDiffWon.toLocaleString()}원</b>` : '<b>월 보험료 동일</b>');
+
+      const card1 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">BEFORE &amp; AFTER · 01</div>
+              <div class="mc-title" contenteditable="true">${esc(currentCustomerName)} 고객님<br>리모델링 전·후 핵심 요약</div>
+              <div class="mc-sub" contenteditable="true">기존 ${policies.length}건 조정 + 신규 ${newPlans.length}건 반영</div>
+            </div>
+            <span class="mc-page-pill">1 / 2</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-hero is-accent">
+              <div class="mc-hero-lbl">리모델링 후 월 납입보험료</div>
+              <div class="mc-hero-val is-accent" contenteditable="true">${esc(formatMonthlyWon(finalAfterWon))}</div>
+              <div class="mc-hero-sub" contenteditable="true">기존 ${esc(baseBeforeDisplay || formatMonthlyWon(baseBeforeWon))} → ${diffHighlight}${newAddedWon > 0 ? ` · 신규 +${newAddedWon.toLocaleString()}원` : ''}</div>
+            </div>
+            <div class="mc-kpi-2">
+              <div class="mc-kpi-box">
+                <div class="mc-kpi-l">보장 평균 충족률</div>
+                <div class="mc-kpi-v ${scoreDiff >= 0 ? 'is-ok' : 'is-danger'}" contenteditable="true">${metrics.avgBefore}% → ${metrics.avgAfter}%</div>
+                <div class="mc-kpi-s">${scoreDiff > 0 ? `핵심 보장 +${scoreDiff}%p 개선` : (scoreDiff < 0 ? `${scoreDiff}%p 변동` : '기존 수준 유지')}</div>
+              </div>
+              <div class="mc-kpi-box">
+                <div class="mc-kpi-l">계약 조정 현황</div>
+                <div class="mc-kpi-v" contenteditable="true">유지 ${keepPureCount}${surCount ? ` · 해지 ${surCount}` : ''}</div>
+                <div class="mc-kpi-s">${partialPols.length ? `부분조정 ${partialPols.length} · ` : ''}신규 +${newPlans.length}건</div>
+              </div>
+            </div>
+            <div class="mc-sec-title">7대 영역 전·후 변화 <span>권장 기준</span></div>
+            <div class="mc-gauge-list">${gaugeRowsHtml}</div>
+            <div class="mc-note" contenteditable="true">
+              <b>핵심 요약 · </b>${surCount > 0 ? `불필요·중복 계약 ${surCount}건을 정리하고 ` : ''}${partialPols.length > 0 ? `${partialPols.length}건의 특약을 부분 조정하며 ` : ''}신규 ${newPlans.length}건으로 공백 보장을 보완한 맞춤 리모델링 요약입니다.
+            </div>
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      // 카드 2: 실제 변동된 핵심 담보 상위 9개 + 계약 조정 1줄 요약
+      const changedRows = (rows || []).map(r => {
+        const st = computeBaRowStatus(r, baSimState);
+        const diffW = st.afterWon - st.existOrigSum;
+        return { r, st, diffW, absDiff: Math.abs(diffW) };
+      }).filter(x => x.st.isChanged || x.diffW !== 0);
+
+      changedRows.sort((a, b) => {
+        const aBoost = a.r.isBase ? 2 : 1;
+        const bBoost = b.r.isBase ? 2 : 1;
+        if (b.diffW > 0 !== a.diffW > 0) return (b.diffW > 0 ? 1 : 0) - (a.diffW > 0 ? 1 : 0);
+        return (b.absDiff * bBoost) - (a.absDiff * aBoost);
+      });
+
+      const topChanged = changedRows.slice(0, 9);
+      const extraChangedCnt = Math.max(0, changedRows.length - topChanged.length);
+
+      const tblBody = topChanged.length ? topChanged.map(({ r, st, diffW }) => {
+        const beforeTxt = st.existOrigSum > 0 ? formatManOnly(st.existOrigSum) : '-';
+        const afterTxt = st.afterWon > 0 ? formatManOnly(st.afterWon) : '-';
+        const diffTxt = st.isProp ? st.diffText : (diffW !== 0 ? formatSignedManOnly(diffW) : st.diffText);
+        const diffCls = st.diffClass === 'up' ? 'up' : (st.diffClass === 'down' ? 'dn' : '');
+        return `
+          <tr>
+            <td contenteditable="true">${esc(r.coverageName || '')}</td>
+            <td>${esc(beforeTxt)}</td>
+            <td class="hi">${esc(afterTxt)}</td>
+            <td class="${diffCls}">${esc(diffTxt)}</td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="4" style="text-align:center; color:var(--rp-ink-500); padding:12px;">변동된 담보가 없습니다.</td></tr>`;
+
+      const adjItemsHtml = [
+        ...policies.filter(p => surrenderedPolicyIndices.has(p.idx)).map(p => `
+          <div class="mc-row">
+            <div class="mc-row-l">
+              <div class="mc-row-name">${esc(p.insurer)} · ${esc(p.productName)}</div>
+              <div class="mc-row-sub">월 ${Number(p.monthlyPremiumWon || 0).toLocaleString()}원 절감</div>
+            </div>
+            <div class="mc-row-r"><span class="mc-pill danger">전체 해지</span></div>
+          </div>
+        `),
+        ...partialPols.map(p => {
+          const cnt = (excludedRidersByPolicy[p.idx] && excludedRidersByPolicy[p.idx].size) || 0;
+          return `
+            <div class="mc-row">
+              <div class="mc-row-l">
+                <div class="mc-row-name">${esc(p.insurer)} · ${esc(p.productName)}</div>
+                <div class="mc-row-sub">선택 특약 ${cnt}건 부분 배서 삭제</div>
+              </div>
+              <div class="mc-row-r"><span class="mc-pill warn">부분삭제</span></div>
+            </div>
+          `;
+        }),
+        ...newPlans.map(np => `
+          <div class="mc-row">
+            <div class="mc-row-l">
+              <div class="mc-row-name">${esc(np.insurer)} · ${esc(np.productName)}</div>
+              <div class="mc-row-sub">${esc(np.period || '신규 보완 설계')}</div>
+            </div>
+            <div class="mc-row-r"><span class="mc-pill accent">+${esc(np.monthlyPremiumText)}</span></div>
+          </div>
+        `)
+      ].slice(0, 5).join('');
+
+      const card2 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">BEFORE &amp; AFTER · 02</div>
+              <div class="mc-title" contenteditable="true">달라지는 핵심 담보 비교</div>
+              <div class="mc-sub" contenteditable="true">실제 변동된 주요 담보 발췌 (단위: 만원${extraChangedCnt ? ` · 외 ${extraChangedCnt}건 PDF 참조` : ''})</div>
+            </div>
+            <span class="mc-page-pill">2 / 2</span>
+          </div>
+          <div class="mc-body">
+            <table class="mc-tbl">
+              <thead>
+                <tr>
+                  <th style="width:40%;">핵심 담보</th>
+                  <th style="width:18%;">기존</th>
+                  <th style="width:21%;">변경 후</th>
+                  <th style="width:21%;">증감</th>
+                </tr>
+              </thead>
+              <tbody>${tblBody}</tbody>
+            </table>
+            ${adjItemsHtml ? `
+              <div class="mc-sec-title">계약 조정 · 신규 내역 <span>핵심 요약</span></div>
+              <div class="mc-list">${adjItemsHtml}</div>
+            ` : ''}
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      return [card1, card2];
+    }
+
+    function buildMobileCardsForAnalysis() {
+      if (!analysisViewState) return [];
+      const policies = analysisViewState.policies || [];
+      const covList = analysisViewState.covList || [];
+      const stdRows = covList.filter(r => r.isBase);
+      const targetRows = stdRows.length >= 10 ? stdRows : covList;
+      const foot = buildMobileCardBrandFooterHtml();
+
+      const scores = computeSevenDomainScores(targetRows);
+      const avgScore = scores.length ? Math.round(scores.reduce((s, x) => s + x.pct, 0) / scores.length) : 0;
+      const cntO = targetRows.filter(r => ['O', '○'].includes(String(r.mark || '').toUpperCase())).length;
+      const cntTri = targetRows.filter(r => ['TRI', '△', 'SQ', '□'].includes(String(r.mark || '').toUpperCase())).length;
+      const cntX = targetRows.filter(r => ['X', '×'].includes(String(r.mark || '').toUpperCase())).length;
+      const totalPrem = policies.reduce((s, p) => s + (Number(p.monthlyPremiumWon || 0) || parseWonAmount(p.monthlyPremium)), 0);
+      const premText = totalPrem > 0 ? formatMonthlyWon(totalPrem) : (document.querySelector('#pages-stack .ed-kpi-val.is-accent')?.innerText?.trim() || '-');
+
+      const goodDom = scores.filter(s => s.pct >= 75).map(s => s.domain).slice(0, 3);
+      const weakDom = scores.filter(s => s.pct < 50).map(s => s.domain).slice(0, 3);
+
+      const gaugeHtml = scores.map(s => {
+        const cls = s.pct >= 75 ? 'ok' : (s.pct >= 40 ? 'warn' : 'danger');
+        const col = s.pct >= 75 ? 'var(--rp-ok)' : (s.pct >= 40 ? 'var(--rp-warn)' : 'var(--rp-danger)');
+        return `
+          <div class="mc-g-row">
+            <span class="mc-g-lbl">${esc(s.domain)}</span>
+            <div class="mc-g-track"><div class="mc-g-fill ${cls}" style="width:${Math.min(100, s.pct)}%;"></div></div>
+            <span class="mc-g-num" style="color:${col};">${s.pct}%</span>
+          </div>
+        `;
+      }).join('');
+
+      const card1 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">COVERAGE ANALYSIS · 01</div>
+              <div class="mc-title" contenteditable="true">${esc(currentCustomerName)} 고객님<br>현재 보장분석 핵심 요약</div>
+              <div class="mc-sub" contenteditable="true">정상 보유 ${policies.length}건 기준 · 모바일 한눈 요약</div>
+            </div>
+            <span class="mc-page-pill">1 / 2</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-kpi-2">
+              <div class="mc-kpi-box is-accent">
+                <div class="mc-kpi-l">월 납입보험료 합계</div>
+                <div class="mc-kpi-v is-accent" contenteditable="true">${esc(premText)}</div>
+                <div class="mc-kpi-s">정상 유지 ${policies.length}건 기준</div>
+              </div>
+              <div class="mc-kpi-box">
+                <div class="mc-kpi-l">핵심 보장 충족률</div>
+                <div class="mc-kpi-v" contenteditable="true">평균 ${avgScore}%</div>
+                <div class="mc-kpi-s">충분 ${cntO} · 부족 ${cntTri} · 미가입 ${cntX}</div>
+              </div>
+            </div>
+            <div class="mc-sec-title">7대 보장 영역별 준비 현황 <span>권장 기준</span></div>
+            <div class="mc-gauge-list">${gaugeHtml}</div>
+            <div class="mc-note" contenteditable="true">
+              <b>진단 포인트 · </b>${goodDom.length ? `<b>${esc(goodDom.join('·'))}</b>은 안정적이며, ` : ''}${weakDom.length ? `<b>${esc(weakDom.join('·'))}</b> 영역의 우선 보완 점검을 권장드립니다.` : '전반적인 보장 균형이 양호하며 세부 만기·갱신 구조를 함께 점검하세요.'}
+            </div>
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      // 카드 2: 생존 핵심 10대 대표 담보 발췌
+      const CORE_KEYS = [
+        '일반암', '유사암', '뇌혈관질환', '허혈성심장질환',
+        '질병입원의료비', '상해수술비', '질병수술비', '종수술비(1~5종)',
+        '간병인/간호간병질병일당', '교통사고처리지원금'
+      ];
+      const picked = [];
+      CORE_KEYS.forEach(nm => {
+        const found = targetRows.find(r => String(r.coverageName || '').trim() === nm);
+        if (found) picked.push(found);
+      });
+      if (picked.length < 8) {
+        targetRows.forEach(r => {
+          if (picked.length < 10 && !picked.includes(r)) picked.push(r);
+        });
+      }
+
+      const rowsHtml = picked.slice(0, 10).map(r => {
+        const curW = parseWonAmount(r.currentAmount);
+        const recW = parseWonAmount(r.recommended);
+        const amtTxt = curW > 0 ? `${formatManOnly(curW)}만` : '미가입';
+        const isZero = curW <= 0;
+        return `
+          <div class="mc-row">
+            <div class="mc-row-l">
+              <div class="mc-row-name" contenteditable="true">${esc(r.coverageName || '')}</div>
+              ${recW > 0 ? `<div class="mc-row-sub">권장 ${esc(formatManOnly(recW))}만</div>` : ''}
+            </div>
+            <div class="mc-row-r">
+              <span class="mc-row-amt ${isZero ? 'is-danger' : ''}" contenteditable="true">${esc(amtTxt)}</span>
+              ${renderMobileMarkBadge(r.mark)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const card2 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">COVERAGE ANALYSIS · 02</div>
+              <div class="mc-title" contenteditable="true">핵심 10대 담보 준비상태</div>
+              <div class="mc-sub" contenteditable="true">39개 표준 담보 중 생존 핵심만 발췌 (전체 내역은 PDF 참조)</div>
+            </div>
+            <span class="mc-page-pill">2 / 2</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-list">${rowsHtml}</div>
+            <div class="mc-note" contenteditable="true">
+              <b>안내 · </b>○ 권장 이상 충분 / △ 권장 대비 부족 / × 미가입 · 상품별 상세 및 전체 특약 내역은 함께 전달드린 PDF에서 확인하실 수 있습니다.
+            </div>
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      return [card1, card2];
+    }
+
+    function buildMobileCardsForCompare() {
+      const data = compareViewState && compareViewState.data;
+      if (!data) return [];
+      const plans = (data.plans || []).slice(0, 5);
+      const foot = buildMobileCardBrandFooterHtml();
+      const validPrems = plans.map(p => Number(p.monthlyPremiumWon || 0)).filter(v => v > 0);
+      const minPrem = validPrems.length ? Math.min(...validPrems) : 0;
+
+      const planListHtml = plans.map((p, idx) => {
+        const isMin = minPrem > 0 && Number(p.monthlyPremiumWon || 0) === minPrem;
+        return `
+          <div class="mc-row">
+            <div class="mc-row-l">
+              <div class="mc-row-name" contenteditable="true">${esc(p.planLabel || `${['A','B','C','D','E'][idx]}안`)} ${p.conceptTag ? `<span class="mc-pill ${isMin ? 'ok' : 'accent'}">${esc(p.conceptTag)}</span>` : ''}</div>
+              <div class="mc-row-sub" contenteditable="true">${esc(p.productName || '')}${p.period ? ` · ${esc(p.period)}` : ''}</div>
+            </div>
+            <div class="mc-row-r">
+              <span class="mc-row-amt ${isMin ? 'is-ok' : ''}" contenteditable="true">${esc(p.monthlyPremium || formatMonthlyWon(p.monthlyPremiumWon))}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const diffs = (data.keyDifferences || []).filter(Boolean).slice(0, 4);
+      const card1 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">PLAN COMPARISON · 01</div>
+              <div class="mc-title" contenteditable="true">${esc(currentCustomerName)} 고객님<br>각사 ${plans.length}개 상품 한눈 비교</div>
+              <div class="mc-sub" contenteditable="true">${esc(data.productTypeLabel || '맞춤 설계안 핵심 비교')}</div>
+            </div>
+            <span class="mc-page-pill">1 / 2</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-list">${planListHtml}</div>
+            ${diffs.length ? `
+              <div class="mc-sec-title">핵심 차이점 요약</div>
+              <div class="mc-note" contenteditable="true">
+                ${diffs.map((d, i) => `<b>${i + 1}. </b>${esc(d)}`).join('<br>')}
+              </div>
+            ` : ''}
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      // 카드 2: 차이가 크거나 핵심인 담보 8개 발췌 비교표
+      const allRows = [];
+      (data.categories || []).forEach(c => {
+        (c.rows || []).forEach(r => { if (!r.isSubRow) allRows.push(r); });
+      });
+      const diffRows = allRows.filter(r => r.isDiff);
+      const chosen = [...diffRows.slice(0, 8)];
+      if (chosen.length < 8) {
+        allRows.forEach(r => { if (chosen.length < 8 && !chosen.includes(r)) chosen.push(r); });
+      }
+
+      const shortCols = plans.slice(0, 4); // 모바일 420px 폭 가독성 위해 최대 4열 (5건이면 4열+안내)
+      const colW = Math.floor(64 / Math.max(1, shortCols.length));
+      const tblHead = `
+        <tr>
+          <th style="width:${100 - colW * shortCols.length}%;">핵심 담보</th>
+          ${shortCols.map((p, i) => `<th style="width:${colW}%;">${esc((p.planLabel || `${['A','B','C','D'][i]}안`).split('·')[0].trim())}</th>`).join('')}
+        </tr>
+      `;
+      const tblRows = chosen.map(r => `
+        <tr>
+          <td contenteditable="true">${esc(r.itemName || '')}</td>
+          ${shortCols.map((_, ci) => {
+            const v = (r.values || [])[ci] || {};
+            const w = parseWonAmount(v.amount);
+            const txt = w > 0 ? `${formatManOnly(w)}만` : (v.amount || '-');
+            const isBest = r.bestColIndex === ci || r.cheapestColIndex === ci;
+            return `<td class="${isBest ? 'hi' : ''}">${esc(txt)}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+
+      const card2 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">PLAN COMPARISON · 02</div>
+              <div class="mc-title" contenteditable="true">핵심 담보별 비교표</div>
+              <div class="mc-sub" contenteditable="true">주요 차이 담보 ${chosen.length}개 발췌${plans.length > 4 ? ' (전체 5개 안은 PDF 참조)' : ''}</div>
+            </div>
+            <span class="mc-page-pill">2 / 2</span>
+          </div>
+          <div class="mc-body">
+            <table class="mc-tbl">
+              <thead>${tblHead}</thead>
+              <tbody>
+                ${tblRows}
+                <tr>
+                  <td><b>월 보험료</b></td>
+                  ${shortCols.map(p => {
+                    const isMin = minPrem > 0 && Number(p.monthlyPremiumWon || 0) === minPrem;
+                    return `<td class="${isMin ? 'up' : ''}">${esc(String(p.monthlyPremium || '').replace(/^월\s*/, ''))}</td>`;
+                  }).join('')}
+                </tr>
+              </tbody>
+            </table>
+            ${data.recommendationSummary ? `
+              <div class="mc-note" contenteditable="true"><b>설계사 추천 · </b>${esc(data.recommendationSummary)}</div>
+            ` : ''}
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      return [card1, card2];
+    }
+
+    function buildMobileCardsForProposal() {
+      const st = proposalViewState;
+      if (!st || !st.data) return [];
+      const data = st.data;
+      const isMulti = Boolean(st.isMulti);
+      const s = data.specs || {};
+      const plans = (data.planList || []).map(cleanPlan);
+      const foot = buildMobileCardBrandFooterHtml();
+
+      const planRowsHtml = isMulti && plans.length ? `
+        <div class="mc-sec-title">구성 상품 (${plans.length}건)</div>
+        <div class="mc-list">
+          ${plans.slice(0, 5).map(p => `
+            <div class="mc-row">
+              <div class="mc-row-l">
+                <div class="mc-row-name">${esc(p.insurer)} · ${esc(p.name)}</div>
+                <div class="mc-row-sub">${esc(p.period || '')}</div>
+              </div>
+              <div class="mc-row-r"><span class="mc-row-amt">${esc(p.premium)}</span></div>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+
+      const card1 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">PROPOSAL BRIEFING · 01</div>
+              <div class="mc-title" contenteditable="true">${esc(currentCustomerName)} 고객님<br>${isMulti ? '복합설계 통합 요약' : '맞춤 가입제안서 요약'}</div>
+              <div class="mc-sub" contenteditable="true">${esc(data.headerSubtitle || '고객 맞춤 보장 브리핑')}</div>
+            </div>
+            <span class="mc-page-pill">1 / 2</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-hero is-accent">
+              <div class="mc-hero-lbl">${isMulti ? '합산 월 납입보험료' : '월 납입보험료'} (${esc(s.renewalRatio?.line1 || '비갱신 기준')})</div>
+              <div class="mc-hero-val is-accent" contenteditable="true">${esc(s.monthlyPremium?.line1 || '-')}</div>
+              <div class="mc-hero-sub" contenteditable="true">${esc(s.period?.line1 || '')}${s.surrenderValue?.line1 ? ` · 환급 ${esc(s.surrenderValue.line1)}` : ''}</div>
+            </div>
+            <div class="mc-kpi-2">
+              <div class="mc-kpi-box">
+                <div class="mc-kpi-l">갱신 · 비갱신 구조</div>
+                <div class="mc-kpi-v" contenteditable="true">${esc(s.renewalRatio?.line1 || '-')}</div>
+                <div class="mc-kpi-s">${esc((s.renewalRatio?.line2 || '').replace(/[()]/g, ''))}</div>
+              </div>
+              <div class="mc-kpi-box">
+                <div class="mc-kpi-l">납입면제 혜택</div>
+                <div class="mc-kpi-v is-ok" style="font-size:13.5px;" contenteditable="true">${esc(String(data.waiverSummary || '약관 기준 확인').slice(0, 26))}</div>
+                <div class="mc-kpi-s">면제 사유 발생 시</div>
+              </div>
+            </div>
+            ${planRowsHtml}
+            ${data.overallPoint ? `<div class="mc-note" contenteditable="true"><b>설계 핵심 강점 · </b>${esc(data.overallPoint)}</div>` : ''}
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      // 카드 2: 대표 핵심 보장 상위 7개 발췌
+      const flatItems = [];
+      (data.sections || []).forEach(sec => {
+        (sec.subGroups || []).forEach(sg => {
+          (sg.items || []).forEach(it => {
+            if (!it.isDeductible && !isDeductibleItem(it.coverageName, it.note)) flatItems.push(it);
+          });
+        });
+      });
+      const keyItems = [
+        ...flatItems.filter(it => it.isKey),
+        ...flatItems.filter(it => !it.isKey)
+      ].slice(0, 8);
+
+      const itemsHtml = keyItems.map(it => `
+        <div class="mc-row">
+          <div class="mc-row-l">
+            <div class="mc-row-name" contenteditable="true">${esc(it.coverageName || '')}</div>
+            ${it.note ? `<div class="mc-row-sub">${esc(String(it.note).slice(0, 40))}</div>` : ''}
+          </div>
+          <div class="mc-row-r"><span class="mc-row-amt ${it.isKey ? 'is-accent' : ''}" contenteditable="true">${esc(formatDisplayAmountClean(it.coverageAmount || '-'))}</span></div>
+        </div>
+      `).join('');
+
+      const cpLine = data.checkpoints?.refundNotice || data.checkpoints?.waitingNotice || '구체적인 면책·감액 및 지급 기준은 함께 보내드린 상세 PDF와 약관을 참고해 주세요.';
+      const card2 = `
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">PROPOSAL BRIEFING · 02</div>
+              <div class="mc-title" contenteditable="true">핵심 보장 한눈에 보기</div>
+              <div class="mc-sub" contenteditable="true">주요 대표 담보 ${keyItems.length}건 발췌 (전체 특약은 PDF 참조)</div>
+            </div>
+            <span class="mc-page-pill">2 / 2</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-list">${itemsHtml || '<div style="padding:14px; text-align:center; color:var(--rp-ink-500);">핵심 특약 내역은 상세 PDF를 확인해 주세요.</div>'}</div>
+            <div class="mc-note" contenteditable="true"><b>체크포인트 · </b>${esc(cpLine)}</div>
+          </div>
+          ${foot}
+        </div>
+      `;
+
+      return [card1, card2];
+    }
+
+    function buildMobileCardsDomFallback() {
+      // 구버전 보관함 리포트 복원 시 DOM에서 핵심 제목·요약을 추출하는 안전 폴백
+      const firstTitle = document.querySelector('#pages-stack .p-title')?.innerText?.trim() || `${currentCustomerName} 고객님 맞춤 요약`;
+      const kpis = Array.from(document.querySelectorAll('#pages-stack .ed-kpi-cell')).slice(0, 4).map(c => ({
+        l: c.querySelector('.ed-kpi-lbl')?.innerText?.trim() || '',
+        v: c.querySelector('.ed-kpi-val')?.innerText?.trim() || '',
+        s: c.querySelector('.ed-kpi-sub')?.innerText?.trim() || ''
+      }));
+      const opinion = document.querySelector('#pages-stack .ed-opinion-box')?.innerText?.trim() || '자세한 내용은 함께 전달드린 상세 PDF 리포트를 확인해 주세요.';
+      return [`
+        <div class="mc-card">
+          <div class="mc-bar"></div>
+          <div class="mc-head">
+            <div>
+              <div class="mc-kicker">MOBILE SUMMARY</div>
+              <div class="mc-title" contenteditable="true">${esc(firstTitle)}</div>
+              <div class="mc-sub" contenteditable="true">모바일 전송용 핵심 요약 카드</div>
+            </div>
+            <span class="mc-page-pill">1 / 1</span>
+          </div>
+          <div class="mc-body">
+            ${kpis.length ? `<div class="mc-kpi-2">${kpis.map(k => `<div class="mc-kpi-box"><div class="mc-kpi-l">${esc(k.l)}</div><div class="mc-kpi-v">${esc(k.v)}</div><div class="mc-kpi-s">${esc(k.s)}</div></div>`).join('')}</div>` : ''}
+            <div class="mc-note" contenteditable="true">${esc(opinion)}</div>
+          </div>
+          ${buildMobileCardBrandFooterHtml()}
+        </div>
+      `];
+    }
+
+    function openMobileCardModal() {
+      if (baHeavyVisualTimer || baHeavyDirty) {
+        clearTimeout(baHeavyVisualTimer);
+        baHeavyVisualTimer = null;
+        flushBaHeavyVisuals(true);
+      }
+
+      let cards = [];
+      let modeLabel = '요약';
+      if (baSimState) { cards = buildMobileCardsForBeforeAfter(); modeLabel = '전후비교'; }
+      else if (analysisViewState) { cards = buildMobileCardsForAnalysis(); modeLabel = '보장분석'; }
+      else if (compareViewState) { cards = buildMobileCardsForCompare(); modeLabel = '상품비교'; }
+      else if (proposalViewState) { cards = buildMobileCardsForProposal(); modeLabel = '제안서요약'; }
+
+      if (!cards.length) cards = buildMobileCardsDomFallback();
+
+      const stage = document.getElementById('mobileCardsStage');
+      const titleEl = document.getElementById('mobileCardModalTitle');
+      const dlAllBtn = document.getElementById('downloadAllMobileBtn');
+      const modal = document.getElementById('mobileCardModal');
+      if (!stage || !modal) return;
+
+      modal.setAttribute('data-report-theme', reportEditorialTheme);
+      if (titleEl) titleEl.innerText = `📱 ${currentCustomerName} 고객님 카톡 전송용 모바일 카드 (${modeLabel} · ${cards.length}장)`;
+      if (dlAllBtn) dlAllBtn.innerText = `🖼️ 모바일 카드 전체 저장 (${cards.length}장 PNG)`;
+
+      stage.innerHTML = cards.map((html, idx) => `
+        <div class="mc-slot">
+          <div class="mc-slot-bar">
+            <span>카톡 전송 카드 ${idx + 1} / ${cards.length} (840px 고화질)</span>
+            <button type="button" class="mc-dl-one-btn" onclick="downloadMobileCardPng(${idx})">🖼️ ${idx + 1}번 카드만 저장</button>
+          </div>
+          <div class="js-mc-capture" data-mc-idx="${idx}">${html}</div>
+        </div>
+      `).join('');
+
+      modal.classList.add('open');
+    }
+
+    function closeMobileCardModal() {
+      const modal = document.getElementById('mobileCardModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function getMobileCardModeTag() {
+      if (baSimState || currentReportMeta.subMode === 'before_after') return '전후비교';
+      if (analysisViewState || currentReportMeta.subMode === 'analysis') return '보장분석';
+      if (compareViewState || currentReportMeta.subMode === 'compare') return '상품비교';
+      return '맞춤요약';
+    }
+
+    // 추후 위라클랩 고객찾기·카톡 발송 모듈과 바로 연동할 수 있는 표준 PNG DataURL 내보내기 API
+    async function exportMobileCardPngDataUrls() {
+      const nodes = Array.from(document.querySelectorAll('#mobileCardsStage .js-mc-capture .mc-card'));
+      if (!nodes.length) return [];
+      const tag = getMobileCardModeTag();
+      const results = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const cv = await html2canvas(nodes[i], {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          logging: false,
+          useCORS: true,
+          allowTaint: false
+        });
+        const dataUrl = cv.toDataURL('image/png');
+        cv.width = 0; cv.height = 0;
+        results.push({
+          index: i + 1,
+          customerName: currentCustomerName,
+          filename: `${currentCustomerName}_${tag}_모바일_${i + 1}.png`,
+          dataUrl
+        });
+      }
+      return results;
+    }
+    window.exportMobileCardPngDataUrls = exportMobileCardPngDataUrls;
+
+    async function downloadMobileCardPng(idx) {
+      const node = document.querySelector(`#mobileCardsStage .js-mc-capture[data-mc-idx="${idx}"] .mc-card`);
+      if (!node) return;
+      const btn = document.querySelector(`#mobileCardsStage .mc-slot:nth-child(${idx + 1}) .mc-dl-one-btn`);
+      const prevTxt = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = '이미지 생성 중...'; }
+      try {
+        const cv = await html2canvas(node, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          logging: false,
+          useCORS: true,
+          allowTaint: false
+        });
+        const url = cv.toDataURL('image/png');
+        cv.width = 0; cv.height = 0;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${currentCustomerName}_${getMobileCardModeTag()}_모바일_${idx + 1}.png`;
+        a.click();
+      } catch (e) {
+        alert('모바일 카드 이미지 저장 오류: ' + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = prevTxt; }
+      }
+    }
+
+    async function downloadAllMobileCardsPng() {
+      const btn = document.getElementById('downloadAllMobileBtn');
+      const prevTxt = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = '📸 고화질 PNG 생성 중...'; }
+      try {
+        const items = await exportMobileCardPngDataUrls();
+        for (let i = 0; i < items.length; i++) {
+          const a = document.createElement('a');
+          a.href = items[i].dataUrl;
+          a.download = items[i].filename;
+          a.click();
+          if (i < items.length - 1) await new Promise(r => setTimeout(r, 280));
+        }
+        const statusEl = document.getElementById('status');
+        if (statusEl) statusEl.innerText = `📱 모바일 카드 이미지 ${items.length}장 저장 완료!`;
+      } catch (e) {
+        alert('모바일 카드 저장 오류: ' + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = prevTxt; }
+      }
     }
   </script>
 </body>

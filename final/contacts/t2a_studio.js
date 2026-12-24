@@ -6290,21 +6290,42 @@
     {
       id: 'health', label: '보장성', color: '#0284c7',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
+      groups: [
+        { title: '핵심보장', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원'] },
+        { title: '성별·연령', items: ['여성특화','여성암','자궁·난소 로봇수술','산후조리/출산','남성특화','전립선암','부모님/효도간병','어린이/자녀(입원·상해)'] },
+        { title: '건강·병력', items: ['건강체/할인(무사고)','유병자/간편','초간편','암기왕력/재발'] },
+        { title: '치료·특징', items: ['비급여/최신치료','중입자 치료','표적항암/리간드','가성비(1~2만원대)','체증/리필형'] }
+      ],
       items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원','여성특화','여성암','자궁·난소 로봇수술','산후조리/출산','남성특화','전립선암','건강체/할인(무사고)','유병자/간편','초간편','암기왕력/재발','비급여/최신치료','중입자 치료','표적항암/리간드','가성비(1~2만원대)','체증/리필형','부모님/효도간병','어린이/자녀(입원·상해)']
     },
     {
       id: 'life', label: '손보전략', color: '#059669',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`,
+      groups: [
+        { title: '운전·이동', items: ['운전자(일반)','화물/트럭 운전자','영업용/택시 운전자','고연령 운전자','바이크(이륜차)'] },
+        { title: '화재·재물', items: ['주택화재(누수·급배수)','재물보험(일반)','식당/카페(화재·배상)','상가/매장','공장/창고'] },
+        { title: '생활·특화', items: ['펫보험','골프','태아보험'] }
+      ],
       items: ['운전자(일반)','화물/트럭 운전자','영업용/택시 운전자','고연령 운전자','바이크(이륜차)','주택화재(누수·급배수)','재물보험(일반)','식당/카페(화재·배상)','상가/매장','공장/창고','펫보험','골프','태아보험']
     },
     {
       id: 'asset', label: '생보전략', color: '#7c3aed',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"/></svg>`,
+      groups: [
+        { title: '종신', items: ['종신','단기납/고환급(5·7·10년)','달러종신','상속세/현금마련','살아서쓰는 종신(선지급)','메디컬 종신','리턴/페이백 종신'] },
+        { title: '연금', items: ['연금(노후)','달러연금','자녀연금(금수저)','일시납(연금·종신)'] },
+        { title: '정기', items: ['정기','법인/경영인정기'] }
+      ],
       items: ['종신','단기납/고환급(5·7·10년)','달러종신','달러연금','상속세/현금마련','살아서쓰는 종신(선지급)','메디컬 종신','리턴/페이백 종신','연금(노후)','자녀연금(금수저)','일시납(연금·종신)','정기','법인/경영인정기']
     },
     {
       id: 'etc', label: '보장성기타', color: '#d97706',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>`,
+      groups: [
+        { title: '치매·요양', items: ['치매장기요양','레켐비(표적치매약물)','재가급여/복합재가','간병연금'] },
+        { title: '상해·관절', items: ['상해(부위별·재해통합)','후유장해(상해·질병)','어무디(어깨·무릎·디스크)'] },
+        { title: '질환·기타', items: ['치아(일반·초간편)','유아/어린이 치아','실손','고당대통(고혈압·당뇨·대상포진·통풍)','정신건강(정신과질환)','내시경/용종 수술','기타'] }
+      ],
       items: ['치매장기요양','레켐비(표적치매약물)','재가급여/복합재가','간병연금','상해(부위별·재해통합)','후유장해(상해·질병)','치아(일반·초간편)','유아/어린이 치아','실손','어무디(어깨·무릎·디스크)','고당대통(고혈압·당뇨·대상포진·통풍)','정신건강(정신과질환)','내시경/용종 수술','기타']
     }
   ];
@@ -6421,11 +6442,11 @@
         const badgeText = isUnset ? (unsetCnt > 0 ? `미분류 ${unsetCnt}` : '완료 ✓') : `지정 ${filledCnt}명`;
         const badgeCls = isUnset ? (unsetCnt > 0 ? 'amber' : 'mint') : 'sky';
         return `
-          <button type="button" class="t2a-sq-tile" onclick="t2aProdOpenCat('${g.id}')">
+          <button type="button" class="t2a-sq-tile" style="min-height:142px; justify-content:center;" onclick="t2aProdOpenCat('${g.id}')">
             <span class="t2a-sq-badge ${badgeCls}">${badgeText}</span>
             <div class="t2a-sq-ico" style="color:${g.color};">${g.icon}</div>
-            <div class="t2a-sq-t">${g.label} (${g.items.length})</div>
-            <div class="t2a-sq-s">${g.items.join(' · ')}</div>
+            <div class="t2a-sq-t" style="font-size:15.5px;">${g.label}</div>
+            <div class="t2a-sq-s" style="color:#64748b; font-weight:700;">세부 ${g.items.length}개 항목 →</div>
           </button>`;
       }).join('');
 
@@ -6433,7 +6454,7 @@
         <div class="t2a-ph-card">
           <div class="t2a-ph-head">
             <div>
-              <div class="t2a-ph-title">상품인사이트 분류 <span class="t2a-q-chbadge">상품 전략 22종 1:1 연동</span></div>
+              <div class="t2a-ph-title">상품인사이트 분류 <span class="t2a-q-chbadge">상품 전략 62종 1:1 연동</span></div>
               <div class="t2a-ph-sub">분류할 상품 대분류 아이콘을 선택하면 고객별로 바로 클릭해 지정할 수 있습니다</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6499,17 +6520,23 @@
           const effSet = isUnset ? (draftSet || new Set()) : insSet;
           const otherProdTags = (isUnset ? Array.from(effSet) : (c.insights || [])).filter(t => TOUCH_INSIGHT_SET.has(t) && !activeCat.items.includes(t));
           const subTxt = [c.gender || '', c.ageGroup || ''].filter(Boolean).join(' · ') || '기본정보 미지정';
-          const pillsHtml = activeCat.items.map(t => {
-            const on = effSet.has(t);
-            return `<button type="button" class="t2a-q-pill ${on ? 'on-sky' : ''}" onclick="t2aProdToggleTag('${k}','${t.replace(/'/g, "\\'")}')">${escapeHtml(t)}</button>`;
+          const grpRowsHtml = (activeCat.groups || [{ title: activeCat.label, items: activeCat.items }]).map((grp, gIdx) => {
+            const gPills = grp.items.map(t => {
+              const on = effSet.has(t);
+              return `<button type="button" class="t2a-q-pill ${on ? 'on-sky' : ''}" onclick="t2aProdToggleTag('${k}','${t.replace(/'/g, "\\'")}')">${escapeHtml(t)}</button>`;
+            }).join('');
+            return `<div style="display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:start;${gIdx > 0 ? 'padding-top:6px;border-top:1px dashed #e2e8f0;' : ''}">
+              <span style="font-size:11px;font-weight:850;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:3px 6px;text-align:center;line-height:1.3;margin-top:1px;white-space:nowrap;">${escapeHtml(grp.title)}</span>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">${gPills}</div>
+            </div>`;
           }).join('');
-          return `<div class="t2a-ph-row ${hasDraft ? 'has-draft' : ''}">
-            <div style="min-width:0;">
+          return `<div class="t2a-ph-row ${hasDraft ? 'has-draft' : ''}" style="align-items:start;">
+            <div style="min-width:0;padding-top:2px;">
               <div style="font-size:13.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.name)}<span style="font-size:11.5px;font-weight:700;color:#64748b;margin-left:5px;">${escapeHtml(c.phone)}</span></div>
               <div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:2px;">${escapeHtml(subTxt)}</div>
               ${otherProdTags.length ? `<div class="t2a-ph-other">${otherProdTags.slice(0, 4).map(t => `<span class="t2a-ph-otag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
             </div>
-            <div class="t2a-ph-pills">${pillsHtml}</div>
+            <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">${grpRowsHtml}</div>
           </div>`;
         }).join('');
 

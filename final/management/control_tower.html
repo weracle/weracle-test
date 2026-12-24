@@ -7471,10 +7471,17 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     const TOWER_ST_GSHEET_ID = '1tIKC7qB-80FYR31eCIO3pEhbEVIRHK9fGm_Cfejtj_U';
     const TOWER_ST_CAT_MAP = {
       '보장성': { '종합플랜': '500555388', '3대 진단비': '1989704367', '3대 치료&생활비': '908792265', '수술비': '2092190411', '간병&입원': '1042562448' },
-      '손보전략': { '운전자': '991351614', '펫보험': '543054837', '주택화재': '396645140', '재물보험': '628831710' },
+      '손보전략': { '운전자': '991351614', '펫보험': '543054837', '주택화재': '396645140', '재물보험': '628831710', '바이크': '', '골프': '', '태아보험': '' },
       '생보전략': { '연금': '806511873', '종신': '721094981', '정기': '1051077714' },
-      '보장성기타': { '치매장기요양': '1771369839', '후유장해': '1226644003', '치아': '1122325477', '기타': '8645056' }
+      '보장성기타': { '치매장기요양': '1771369839', '후유장해': '1226644003', '치아': '1122325477', '실손': '', '어무디': '', '고당대통': '', '기타': '8645056' }
     };
+    const TOWER_PROD_INSIGHT_GROUPS = [
+      { id: 'health', label: '보장성 (22)', color: '#0284c7', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원','여성특화','여성암','자궁·난소 로봇수술','산후조리/출산','남성특화','전립선암','건강체/할인(무사고)','유병자/간편','초간편','암기왕력/재발','비급여/최신치료','중입자 치료','표적항암/리간드','가성비(1~2만원대)','체증/리필형','부모님/효도간병','어린이/자녀(입원·상해)'] },
+      { id: 'life', label: '손보전략 (13)', color: '#059669', items: ['운전자(일반)','화물/트럭 운전자','영업용/택시 운전자','고연령 운전자','바이크(이륜차)','주택화재(누수·급배수)','재물보험(일반)','식당/카페(화재·배상)','상가/매장','공장/창고','펫보험','골프','태아보험'] },
+      { id: 'asset', label: '생보전략 (13)', color: '#7c3aed', items: ['종신','단기납/고환급(5·7·10년)','달러종신','달러연금','상속세/현금마련','살아서쓰는 종신(선지급)','메디컬 종신','리턴/페이백 종신','연금(노후)','자녀연금(금수저)','일시납(연금·종신)','정기','법인/경영인정기'] },
+      { id: 'etc', label: '보장성기타 (14)', color: '#d97706', items: ['치매장기요양','레켐비(표적치매약물)','재가급여/복합재가','간병연금','상해(부위별·재해통합)','후유장해(상해·질병)','치아(일반·초간편)','유아/어린이 치아','실손','어무디(어깨·무릎·디스크)','고당대통(고혈압·당뇨·대상포진·통풍)','정신건강(정신과질환)','내시경/용종 수술','기타'] }
+    ];
+    let towerStTagTab = 'health';
 
     let towerStItems = [];
     let towerStMainCat = '보장성';
@@ -7512,6 +7519,9 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       const proposalImages = Array.isArray(r.proposalImages)
         ? r.proposalImages.map(s => String(s || '').trim()).filter(Boolean).slice(0, 10)
         : [];
+      const conceptTags = Array.isArray(r.conceptTags)
+        ? Array.from(new Set(r.conceptTags.map(s => String(s || '').trim()).filter(Boolean)))
+        : [];
       return {
         _uid: String(r._uid || ('st_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
         id: String(r.id !== undefined && r.id !== null && String(r.id).trim() !== '' ? r.id : (idx + 1)).trim(),
@@ -7519,6 +7529,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         subCategory,
         yearMonth: String(r.yearMonth || '').trim(),
         companies,
+        conceptTags,
         title: String(r.title || '').trim(),
         image: String(r.image || '').trim(),
         script: String(r.script || ''),
@@ -7545,7 +7556,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       }
       if (q) {
         list = list.filter(it => {
-          const hay = [it.title, it.subCategory, it.yearMonth, (it.companies || []).join(' '), it.script, it.proposalScript, it.statusText].join(' ').toLowerCase();
+          const hay = [it.title, it.subCategory, it.yearMonth, (it.companies || []).join(' '), (it.conceptTags || []).join(' '), it.script, it.proposalScript, it.statusText].join(' ').toLowerCase();
           return hay.includes(q);
         });
       }
@@ -7556,7 +7567,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       const mainEl = document.getElementById('stMainCatBar');
       const subEl = document.getElementById('stSubCatBar');
       const totalEl = document.getElementById('stCmsCountText');
-      if (totalEl) totalEl.textContent = `전체 16개 탭 총 ${towerStItems.length}건`;
+      if (totalEl) totalEl.textContent = `전체 22개 탭 총 ${towerStItems.length}건`;
 
       if (mainEl) {
         mainEl.innerHTML = Object.keys(TOWER_ST_CAT_MAP).map(mc => {
@@ -7638,6 +7649,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
                 <span class="meta-pill image">${escapePromoAttr(it.subCategory)}</span>
                 ${it.yearMonth ? `<span class="meta-pill">${escapePromoAttr(it.yearMonth)}</span>` : ''}
                 ${it.proposalImages.length > 0 ? `<span class="meta-pill" style="background:#dcfce7;color:#15803d;">제안서 ${it.proposalImages.length}장</span>` : ''}
+                ${(it.conceptTags && it.conceptTags.length > 0) ? `<span class="meta-pill" style="background:#e0f2fe;color:#0369a1;">#${it.conceptTags.length}개 태그</span>` : ''}
                 ${it.statusText ? `<span class="meta-pill off">${escapePromoAttr(it.statusText)}</span>` : ''}
               </div>
               <div class="meta-card-title">${escapePromoAttr(it.title || '(콘텐츠명 미입력)')}</div>
@@ -7752,6 +7764,32 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             </div>
           </div>
 
+          <!-- 1-2. 상품인사이트 태그 선택 (고객 자동 매칭용 · 62종) -->
+          <div class="meta-sec-box" style="background:#f8fafc; border-color:#bae6fd;">
+            <div class="meta-sec-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span>🏷️ 상품인사이트 태그 (고객 자동 매칭 · 선택 <strong style="color:#0284c7;">${(it.conceptTags || []).length}개</strong>)</span>
+              ${(it.conceptTags && it.conceptTags.length > 0) ? '<button type="button" class="promo-mini-btn" style="padding:2px 8px; font-size:10.5px;" onclick="clearStConceptTags()">선택 전체해제</button>' : ''}
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; min-height:26px; padding:6px 8px; background:#fff; border:1px solid #e2e8f0; border-radius:8px;">
+              ${(it.conceptTags && it.conceptTags.length > 0)
+                ? it.conceptTags.map(tg => `<span onclick="toggleStConceptTag('${escapePromoAttr(tg)}')" title="클릭하여 해제" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; background:#0284c7; color:#fff; font-size:11.5px; font-weight:800;">#${escapePromoAttr(tg)} <span style="opacity:0.85;">×</span></span>`).join('')
+                : '<span style="font-size:11.5px; color:#94a3b8;">아래 4개 카테고리에서 이 플랜과 매칭할 상품인사이트 태그를 클릭해 선택하세요.</span>'}
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+              ${TOWER_PROD_INSIGHT_GROUPS.map(g => {
+                const isAct = (towerStTagTab === g.id);
+                const selInGrp = (it.conceptTags || []).filter(t => g.items.includes(t)).length;
+                return `<button type="button" onclick="setStTagTab('${g.id}')" style="cursor:pointer; padding:5px 11px; border-radius:8px; font-size:12px; font-weight:800; border:1.5px solid ${isAct ? g.color : '#cbd5e1'}; background:${isAct ? g.color : '#fff'}; color:${isAct ? '#fff' : '#334155'};">${g.label}${selInGrp > 0 ? ' · ' + selInGrp + '선택' : ''}</button>`;
+              }).join('')}
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; padding:8px; background:#fff; border:1px solid #e2e8f0; border-radius:8px;">
+              ${((TOWER_PROD_INSIGHT_GROUPS.find(g => g.id === towerStTagTab) || TOWER_PROD_INSIGHT_GROUPS[0]).items).map(tg => {
+                const on = (it.conceptTags || []).includes(tg);
+                return `<button type="button" onclick="toggleStConceptTag('${escapePromoAttr(tg)}')" style="cursor:pointer; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:750; border:1px solid ${on ? '#0284c7' : '#cbd5e1'}; background:${on ? '#e0f2fe' : '#f8fafc'}; color:${on ? '#0369a1' : '#334155'}; transition:all 0.12s;">${on ? '✓ ' : ''}#${escapePromoAttr(tg)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
           <!-- 2. 콘텐츠명 & 카드뉴스 썸네일 이미지 -->
           <div class="meta-sec-box">
             <div class="meta-sec-title">
@@ -7841,6 +7879,32 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       if (!it) return;
       it.companies = String(val || '').split(',').map(s => s.trim()).filter(Boolean);
       setStCmsDirty(true);
+      renderStrategyCmsList(false, false);
+    }
+
+    function setStTagTab(tabId) {
+      towerStTagTab = tabId;
+      renderStrategyCmsEditor();
+    }
+
+    function toggleStConceptTag(tag) {
+      const it = getSelectedStItem();
+      if (!it) return;
+      it.conceptTags = Array.isArray(it.conceptTags) ? it.conceptTags : [];
+      const idx = it.conceptTags.indexOf(tag);
+      if (idx >= 0) it.conceptTags.splice(idx, 1);
+      else it.conceptTags.push(tag);
+      setStCmsDirty(true);
+      renderStrategyCmsEditor();
+      renderStrategyCmsList(false, false);
+    }
+
+    function clearStConceptTags() {
+      const it = getSelectedStItem();
+      if (!it) return;
+      it.conceptTags = [];
+      setStCmsDirty(true);
+      renderStrategyCmsEditor();
       renderStrategyCmsList(false, false);
     }
 
@@ -8171,6 +8235,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             subCategory: norm.subCategory,
             yearMonth: norm.yearMonth,
             companies: norm.companies,
+            conceptTags: norm.conceptTags,
             title: norm.title,
             image: norm.image,
             script: norm.script,

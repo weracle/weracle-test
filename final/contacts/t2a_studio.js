@@ -1668,12 +1668,12 @@
   const EXACT_LIFE_COMPANIES = ["삼성생명","한화생명","교보생명","농협생명","메트라이프","KDB생명","DB생명","흥국생명","동양생명","미래에셋생명","라이나생명","푸폰현대생명","신한라이프","ABL생명","IM라이프","KB라이프","IBK연금보험","처브라이프","카디프생명","하나생명","AIA생명"];
   const EXACT_NONLIFE_COMPANIES = ["삼성화재","메리츠화재","DB손해보험","KB손해보험","현대해상","한화손해보험","롯데손해보험","흥국화재","하나손해보험","NH농협손해보험","라이나손보","AIG손보","MG손해보험"];
   const EXACT_COV_20 = ['운전자','자동차','바이크','펫보험','주택화재','재물보험','연금','종신','정기','진단비','주요치료비&생활비','수술비','간병&입원','치매장기요양','후유장해','치아','질병상해통합치료비','실손의료보험','종합보험','종합간편'];
-  // Exact 23 Product Insights unified 1:1 with 상품 전략 (보장성 5 · 손보전략 7 · 생보전략 3 · 보장성기타 7)
+  // Exact 62 Product Insights unified 1:1 with 상품 전략 & 컨트롤타워 (보장성 22 · 손보전략 13 · 생보전략 13 · 보장성기타 14)
   const EXACT_TOUCH_GROUPS = [
-    { id: 'health', label: '보장성 (5)', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원'] },
-    { id: 'life', label: '손보전략 (7)', items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험'] },
-    { id: 'asset', label: '생보전략 (3)', items: ['연금','종신','정기'] },
-    { id: 'etc', label: '보장성기타 (7)', items: ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타'] }
+    { id: 'health', label: '보장성 (22)', items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원','여성특화','여성암','자궁·난소 로봇수술','산후조리/출산','남성특화','전립선암','건강체/할인(무사고)','유병자/간편','초간편','암기왕력/재발','비급여/최신치료','중입자 치료','표적항암/리간드','가성비(1~2만원대)','체증/리필형','부모님/효도간병','어린이/자녀(입원·상해)'] },
+    { id: 'life', label: '손보전략 (13)', items: ['운전자(일반)','화물/트럭 운전자','영업용/택시 운전자','고연령 운전자','바이크(이륜차)','주택화재(누수·급배수)','재물보험(일반)','식당/카페(화재·배상)','상가/매장','공장/창고','펫보험','골프','태아보험'] },
+    { id: 'asset', label: '생보전략 (13)', items: ['종신','단기납/고환급(5·7·10년)','달러종신','달러연금','상속세/현금마련','살아서쓰는 종신(선지급)','메디컬 종신','리턴/페이백 종신','연금(노후)','자녀연금(금수저)','일시납(연금·종신)','정기','법인/경영인정기'] },
+    { id: 'etc', label: '보장성기타 (14)', items: ['치매장기요양','레켐비(표적치매약물)','재가급여/복합재가','간병연금','상해(부위별·재해통합)','후유장해(상해·질병)','치아(일반·초간편)','유아/어린이 치아','실손','어무디(어깨·무릎·디스크)','고당대통(고혈압·당뇨·대상포진·통풍)','정신건강(정신과질환)','내시경/용종 수술','기타'] }
   ];
 
   function getCrmStorageKey() {
@@ -4875,10 +4875,10 @@
       topicBar.innerHTML = `
         <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
           <div class="t2a-shelf-tabs">
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'health' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('health')">보장성 5</button>
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'life' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('life')">손보전략 7</button>
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'asset' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('asset')">생보전략 3</button>
-            <button type="button" class="t2a-stab ${quickTouchCatTab === 'etc' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('etc')">보장성기타 7</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'health' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('health')">보장성 22</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'life' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('life')">손보전략 13</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'asset' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('asset')">생보전략 13</button>
+            <button type="button" class="t2a-stab ${quickTouchCatTab === 'etc' ? 'on' : ''}" onclick="t2aQuickSetTouchCat('etc')">보장성기타 14</button>
           </div>
           <span style="font-size:11.5px;font-weight:800;color:#0369a1;">선택 주제: [${escapeHtml(t2aState.quickSelectedTopic)}]</span>
         </div>
@@ -6290,22 +6290,22 @@
     {
       id: 'health', label: '보장성', color: '#0284c7',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
-      items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원']
+      items: ['종합플랜','3대 진단비','3대 치료&생활비','수술비','간병&입원','여성특화','여성암','자궁·난소 로봇수술','산후조리/출산','남성특화','전립선암','건강체/할인(무사고)','유병자/간편','초간편','암기왕력/재발','비급여/최신치료','중입자 치료','표적항암/리간드','가성비(1~2만원대)','체증/리필형','부모님/효도간병','어린이/자녀(입원·상해)']
     },
     {
       id: 'life', label: '손보전략', color: '#059669',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`,
-      items: ['운전자','펫보험','주택화재','재물보험','바이크','골프','태아보험']
+      items: ['운전자(일반)','화물/트럭 운전자','영업용/택시 운전자','고연령 운전자','바이크(이륜차)','주택화재(누수·급배수)','재물보험(일반)','식당/카페(화재·배상)','상가/매장','공장/창고','펫보험','골프','태아보험']
     },
     {
       id: 'asset', label: '생보전략', color: '#7c3aed',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"/></svg>`,
-      items: ['연금','종신','정기']
+      items: ['종신','단기납/고환급(5·7·10년)','달러종신','달러연금','상속세/현금마련','살아서쓰는 종신(선지급)','메디컬 종신','리턴/페이백 종신','연금(노후)','자녀연금(금수저)','일시납(연금·종신)','정기','법인/경영인정기']
     },
     {
       id: 'etc', label: '보장성기타', color: '#d97706',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>`,
-      items: ['치매장기요양','후유장해','치아','실손','어무디','고당대통','기타']
+      items: ['치매장기요양','레켐비(표적치매약물)','재가급여/복합재가','간병연금','상해(부위별·재해통합)','후유장해(상해·질병)','치아(일반·초간편)','유아/어린이 치아','실손','어무디(어깨·무릎·디스크)','고당대통(고혈압·당뇨·대상포진·통풍)','정신건강(정신과질환)','내시경/용종 수술','기타']
     }
   ];
   const prodDraftMap = new Map(); // key -> Set<tag>

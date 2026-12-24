@@ -2044,6 +2044,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                           proposalImages: Array.isArray(it.proposalImages) ? it.proposalImages.filter(Boolean) : [],
                           proposalScript: String(it.proposalScript || ''),
                           statusText: String(it.statusText || ''),
+                          conceptTags: Array.isArray(it.conceptTags) ? it.conceptTags.map(s => String(s || '').trim()).filter(Boolean) : [],
                           companies: Array.isArray(it.companies) ? it.companies : String(it.companies || '').split(',').map(s => s.trim()).filter(Boolean)
                       };
                   })
@@ -2168,7 +2169,8 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   const scriptMatch = item.script && item.script.toLowerCase().includes(searchKeyword);
                   const propScriptMatch = item.proposalScript && item.proposalScript.toLowerCase().includes(searchKeyword);
                   const catMatch = (item.subCategory && item.subCategory.toLowerCase().includes(searchKeyword)) ||
-                                   (item.mainCategory && item.mainCategory.toLowerCase().includes(searchKeyword));
+                                   (item.mainCategory && item.mainCategory.toLowerCase().includes(searchKeyword)) ||
+                                   (Array.isArray(item.conceptTags) && item.conceptTags.some(t => t.toLowerCase().includes(searchKeyword)));
                   const companyMatch = item.companies && item.companies.some(c => {
                       const comp = c.toLowerCase();
                       if (comp.includes(searchKeyword)) return true;
@@ -2209,7 +2211,8 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   const scriptMatch = item.script && item.script.toLowerCase().includes(searchKeyword);
                   const propScriptMatch = item.proposalScript && item.proposalScript.toLowerCase().includes(searchKeyword);
                   const catMatch = (item.subCategory && item.subCategory.toLowerCase().includes(searchKeyword)) ||
-                                   (item.mainCategory && item.mainCategory.toLowerCase().includes(searchKeyword));
+                                   (item.mainCategory && item.mainCategory.toLowerCase().includes(searchKeyword)) ||
+                                   (Array.isArray(item.conceptTags) && item.conceptTags.some(t => t.toLowerCase().includes(searchKeyword)));
                   const companyMatch = item.companies && item.companies.some(c => {
                       const comp = c.toLowerCase();
                       if (comp.includes(searchKeyword)) return true;
@@ -2280,6 +2283,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                   </div>
                   <div class="ss-card-info">
                       <div class="ss-card-title">${item.title}</div>
+                      ${(Array.isArray(item.conceptTags) && item.conceptTags.length > 0) ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 4px;">${item.conceptTags.slice(0, 3).map(t => `<span style="font-size:10px; font-weight:750; padding:2px 6px; border-radius:999px; background:#e0f2fe; color:#0369a1;">#${t}</span>`).join('')}${item.conceptTags.length > 3 ? `<span style="font-size:10px; font-weight:700; color:#64748b;">+${item.conceptTags.length - 3}</span>` : ''}</div>` : ''}
                       <div class="ss-card-meta">
                           <span>${item.subCategory}</span>
                           <span style="color: var(--primary);">A4 세로형</span>
@@ -2579,7 +2583,8 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                       '기타': ['기타']
                   };
                   const activeSubCat = currentActiveItem ? String(currentActiveItem.subCategory || '').trim() : '';
-                  const stratKws = stratTouchMap[activeSubCat] || [];
+                  const itemConceptTags = (currentActiveItem && Array.isArray(currentActiveItem.conceptTags)) ? currentActiveItem.conceptTags : [];
+                  const stratKws = Array.from(new Set([...(stratTouchMap[activeSubCat] || []), ...itemConceptTags]));
                   const hasStratRule = Boolean(currentActiveItem && stratKws.length > 0);
                   const stratItemKey = currentActiveItem ? (activeSubCat + ':' + (currentActiveItem.title || '')) : '';
                   const isStratItemChanged = (window._wlsLastStratKey !== stratItemKey);

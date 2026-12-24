@@ -154,11 +154,11 @@
     .vd-ghost-btn.danger { color: #64748b; }
     .vd-ghost-btn.danger:hover { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
 
-    /* 1~5세대 빅 세그먼트 트랙 */
+    /* 1~5세대 + 유병자 + 노후실손 7단 빅 세그먼트 트랙 */
     .gen-seg-track {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 7px;
       background: var(--t-track-bg);
       border: var(--t-track-bdr);
       border-radius: 20px;
@@ -167,49 +167,55 @@
     }
 
     .gen-seg-btn {
+      position: relative;
       border: none;
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 11px 10px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      justify-content: flex-start;
+      gap: 9px;
       background: transparent;
-      opacity: 0.76;
+      opacity: 0.78;
       transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
       text-align: left;
       cursor: pointer;
+      min-width: 0;
     }
-    .gen-seg-btn:hover:not(.active) { opacity: 1; background: rgba(255, 255, 255, 0.62); }
+    .gen-seg-btn:hover:not(.active) { opacity: 1; background: rgba(255, 255, 255, 0.65); }
     .gen-seg-btn.active {
       background: #ffffff;
       opacity: 1;
       box-shadow: var(--t-act-shadow), 0 0 0 2.5px var(--t-act-ring);
     }
 
-    .gen-seg-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .gen-seg-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
     .gen-seg-dot {
-      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+      width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
-      font-size: 15px; font-weight: 900; background: #cbd5e1; color: #475569; transition: all 0.2s ease;
+      font-size: 13px; font-weight: 900; background: #cbd5e1; color: #475569; transition: all 0.2s ease;
     }
     .gen-seg-btn.active .gen-seg-dot {
       background: var(--t-act-dot-bg); color: #ffffff; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
     }
 
-    .gen-seg-title { font-size: 14.5px; font-weight: 900; color: #334155; line-height: 1.2; white-space: nowrap; }
+    .gen-seg-title { font-size: 13.2px; font-weight: 900; color: #334155; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .gen-seg-btn.active .gen-seg-title { color: #0f172a; }
-    .gen-seg-sub { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px; white-space: nowrap; }
+    .gen-seg-sub { font-size: 10.5px; font-weight: 600; color: #64748b; margin-top: 2px; white-space: nowrap; }
 
-    .gen-seg-pill {
-      font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
-      background: rgba(100, 116, 139, 0.12); color: #64748b; white-space: nowrap; flex-shrink: 0;
+    .gen-seg-check {
+      position: absolute;
+      top: 6px;
+      right: 7px;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0284c7;
+      display: none;
     }
-    .gen-seg-btn.active .gen-seg-pill { background: #e0f2fe; color: #0284c7; }
-    .gen-seg-btn .seg-on { display: none; }
-    .gen-seg-btn .seg-off { display: inline; }
-    .gen-seg-btn.active .seg-on { display: inline; }
-    .gen-seg-btn.active .seg-off { display: none; }
+    .gen-seg-btn.active .gen-seg-check { display: inline-block; }
 
     /* 히어로 하단 약관 요약 바 + 2세대 세부유형 토글 */
     .gen-rule-strip {
@@ -721,8 +727,8 @@
     .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0f2fe; flex-shrink: 0; }
     .toast-item.warn .toast-dot { background: #fde68a; }
 
-    @media (max-width: 1100px) {
-      .gen-seg-track { grid-template-columns: repeat(3, 1fr); }
+    @media (max-width: 1180px) {
+      .gen-seg-track { grid-template-columns: repeat(4, 1fr); }
       .vd-layout { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
@@ -748,7 +754,7 @@
         <div class="vd-hero-title-wrap">
           <h1>
             <span>실손의료보험 예상 지급금 계산기</span>
-            <span class="vd-hero-badge">1세대 ~ 5세대 약관 반영</span>
+            <span class="vd-hero-badge">1~5세대 · 유병자 · 노후실손</span>
           </h1>
           <p class="vd-hero-sub">금액만 바로 입력해 즉시 계산하거나, 병원·약국 서류를 한 번에 첨부해 실손과 수술·진단비 청구 가능 항목까지 누락 없이 점검하세요</p>
         </div>
@@ -768,65 +774,87 @@
         </div>
       </div>
 
-      <!-- 1~5세대 선택 빅 세그먼트 트랙 -->
-      <div class="gen-seg-track" role="tablist" aria-label="실손의료보험 세대 선택">
-        <button type="button" class="gen-seg-btn" data-gen="1" onclick="selectGeneration(1)">
+      <!-- 1~5세대 + 유병자 + 노후실손 7단 빅 세그먼트 트랙 -->
+      <div class="gen-seg-track" role="tablist" aria-label="실손의료보험 세대·유형 선택">
+        <button type="button" class="gen-seg-btn" data-gen="1" onclick="selectGeneration('1')">
           <div class="gen-seg-left">
             <div class="gen-seg-dot">1</div>
-            <div>
+            <div style="min-width:0;">
               <div class="gen-seg-title">1세대 구실손</div>
               <div class="gen-seg-sub tabular-nums">~09.09</div>
             </div>
           </div>
-          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+          <span class="gen-seg-check">✓</span>
         </button>
 
-        <button type="button" class="gen-seg-btn" data-gen="2" onclick="selectGeneration(2)">
+        <button type="button" class="gen-seg-btn" data-gen="2" onclick="selectGeneration('2')">
           <div class="gen-seg-left">
             <div class="gen-seg-dot">2</div>
-            <div>
+            <div style="min-width:0;">
               <div class="gen-seg-title">2세대 표준화</div>
               <div class="gen-seg-sub tabular-nums">09.10~17.03</div>
             </div>
           </div>
-          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+          <span class="gen-seg-check">✓</span>
         </button>
 
-        <button type="button" class="gen-seg-btn active" data-gen="3" onclick="selectGeneration(3)">
+        <button type="button" class="gen-seg-btn active" data-gen="3" onclick="selectGeneration('3')">
           <div class="gen-seg-left">
             <div class="gen-seg-dot">3</div>
-            <div>
-              <div class="gen-seg-title">3세대 착한실손</div>
+            <div style="min-width:0;">
+              <div class="gen-seg-title">3세대 착한</div>
               <div class="gen-seg-sub tabular-nums">17.04~21.06</div>
             </div>
           </div>
-          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+          <span class="gen-seg-check">✓</span>
         </button>
 
-        <button type="button" class="gen-seg-btn" data-gen="4" onclick="selectGeneration(4)">
+        <button type="button" class="gen-seg-btn" data-gen="4" onclick="selectGeneration('4')">
           <div class="gen-seg-left">
             <div class="gen-seg-dot">4</div>
-            <div>
+            <div style="min-width:0;">
               <div class="gen-seg-title">4세대 실손</div>
               <div class="gen-seg-sub tabular-nums">21.07~26.04</div>
             </div>
           </div>
-          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+          <span class="gen-seg-check">✓</span>
         </button>
 
-        <button type="button" class="gen-seg-btn" data-gen="5" onclick="selectGeneration(5)">
+        <button type="button" class="gen-seg-btn" data-gen="5" onclick="selectGeneration('5')">
           <div class="gen-seg-left">
             <div class="gen-seg-dot">5</div>
-            <div>
+            <div style="min-width:0;">
               <div class="gen-seg-title">5세대 신규</div>
-              <div class="gen-seg-sub tabular-nums">26.05~ 예정</div>
+              <div class="gen-seg-sub tabular-nums">26.05~</div>
             </div>
           </div>
-          <span class="gen-seg-pill"><span class="seg-on">✓ 선택</span><span class="seg-off">선택</span></span>
+          <span class="gen-seg-check">✓</span>
+        </button>
+
+        <button type="button" class="gen-seg-btn" data-gen="sick" onclick="selectGeneration('sick')">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">유</div>
+            <div style="min-width:0;">
+              <div class="gen-seg-title">유병자 실손</div>
+              <div class="gen-seg-sub tabular-nums">간편 30%</div>
+            </div>
+          </div>
+          <span class="gen-seg-check">✓</span>
+        </button>
+
+        <button type="button" class="gen-seg-btn" data-gen="senior" onclick="selectGeneration('senior')">
+          <div class="gen-seg-left">
+            <div class="gen-seg-dot">노</div>
+            <div style="min-width:0;">
+              <div class="gen-seg-title">노후 실손</div>
+              <div class="gen-seg-sub tabular-nums">30만·3만공제</div>
+            </div>
+          </div>
+          <span class="gen-seg-check">✓</span>
         </button>
       </div>
 
-      <!-- 선택 세대 핵심 약관 요약 + 2세대 초기/후기 전환 -->
+      <!-- 선택 세대 핵심 약관 요약 + 세부유형 토글 (2세대 / 유병자 / 노후실손) -->
       <div class="gen-rule-strip">
         <div class="gen-rule-text-wrap">
           <span id="selectedGenRuleTag" class="gen-rule-tag">3세대 (착한실손)</span>
@@ -835,6 +863,14 @@
         <div id="gen2SubTypeWrap" class="gen2-sub-toggle hidden">
           <button type="button" id="gen2BtnLate" class="gen2-sub-btn active" onclick="setGen2SubType('late')">후기 선택형Ⅱ (급여90%·비급여80%)</button>
           <button type="button" id="gen2BtnEarly" class="gen2-sub-btn" onclick="setGen2SubType('early')">초기 표준화 (급여·비급여 90%)</button>
+        </div>
+        <div id="sickSubTypeWrap" class="gen2-sub-toggle hidden">
+          <button type="button" id="sickBtn4th" class="gen2-sub-btn active" onclick="setSickSubType('4th')">4세대 유병자 (21.07~ 급여·비급여 분리)</button>
+          <button type="button" id="sickBtn3rd" class="gen2-sub-btn" onclick="setSickSubType('3rd')">구 유병자 (18.04~21.06 통합공제)</button>
+        </div>
+        <div id="seniorOptionWrap" class="gen2-sub-toggle hidden">
+          <button type="button" id="seniorRoomOn" class="gen2-sub-btn active" onclick="setSeniorRoomRider(true)">상급병실 특약 가입 (50%·일10만)</button>
+          <button type="button" id="seniorRoomOff" class="gen2-sub-btn" onclick="setSeniorRoomRider(false)">상급병실 특약 미가입 (0원)</button>
         </div>
       </div>
     </section>
@@ -1146,8 +1182,10 @@
     const JPEG_QUALITY = 0.80;
 
     const state = {
-      selectedGen: 3,
+      selectedGen: '3',             // '1'|'2'|'3'|'4'|'5'|'sick'|'senior'
       gen2SubType: 'late',          // 'late': 15.09~17.03 선택형II | 'early': 09.10~15.08 초기표준화
+      sickSubType: '4th',           // '4th': 4세대 유병자(21.07~ 분리) | '3rd': 구 유병자(18.04~21.06 통합)
+      seniorRoomRider: true,        // 노후실손 상급병실료 차액 특약 가입 여부
       uploadedDocs: [],             // [{ id, name, pageInfo, sizeKb, docTag, mimeType, base64, previewUrl }]
       items: [],                    // Structured claim items
       fixedBenefitAlerts: [],       // AI 정액담보 추가 청구 후보
@@ -1159,32 +1197,46 @@
 
     let latestCalcCache = null;
 
+    const VALID_GENS = ['1', '2', '3', '4', '5', 'sick', 'senior'];
+
     const GEN_META = {
-      1: {
+      '1': {
         label: '1세대 (구실손)',
         short: '1세대',
         rule: '질병통원 당일 외래+약국 합산 5,000원 공제(일30만 한도) · 상해통원 100% · 입원 100%(상급병실 50%/일10만 한도)'
       },
-      2: {
+      '2': {
         label: '2세대 (표준화실손)',
         short: '2세대',
         ruleLate: '선택형Ⅱ(15.09~17.03): 급여90%·전액본인/비급여80% vs 종별공제(1~2만) · 약국 8천원 vs 비율 · 입원 급여 연200만 상한',
         ruleEarly: '초기 표준화(09.10~15.08): 급여·비급여 90% vs 종별공제(1~2만) · 약국 8천원 vs 10% · 입원 급여 연200만 상한'
       },
-      3: {
+      '3': {
         label: '3세대 (착한실손)',
         short: '3세대',
         rule: '기본형(급여90%·전액본인/일반비급여80% 합산, 종별 1~2만 공제) · 3대비급여 특약별 70%(2만) · 입원 급여 연200만 상한'
       },
-      4: {
+      '4': {
         label: '4세대 실손',
         short: '4세대',
         rule: '당일 외래+처방조제 합산(일20만 한도): 급여 80%(1~2만) · 비급여 70%(3만) · 입원 급여 연200만 상한'
       },
-      5: {
+      '5': {
         label: '5세대 실손 (2026.05~)',
         short: '5세대',
         rule: '통원급여 건보율 연동(최소20%) · 임신·출산 급여 신규보장 · 중증비급여 30%(입원 연500만 상한) · 비중증 50%(통원20만/연1,000만 한도, 도수·주사 면책)'
+      },
+      'sick': {
+        label: '유병자 실손',
+        short: '유병자 실손',
+        rule4th: '4세대 유병자(21.07~): 급여·비급여 분리 30% 공제(입원 각10만 / 통원 각2만, 회당20만 한도) · 약제비·3대비급여(도수·주사·MRI) 미보장',
+        rule3rd: '구 유병자(18.04~21.06): 급여·비급여 통합 30% 공제(입원 10만 / 통원 2만, 회당20만 한도) · 약제비·3대비급여(도수·주사·MRI) 미보장'
+      },
+      'senior': {
+        label: '노후 실손의료보험',
+        short: '노후 실손',
+        ruleOn: '입원 30만원·통원(외래+약국 합산) 3만원 우선공제 후 잔액 급여80%·비급여70% (통원 회당100만 한도) · 상급병실 특약 50%(일10만)',
+        ruleOff: '입원 30만원·통원(외래+약국 합산) 3만원 우선공제 후 잔액 급여80%·비급여70% (통원 회당100만 한도) · 상급병실 특약 미가입(0원)'
       }
     };
 
@@ -1196,6 +1248,8 @@
         const payload = {
           selectedGen: state.selectedGen,
           gen2SubType: state.gen2SubType,
+          sickSubType: state.sickSubType,
+          seniorRoomRider: state.seniorRoomRider,
           items: state.items,
           fixedBenefitAlerts: state.fixedBenefitAlerts,
           includeFixedInKakao: state.includeFixedInKakao,
@@ -1216,8 +1270,11 @@
           localStorage.removeItem(DRAFT_STORAGE_KEY);
           return false;
         }
-        if ([1, 2, 3, 4, 5].includes(parsed.selectedGen)) state.selectedGen = parsed.selectedGen;
+        const gStr = String(parsed.selectedGen || '');
+        if (VALID_GENS.includes(gStr)) state.selectedGen = gStr;
         if (parsed.gen2SubType === 'early' || parsed.gen2SubType === 'late') state.gen2SubType = parsed.gen2SubType;
+        if (parsed.sickSubType === '4th' || parsed.sickSubType === '3rd') state.sickSubType = parsed.sickSubType;
+        if (typeof parsed.seniorRoomRider === 'boolean') state.seniorRoomRider = parsed.seniorRoomRider;
         if (Array.isArray(parsed.items)) state.items = parsed.items.map(normalizeItemShape);
         if (Array.isArray(parsed.fixedBenefitAlerts)) state.fixedBenefitAlerts = parsed.fixedBenefitAlerts;
         if (typeof parsed.includeFixedInKakao === 'boolean') state.includeFixedInKakao = parsed.includeFixedInKakao;
@@ -1382,17 +1439,27 @@
     }
 
     function getBriefingKey(gen) {
-      return gen === 2 ? `2_${state.gen2SubType}` : String(gen);
+      const g = String(gen);
+      if (g === '2') return `2_${state.gen2SubType}`;
+      if (g === 'sick') return `sick_${state.sickSubType}`;
+      if (g === 'senior') return `senior_${state.seniorRoomRider ? 'on' : 'off'}`;
+      return g;
     }
 
     function getActiveGenLabel(gen) {
-      if (gen === 2) return state.gen2SubType === 'early' ? '2세대 (초기 표준화)' : '2세대 (선택형Ⅱ)';
-      return (GEN_META[gen] || GEN_META[3]).label;
+      const g = String(gen);
+      if (g === '2') return state.gen2SubType === 'early' ? '2세대 (초기 표준화)' : '2세대 (선택형Ⅱ)';
+      if (g === 'sick') return state.sickSubType === '3rd' ? '유병자 실손 (구·통합형)' : '유병자 실손 (4세대·분리형)';
+      if (g === 'senior') return '노후 실손의료보험';
+      return (GEN_META[g] || GEN_META['3']).label;
     }
 
     function getActiveGenRule(gen) {
-      if (gen === 2) return state.gen2SubType === 'early' ? GEN_META[2].ruleEarly : GEN_META[2].ruleLate;
-      return (GEN_META[gen] || GEN_META[3]).rule;
+      const g = String(gen);
+      if (g === '2') return state.gen2SubType === 'early' ? GEN_META['2'].ruleEarly : GEN_META['2'].ruleLate;
+      if (g === 'sick') return state.sickSubType === '3rd' ? GEN_META['sick'].rule3rd : GEN_META['sick'].rule4th;
+      if (g === 'senior') return state.seniorRoomRider ? GEN_META['senior'].ruleOn : GEN_META['senior'].ruleOff;
+      return (GEN_META[g] || GEN_META['3']).rule;
     }
 
     function showToast(message, isWarn = false) {
@@ -2560,19 +2627,21 @@
     // 1~5 GENERATION SELECTION & FULL ACTUARIAL CALCULATION ENGINE
     // ==================================================================
     function selectGeneration(gen) {
-      state.selectedGen = gen;
+      const gKey = VALID_GENS.includes(String(gen)) ? String(gen) : '3';
+      state.selectedGen = gKey;
 
       document.querySelectorAll('.gen-seg-btn').forEach(btn => {
-        const g = parseInt(btn.getAttribute('data-gen'), 10);
-        btn.classList.toggle('active', g === gen);
+        const g = btn.getAttribute('data-gen');
+        btn.classList.toggle('active', g === gKey);
       });
 
-      const gen2Wrap = document.getElementById('gen2SubTypeWrap');
-      if (gen2Wrap) gen2Wrap.classList.toggle('hidden', gen !== 2);
+      document.getElementById('gen2SubTypeWrap')?.classList.toggle('hidden', gKey !== '2');
+      document.getElementById('sickSubTypeWrap')?.classList.toggle('hidden', gKey !== 'sick');
+      document.getElementById('seniorOptionWrap')?.classList.toggle('hidden', gKey !== 'senior');
 
-      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel(gen);
-      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule(gen);
-      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel(gen);
+      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel(gKey);
+      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule(gKey);
+      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel(gKey);
 
       if (state.items.length > 0) recalculateAndRenderResult();
       saveDraftToLocal();
@@ -2582,9 +2651,31 @@
       state.gen2SubType = subType === 'early' ? 'early' : 'late';
       document.getElementById('gen2BtnLate').classList.toggle('active', state.gen2SubType === 'late');
       document.getElementById('gen2BtnEarly').classList.toggle('active', state.gen2SubType === 'early');
-      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel(2);
-      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule(2);
-      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel(2);
+      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel('2');
+      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule('2');
+      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel('2');
+      if (state.items.length > 0) recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function setSickSubType(subType) {
+      state.sickSubType = subType === '3rd' ? '3rd' : '4th';
+      document.getElementById('sickBtn4th').classList.toggle('active', state.sickSubType === '4th');
+      document.getElementById('sickBtn3rd').classList.toggle('active', state.sickSubType === '3rd');
+      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel('sick');
+      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule('sick');
+      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel('sick');
+      if (state.items.length > 0) recalculateAndRenderResult();
+      saveDraftToLocal();
+    }
+
+    function setSeniorRoomRider(enabled) {
+      state.seniorRoomRider = Boolean(enabled);
+      document.getElementById('seniorRoomOn').classList.toggle('active', state.seniorRoomRider);
+      document.getElementById('seniorRoomOff').classList.toggle('active', !state.seniorRoomRider);
+      document.getElementById('selectedGenRuleTag').textContent = getActiveGenLabel('senior');
+      document.getElementById('selectedGenRuleHint').textContent = getActiveGenRule('senior');
+      document.getElementById('emptySelectedGenLabel').textContent = getActiveGenLabel('senior');
       if (state.items.length > 0) recalculateAndRenderResult();
       saveDraftToLocal();
     }
@@ -2595,17 +2686,18 @@
       return Math.min(Math.floor(roomDiff * 0.5), 100000 * days);
     }
 
-    function calculateGenerationBreakdown(gen) {
-      const genLabel = getActiveGenLabel(gen);
-      const genShort = (GEN_META[gen] || GEN_META[3]).short;
+    function calculateGenerationBreakdown(genRaw) {
+      const genKey = VALID_GENS.includes(String(genRaw)) ? String(genRaw) : '3';
+      const genLabel = getActiveGenLabel(genKey);
+      const genShort = (GEN_META[genKey] || GEN_META['3']).short;
 
       // 1세대: 당일 외래+약국 합산 5,000원 공제 + 당일 합산 30만원 한도 추적
       const gen1DateTracker = {};
-      // 2~4세대: 입원 급여 연간 본인부담 200만원 상한 추적
+      // 2~4세대·유병자: 입원 급여 연간 본인부담 200만원 상한 추적
       let gen234InpatientCovCopayAccum = 0;
       // 4세대: 당일 외래+처방조제 합산 공제 + 당일 20만원 한도 추적
       const gen4OutpatientByDate = {};
-      if (gen === 4) {
+      if (genKey === '4') {
         const gradeRank = { '의원': 1, '병원': 1, '종합병원': 2, '상급종합병원': 2 };
         state.items.forEach(it => {
           if (it.is_pregnancy_or_dev) return;
@@ -2621,6 +2713,9 @@
           }
         });
       }
+
+      // 노후실손: 당일 외래+처방조제 합산 3만원 우선공제 + 회당 100만원 한도 추적
+      const seniorOutpatientByDate = {};
 
       // 5세대: 중증 입원 비급여 연 500만원 본인부담 상한 & 비중증 비급여 연간 1,000만원 지급 한도
       let gen5SevereInpatientCopayAccum = 0;
@@ -2659,7 +2754,7 @@
         }
         if (compSlices.length === 0) compSlices.push('금액 입력 대기');
 
-        if (it.is_pregnancy_or_dev && gen <= 4) {
+        if (it.is_pregnancy_or_dev && genKey !== '5') {
           return {
             item: it,
             totalBilled,
@@ -2667,7 +2762,7 @@
             copayDeducted: claimableMedical,
             payout: 0,
             compositionText: compSlices.join(' · '),
-            deductionReason: '1~4세대 임신·출산/발달장애 약관 면책 (보상 제외)',
+            deductionReason: `${genShort} 임신·출산/발달장애 약관 면책 (보상 제외)`,
             statusBadge: { text: '약관 면책 (5세대만 급여 보장)', tone: 'gray' },
             isZeroByMinDed: false
           };
@@ -2686,7 +2781,7 @@
           deductionReason = '좌측 입력창에 급여 또는 비급여 금액을 입력해 주세요';
         }
         // ==================== [1세대] ====================
-        else if (gen === 1) {
+        else if (genKey === '1') {
           if (!isPharm && it.visit_type === '입원') {
             const roomPayout = calcPrivateRoomPayout(roomDiff, days);
             payout = covTotal + uncovTotal + roomPayout;
@@ -2733,7 +2828,7 @@
           }
         }
         // ==================== [2세대] ====================
-        else if (gen === 2) {
+        else if (genKey === '2') {
           const isEarly = state.gen2SubType === 'early';
           const uncovRate = isEarly ? 0.9 : 0.8;
           const fullCovRate = isEarly ? 0.9 : 0.8;
@@ -2794,7 +2889,7 @@
           }
         }
         // ==================== [3세대] ====================
-        else if (gen === 3) {
+        else if (genKey === '3') {
           const calc3MajorSub = (amt) => amt > 0 ? Math.max(0, Math.min(Math.floor(amt * 0.7), amt - 20000)) : 0;
 
           if (isPharm) {
@@ -2859,7 +2954,7 @@
           }
         }
         // ==================== [4세대] ====================
-        else if (gen === 4) {
+        else if (genKey === '4') {
           if (!isPharm && it.visit_type === '입원') {
             let covCopay = covTotal - Math.floor(covTotal * 0.8);
             const remainCovCap = Math.max(0, 2000000 - gen234InpatientCovCopayAccum);
@@ -2919,7 +3014,7 @@
           }
         }
         // ==================== [5세대] ====================
-        else if (gen === 5) {
+        else if (genKey === '5') {
           if (isPharm) {
             const pharmRate = Math.max(0.3, it.nhis_copay_rate || 0.3);
             let p5Cov = 0;
@@ -3033,6 +3128,166 @@
               : '차감 없음';
           }
         }
+        // ==================== [유병자 실손 (4세대 분리 / 구 통합)] ====================
+        else if (genKey === 'sick') {
+          if (isPharm) {
+            payout = 0;
+            copayDeducted = claimableMedical;
+            deductionReason = '유병자 실손 약관상 처방조제 약제비 미보장 (0원)';
+            statusBadge = { text: '유병자 실손 약제비 미보장', tone: 'gray' };
+          } else {
+            const isSick3rd = state.sickSubType === '3rd';
+            const eligUncov = it.uncovered_general; // 3대 비급여(도수·주사·MRI)는 전액 미보장
+            const rParts = [];
+
+            if (uncov3Major > 0) {
+              statusBadge = { text: `유병자 실손 3대 비급여 ${krw(uncov3Major)} 미보장`, tone: 'amber' };
+              rParts.push(`3대비급여(도수·주사·MRI) ${krw(uncov3Major)} 면책`);
+            }
+
+            if (it.visit_type === '통원') {
+              let rawPayout = 0;
+              if (isSick3rd) {
+                const baseSum = covTotal + eligUncov;
+                const byRatio = Math.floor(baseSum * 0.7);
+                rawPayout = baseSum > 0 ? Math.max(0, Math.min(byRatio, baseSum - 20000)) : 0;
+                if (baseSum > 0) rParts.push(`통합공제(30%·최소2만) -${krw(baseSum - rawPayout)}`);
+              } else {
+                const pCov = covTotal > 0 ? Math.max(0, Math.min(Math.floor(covTotal * 0.7), covTotal - 20000)) : 0;
+                const pUncov = eligUncov > 0 ? Math.max(0, Math.min(Math.floor(eligUncov * 0.7), eligUncov - 20000)) : 0;
+                rawPayout = pCov + pUncov;
+                if (covTotal > 0) rParts.push(`급여(30%·최소2만) -${krw(covTotal - pCov)}`);
+                if (eligUncov > 0) rParts.push(`일반비급여(30%·최소2만) -${krw(eligUncov - pUncov)}`);
+              }
+
+              payout = Math.min(rawPayout, 200000);
+              copayDeducted = claimableMedical - payout;
+
+              if (rawPayout > 200000) {
+                statusBadge = { text: '유병자 통원 회당 20만원 한도 적용', tone: 'amber' };
+              }
+              if (payout === 0 && !statusBadge) {
+                isZeroByMinDed = true;
+                statusBadge = { text: '최소 공제금(2만원) 미만 (0원)', tone: 'gray' };
+              }
+              deductionReason = `차감 -${krw(copayDeducted)} (${rParts.join(' · ')})`;
+            } else {
+              // 유병자 입원: 1회당 최소 10만원 vs 30%, 입원 급여 연 200만 상한, 상급병실 50%/일10만
+              const roomPay = calcPrivateRoomPayout(roomDiff, days);
+              if (isSick3rd) {
+                const baseSum = covTotal + eligUncov;
+                let baseDed = baseSum > 0 ? Math.min(baseSum, Math.max(Math.floor(baseSum * 0.3), 100000)) : 0;
+                if (covTotal > 0) {
+                  const covShareDed = Math.min(covTotal, Math.round(baseDed * (covTotal / Math.max(1, baseSum))));
+                  const remainCovCap = Math.max(0, 2000000 - gen234InpatientCovCopayAccum);
+                  if (covShareDed > remainCovCap) {
+                    baseDed -= (covShareDed - remainCovCap);
+                    statusBadge = { text: '입원 급여 연간 본인부담 200만원 상한 적용', tone: 'mint' };
+                  }
+                  gen234InpatientCovCopayAccum += Math.min(covShareDed, remainCovCap);
+                }
+                const pBase = Math.max(0, baseSum - baseDed);
+                payout = pBase + roomPay;
+                if (baseSum > 0) rParts.push(`입원 통합(30%·최소10만) -${krw(baseSum - pBase)}`);
+              } else {
+                let covDed = covTotal > 0 ? Math.min(covTotal, Math.max(Math.floor(covTotal * 0.3), 100000)) : 0;
+                const remainCovCap = Math.max(0, 2000000 - gen234InpatientCovCopayAccum);
+                if (covDed > remainCovCap) {
+                  covDed = remainCovCap;
+                  statusBadge = { text: '입원 급여 연간 본인부담 200만원 상한 적용', tone: 'mint' };
+                }
+                gen234InpatientCovCopayAccum += covDed;
+                const pCov = Math.max(0, covTotal - covDed);
+
+                const uncovDed = eligUncov > 0 ? Math.min(eligUncov, Math.max(Math.floor(eligUncov * 0.3), 100000)) : 0;
+                const pUncov = Math.max(0, eligUncov - uncovDed);
+
+                payout = pCov + pUncov + roomPay;
+                if (covTotal > 0) rParts.push(`입원급여(30%·최소10만) -${krw(covDed)}`);
+                if (eligUncov > 0) rParts.push(`입원비급여(30%·최소10만) -${krw(uncovDed)}`);
+              }
+
+              if (roomDiff > 0) rParts.push(`상급병실(50%/일10만×${days}일) -${krw(roomDiff - roomPay)}`);
+              copayDeducted = claimableMedical - payout;
+              if (payout === 0 && !statusBadge) {
+                isZeroByMinDed = true;
+                statusBadge = { text: '입원 최소 공제금(10만원) 미만 (0원)', tone: 'gray' };
+              }
+              deductionReason = `차감 -${krw(copayDeducted)} (${rParts.join(' · ')})`;
+            }
+          }
+        }
+        // ==================== [노후실손의료보험] ====================
+        else if (genKey === 'senior') {
+          if (!isPharm && it.visit_type === '입원') {
+            // 입원: 30만원 우선공제(급여 우선 차감) 후 잔여액 급여 80% + 비급여 70% + 상급병실 특약
+            const priorCov = Math.min(covTotal, 300000);
+            const remainPrior = 300000 - priorCov;
+            const priorUncov = Math.min(uncovTotal, remainPrior);
+            const priorTotal = priorCov + priorUncov;
+
+            const remCov = Math.max(0, covTotal - priorCov);
+            const remUncov = Math.max(0, uncovTotal - priorUncov);
+            const pCov = Math.floor(remCov * 0.8);
+            const pUncov = Math.floor(remUncov * 0.7);
+            const roomPay = state.seniorRoomRider ? calcPrivateRoomPayout(roomDiff, days) : 0;
+
+            payout = pCov + pUncov + roomPay;
+            copayDeducted = claimableMedical - payout;
+
+            const rParts = [`우선공제 -${krw(priorTotal)}`];
+            if (remCov > 0) rParts.push(`잔여급여 20% -${krw(remCov - pCov)}`);
+            if (remUncov > 0) rParts.push(`잔여비급여 30% -${krw(remUncov - pUncov)}`);
+            if (roomDiff > 0) {
+              if (state.seniorRoomRider) {
+                rParts.push(`상급병실특약(50%/일10만×${days}일) -${krw(roomDiff - roomPay)}`);
+              } else {
+                rParts.push(`상급병실 특약 미가입 -${krw(roomDiff)}`);
+                statusBadge = { text: '상급병실 특약 미가입 (제외)', tone: 'gray' };
+              }
+            }
+            if (payout === 0 && !statusBadge) {
+              isZeroByMinDed = true;
+              statusBadge = { text: '입원 우선공제(30만원) 이하 (0원)', tone: 'gray' };
+            }
+            deductionReason = `차감 -${krw(copayDeducted)} (${rParts.join(' · ')})`;
+          } else {
+            // 통원 + 약국 당일 합산 3만원 우선공제 후 잔여액 급여 80%·비급여 70%, 회당 100만원 한도
+            if (!seniorOutpatientByDate[dateKey]) {
+              seniorOutpatientByDate[dateKey] = { priorUsed: 0, dayPayout: 0 };
+            }
+            const bucket = seniorOutpatientByDate[dateKey];
+            const remainPrior = Math.max(0, 30000 - bucket.priorUsed);
+            const priorCov = Math.min(covTotal, remainPrior);
+            const priorUncov = Math.min(uncovTotal, remainPrior - priorCov);
+            const priorApplied = priorCov + priorUncov;
+            bucket.priorUsed += priorApplied;
+
+            const remCov = Math.max(0, covTotal - priorCov);
+            const remUncov = Math.max(0, uncovTotal - priorUncov);
+            const rawPayout = Math.floor(remCov * 0.8) + Math.floor(remUncov * 0.7);
+            const remainCap = Math.max(0, 1000000 - bucket.dayPayout);
+            payout = Math.min(rawPayout, remainCap);
+            bucket.dayPayout += payout;
+            copayDeducted = claimableMedical - payout;
+
+            if (rawPayout > remainCap) {
+              statusBadge = { text: '노후실손 통원 회당 100만원 한도 적용', tone: 'amber' };
+            }
+            if (payout === 0) {
+              isZeroByMinDed = true;
+              deductionReason = '통원(외래+약국 합산) 우선공제 30,000원 이하 소액';
+              statusBadge = { text: '우선공제(3만원) 이하 (0원)', tone: 'gray' };
+            } else {
+              const rParts = [];
+              if (priorApplied > 0) rParts.push(`우선공제 -${krw(priorApplied)}`);
+              else rParts.push(`당일(${it.date}) 3만원 우선공제 완료`);
+              if (remCov > 0) rParts.push(`잔여급여 20% -${krw(remCov - Math.floor(remCov * 0.8))}`);
+              if (remUncov > 0) rParts.push(`잔여비급여 30% -${krw(remUncov - Math.floor(remUncov * 0.7))}`);
+              deductionReason = `차감 -${krw(copayDeducted)} (${rParts.join(' · ')})`;
+            }
+          }
+        }
 
         return {
           item: it,
@@ -3052,8 +3307,8 @@
       const sumTotalDeducted = Math.max(0, sumTotalBilled - sumExpectedPayout);
 
       return {
-        gen,
-        genInfo: { label: genLabel, short: genShort, rule: getActiveGenRule(gen) },
+        gen: genKey,
+        genInfo: { label: genLabel, short: genShort, rule: getActiveGenRule(genKey) },
         rows,
         sumTotalBilled,
         sumExpectedPayout,
@@ -3260,15 +3515,22 @@ ${fixedBlock}
         const it = row.item;
         const isPharm = it.record_type === 'pharmacy';
         const mskInjSum = (it.uncovered_musculoskeletal || 0) + (it.uncovered_injection || 0);
+        const uncov3Sum = mskInjSum + (it.uncovered_mri || 0);
 
         if (row.payout === 0) {
-          if (it.is_pregnancy_or_dev && calc.gen <= 4) {
+          if (it.is_pregnancy_or_dev && calc.gen !== '5') {
             return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → ${calc.genInfo.short} 약관상 임신·출산/발달장애 면책으로 지급 제외 (0원)`;
+          }
+          if (calc.gen === 'sick' && isPharm) {
+            return `• ${it.date} ${it.org_name}: 약제비 ${krw(row.totalBilled)} → 유병자 실손 약관상 처방조제 약제비 미보장 (0원)`;
+          }
+          if (calc.gen === 'sick' && !isPharm && uncov3Sum > 0) {
+            return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → 유병자 실손 3대 비급여(도수·주사·MRI) 미보장 및 최소 공제금 적용으로 지급 제외 (0원)`;
           }
           if (row.isZeroByMinDed) {
             return `• ${it.date} ${it.org_name}: ${isPharm ? '약제비' : '진료비'} ${krw(row.totalBilled)} → 최소 공제금 이하 소액이라 지급 제외 (0원)`;
           }
-          if (calc.gen === 5 && !it.is_severe_disease && mskInjSum > 0) {
+          if (calc.gen === '5' && !it.is_severe_disease && mskInjSum > 0) {
             return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → 5세대 비중증 도수·주사 면책 및 기본공제로 지급 제외 (0원)`;
           }
           return `• ${it.date} ${it.org_name}: 청구액 ${krw(row.totalBilled)} → 공제 후 0원`;
@@ -3278,7 +3540,11 @@ ${fixedBlock}
         if (it.excluded_amount > 0) {
           excludeNotes.push(`${it.excluded_reason || '서류발급비 등'} ${krw(it.excluded_amount)}(보상제외)`);
         }
-        if (calc.gen === 5 && !it.is_severe_disease && mskInjSum > 0) {
+        if (calc.gen === 'sick' && !isPharm && uncov3Sum > 0) {
+          const restDed = Math.max(0, row.copayDeducted - uncov3Sum);
+          excludeNotes.push(`3대비급여 ${krw(uncov3Sum)}(유병자 미보장)`);
+          if (restDed > 0) excludeNotes.push(`자기부담금 ${krw(restDed)}`);
+        } else if (calc.gen === '5' && !it.is_severe_disease && mskInjSum > 0) {
           const restDed = Math.max(0, row.copayDeducted - mskInjSum);
           excludeNotes.push(`도수·주사 ${krw(mskInjSum)}(5세대 면책)`);
           if (restDed > 0) excludeNotes.push(`자기부담금 ${krw(restDed)}`);
@@ -3392,7 +3658,9 @@ ${fixedBlock}${warningBlock}
       if (fixedChk) fixedChk.checked = state.includeFixedInKakao;
 
       selectGeneration(state.selectedGen);
-      if (state.selectedGen === 2) setGen2SubType(state.gen2SubType);
+      if (state.selectedGen === '2') setGen2SubType(state.gen2SubType);
+      if (state.selectedGen === 'sick') setSickSubType(state.sickSubType);
+      if (state.selectedGen === 'senior') setSeniorRoomRider(state.seniorRoomRider);
 
       if (!restored && state.items.length === 0) {
         addManualItem('hospital', true);
@@ -3410,3 +3678,4 @@ ${fixedBlock}${warningBlock}
   </script>
 </body>
 </html>
+

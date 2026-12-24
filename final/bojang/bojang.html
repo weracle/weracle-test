@@ -4697,6 +4697,9 @@
 8. [상품군 특화 지표(domainSpecs)]
    - 연금/종신/펫/화재/간병/운전자/실손 등 상품군별 핵심 비교 변수(예: 펫=보상비율/자기부담금/1일·연간한도/슬개골, 연금=공시·최저이율/개시연령/예상연금액, 종신=단기납 5·7·10년 환급률/체증여부, 운전자=변호사 경찰조사포함/자부상 14급)를 domainSpecs 배열({label, value})로 반드시 채우세요.
 9. [동일 담보명 표준화] 일반암진단비/암진단비(유사암제외)/통합암진단비 → "일반암 진단비", 유사암/소액암 → "유사암 진단비", 뇌혈관질환 → "뇌혈관질환 진단비", 허혈성심장질환 → "허혈성심장질환 진단비"로 통일.
+10. [합산 금액 사칙연산 100% 검산 · 1페이지 내 숫자 완전 일치]:
+   - highlightBadges, domainSpecs, overviewCards, kpis, scenarios에 합산 한도(예: "총 50만원 (주계약 20만 + 크라운특약 30만)")를 적을 때는 반드시 괄호 안 항목 금액을 실제로 덧셈 검산해 앞쪽 총액과 100% 일치시키세요! (예: 20만+30만=50만원, 절대 60만원으로 오계산 금지!)
+   - 같은 담보(예: 크라운, 충전치료, 임플란트, 일반암 진단비 등)가 상단 배지(highlightBadges)·중간 지표(domainSpecs)·하단 핵심 보장 카드(overviewCards)에 함께 나올 때 서로 다른 금액이 적히지 않도록 100% 통일하세요.
 
 출력 JSON:
 {
@@ -5847,6 +5850,7 @@ ${JSON.stringify(indexedPlans)}`;
 4. 주요·통합치료비의 subItems(세부 지급항목)와 scenarios(수령 시나리오), checkpoints(환급·갱신·면책)를 누락 없이 통합 유지하세요.
 5. 납입기간이 서로 다른 상품(예: 20년납+1년갱신 실손+3년갱신 펫)이 섞여 있으면 specs.totalPremium은 "비갱신 장기상품 기준 총액 + 갱신형 별도"로 정확히 안내하세요.
 6. 모든 특약(소액·세부 특약 포함)을 빠짐없이 sections에 담고, 각 item의 monthlyPremiumWon(개별/합산 월 보험료 숫자)도 보존하세요.
+7. [합산 금액 사칙연산 100% 검산 · 영역 간 숫자 일치]: highlightBadges, domainSpecs, overviewCards, kpis, scenarios에 합산 금액(예: "총 50만원 (주계약 20만 + 특약 30만)")을 적을 때는 괄호 안 항목의 실제 합계와 앞쪽 총액이 100% 일치해야 하며, 같은 담보에 대해 상단 배지·중간 지표·하단 카드 숫자가 서로 다르게 나오지 않도록 통일하세요.
 출력 스키마:
 {"customerName":"","headerSubtitle":"","highlightBadges":[],"basicContract":"","planList":[{"insurer":"","productName":"","subOption":"","period":"","premium":"","insuredName":""}],"specs":{"insured":{"line1":"","line2":""},"period":{"line1":"","line2":""},"monthlyPremium":{"line1":"","line2":""},"totalPremium":{"line1":"","line2":""},"renewalRatio":{"line1":"","line2":""},"surrenderValue":{"line1":"","line2":""}},"waiverSummary":"","overviewCards":[{"themeKey":"cancer","domainTitle":"","headlineBadge":"","summaryRows":[{"label":"","value":""}]}],"overallPoint":"","checkpoints":{"refundNotice":"","surrenderMilestones":[],"renewalNotice":"","waitingNotice":""},"sections":[SINGLE_EXTRACT_PROMPT의 sections 구조 동일 + isMerged boolean]}
 데이터:\n${JSON.stringify(extractedList)}`;
@@ -6973,7 +6977,115 @@ ${JSON.stringify(indexedPlans)}`;
       return extraHtml + sgHtml;
     }
 
+    // 가입제안서 1페이지 요약 사칙연산 자동 검산기 (예: '총 60만원 (주계약 20만 + 크라운특약 30만 등)' → '총 50만원' 자동 교정 + 상단 배지/핵심지표/요약카드 숫자 일치)
+    function auditProposalSummaryMath(data) {
+      if (!data || typeof data !== 'object') return;
+      const AMT_TOKEN_RE = /(\d[\d,]*(?:\.\d+)?)\s*(억|천만|백만|만원|만|원)/g;
+      const TOPIC_RULES = [
+        { key: 'crown', re: /크라운/ },
+        { key: 'filling', re: /충전/ },
+        { key: 'implant', re: /임플란트/ },
+        { key: 'bridge', re: /브릿지/ },
+        { key: 'denture', re: /틀니/ },
+        { key: 'gen_cancer', re: /일반암/ },
+        { key: 'sim_cancer', re: /유사암/ },
+        { key: 'brain', re: /뇌혈관/ },
+        { key: 'heart', re: /허혈성/ }
+      ];
+      const detectTopic = (str) => {
+        const s = String(str || '');
+        for (const t of TOPIC_RULES) { if (t.re.test(s)) return t.key; }
+        return '';
+      };
+
+      // 1) overviewCards 기준 토픽별 검증 금액 수집 (단, 내부 괄호 수식부터 먼저 검산!)
+      const fixParenEquation = (text, refWon = 0) => {
+        const raw = String(text || '');
+        const m = raw.match(/^(.*?)(\d[\d,]*(?:\.\d+)?\s*(?:억(?:\s*\d[\d,]*\s*천만?)?|천만원?|만원|만))(\s*\(([^()]*\+[^()]*)\))(.*)$/);
+        if (!m) return { text: raw, fixedWon: 0 };
+        const [, before, headAmtStr, , innerParen, after] = m;
+        const headWon = parseWonAmount(headAmtStr);
+        if (headWon <= 0) return { text: raw, fixedWon: 0 };
+        // '외 N건', '이상', '포함' 등 일부만 예시로 든 표현은 제외 (단, '등'이 있더라도 refWon이 합계와 정확히 일치하면 오계산 확정!)
+        if (/외\s*\d|이상|포함|최대|별도|×|x|\*/i.test(innerParen)) return { text: raw, fixedWon: 0 };
+        const hasDeung = /등\s*$/.test(innerParen.trim());
+        const parts = innerParen.split('+');
+        if (parts.length < 2) return { text: raw, fixedWon: 0 };
+        let sumWon = 0;
+        let validTerms = 0;
+        for (const p of parts) {
+          const am = p.match(/(\d[\d,]*(?:\.\d+)?\s*(?:억(?:\s*\d[\d,]*\s*천만?)?|천만원?|만원|만))/);
+          if (am) {
+            const w = parseWonAmount(am[1]);
+            if (w > 0) { sumWon += w; validTerms++; }
+          }
+        }
+        if (validTerms < 2 || sumWon <= 0 || sumWon === headWon) return { text: raw, fixedWon: 0 };
+        // '등'이 없는 순수 합산식이거나, '등'이 있더라도 하단 overviewCards 금액(refWon)이 정확히 sumWon과 일치하면 100% AI 암산 오류!
+        if (!hasDeung || (refWon > 0 && refWon === sumWon)) {
+          const cleanInner = hasDeung ? innerParen.replace(/\s*등\s*$/, '').trim() : innerParen;
+          const newAmtStr = formatAmountFromNumber(sumWon);
+          return { text: `${before}${newAmtStr} (${cleanInner})${after}`, fixedWon: sumWon };
+        }
+        return { text: raw, fixedWon: 0 };
+      };
+
+      const overviewTopicWon = new Map();
+      (data.overviewCards || []).forEach(card => {
+        (card.summaryRows || []).forEach(r => {
+          const fx = fixParenEquation(r.value, 0);
+          if (fx.fixedWon > 0) r.value = fx.text;
+          const tk = detectTopic(`${card.domainTitle || ''} ${r.label || ''}`);
+          const w = parseWonAmount(r.value);
+          if (tk && w > 0 && !overviewTopicWon.has(tk)) overviewTopicWon.set(tk, w);
+        });
+      });
+
+      // 2) domainSpecs 검산 & overviewCards와 일치화
+      const verifiedTopicWon = new Map(overviewTopicWon);
+      (data.domainSpecs || []).forEach(sp => {
+        const tk = detectTopic(`${sp.label || ''} ${sp.value || ''}`);
+        const refWon = tk ? (overviewTopicWon.get(tk) || 0) : 0;
+        const fx = fixParenEquation(sp.value, refWon);
+        if (fx.fixedWon > 0) {
+          sp.value = fx.text;
+          if (tk) verifiedTopicWon.set(tk, fx.fixedWon);
+        }
+      });
+
+      // 3) sections[].kpis & scenarios 검산
+      (data.sections || []).forEach(sec => {
+        (sec.kpis || []).forEach(k => {
+          const tk = detectTopic(`${sec.sectionTitle || ''} ${k.label || ''}`);
+          const fx = fixParenEquation(k.value, tk ? (verifiedTopicWon.get(tk) || 0) : 0);
+          if (fx.fixedWon > 0) k.value = fx.text;
+        });
+        (sec.scenarios || []).forEach(sc => {
+          const fx = fixParenEquation(sc.total, 0);
+          if (fx.fixedWon > 0) sc.total = fx.text;
+        });
+      });
+
+      // 4) highlightBadges 숫자 일치화 (예: '크라운 60만원' → 검증된 '크라운 50만원')
+      if (Array.isArray(data.highlightBadges) && verifiedTopicWon.size > 0) {
+        data.highlightBadges = data.highlightBadges.map(b => {
+          const s = String(b || '');
+          const tk = detectTopic(s);
+          if (!tk || !verifiedTopicWon.has(tk)) return s;
+          const targetWon = verifiedTopicWon.get(tk);
+          const am = s.match(/(\d[\d,]*(?:\.\d+)?\s*(?:억(?:\s*\d[\d,]*\s*천만?)?|천만원?|만원|만))/);
+          if (!am) return s;
+          const curWon = parseWonAmount(am[1]);
+          if (curWon > 0 && curWon !== targetWon) {
+            return s.replace(am[1], formatAmountFromNumber(targetWon));
+          }
+          return s;
+        });
+      }
+    }
+
     function renderCombinedView(data, isMulti, mismatchNames, rawExtractedList) {
+      auditProposalSummaryMath(data);
       resetUndoSnapshot();
       analysisViewState = null;
       baSimState = null;

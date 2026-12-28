@@ -694,7 +694,8 @@
             display: flex; align-items: center; gap: 8px; z-index: 10002; position: relative;
         }
         .btn-zoom-download:hover { background: #f5f5f7; transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.15); } 
-    </style>
+      .tg-new-pill{display:inline-flex;align-items:center;justify-content:center;padding:1px 6px;border-radius:99px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;letter-spacing:0.2px;line-height:1.4;vertical-align:middle;margin-left:4px;flex-shrink:0;}
+</style>
 <!--  수파베이스 SDK 추가 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- 타겟관리 정밀 엔진 & 100명 그룹 관리자 -->
@@ -2569,22 +2570,50 @@
             loadAllDataAndMerge();
             fetchDailyNews();
 
+            const TG_NEW_BADGE_MS = 30 * 24 * 60 * 60 * 1000;
+            function isContentNew30Days(c) {
+                if (!c || !c.createdAt) return false;
+                const t = new Date(c.createdAt).getTime();
+                if (isNaN(t)) return false;
+                const diff = Date.now() - t;
+                return diff >= 0 && diff <= TG_NEW_BADGE_MS;
+            }
+            function refreshTabNewDots() {
+                document.querySelectorAll('.t-tab').forEach(tab => {
+                    const tp = tab.getAttribute('data-type');
+                    const list = menus[tp] || [];
+                    const menuSet = new Set(list.map(m => m.title));
+                    const hasNew = Array.isArray(globalContents) && globalContents.some(c => menuSet.has(c.menu) && isContentNew30Days(c));
+                    const old = tab.querySelector('.tg-new-pill');
+                    if (hasNew && !old) {
+                        const sp = document.createElement('span');
+                        sp.className = 'tg-new-pill';
+                        sp.textContent = 'NEW';
+                        tab.appendChild(sp);
+                    } else if (!hasNew && old) {
+                        old.remove();
+                    }
+                });
+            }
             function renderFilters(type) {
     filterListContainer.innerHTML = ""; 
     let rowHtml = `<div class="cat-items" style="display: flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; align-items: center;">`;
     
     menus[type].forEach(menu => {
         const activeClass = menu.active ? "active" : "";
+        const hasNew = Array.isArray(globalContents) && globalContents.some(c => c.menu === menu.title && isContentNew30Days(c));
         rowHtml += `
             <div class="filter-item ${activeClass}" data-menutype="${type}" data-key="${menu.title}" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 12px; cursor: pointer; transition: all 0.2s ease; background: ${menu.active ? '#eff6ff' : '#f8fafc'}; border: 1.5px solid ${menu.active ? '#2563eb' : '#e2e8f0'}; box-shadow: ${menu.active ? '0 2px 8px rgba(37,99,235,0.12)' : 'none'};">
                 ${menu.icon ? `<span class="filter-icon" style="font-size: 15px; line-height: 1;">${menu.icon}</span>` : ''}
                 <span class="filter-title" style="font-size: 13px; font-weight: 700; color: ${menu.active ? '#2563eb' : '#475569'}; white-space: nowrap;">${menu.displayTitle || menu.title}</span>
+                ${hasNew ? '<span class="tg-new-pill">NEW</span>' : ''}
                 <span class="filter-desc" style="display: none;">${menu.desc}</span>
             </div>
         `;
     });
     rowHtml += `</div>`;
     filterListContainer.innerHTML = rowHtml;
+    refreshTabNewDots();
     attachFilterEvents();
 }
 
@@ -2775,10 +2804,18 @@ const menuTitle = (this.getAttribute("data-key") || this.querySelector(".filter-
                                 const cbUseLogo = cardEl.querySelector('.cb-use-logo');
                                 if (cbUseLogo) cbUseLogo.checked = true;
 
-                                const setTitleInfo = (title, badge) => {
+                                const setTitleInfo = (title, badge, isNew) => {
                                     const tEl = cardEl.querySelector('.card-title-text');
                                     const bEl = cardEl.querySelector('.card-badge');
-                                    if (tEl) tEl.innerText = title;
+                                    if (tEl) {
+                                        tEl.textContent = title;
+                                        if (isNew) {
+                                            const sp = document.createElement('span');
+                                            sp.className = 'tg-new-pill';
+                                            sp.textContent = 'NEW';
+                                            tEl.appendChild(sp);
+                                        }
+                                    }
                                     if (bEl) bEl.innerText = badge;
                                 };
 
@@ -2808,7 +2845,7 @@ const menuTitle = (this.getAttribute("data-key") || this.querySelector(".filter-
                                 } else {
                                     cardEl.dataset.isDaily = 'false';
                                     if (content) {
-                                        setTitleInfo(content.title || `Type ${String.fromCharCode(64+i)}. 맞춤 화법`, `${i} / ${totalSlides}`);
+                                        setTitleInfo(content.title || `Type ${String.fromCharCode(64+i)}. 맞춤 화법`, `${i} / ${totalSlides}`, isContentNew30Days(content));
                                         const updateCardImageView = () => {
                                             const useLogo = cbUseLogo ? cbUseLogo.checked : true;
                                             if (content.image && content.image.startsWith('http')) {

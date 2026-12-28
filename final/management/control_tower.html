@@ -8593,6 +8593,14 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       };
     }
 
+    const TG_NEW_BADGE_MS = 30 * 24 * 60 * 60 * 1000;
+    function isTgContentNew30(c) {
+      if (!c || !c.createdAt) return false;
+      const t = new Date(c.createdAt).getTime();
+      if (isNaN(t)) return false;
+      const diff = Date.now() - t;
+      return diff >= 0 && diff <= TG_NEW_BADGE_MS;
+    }
     function normalizeTgContent(raw, idx) {
       const r = raw && typeof raw === 'object' ? raw : {};
       const mc = TOWER_TG_MAIN_CATS.includes(r.mainCategory) ? r.mainCategory : '오늘의 추천 타겟';
@@ -8603,7 +8611,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         num: Number(r.num) || 1,
         title: String(r.title || '').trim(),
         image: String(r.image || '').trim(),
-        text: String(r.text || '')
+        text: String(r.text || ''),
+        createdAt: String(r.createdAt || '').trim()
       };
     }
 
@@ -8803,6 +8812,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
               <div class="meta-card-badges">
                 <span class="meta-pill image">${escapePromoAttr(c.menu || '미분류')}</span>
                 <span class="meta-pill">카드 #${c.num || 1}</span>
+                ${isTgContentNew30(c) ? '<span class="meta-pill" style="background:#ef4444;color:#fff;border-color:#ef4444;font-weight:900;">NEW</span>' : ''}
               </div>
               <div class="meta-card-title">${escapePromoAttr(c.title || '(카드 제목 미입력)')}</div>
               <div class="meta-card-actions" onclick="event.stopPropagation()">
@@ -8973,7 +8983,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         num: maxNum + 1,
         title: '새 발송 콘텐츠 제목',
         image: '',
-        text: ''
+        text: '',
+        createdAt: new Date().toISOString()
       }, towerTgContents.length);
       towerTgContents.push(item);
       towerTgSelectedUid = item._uid;
@@ -8993,7 +9004,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         ...orig,
         _uid: '',
         num: maxNum + 1,
-        title: (orig.title || '발송 콘텐츠') + ' (복사본)'
+        title: (orig.title || '발송 콘텐츠') + ' (복사본)',
+        createdAt: new Date().toISOString()
       }, towerTgContents.length);
       towerTgContents.push(copy);
       towerTgSelectedUid = copy._uid;
@@ -9130,7 +9142,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           num: Number(c.num) || 1,
           title: String(c.title || '').trim(),
           image: String(c.image || '').trim(),
-          text: String(c.text || '')
+          text: String(c.text || ''),
+          createdAt: String(c.createdAt || '').trim()
         }))
       };
 

@@ -2578,42 +2578,22 @@
                 const diff = Date.now() - t;
                 return diff >= 0 && diff <= TG_NEW_BADGE_MS;
             }
-            function refreshTabNewDots() {
-                document.querySelectorAll('.t-tab').forEach(tab => {
-                    const tp = tab.getAttribute('data-type');
-                    const list = menus[tp] || [];
-                    const menuSet = new Set(list.map(m => m.title));
-                    const hasNew = Array.isArray(globalContents) && globalContents.some(c => menuSet.has(c.menu) && isContentNew30Days(c));
-                    const old = tab.querySelector('.tg-new-pill');
-                    if (hasNew && !old) {
-                        const sp = document.createElement('span');
-                        sp.className = 'tg-new-pill';
-                        sp.textContent = 'NEW';
-                        tab.appendChild(sp);
-                    } else if (!hasNew && old) {
-                        old.remove();
-                    }
-                });
-            }
             function renderFilters(type) {
     filterListContainer.innerHTML = ""; 
     let rowHtml = `<div class="cat-items" style="display: flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; align-items: center;">`;
     
     menus[type].forEach(menu => {
         const activeClass = menu.active ? "active" : "";
-        const hasNew = Array.isArray(globalContents) && globalContents.some(c => c.menu === menu.title && isContentNew30Days(c));
         rowHtml += `
             <div class="filter-item ${activeClass}" data-menutype="${type}" data-key="${menu.title}" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 12px; cursor: pointer; transition: all 0.2s ease; background: ${menu.active ? '#eff6ff' : '#f8fafc'}; border: 1.5px solid ${menu.active ? '#2563eb' : '#e2e8f0'}; box-shadow: ${menu.active ? '0 2px 8px rgba(37,99,235,0.12)' : 'none'};">
                 ${menu.icon ? `<span class="filter-icon" style="font-size: 15px; line-height: 1;">${menu.icon}</span>` : ''}
                 <span class="filter-title" style="font-size: 13px; font-weight: 700; color: ${menu.active ? '#2563eb' : '#475569'}; white-space: nowrap;">${menu.displayTitle || menu.title}</span>
-                ${hasNew ? '<span class="tg-new-pill">NEW</span>' : ''}
                 <span class="filter-desc" style="display: none;">${menu.desc}</span>
             </div>
         `;
     });
     rowHtml += `</div>`;
     filterListContainer.innerHTML = rowHtml;
-    refreshTabNewDots();
     attachFilterEvents();
 }
 

@@ -9109,18 +9109,27 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
 
-        // WERACLE (white) + LAB (#38bdf8)
-        const logoFs = Math.round(28 * sc);
-        ctx.font = `900 ${logoFs}px Outfit, "Segoe UI", sans-serif`;
+        // 가로형 공식 WERACLE LAB 로고 (화이트 캡슐 위 네이비 #192F59 + 스카이블루 #3FA9DF)
+        const logoFs = Math.round(25 * sc);
+        ctx.font = `900 ${logoFs}px Outfit, Montserrat, "Arial Black", sans-serif`;
         const w1 = ctx.measureText('WERACLE ').width;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText('WERACLE ', padX, midY);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillText('LAB', padX + w1, midY);
         const w2 = ctx.measureText('LAB').width;
+        const lpPadX = Math.round(16 * sc);
+        const lpW = w1 + w2 + lpPadX * 2;
+        const lpH = Math.round(44 * sc);
+        const lpY = midY - lpH / 2;
+        ctx.save();
+        drawRoundedRectPath(ctx, padX, lpY, lpW, lpH, Math.round(10 * sc));
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.fillStyle = '#192F59';
+        ctx.fillText('WERACLE ', padX + lpPadX, midY + 1);
+        ctx.fillStyle = '#3FA9DF';
+        ctx.fillText('LAB', padX + lpPadX + w1, midY + 1);
+        ctx.restore();
 
         // 구분선 + 회원 전용 문구
-        const divX = padX + w1 + w2 + Math.round(16 * sc);
+        const divX = padX + lpW + Math.round(14 * sc);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
         ctx.fillRect(divX, midY - Math.round(12 * sc), Math.max(2, Math.round(2 * sc)), Math.round(24 * sc));
 

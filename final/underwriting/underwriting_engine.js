@@ -2274,22 +2274,117 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
     const dentureItems = [];
     const cavityItems = [];
     const perioItems = [];
+    const allDentalVisits5y = [];
+    const seenDentureKeys = new Set();
+    const seenCavityKeys = new Set();
+    const seenPerioKeys = new Set();
+
+    // 치과 방문별 세부 처치명 맵 (5년 전체 치과 방문 이력에 처치 내용 함께 표기)
+    const dentalProcNoise = /진찰료|초진|재진|방사선|촬영|파노라마|치근단|마취|전달마취|침윤마취|관리료|안전관리|소독|세척|가산|후처치/i;
+    const dentalProcMap = new Map();
+    detailList.forEach(d => {
+        if (!isDentalItem(d)) return;
+        const pKey = `${d.treatmentStartDate}|${hospitalMatchKey(d.medicalCenter)}`;
+        const cname = String(d.codeName || '').trim();
+        if (!cname || cname === '-' || dentalProcNoise.test(cname)) return;
+        if (!dentalProcMap.has(pKey)) dentalProcMap.set(pKey, []);
+        const arr = dentalProcMap.get(pKey);
+        if (!arr.includes(cname)) arr.push(cname);
+    });
 
     hospitalBasicList.forEach(b => {
         const dt = parseUwDate(b.treatmentStartDate);
         const plainCode = b.cleanCode.replace(/\./g, '');
-        if (b.cleanDxName.includes('틀니') || b.cleanDxName.includes('의치')) dentureItems.push(b);
-        if (dt && dt >= d1y && (plainCode.startsWith('K02') || b.cleanDxName.includes('우식') || b.cleanDxName.includes('충치'))) cavityItems.push(b);
+        const dxName = String(b.cleanDxName || '');
+
+        if (dt && dt >= d5y && dt <= now && isDentalItem(b)) {
+            const pKey = `${b.treatmentStartDate}|${hospitalMatchKey(b.medicalCenter)}`;
+            const procs = dentalProcMap.get(pKey) || [];
+            allDentalVisits5y.push({
+                ...b,
+                procSummary: procs.slice(0, 3).join(', ')
+            });
+        }
+
+        if (/틀니|의치/.test(dxName)) {
+            const dKey = `${b.treatmentStartDate}|${hospitalMatchKey(b.medicalCenter)}`;
+            if (!seenDentureKeys.has(dKey)) {
+                seenDentureKeys.add(dKey);
+                dentureItems.push({ ...b, displayTitle: `[${b.cleanCode}] ${dxName}` });
+            }
+        }
+
+        if (dt && dt >= d1y && dt <= now) {
+            const isCavity = plainCode.startsWith('K02') || /우식|충치/.test(dxName);
+            const isNerve = !isCavity && (plainCode.startsWith('K04') || /치수염|근관|신경치료/.test(dxName));
+            if (isCavity || isNerve) {
+                const cKey = `${b.treatmentStartDate}|${hospitalMatchKey(b.medicalCenter)}|${plainCode || dxName}`;
+                if (!seenCavityKeys.has(cKey)) {
+                    seenCavityKeys.add(cKey);
+                    cavityItems.push({
+                        ...b,
+                        cavityType: isCavity ? '1년내 충치' : '1년내 신경치료(치수)'
+                    });
+                }
+            }
+        }
+
+        // 치아상실(K08.1 등) 상병으로 5년 내 기록된 경우 치주·발치 항목에도 보완 포함
+        if (dt && dt >= d5y && dt <= now && (plainCode.startsWith('K081') || /치아의?\s*상실|치아상실/.test(dxName))) {
+            const pKey = `${b.treatmentStartDate}|${hospitalMatchKey(b.medicalCenter)}|${plainCode || dxName}`;
+            if (!seenPerioKeys.has(pKey)) {
+                seenPerioKeys.add(pKey);
+                perioItems.push({
+                    treatmentStartDate: b.treatmentStartDate,
+                    medicalCenter: b.medicalCenter,
+                    codeName: `[${b.cleanCode}] ${dxName}`,
+                    perioType: '치아상실'
+                });
+            }
+        }
     });
 
     detailList.forEach(d => {
         const dt = parseUwDate(d.treatmentStartDate);
-        if (!dt || dt < d5y) return;
-        const combo = `${d.codeName || ''} ${d.medicalDetails || ''}`;
-        if (!/후처치/.test(combo) && /치주소파술|치은박리|구강내소염수술|치은절제|(치주.*수술)|(치주.*발치)/.test(combo)) {
-            perioItems.push(d);
+        if (!dt || dt < d5y || dt > now) return;
+        const codeNm = String(d.codeName || '').trim();
+        const combo = `${codeNm} ${d.medicalDetails || ''}`;
+
+        // 틀니·의치 세부 처치 보완 탐지
+        if (/완전틀니|부분틀니|국소의치|총의치|레진상.*틀니|금속상.*틀니/.test(combo)) {
+            const dKey = `${d.treatmentStartDate}|${hospitalMatchKey(d.medicalCenter)}`;
+            if (!seenDentureKeys.has(dKey)) {
+                seenDentureKeys.add(dKey);
+                dentureItems.push({
+                    treatmentStartDate: d.treatmentStartDate,
+                    medicalCenter: d.medicalCenter,
+                    cleanCode: '틀니',
+                    cleanDxName: codeNm,
+                    displayTitle: codeNm
+                });
+            }
+        }
+
+        // 최근 5년 치주수술 및 발치 (단순 발치술·난발치·매복치 발치 포함!)
+        const perioExclude = /후처치|소독|세척|단순처치|치석제거|스케일링|방사선|촬영|파노라마|진찰|마취|관리료|드레싱/i;
+        const isExtract = /발치|난발치|매복치/.test(codeNm);
+        const isPerioSurg = /치주소파|치은박리|치근활택|치은절제|치관확장|치조골성형|구강내소염수술|치주.*수술|치근단절제|치아재식|임플란트/.test(combo);
+        if (!perioExclude.test(codeNm) && (isExtract || isPerioSurg)) {
+            const pKey = `${d.treatmentStartDate}|${hospitalMatchKey(d.medicalCenter)}|${codeNm}`;
+            if (!seenPerioKeys.has(pKey)) {
+                seenPerioKeys.add(pKey);
+                perioItems.push({
+                    ...d,
+                    perioType: isExtract ? '발치' : '치주수술'
+                });
+            }
         }
     });
+
+    dentureItems.sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
+    cavityItems.sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
+    perioItems.sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
+    allDentalVisits5y.sort((a, b) => b.treatmentStartDate.localeCompare(a.treatmentStartDate));
 
     return {
         headlineVerdict,
@@ -2328,7 +2423,7 @@ function evaluateAllUnderwritingRules(hospitalBasicList, detailList, dedupDrugLi
             surg3m: surgeries3m,
             retest3m
         },
-        denEval: { dentureItems, cavityItems, perioItems }
+        denEval: { dentureItems, cavityItems, perioItems, allDentalVisits5y }
     };
 }
 
@@ -3639,16 +3734,18 @@ function renderUnderwritingData(data, patientName, options = {}) {
         const dCnt = denEval.dentureItems.length;
         const cCnt = denEval.cavityItems.length;
         const pCnt = denEval.perioItems.length;
+        const vCnt = (denEval.allDentalVisits5y || []).length;
         const denClean = dCnt === 0 && cCnt === 0 && pCnt === 0;
         denSummaryEl.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                <div style="font-weight:900; font-size:14.5px; color:#0f172a;">치아보험 3대 고지 점검 결과</div>
-                <span class="point-tag ${denClean ? 'tag-pass' : 'tag-warn'}">${denClean ? '치아 고지사항 없음' : `고지 확인 ${dCnt + cCnt + pCnt}건`}</span>
+                <div style="font-weight:900; font-size:14.5px; color:#0f172a;">치아보험 3대 고지 점검 · 5년 치과 이력</div>
+                <span class="point-tag ${denClean ? 'tag-pass' : 'tag-warn'}">${denClean ? (vCnt > 0 ? '3대 고지 없음 (일반 치과방문 참고)' : '치아 고지사항 없음') : `고지 확인 ${dCnt + cCnt + pCnt}건`}</span>
             </div>
             <div class="hero-stat-strip" style="margin-bottom:0;">
                 <span class="hero-stat-pill">틀니(의치) <b style="color:${dCnt > 0 ? '#dc2626' : '#059669'};">${dCnt}건</b></span>
-                <span class="hero-stat-pill">최근 1년 충치 <b style="color:${cCnt > 0 ? '#d97706' : '#059669'};">${cCnt}건</b></span>
+                <span class="hero-stat-pill">최근 1년 충치·신경 <b style="color:${cCnt > 0 ? '#d97706' : '#059669'};">${cCnt}건</b></span>
                 <span class="hero-stat-pill">최근 5년 치주수술·발치 <b style="color:${pCnt > 0 ? '#7c3aed' : '#059669'};">${pCnt}건</b></span>
+                <span class="hero-stat-pill">5년 전체 치과 방문 <b style="color:#113f67;">${vCnt}건</b></span>
             </div>
         `;
     }
@@ -3658,17 +3755,35 @@ function renderUnderwritingData(data, patientName, options = {}) {
         let dHtml = `<tr class="group-header-row" data-period-group="denture"><td colspan="6">1. 틀니(의치) 치료·착용 이력</td></tr>`;
         dHtml += denEval.dentureItems.length === 0
             ? `<tr data-cat="denture"><td colspan="6" class="clean-pass-td">틀니(의치) 기록이 없습니다.</td></tr>`
-            : denEval.dentureItems.map(i => `<tr data-cat="denture" class="row-hosp"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>[${escapeSafeHtml(i.cleanCode)}] ${escapeSafeHtml(i.cleanDxName)}</td><td><span class="uw-badge b-hosp">틀니</span></td><td style="text-align:center;">1일</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+            : denEval.dentureItems.map(i => `<tr data-cat="denture" class="row-hosp"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>${escapeSafeHtml(i.displayTitle || `[${i.cleanCode}] ${i.cleanDxName}`)}</td><td><span class="uw-badge b-hosp">틀니</span></td><td style="text-align:center;">1일</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
 
-        dHtml += `<tr class="group-header-row" data-period-group="cavity"><td colspan="6">2. 최근 1년 이내 충치(치아우식증) 치료</td></tr>`;
+        dHtml += `<tr class="group-header-row" data-period-group="cavity"><td colspan="6">2. 최근 1년 이내 충치(치아우식증) · 신경치료(치수염)</td></tr>`;
         dHtml += denEval.cavityItems.length === 0
-            ? `<tr data-cat="cavity"><td colspan="6" class="clean-pass-td">최근 1년 이내 충치 치료 내역이 없습니다.</td></tr>`
-            : denEval.cavityItems.map(i => `<tr data-cat="cavity" class="row-treat7"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>[${escapeSafeHtml(i.cleanCode)}] ${escapeSafeHtml(i.cleanDxName)}</td><td><span class="uw-badge b-treat7">1년내 충치</span></td><td style="text-align:center;">${escapeSafeHtml(i.numberVisitDays)}일</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+            ? `<tr data-cat="cavity"><td colspan="6" class="clean-pass-td">최근 1년 이내 충치·신경치료 내역이 없습니다.</td></tr>`
+            : denEval.cavityItems.map(i => `<tr data-cat="cavity" class="row-treat7"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>[${escapeSafeHtml(i.cleanCode)}] ${escapeSafeHtml(i.cleanDxName)}</td><td><span class="uw-badge b-treat7">${escapeSafeHtml(i.cavityType || '1년내 충치')}</span></td><td style="text-align:center;">${escapeSafeHtml(i.numberVisitDays)}일</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
 
-        dHtml += `<tr class="group-header-row" data-period-group="perio"><td colspan="6">3. 최근 5년 이내 치주질환 수술·발치</td></tr>`;
+        dHtml += `<tr class="group-header-row" data-period-group="perio"><td colspan="6">3. 최근 5년 이내 치주질환 수술 · 발치 · 치아상실</td></tr>`;
         dHtml += denEval.perioItems.length === 0
             ? `<tr data-cat="perio"><td colspan="6" class="clean-pass-td">최근 5년 이내 치주수술 및 발치 내역이 없습니다.</td></tr>`
-            : denEval.perioItems.map(i => `<tr data-cat="perio" class="row-surg"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>${escapeSafeHtml(i.codeName)}</td><td><span class="uw-badge b-surg">치주수술·발치</span></td><td style="text-align:center;">1회</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+            : denEval.perioItems.map(i => `<tr data-cat="perio" class="row-surg"><td>${escapeSafeHtml(i.treatmentStartDate)}</td><td>${escapeSafeHtml(i.codeName)}</td><td><span class="uw-badge b-surg">${escapeSafeHtml(i.perioType || '치주수술·발치')}</span></td><td style="text-align:center;">1회</td><td>${escapeSafeHtml(i.medicalCenter)}</td><td style="text-align:center;"><span class="point-tag tag-warn">고지필요</span></td></tr>`).join('');
+
+        const allVisits = denEval.allDentalVisits5y || [];
+        dHtml += `<tr class="group-header-row" data-period-group="visits"><td colspan="6">4. 최근 5년 전체 치과 방문 이력 (${allVisits.length}건 · 스케일링·1년 경과 치료 등 참고)</td></tr>`;
+        dHtml += allVisits.length === 0
+            ? `<tr data-cat="visits"><td colspan="6" class="clean-pass-td">최근 5년 이내 치과 방문 이력이 없습니다.</td></tr>`
+            : allVisits.map(i => `
+                <tr data-cat="visits">
+                    <td>${escapeSafeHtml(i.treatmentStartDate)}</td>
+                    <td>
+                        <b>[${escapeSafeHtml(i.cleanCode)}] ${escapeSafeHtml(i.cleanDxName)}</b>
+                        ${i.procSummary ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">처치: ${escapeSafeHtml(i.procSummary)}</div>` : ''}
+                    </td>
+                    <td><span class="uw-badge b-muted">치과 방문</span></td>
+                    <td style="text-align:center;">${escapeSafeHtml(i.numberVisitDays)}일</td>
+                    <td>${escapeSafeHtml(i.medicalCenter)}</td>
+                    <td style="text-align:center;"><span class="point-tag tag-pass">참고</span></td>
+                </tr>
+            `).join('');
 
         denTableTbody.innerHTML = dHtml;
     }

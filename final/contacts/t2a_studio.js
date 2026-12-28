@@ -754,7 +754,13 @@
           const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sheetId + '/values/' + encodeURIComponent("'청구관리'!A2:M");
           const resp = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
           if (!resp.ok) {
-            console.warn('[T2A Claim] 청구관리 시트 응답:', resp.status);
+            console.warn('[T2A Claim] 청구관리 시트 없음/응답:', resp.status);
+            if (resp.status === 400 || resp.status === 404) {
+              window.weracleClaimRecords = [];
+              window._t2aClaimFetchedOk = true;
+              try { localStorage.removeItem('weracle_claim_records'); localStorage.removeItem('weracle_claim_sheet_id'); } catch (_) {}
+              if (typeof window.renderT2AContractLookup === 'function') window.renderT2AContractLookup();
+            }
             return;
           }
           const data = await resp.json();
@@ -776,8 +782,10 @@
 
           window.weracleClaimRecords = parsed;
           window._t2aClaimFetchedOk = true;
-          try { localStorage.setItem('weracle_claim_records', JSON.stringify(parsed)); } catch (_) {}
-          if (typeof renderT2AContractViewPreview === 'function') {
+          try { localStorage.setItem('weracle_claim_records', JSON.stringify(parsed)); localStorage.setItem('weracle_claim_sheet_id', sheetId); } catch (_) {}
+          if (typeof window.renderT2AContractLookup === 'function') {
+            window.renderT2AContractLookup();
+          } else if (typeof renderT2AContractViewPreview === 'function') {
             renderT2AContractViewPreview();
           }
         } catch (err) {
@@ -789,8 +797,13 @@
     })();
 
     const claimRecordsPool = (function () {
-      if (Array.isArray(window.weracleClaimRecords) && window.weracleClaimRecords.length) return window.weracleClaimRecords;
+      if (Array.isArray(window.weracleClaimRecords)) return window.weracleClaimRecords;
       try {
+        const curSid = (window.currentProfile && window.currentProfile.google_sheet_id) ||
+          (window.parent && window.parent.currentProfile && window.parent.currentProfile.google_sheet_id) ||
+          localStorage.getItem('g_sheet_id') || localStorage.getItem('user_spreadsheet_id') || '';
+        const savedSid = localStorage.getItem('weracle_claim_sheet_id') || '';
+        if (!savedSid || (curSid && savedSid !== curSid)) return [];
         const p = JSON.parse(localStorage.getItem('weracle_claim_records') || '[]');
         if (Array.isArray(p)) return p;
       } catch (_) {}
@@ -821,9 +834,8 @@
     };
     const hasClaimRecord = (r) => {
       if (!r) return false;
+      if (r._isClaimOnlyRow) return true;
       if (getMatchedClaim(r)) return true;
-      if (r['청구이력'] || String(r['특이사항'] || '').includes('청구')) return true;
-      if (Array.isArray(r._claimRecords) && r._claimRecords.length > 0) return true;
       return false;
     };
 
@@ -865,7 +877,7 @@
       birth: list.filter(isWithin30DaysBirth).length,
       sang: list.filter(isWithin30DaysSang).length,
       expiry: list.filter(hasSoonExpiry).length,
-      claim: claimRecordsPool.length > 0 ? claimRecordsPool.length : list.filter(hasClaimRecord).length
+      claim: claimRecordsPool.length
     };
     const traitCounts = {
       driver: list.filter(r => r['운전여부'] === '예' || r['차량용도']).length,

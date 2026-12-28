@@ -49,66 +49,27 @@ async function initSupabaseConfigOnly() {
         });
     }
 
-    // 2. 클라이언트 초기화 (localStorage 5MB 용량 초과 시 캐시 자동 정리 후 세션 저장 보장)
+    // 2. 클라이언트 초기화 (사용자 localStorage 데이터는 단 1건도 지우지 않고, 5MB 초과 시 별도 sessionStorage로 안전 폴백)
     const { url, anonKey } = window.SUPABASE_CONFIG;
-    const EVICTABLE_CACHE_KEYS = [
-        'weracle_a4_cover_library_v2',
-        'weracle_simple_cover_vault',
-        'weracle_card_vault_v2',
-        'weracle_digital_cards',
-        'weracle_crm_customers_cache',
-        'weracle_crm_insurance_cache',
-        'weracle_crm_cached_data',
-        'demo_crm_data',
-        'weracle_target_cms_v1',
-        'weracle_claim_records',
-        'weracle_user_logo',
-        'weracle_user_avatar',
-        'cached_profile'
-    ];
     const safeAuthStorage = {
         getItem(key) {
             try {
-                const v = localStorage.getItem(key);
-                if (v !== null) return v;
+                const sv = sessionStorage.getItem(key);
+                if (sv !== null) return sv;
             } catch (_) {}
-            try { return sessionStorage.getItem(key); } catch (_) { return null; }
+            try { return localStorage.getItem(key); } catch (_) { return null; }
         },
         setItem(key, value) {
             try {
                 localStorage.setItem(key, value);
+                try { sessionStorage.removeItem(key); } catch (_) {}
                 return;
             } catch (e) {
-                // QuotaExceededError 발생 시 재로딩 가능한 대용량 캐시 자동 정리 후 재시도
+                // localStorage 5MB 초과 시 기존 캐시/사용자 데이터를 전혀 건드리지 않고 sessionStorage에 세션 저장
                 try {
-                    for (let i = 0; i < EVICTABLE_CACHE_KEYS.length; i++) {
-                        localStorage.removeItem(EVICTABLE_CACHE_KEYS[i]);
-                        try {
-                            localStorage.setItem(key, value);
-                            console.warn('[Auth] localStorage 용량 부족으로 캐시 정리 후 세션 저장 완료:', EVICTABLE_CACHE_KEYS[i]);
-                            return;
-                        } catch (_) {}
-                    }
-                    // 그래도 부족하면 auth 토큰 외 가장 큰 키 2개 제거 후 재시도
-                    const keys = [];
-                    for (let i = 0; i < localStorage.length; i++) {
-                        const k = localStorage.key(i);
-                        if (k && !k.startsWith('sb-') && k !== key) {
-                            keys.push({ k, len: (localStorage.getItem(k) || '').length });
-                        }
-                    }
-                    keys.sort((a, b) => b.len - a.len);
-                    for (let i = 0; i < Math.min(3, keys.length); i++) {
-                        localStorage.removeItem(keys[i].k);
-                        try {
-                            localStorage.setItem(key, value);
-                            console.warn('[Auth] 대용량 항목 정리 후 세션 저장 완료:', keys[i].k);
-                            return;
-                        } catch (_) {}
-                    }
+                    sessionStorage.setItem(key, value);
+                    console.warn('[Auth] localStorage 용량 초과 — 기존 데이터 보존 후 sessionStorage에 로그인 세션 저장 완료');
                 } catch (_) {}
-                // 최후 안전망: sessionStorage에라도 저장하여 로그인 유지
-                try { sessionStorage.setItem(key, value); } catch (_) {}
             }
         },
         removeItem(key) {
@@ -121,7 +82,7 @@ async function initSupabaseConfigOnly() {
         window.sb = window.supabase.createClient(url, anonKey, {
             auth: { storage: safeAuthStorage }
         });
-        console.log(" Supabase Client Initialized (Config Only · Quota-Safe)!");
+        console.log(" Supabase Client Initialized (Config Only · Non-Destructive Quota-Safe)!");
     } catch (apiError) {
         console.error(" Supabase Initialization Failed:", apiError);
         window.sb = null;

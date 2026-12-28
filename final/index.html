@@ -5726,6 +5726,14 @@ window.openMyPageFromSidebar = function() {
 // --- Recovered Auth Logic ---
 let isSessionChecked = false;
 async function checkSession() {
+    try {
+        const _qsSelf = new URLSearchParams(window.location.search);
+        let _dlSid = _qsSelf.get('s') || '';
+        if (!_dlSid && window.top && window.top !== window) {
+            try { _dlSid = new URLSearchParams(window.top.location.search).get('s') || ''; } catch(_) {}
+        }
+        if (_dlSid) sessionStorage.setItem('weracle_pending_strategy_id', _dlSid);
+    } catch(_) {}
     if (!window.sb || !window.sb.auth) {
         console.log('Waiting for Supabase client...');
         setTimeout(checkSession, 500);
@@ -6011,6 +6019,27 @@ async function checkSession() {
             if (wAuth && wAuth.style.display !== 'none') {
                 wAuth.style.display = 'none';
             }
+            try {
+                const _pendingSid = sessionStorage.getItem('weracle_pending_strategy_id');
+                if (_pendingSid) {
+                    sessionStorage.removeItem('weracle_pending_strategy_id');
+                    try {
+                        const _u = new URL(window.location.href);
+                        _u.searchParams.delete('s');
+                        history.replaceState(null, '', _u.pathname + _u.search + _u.hash);
+                    } catch(_) {}
+                    try {
+                        if (window.top && window.top !== window) {
+                            const _tu = new URL(window.top.location.href);
+                            _tu.searchParams.delete('s');
+                            window.top.history.replaceState(null, '', _tu.pathname + _tu.search + _tu.hash);
+                        }
+                    } catch(_) {}
+                    if (typeof loadSubPage === 'function') {
+                        loadSubPage('고객관리', '상품 전략', 'strategy/strategy_plan.html?v=20261228_dl1&s=' + encodeURIComponent(_pendingSid));
+                    }
+                }
+            } catch(_) {}
         } else {
             // [개발 및 디자인 검토용] 로그인 상태 미리보기 모드 지원
             const urlParams = new URLSearchParams(window.location.search);
@@ -6040,7 +6069,13 @@ async function checkSession() {
 
             wIsLoggedIn = false;
             updateProfileUI(null, null);
-            if (typeof showDashboardHome === 'function') showDashboardHome();
+            let _hasPendingDl = false;
+            try { _hasPendingDl = Boolean(sessionStorage.getItem('weracle_pending_strategy_id')); } catch(_) {}
+            if (_hasPendingDl && typeof openAuthModal === 'function') {
+                openAuthModal('login');
+            } else if (typeof showDashboardHome === 'function') {
+                showDashboardHome();
+            }
         }
     } catch (err) {
         console.error("Session check error:", err);
@@ -6331,7 +6366,7 @@ function updateProfileUI(user, profile) {
 
                 <!-- 4. 통합 관제 컨트롤타워 (관리자 전용) -->
                 ${(grade === 'manager' || grade === 'admin') ? `
-                <a href="javascript:void(0)" onclick="loadSubPage('관리자', '통합 컨트롤타워', 'management/control_tower.html?v=20261228_wm2'); const pb = document.getElementById('pbLoginInfo'); if(pb) pb.classList.remove('open');" class="pb-dropdown-item" style="background:#f5f3ff; color:#7c3aed; font-weight:800; border-bottom:1px solid #ede9fe;">
+                <a href="javascript:void(0)" onclick="loadSubPage('관리자', '통합 컨트롤타워', 'management/control_tower.html?v=20261228_dl1'); const pb = document.getElementById('pbLoginInfo'); if(pb) pb.classList.remove('open');" class="pb-dropdown-item" style="background:#f5f3ff; color:#7c3aed; font-weight:800; border-bottom:1px solid #ede9fe;">
                     <div class="dd-item-left">
                         <span class="dd-icon-box" style="background:#ede9fe; color:#7c3aed;">👑</span>
                         <span class="dd-item-text" style="color:#7c3aed; font-weight:800;">통합 관제 컨트롤타워</span>

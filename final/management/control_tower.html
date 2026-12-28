@@ -7720,9 +7720,17 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             <span id="stEditorCatBadge" style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px;">${escapePromoAttr(it.mainCategory)} &gt; ${escapePromoAttr(it.subCategory)}</span>
             <strong style="font-size:14px; color:#0f172a;">전략 콘텐츠 상세 편집</strong>
           </div>
-          <button type="button" class="promo-mini-btn" onclick="duplicateStrategyCmsItem()">
-            <i class="fa-regular fa-copy"></i> 이 콘텐츠 복제
-          </button>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="promo-mini-btn" style="background:#0c2e4d; color:#fff; border-color:#0c2e4d;" onclick="copyStKakaoWatermarkedImg()" title="첫 페이지(카드뉴스) 이미지에 A안 위라클랩 워터마크를 합성해 복사합니다">
+              <i class="fa-regular fa-image"></i> 첫페이지 미끼 복사
+            </button>
+            <button type="button" class="promo-mini-btn" style="background:#e0f2fe; color:#0369a1; border-color:#7dd3fc;" onclick="copyStShortDeepLink()" title="해당 세일즈 전략으로 바로 이동하는 짧은 링크만 복사합니다">
+              <i class="fa-solid fa-link"></i> 링크 복사
+            </button>
+            <button type="button" class="promo-mini-btn" onclick="duplicateStrategyCmsItem()">
+              <i class="fa-regular fa-copy"></i> 이 콘텐츠 복제
+            </button>
+          </div>
         </div>
 
         <div class="meta-editor-body">
@@ -9045,12 +9053,16 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         showToast('복사할 발송 이미지(URL)가 먼저 등록되어 있어야 합니다.', 'error');
         return;
       }
+      return copyWatermarkedImageUrl(it.image, it.menu || '콘텐츠');
+    }
+
+    async function copyWatermarkedImageUrl(imgUrl, fileLabel) {
       showToast('🖼️ 위라클랩 A안 워터마크 합성 중...');
       let objUrl = '';
       try {
         let imgEl;
         try {
-          const resp = await fetch(it.image, { mode: 'cors', cache: 'no-store' });
+          const resp = await fetch(imgUrl, { mode: 'cors', cache: 'no-store' });
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const blob = await resp.blob();
           objUrl = URL.createObjectURL(blob);
@@ -9066,7 +9078,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             im.crossOrigin = 'anonymous';
             im.onload = () => resolve(im);
             im.onerror = reject;
-            im.src = it.image + (it.image.includes('?') ? '&' : '?') + '_wm=' + Date.now();
+            im.src = imgUrl + (imgUrl.includes('?') ? '&' : '?') + '_wm=' + Date.now();
           });
         }
 
@@ -9155,7 +9167,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         const dlUrl = URL.createObjectURL(outBlob);
         const a = document.createElement('a');
         a.href = dlUrl;
-        a.download = `위라클_미리보기_${(it.menu || '콘텐츠').replace(/[\\/:*?"<>|]/g, '_')}.png`;
+        a.download = `위라클_미리보기_${String(fileLabel || '콘텐츠').replace(/[\\/:*?"<>|]/g, '_')}.png`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
         showToast('💾 워터마크 이미지가 다운로드되었습니다! 카톡방에 드래그해서 보내세요.');
@@ -9165,6 +9177,32 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       } finally {
         if (objUrl) URL.revokeObjectURL(objUrl);
       }
+    }
+
+    function copyStShortDeepLink() {
+      const it = getSelectedStItem();
+      if (!it || !String(it.id || '').trim()) {
+        showToast('고유ID가 입력된 전략 콘텐츠를 선택해 주세요.', 'error');
+        return;
+      }
+      const base = (window.location.origin && window.location.origin.startsWith('http')) ? window.location.origin : 'https://weracle.kr';
+      const shortUrl = `${base}/?s=${encodeURIComponent(String(it.id).trim())}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shortUrl).then(() => {
+          showToast(`🔗 짧은 링크 복사 완료: ${shortUrl}`);
+        }).catch(() => prompt('아래 링크를 복사해 주세요:', shortUrl));
+      } else {
+        prompt('아래 링크를 복사해 주세요:', shortUrl);
+      }
+    }
+
+    async function copyStKakaoWatermarkedImg() {
+      const it = getSelectedStItem();
+      if (!it || !it.image || !/^https?:\/\//i.test(it.image)) {
+        showToast('복사할 첫 페이지(카드뉴스) 이미지가 먼저 등록되어 있어야 합니다.', 'error');
+        return;
+      }
+      return copyWatermarkedImageUrl(it.image, it.title || it.subCategory || '세일즈전략');
     }
 
     function duplicateTargetCmsItem() {

@@ -2120,6 +2120,30 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
 
           ssAllData = await loadSalesCategoryData(mainCat);
           applySsFilters();
+          try {
+              const _dlId = new URLSearchParams(window.location.search).get('s');
+              if (_dlId && !window._ssDeepLinkHandled) {
+                  window._ssDeepLinkHandled = true;
+                  const _isPreviewLocked = document.body.classList.contains('weracle-preview-locked') || Boolean(window._weraclePreviewLocked);
+                  if (!_isPreviewLocked) {
+                      let _hit = (ssAllData || []).find(x => String(x.id || '').trim() === String(_dlId).trim());
+                      if (!_hit && Array.isArray(strategySupabaseCache)) {
+                          const _rawHit = strategySupabaseCache.find(x => String(x.id || '').trim() === String(_dlId).trim());
+                          if (_rawHit && _rawHit.mainCategory && _rawHit.mainCategory !== mainCat) {
+                              ssAllData = await loadSalesCategoryData(_rawHit.mainCategory);
+                              ssCurrentMainCat = _rawHit.mainCategory;
+                              document.getElementById('ssMainTitle').innerHTML = `${_rawHit.mainCategory} <span style="font-size: 16px; color: #86868b; font-weight: 600;">최신콘텐츠</span>`;
+                              renderSsSubTabs();
+                              applySsFilters();
+                              _hit = (ssAllData || []).find(x => String(x.id || '').trim() === String(_dlId).trim());
+                          }
+                      }
+                      if (_hit && typeof openSsDetail === 'function') {
+                          openSsDetail(_hit);
+                      }
+                  }
+              }
+          } catch(_) {}
       }
 
       function renderSsSubTabs() {

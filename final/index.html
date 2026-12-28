@@ -5732,17 +5732,34 @@ async function checkSession() {
         return;
     }
     try {
-        if (window.top && window.top !== window) {
+        let oauthHash = '';
+        if (window.location.hash && window.location.hash.includes('access_token')) {
+            oauthHash = window.location.hash;
+        } else if (window.top && window.top !== window) {
             try {
                 if (window.top.location.hash && window.top.location.hash.includes('access_token')) {
-                    if (!window.location.hash || !window.location.hash.includes('access_token')) {
-                        window.location.hash = window.top.location.hash;
-                    }
+                    oauthHash = window.top.location.hash;
+                    window.location.hash = oauthHash;
                 }
             } catch(e) {}
         }
-        const { data, error } = await window.sb.auth.getSession();
+        let { data, error } = await window.sb.auth.getSession();
         if (error) throw error;
+        if ((!data || !data.session) && oauthHash) {
+            try {
+                const hp = new URLSearchParams(oauthHash.replace(/^#/, ''));
+                const at = hp.get('access_token');
+                const rt = hp.get('refresh_token');
+                const pt = hp.get('provider_token');
+                if (at && rt) {
+                    const setRes = await window.sb.auth.setSession({ access_token: at, refresh_token: rt });
+                    if (!setRes.error && setRes.data && setRes.data.session) {
+                        data = { session: setRes.data.session };
+                        if (pt && !data.session.provider_token) data.session.provider_token = pt;
+                    }
+                }
+            } catch(setErr) { console.warn('OAuth hash setSession fallback failed:', setErr); }
+        }
         
         if (data && data.session) {
             window.currentUser = data.session.user;
@@ -6113,7 +6130,7 @@ safeAlert("회원가입 실패: " + err.message);
 
 async function handleSocial(provider) {
 try {
-const redirectUrl = (window.top && window.top !== window) ? window.top.location.href.split('?')[0].split('#')[0] : window.location.href.split('?')[0].split('#')[0];
+let redirectUrl = window.location.href.split('?')[0].split('#')[0]; try { if (window.top && window.top !== window && window.top.location && window.top.location.href) redirectUrl = window.top.location.href.split('?')[0].split('#')[0]; } catch(e) {}
 const options = { 
   redirectTo: redirectUrl,
   skipBrowserRedirect: true

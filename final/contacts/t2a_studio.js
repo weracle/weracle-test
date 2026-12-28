@@ -3,9 +3,21 @@
   // 터치인사이트 분류 8개 타일 -> 각 타일 클릭 시 안에서 2~5개 세부 항목 바로 선택 -> 터치 전략 24개 자동 매칭
   const TAXONOMY_8 = [
     {
-      id: 'cat2', num: 1, name: '결혼 · 출산 · 자녀', short: '결혼·자녀', icon: '👨‍👩‍👧', color: '#ec4899',
+      id: 'cat2', num: 1, name: '결혼 · 신혼', short: '결혼·신혼', icon: '💍', color: '#ec4899',
       groups: [
-        { title: '결혼 · 출산 · 자녀', tags: ['결혼예정', '신혼', '임신 · 출산', '육아 · 자녀', '부모님 간병'] }
+        { title: '결혼 · 신혼', tags: ['결혼예정', '신혼'] }
+      ]
+    },
+    {
+      id: 'cat2_preg', num: 2, name: '임신 · 출산', short: '임신·출산', icon: '🤰', color: '#f43f5e',
+      groups: [
+        { title: '임신 · 출산', tags: ['임신 · 출산'] }
+      ]
+    },
+    {
+      id: 'cat2_child', num: 3, name: '육아 · 자녀 · 간병', short: '육아·간병', icon: '👨‍👩‍👧', color: '#db2777',
+      groups: [
+        { title: '육아 · 자녀 · 간병', tags: ['육아 · 자녀', '부모님 간병'] }
       ]
     },
     {
@@ -17,7 +29,7 @@
     {
       id: 'cat4', num: 3, name: '운전 · 이동', short: '운전·이동', icon: '🚗', color: '#0284c7',
       groups: [
-        { title: '운전 · 이동', tags: ['운전 고객', '이륜차'] }
+        { title: '운전 · 이동', tags: ['운전 고객', '화물/트럭', '영업용/택시', '고연령 운전', '이륜차'] }
       ]
     },
     {
@@ -100,7 +112,7 @@
   ];
   const LIFE_TRAIT_BUTTONS = [
     // 생활 · 관심사 (7)
-    { id: 'driver', tab: 'life', ico: '🚗', title: '운전 고객', sub: '자가용 · 영업용 · 초보', tags: ['운전 고객', '자가용운전', '영업용운전', '초보운전'] },
+    { id: 'driver', tab: 'life', ico: '🚗', title: '운전 고객', sub: '일반 · 화물 · 영업용 · 고연령', tags: ['운전 고객', '화물/트럭', '영업용/택시', '고연령 운전', '자가용운전', '영업용운전', '초보운전'] },
     { id: 'bike', tab: 'life', ico: '🛵', title: '이륜차', sub: '오토바이 · 킥보드', tags: ['이륜차', '오토바이(출퇴근/배달)', '전동킥보드/자전거'] },
     { id: 'pet', tab: 'life', ico: '🐾', title: '반려인', sub: '강아지 · 고양이', tags: ['반려인', '강아지', '고양이', '기타반려동물'] },
     { id: 'life_travel', tab: 'life', ico: '✈️', title: '여행 · 맛집', sub: '여행 · 맛집 · 카페', tags: ['여행 · 맛집', '여행', '맛집 · 카페', '맛집/카페', '해외여행자주', '해외출장잦음', '해외거주/유학'] },
@@ -510,27 +522,81 @@
     if (target < today) target = new Date(now.getFullYear() + 1, mm - 1, dd);
     return Math.round((target - today) / 86400000);
   }
+  function extractBirthInfo(r) {
+    if (!r) return null;
+    const b = String(r['생일'] || r['생년월일'] || '').trim();
+    if (b) {
+      let m = b.match(/(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
+      if (m) {
+        const y = parseInt(m[1], 10), mm = parseInt(m[2], 10), dd = parseInt(m[3], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { y, mm, dd };
+      }
+      m = b.match(/^(\d{4})(\d{2})(\d{2})$/);
+      if (m) {
+        const y = parseInt(m[1], 10), mm = parseInt(m[2], 10), dd = parseInt(m[3], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { y, mm, dd };
+      }
+      m = b.match(/(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+      if (m) {
+        const mm = parseInt(m[1], 10), dd = parseInt(m[2], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { y: null, mm, dd };
+      }
+    }
+    const j = String(r['주민번호'] || r['주민등록번호'] || '').replace(/[^0-9]/g, '');
+    if (j.length >= 6) {
+      const yy = parseInt(j.slice(0, 2), 10);
+      const mm = parseInt(j.slice(2, 4), 10);
+      const dd = parseInt(j.slice(4, 6), 10);
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+        const g = j.charAt(6);
+        const y = (g === '3' || g === '4' || g === '7' || g === '8') ? (2000 + yy) : (g ? (1900 + yy) : null);
+        return { y, mm, dd };
+      }
+    }
+    return null;
+  }
+  function extractSangInfo(r) {
+    if (!r) return null;
+    const s = String(r['상령일'] || '').trim();
+    if (s) {
+      let m = s.match(/(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
+      if (m) {
+        const mm = parseInt(m[2], 10), dd = parseInt(m[3], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { mm, dd };
+      }
+      m = s.match(/(\d{1,2})\s*월\s*(\d{1,2})/) || s.match(/(\d{1,2})[-./](\d{1,2})/);
+      if (m) {
+        const mm = parseInt(m[1], 10), dd = parseInt(m[2], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { mm, dd };
+      }
+    }
+    const bi = extractBirthInfo(r);
+    if (bi) {
+      const sMm = ((bi.mm - 1 + 6) % 12) + 1;
+      const maxDay = new Date(new Date().getFullYear(), sMm, 0).getDate();
+      return { mm: sMm, dd: Math.min(bi.dd, maxDay) };
+    }
+    return null;
+  }
   function isWithin30DaysBirth(r) {
-    const b = String(r['생일'] || r['생년월일'] || '');
-    const m = b.match(/(d{4})[-./](d{1,2})[-./](d{1,2})/) || b.match(/(d{1,2})[-./월s]+(d{1,2})/);
-    if (!m) return false;
-    const mm = m.length === 4 ? parseInt(m[2], 10) : parseInt(m[1], 10);
-    const dd = m.length === 4 ? parseInt(m[3], 10) : parseInt(m[2], 10);
-    return daysUntilMonthDay(mm, dd) <= 30;
+    const bi = extractBirthInfo(r);
+    if (!bi) return false;
+    return daysUntilMonthDay(bi.mm, bi.dd) <= 30;
   }
   function isWithin30DaysSang(r) {
-    const s = String(r['상령일'] || '');
-    const m = s.match(/(d{1,2})s*월s*(d{1,2})/) || s.match(/(d{1,2})[-./](d{1,2})/);
-    if (!m) return false;
-    return daysUntilMonthDay(parseInt(m[1], 10), parseInt(m[2], 10)) <= 30;
+    const si = extractSangInfo(r);
+    if (!si) return false;
+    return daysUntilMonthDay(si.mm, si.dd) <= 30;
   }
   function hasSoonExpiry(r) {
     const list = Array.isArray(r['보험가입리스트']) ? r['보험가입리스트'] : [];
     const now = new Date();
     return list.some(ins => {
-      const ren = String(ins['갱신일'] || '');
+      if (!ins) return false;
+      const ren = String(ins['갱신일자'] || ins['만기일자'] || ins['갱신일'] || ins['만기일'] || ins['expireDate'] || ins['renewalDate'] || '').trim();
       if (!ren) return false;
-      const d = new Date(ren);
+      const norm = ren.replace(/[.\/]/g, '-');
+      const d = new Date(norm);
       if (isNaN(d.getTime())) return false;
       const diff = (d - now) / 86400000;
       return diff >= -7 && diff <= 45;
@@ -731,7 +797,7 @@
       return [];
     })();
 
-    const normNm = (v) => String(v || '').replace(/s+/g, '').trim();
+    const normNm = (v) => String(v || '').replace(/\s+/g, '').trim();
     const normRrn6 = (v) => String(v || '').replace(/[^0-9]/g, '').slice(0, 6);
     const claimByName = new Map();
     const claimByRrn6 = new Map();
@@ -1126,6 +1192,10 @@
       const safeUid = escapeHtml(r.UID || '').replace(/'/g, "\\'");
       const status = r['상태'] || '기본가망';
       const isPost = status === '체결유지';
+      const _bi = extractBirthInfo(r);
+      const _si = extractSangInfo(r);
+      const dispBirth = String(r['생일'] || r['생년월일'] || '').trim() || (_bi ? (_bi.y ? `${_bi.y}-${String(_bi.mm).padStart(2,'0')}-${String(_bi.dd).padStart(2,'0')}` : `${String(_bi.mm).padStart(2,'0')}월 ${String(_bi.dd).padStart(2,'0')}일`) : '-');
+      const dispSang = String(r['상령일'] || '').trim() || (_si ? `${String(_si.mm).padStart(2,'0')}월 ${String(_si.dd).padStart(2,'0')}일` : '');
 
       return `<tr>
         <td>
@@ -1141,7 +1211,7 @@
         </td>
         <td>
           <div><span class="contract-badge" style="margin:0;${isPost ? '' : 'background:#eff6ff;color:#0284c7;border-color:#bae6fd;'}">${escapeHtml(status)}</span></div>
-          <div style="font-size:11.5px;font-weight:700;color:#64748b;margin-top:4px;">${escapeHtml(r['생일'] || r['생년월일'] || '-')} ${r['상령일'] ? '<span style="color:#e11d48;">· 상령 ' + escapeHtml(r['상령일']) + '</span>' : ''}</div>
+          <div style="font-size:11.5px;font-weight:700;color:#64748b;margin-top:4px;">${escapeHtml(dispBirth)} ${dispSang ? '<span style="color:#e11d48;">· 상령 ' + escapeHtml(dispSang) + '</span>' : ''}</div>
         </td>
         <td>
           <div style="font-size:12.5px;font-weight:800;color:#1e293b;">${escapeHtml(r['직업'] || '-')}</div>
@@ -1498,6 +1568,8 @@
         cat2: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
         cat3: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
         cat4: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
+        cat2_preg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+        cat2_child: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
         cat5: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`,
         cat6: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
         cat7: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
@@ -1679,29 +1751,95 @@
   function getCrmStorageKey() {
     return 'weracle_crm_customers_cache';
   }
-  function readCrmListSafe() {
-    try {
-      if (typeof getLiveCrmRawList === 'function') {
-        const raw = getLiveCrmRawList();
-        if (Array.isArray(raw) && raw.length > 0) return raw;
+  const _t2aCrmIdxCache = {
+    rawRef: null,
+    rawLen: -1,
+    lsSig: null,
+    list: [],
+    byUid: new Map(),
+    byId: new Map(),
+    byPhone: new Map()
+  };
+  function invalidateT2ACrmIdxCache() {
+    _t2aCrmIdxCache.rawRef = null;
+    _t2aCrmIdxCache.rawLen = -1;
+    _t2aCrmIdxCache.lsSig = null;
+  }
+  window.invalidateT2ACrmIdxCache = invalidateT2ACrmIdxCache;
+  function getT2ACrmIdxCache() {
+    const root = (typeof getRootWeracleWindow === 'function') ? getRootWeracleWindow() : null;
+    const raw = (root && Array.isArray(root.globalCustomerData) && root.globalCustomerData.length > 0) ? root.globalCustomerData : null;
+    if (raw) {
+      if (_t2aCrmIdxCache.rawRef === raw && _t2aCrmIdxCache.rawLen === raw.length) {
+        return _t2aCrmIdxCache;
       }
-      const arr = JSON.parse(localStorage.getItem(getCrmStorageKey()) || '[]');
-      return Array.isArray(arr) ? arr : [];
-    } catch (_) { return []; }
+      _t2aCrmIdxCache.rawRef = raw;
+      _t2aCrmIdxCache.rawLen = raw.length;
+      _t2aCrmIdxCache.lsSig = null;
+      _t2aCrmIdxCache.list = raw;
+    } else {
+      let rawLs = '';
+      try { rawLs = localStorage.getItem(getCrmStorageKey()) || ''; } catch (_) {}
+      const sig = rawLs.length + ':' + rawLs.slice(0, 64) + ':' + rawLs.slice(-64);
+      if (_t2aCrmIdxCache.rawRef === null && _t2aCrmIdxCache.lsSig === sig) {
+        return _t2aCrmIdxCache;
+      }
+      let arr = [];
+      try {
+        const parsed = JSON.parse(rawLs || '[]');
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch (_) {}
+      _t2aCrmIdxCache.rawRef = null;
+      _t2aCrmIdxCache.rawLen = arr.length;
+      _t2aCrmIdxCache.lsSig = sig;
+      _t2aCrmIdxCache.list = arr;
+    }
+    const byUid = new Map();
+    const byId = new Map();
+    const byPhone = new Map();
+    const list = _t2aCrmIdxCache.list;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r) continue;
+      if (r.UID) {
+        const u = String(r.UID);
+        if (!byUid.has(u)) byUid.set(u, r);
+      }
+      const rid = String(r['고객번호'] || r.ID || '').trim();
+      if (rid && !byId.has(rid)) byId.set(rid, r);
+      const rph = normalizePhone(r['폰번호'] || r['연락처'] || '');
+      if (rph && !byPhone.has(rph)) byPhone.set(rph, r);
+    }
+    _t2aCrmIdxCache.byUid = byUid;
+    _t2aCrmIdxCache.byId = byId;
+    _t2aCrmIdxCache.byPhone = byPhone;
+    return _t2aCrmIdxCache;
+  }
+  function readCrmListSafe() {
+    return getT2ACrmIdxCache().list;
   }
   function saveCrmListSafe(list) {
     try { localStorage.setItem(getCrmStorageKey(), JSON.stringify(list)); } catch (_) {}
+    invalidateT2ACrmIdxCache();
     if (typeof invalidateCrmLookupCache === 'function') invalidateCrmLookupCache();
   }
   function findCrmRecordForContact(c) {
     if (!c) return null;
-    const list = readCrmListSafe();
+    const idx = getT2ACrmIdxCache();
+    if (c.uid) {
+      const hit = idx.byUid.get(String(c.uid));
+      if (hit) return hit;
+    }
+    if (c._crmId) {
+      const hit = idx.byId.get(String(c._crmId));
+      if (hit) return hit;
+    }
     const ph = normalizePhone(c.phone);
-    return list.find(r =>
-      (c.uid && r.UID && String(r.UID) === String(c.uid)) ||
-      (c._crmId && String(r['고객번호'] || r.ID || '') === String(c._crmId)) ||
-      (ph && normalizePhone(r['폰번호'] || r['연락처'] || '') === ph)
-    ) || null;
+    if (ph) {
+      const hit = idx.byPhone.get(ph);
+      if (hit) return hit;
+    }
+    return null;
   }
 
   window.exactAutoHyphenJuminOnly = function (inp) {
@@ -2620,7 +2758,10 @@
     let tabBodyHtml = '';
 
     if (curTab === 'detail') {
-      const sangTxt = r['상령일'] || '-';
+      const biDet = extractBirthInfo(r);
+      const siDet = extractSangInfo(r);
+      const birthTxt = String(r['생일'] || r['생년월일'] || '').trim() || (biDet ? (biDet.y ? `${biDet.y}-${String(biDet.mm).padStart(2,'0')}-${String(biDet.dd).padStart(2,'0')}` : `${String(biDet.mm).padStart(2,'0')}월 ${String(biDet.dd).padStart(2,'0')}일`) : '-');
+      const sangTxt = String(r['상령일'] || '').trim() || (siDet ? `${String(siDet.mm).padStart(2,'0')}월 ${String(siDet.dd).padStart(2,'0')}일` : '-');
       const rawJumin = r['주민번호'] || r['사업자번호'] || '';
       const juminShown = maskJuminDisplay(rawJumin, !!t2aState.profShowJumin);
       const safeRawJumin = escapeHtml(rawJumin).replace(/'/g, "\\'");
@@ -2673,6 +2814,10 @@
                 <span>${escapeHtml(juminShown)}</span>
                 ${rawJumin ? `<button type="button" class="t2a-mini-ico" onclick="t2aProfToggleJumin('${safeKey}')">${t2aState.profShowJumin ? '숨김' : '보기'}</button><button type="button" class="t2a-mini-ico" onclick="t2aProfCopyText('${safeRawJumin}','주민등록번호')">복사</button>` : ''}
               </span>
+            </div>
+            <div class="t2a-leg-row">
+              <span class="k">생일</span>
+              <span class="v">${escapeHtml(birthTxt)}</span>
             </div>
             <div class="t2a-leg-row">
               <span class="k">상령일</span>
@@ -2734,7 +2879,7 @@
         { id: 'asset', label: '사업 · 자산 · 보험', items: ['자영업','법인대표','부동산 · 내집마련','연금 · 절세 관심','점검 · 방치 고객'] }
       ];
       const lifeSubGroups = [
-        { id: 'drive', label: '운전 · 반려 · 일상', items: ['운전 고객','이륜차','강아지','고양이','여행','맛집 · 카페','패션 · 뷰티','건강 · 영양제','건강이슈 (유병자)','가족력'] },
+        { id: 'drive', label: '운전 · 반려 · 일상', items: ['운전 고객','화물/트럭','영업용/택시','고연령 운전','이륜차','강아지','고양이','여행','맛집 · 카페','패션 · 뷰티','건강 · 영양제','건강이슈 (유병자)','가족력'] },
         { id: 'hobby', label: '취미 · 레저', items: ['축구','농구','테니스','배드민턴','다이어트','헬스','러닝','수영','골프','등산','캠핑','낚시','스키 · 보드'] }
       ];
       const openSec = t2aState.profOpenInsSec || '';
@@ -3247,8 +3392,15 @@
         { no: '04', st: '설계제안', col: '#8b5cf6', muted: false },
         { no: '05', st: '상담보류', col: '#94a3b8', muted: true }
       ];
-      const bySt = (st) => contacts.filter(c => window.getContactPipelineStatus(c) === st).length;
-      const preCnt = contacts.filter(c => window.matchesPipelineFilter(c, '계약전전체')).length;
+      const stCounts = Object.create(null);
+      let preCnt = 0;
+      for (let i = 0; i < contacts.length; i++) {
+        const st = window.getContactPipelineStatus(contacts[i]);
+        if (!st) continue;
+        stCounts[st] = (stCounts[st] || 0) + 1;
+        if (st !== '체결유지') preCnt++;
+      }
+      const bySt = (st) => stCounts[st] || 0;
       const postCnt = bySt('체결유지');
       const maxPipe = Math.max(preCnt, 1);
       shelf.innerHTML = `

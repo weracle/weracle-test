@@ -9137,22 +9137,6 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         ctx.font = `800 ${Math.round(21 * sc)}px Pretendard, "Malgun Gothic", sans-serif`;
         ctx.fillText('🔒 회원 전용 콘텐츠', divX + Math.round(14 * sc), midY + 1);
 
-        // 우측 '내 로고 자동합성' 캡슐
-        const tagTxt = '내 로고 자동합성';
-        ctx.font = `800 ${Math.round(18 * sc)}px Pretendard, "Malgun Gothic", sans-serif`;
-        const tw = ctx.measureText(tagTxt).width;
-        const bW = tw + Math.round(32 * sc);
-        const bH = Math.round(38 * sc);
-        const bX = W - padX - bW;
-        const bY = midY - bH / 2;
-        ctx.save();
-        drawRoundedRectPath(ctx, bX, bY, bW, bH, bH / 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.fillText(tagTxt, bX + bW / 2, midY + 1);
-        ctx.restore();
 
         const outBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!outBlob) throw new Error('이미지 생성 실패');

@@ -1887,6 +1887,7 @@
               <th>연락처 / 소속 지점</th>
               <th>현재 등급</th>
               <th>원클릭 등급 조정</th>
+              <th>구독 남은 기간 (VIP·SVIP)</th>
               <th>모바일 팩스 잔여량</th>
               <th>가입 일시</th>
               <th>상세 관리</th>
@@ -1894,7 +1895,7 @@
           </thead>
           <tbody id="userTableBody">
             <tr>
-              <td colspan="9" style="text-align:center; padding: 40px; color:var(--text-muted);">
+              <td colspan="10" style="text-align:center; padding: 40px; color:var(--text-muted);">
                 <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i> 수파베이스 DB에서 실제 고객 데이터를 불러오는 중입니다...
               </td>
             </tr>
@@ -3158,9 +3159,12 @@
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(1)">+1개월 세팅</button>
-            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(3)">+3개월 세팅</button>
-            <button type="button" class="btn-action-sm primary" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(4)">🎁 +4개월 (3+1 오픈이벤트)</button>
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 9px;color:#dc2626;border-color:#fca5a5;" onclick="shiftModalSubDays(-30)">-30일</button>
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 9px;color:#dc2626;border-color:#fca5a5;" onclick="shiftModalSubDays(-7)">-7일</button>
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 9px;" onclick="shiftModalSubDays(7)">+7일</button>
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(1)">+1개월</button>
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(3)">+3개월</button>
+            <button type="button" class="btn-action-sm primary" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(4)">🎁 +4개월 (3+1)</button>
           </div>
         </div>
       </div>
@@ -3932,7 +3936,7 @@
       if (!tbody) return;
 
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:35px; color:#94a3b8;">등록된 회원이 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:35px; color:#94a3b8;">등록된 회원이 없습니다.</td></tr>';
         return;
       }
 
@@ -3979,6 +3983,9 @@
                 <button class="btn-grade-toggle family ${gInfo.isVipFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'vip, family', '${u.nickname || u.email}')">💎 위라클</button>
                 <button class="btn-grade-toggle manager ${gInfo.isManager ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'manager', '${u.nickname || u.email}')">⚡ 관리자</button>
               </div>
+            </td>
+            <td>
+              ${renderUserSubCell(u, gInfo)}
             </td>
             <td>
               <div style="display:flex; align-items:center; gap:5px;">
@@ -5121,6 +5128,117 @@
       document.getElementById('userModal').classList.remove('open');
     }
 
+    function getTowerKstToday() {
+      const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}`;
+    }
+    function shiftYmdByDays(ymd, deltaDays) {
+      const [y, m, d] = ymd.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+      return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+    }
+    function shiftYmdByMonths(ymd, deltaMonths) {
+      const [y, m, d] = ymd.split('-').map(Number);
+      const tm = (y * 12 + (m - 1)) + deltaMonths;
+      const ny = Math.floor(tm / 12), nm = (tm % 12) + 1;
+      const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+      return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, maxD)).padStart(2, '0')}`;
+    }
+    function diffYmdDays(fromYmd, toYmd) {
+      const [y1, m1, d1] = fromYmd.split('-').map(Number);
+      const [y2, m2, d2] = toYmd.split('-').map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+    }
+    function renderUserSubCell(u, gInfo) {
+      if (gInfo.hasFamily || gInfo.isManager) {
+        return '<span style="font-weight:800;color:#059669;background:#ecfdf5;padding:2px 8px;border-radius:999px;font-size:11.5px;">무제한</span>';
+      }
+      if (!gInfo.isPureVip && !gInfo.isPureSvip) {
+        return '<span style="color:#cbd5e1;font-size:12px;">-</span>';
+      }
+      const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const today = getTowerKstToday();
+      const subEnd = /^\d{4}-\d{2}-\d{2}/.test(String(st.sub_end || '')) ? String(st.sub_end).slice(0, 10) : '';
+      let badgeHtml = '<span style="font-weight:800;color:#64748b;background:#f1f5f9;padding:2px 7px;border-radius:999px;font-size:11px;">기간미설정</span>';
+      let dateTxt = '';
+      if (subEnd) {
+        const dDay = diffYmdDays(today, subEnd);
+        dateTxt = '~' + subEnd.slice(2).replace(/-/g, '.');
+        if (dDay < 0) {
+          badgeHtml = `<span style="font-weight:900;color:#dc2626;background:#fee2e2;padding:2px 7px;border-radius:999px;font-size:11px;">만료 (${Math.abs(dDay)}일전)</span>`;
+        } else if (dDay <= 7) {
+          badgeHtml = `<span style="font-weight:900;color:#b45309;background:#fef3c7;padding:2px 7px;border-radius:999px;font-size:11px;">D-${dDay}</span>`;
+        } else {
+          badgeHtml = `<span style="font-weight:900;color:#0369a1;background:#e0f2fe;padding:2px 7px;border-radius:999px;font-size:11px;">D-${dDay}</span>`;
+        }
+      }
+      return `<div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;gap:5px;">${badgeHtml}<span style="font-size:11px;color:#64748b;font-weight:700;">${dateTxt}</span></div>
+        <div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap;">
+          <button class="btn-action-sm outline" style="padding:1px 5px;font-size:10.5px;color:#dc2626;border-color:#fca5a5;" onclick="adjustUserSubPeriod('${u.id}', -1, 'month')" title="만료일 1개월 차감">-1달</button>
+          <button class="btn-action-sm outline" style="padding:1px 5px;font-size:10.5px;" onclick="adjustUserSubPeriod('${u.id}', 1, 'month')" title="만료일 1개월 연장">+1달</button>
+          <button class="btn-action-sm outline" style="padding:1px 5px;font-size:10.5px;color:#0284c7;border-color:#7dd3fc;" onclick="adjustUserSubPeriod('${u.id}', 4, 'month')" title="3+1 오픈이벤트 (+4개월)">+4달</button>
+          <button class="btn-action-sm outline" style="padding:1px 5px;font-size:10.5px;" onclick="promptAdjustUserSubPeriod('${u.id}')" title="일수 증감(+10/-5) 또는 날짜 직접 입력">직접</button>
+        </div>
+      </div>`;
+    }
+    window.adjustUserSubPeriod = async function(userId, amount, unit) {
+      const u = allProfiles.find(p => p.id === userId);
+      if (!u) return;
+      const prevSt = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const today = getTowerKstToday();
+      const curEnd = /^\d{4}-\d{2}-\d{2}/.test(String(prevSt.sub_end || '')) ? String(prevSt.sub_end).slice(0, 10) : '';
+      let subStart = /^\d{4}-\d{2}-\d{2}/.test(String(prevSt.sub_start || '')) ? String(prevSt.sub_start).slice(0, 10) : today;
+      let nextEnd = '';
+      if (unit === 'date') {
+        nextEnd = amount;
+      } else if (unit === 'day') {
+        const base = (curEnd && curEnd >= today) ? curEnd : today;
+        nextEnd = shiftYmdByDays(base, Number(amount));
+      } else {
+        if (Number(amount) > 0 && (!curEnd || curEnd < today)) {
+          subStart = today;
+          nextEnd = shiftYmdByDays(shiftYmdByMonths(today, Number(amount)), -1);
+        } else {
+          const base = curEnd || today;
+          nextEnd = shiftYmdByMonths(base, Number(amount));
+        }
+      }
+      const nextSettings = { ...prevSt, sub_start: subStart, sub_end: nextEnd };
+      const res = await adminPatchProfile(userId, { settings: nextSettings });
+      if (res.isSuccess) {
+        u.settings = nextSettings;
+        filterUserTable();
+        showToast(`📅 [${u.nickname || u.email}] 구독 만료일이 ${nextEnd}(으)로 반영되었습니다.`);
+      } else {
+        alert('⚠️ 구독 기간 변경 실패: ' + (res.rlsBlocked ? 'RLS 권한 차단' : (res.error || '오류')));
+      }
+    };
+    window.promptAdjustUserSubPeriod = async function(userId) {
+      const u = allProfiles.find(p => p.id === userId);
+      if (!u) return;
+      const curEnd = (u.settings && u.settings.sub_end) ? u.settings.sub_end : '미설정';
+      const inp = prompt(`[${u.nickname || u.email}] 구독 기간 조정 (현재 만료일: ${curEnd})\n\n• 일수 추가/차감: +15 또는 -7\n• 만료일 직접 지정: 2027-03-31`, '+10');
+      if (!inp || !inp.trim()) return;
+      const v = inp.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+        await window.adjustUserSubPeriod(userId, v, 'date');
+      } else if (/^[+-]?\d+$/.test(v)) {
+        await window.adjustUserSubPeriod(userId, parseInt(v, 10), 'day');
+      } else {
+        alert('형식이 올바르지 않습니다. 예: +15, -7, 또는 2027-03-31');
+      }
+    };
+    window.shiftModalSubDays = function(deltaDays) {
+      const today = getTowerKstToday();
+      const startEl = document.getElementById('modalSubStartInput');
+      const endEl = document.getElementById('modalSubEndInput');
+      if (startEl && !startEl.value) startEl.value = today;
+      const base = (endEl && endEl.value) ? endEl.value : today;
+      const nextEnd = shiftYmdByDays(base, Number(deltaDays));
+      if (endEl) endEl.value = nextEnd;
+      showToast(`📅 만료일이 ${nextEnd} (${deltaDays > 0 ? '+' : ''}${deltaDays}일)로 조정되었습니다. [DB 저장]을 눌러 확정하세요.`);
+    };
     window.applyModalSubMonths = function(months) {
       const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
       const todayStr = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}`;

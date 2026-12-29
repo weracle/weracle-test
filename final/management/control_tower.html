@@ -1876,41 +1876,64 @@
         </div>
       </div>
 
-      <!-- 고객 테이블 (7열 표형 깔끔 정렬 · 우측 잘림 방지) -->
+      <!-- 고객 테이블 (A안 최종 · 6열 표형 + 구독 통일 박스 + 5대 서비스 칩) -->
       <style>
-        #usersTable { width: 100%; table-layout: fixed; border-collapse: collapse; min-width: 960px; }
-        #usersTable th, #usersTable td { border-right: 1px solid #eef2f7; border-bottom: 1px solid #e2e8f0; padding: 10px 10px !important; vertical-align: middle !important; }
+        #usersTable { width: 100%; table-layout: fixed; border-collapse: collapse; min-width: 980px; }
+        #usersTable th, #usersTable td { border-right: 1px solid #f1f5f9; border-bottom: 1px solid #edf2f7; padding: 11px 12px !important; vertical-align: middle !important; }
         #usersTable th:last-child, #usersTable td:last-child { border-right: none; }
         #usersTable thead th { background: #f4f8fc !important; color: #0f2547; font-size: 12px; font-weight: 800; text-align: center; white-space: nowrap; }
         #usersTable tbody tr:hover { background: #f8fbff; }
-        #usersTable .ct-u-info { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
-        #usersTable .ct-u-av { width: 30px; height: 30px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; flex-shrink: 0; margin-top: 2px; }
-        #usersTable .ct-u-meta { min-width: 0; flex: 1; }
-        #usersTable .ct-u-name { font-size: 13px; font-weight: 800; color: #0f172a; line-height: 1.25; }
-        #usersTable .ct-u-email { font-size: 11.5px; color: #0284c7; font-weight: 600; word-break: break-all; line-height: 1.3; margin-top: 1px; }
-        #usersTable .ct-u-sub { font-size: 11px; color: #64748b; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        #usersTable .grade-quick-group { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px !important; }
-        #usersTable .btn-grade-toggle { width: 100%; padding: 4px 2px !important; font-size: 11px !important; text-align: center; justify-content: center; white-space: nowrap; }
-        #usersTable .ct-fax-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-        #usersTable .ct-act-col { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
-        #usersTable .ct-act-col .btn-action-sm { width: 100%; justify-content: center; padding: 5px 6px; font-size: 11.5px; }
+        #usersTable .ct-u-top { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+        #usersTable .ct-u-name { font-size: 13.5px; font-weight: 900; color: #0f172a; }
+        #usersTable .ct-u-email { font-size: 11.5px; color: #0284c7; font-weight: 600; word-break: break-all; }
+        #usersTable .ct-u-sub { font-size: 11px; color: #64748b; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #usersTable .ct-g-sel { width: 100%; max-width: 92px; padding: 6px 8px; border-radius: 9px; border: 1.5px solid #cbd5e1; font-family: inherit; font-size: 12px; font-weight: 800; background: #fff; color: #475569; cursor: pointer; outline: none; text-align: center; }
+        #usersTable .ct-g-sel.svip { background: #0284c7; color: #fff; border-color: #0284c7; }
+        #usersTable .ct-g-sel.vip { background: #eff8ff; color: #0369a1; border-color: #7dd3fc; }
+        #usersTable .ct-g-sel.fam { background: #ecfdf5; color: #059669; border-color: #86efac; }
+        #usersTable .ct-g-sel.mgr { background: #0f2547; color: #fff; border-color: #0f2547; }
+        #usersTable .ct-sub-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #f8fbff; border: 1px solid #e6eff8; }
+        #usersTable .ct-sub-box.warn { background: #fffbeb; border-color: #fde68a; }
+        #usersTable .ct-sub-box.exp { background: #fff5f5; border-color: #fecaca; }
+        #usersTable .ct-sub-box.unlim { background: #f0fdf4; border-color: #bbf7d0; }
+        #usersTable .ct-sub-box.none { background: #f8fafc; border-color: #e2e8f0; }
+        #usersTable .ct-sub-l { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 0; }
+        #usersTable .ct-sub-t { font-size: 12.5px; font-weight: 900; color: #0369a1; line-height: 1.15; }
+        #usersTable .ct-sub-box.warn .ct-sub-t { color: #b45309; }
+        #usersTable .ct-sub-box.exp .ct-sub-t { color: #dc2626; }
+        #usersTable .ct-sub-box.unlim .ct-sub-t { color: #059669; }
+        #usersTable .ct-sub-box.none .ct-sub-t { color: #94a3b8; }
+        #usersTable .ct-sub-b { font-size: 10.5px; font-weight: 600; color: #64748b; white-space: nowrap; }
+        #usersTable .ct-q-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #usersTable .ct-q-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        #usersTable .ct-q-chip { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 7px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; color: #475569; white-space: nowrap; }
+        #usersTable .ct-q-chip b { color: #0284c7; font-weight: 900; }
+        #usersTable .ct-q-chip.z { background: #fafafa; color: #94a3b8; }
+        #usersTable .ct-q-chip.z b { color: #cbd5e1; }
+        #usersTable .ct-q-chip.u { background: #f0fdf4; border-color: #bbf7d0; color: #059669; }
+        #usersTable .ct-q-chip.u b { color: #059669; }
+        #usersTable .ct-btn-mini { padding: 4px 9px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+        #usersTable .ct-btn-mini:hover { background: #f1f5f9; }
+        #usersTable .ct-btn-mini.sky { color: #0284c7; border-color: #93c5fd; background: #fff; }
+        #usersTable .ct-btn-mini.sky:hover { background: #eff8ff; }
+        #usersTable .ct-btn-mini.pri { background: #0f2547; color: #fff; border-color: #0f2547; }
+        #usersTable .ct-btn-mini.del { color: #dc2626; border-color: #fecaca; background: #fff5f5; }
       </style>
-      <div class="table-wrapper" style="overflow-x:auto; border:1px solid #dbe7f4; border-radius:14px;">
+      <div class="table-wrapper" style="overflow-x:auto; border:1.5px solid #d7e5f4; border-radius:16px;">
         <table class="custom-table" id="usersTable">
           <thead>
             <tr>
               <th style="width:38px;"><input type="checkbox" id="checkAllUsers" onchange="toggleSelectAllUsers(this.checked)"></th>
-              <th style="width:24%; text-align:left;">회원 정보 (이름·이메일·연락처)</th>
-              <th style="width:10%;">등급 · 가입일</th>
-              <th style="width:20%;">원클릭 등급 변경</th>
-              <th style="width:20%;">구독 남은 기간</th>
-              <th style="width:12%;">팩스 잔여</th>
-              <th style="width:10%;">관리</th>
+              <th style="width:23%; text-align:left;">회원 정보</th>
+              <th style="width:10%;">등급</th>
+              <th style="width:21%;">구독 남은 기간</th>
+              <th style="width:34%; text-align:left;">5대 서비스 잔여 횟수</th>
+              <th style="width:12%;">관리</th>
             </tr>
           </thead>
           <tbody id="userTableBody">
             <tr>
-              <td colspan="7" style="text-align:center; padding: 40px; color:var(--text-muted);">
+              <td colspan="6" style="text-align:center; padding: 40px; color:var(--text-muted);">
                 <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i> 수파베이스 DB에서 실제 고객 데이터를 불러오는 중입니다...
               </td>
             </tr>
@@ -3197,6 +3220,34 @@
     </div>
   </div>
 
+  <!-- 5대 서비스 잔여 횟수 조정 모달 -->
+  <div class="modal-overlay" id="ctQuotaModal" onclick="if(event.target===this) closeCtQuotaModal()">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="ctQuotaModalTitle">5대 서비스 잔여 횟수 조정</h3>
+        <button class="modal-close" onclick="closeCtQuotaModal()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <input type="hidden" id="ctQuotaUserId">
+        <div style="font-size:12.5px;color:#475569;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;">
+          각 서비스의 <b>남은 횟수</b>를 직접 입력해 조정하거나 아래 버튼으로 이번 주기 횟수를 초기화할 수 있습니다.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label class="form-label">보험금 청구 (팩스 잔여)</label><input type="number" min="0" class="form-input" id="ctQFax"></div>
+          <div class="form-group"><label class="form-label">보장 리포트 (잔여)</label><input type="number" min="0" class="form-input" id="ctQBojang"></div>
+          <div class="form-group"><label class="form-label">실손계산기 · 파일 (잔여)</label><input type="number" min="0" class="form-input" id="ctQSilson"></div>
+          <div class="form-group"><label class="form-label">언더라이팅 (잔여)</label><input type="number" min="0" class="form-input" id="ctQUw"></div>
+          <div class="form-group" style="grid-column:span 2;"><label class="form-label">숨은보험금 찾기 (잔여)</label><input type="number" min="0" class="form-input" id="ctQHc"></div>
+        </div>
+        <button type="button" class="btn-action-sm outline" style="width:100%;justify-content:center;padding:8px;" onclick="resetCtQuotaInputsToGradeDefault()">🔄 등급 기본 횟수로 일괄 초기화</button>
+      </div>
+      <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn-action-sm outline" onclick="closeCtQuotaModal()">취소</button>
+        <button type="button" class="btn-action-sm primary" onclick="saveCtQuotaModal()"><i class="fa-solid fa-check"></i> 횟수 저장</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 수기 결제 등록 모달 -->
   <div class="modal-overlay" id="manualPaymentModal">
     <div class="modal-box" style="max-width:520px;">
@@ -3935,6 +3986,7 @@
         const data = await res.json();
         if (Array.isArray(data)) {
           allProfiles = data; // 100% 실제 데이터만 할당
+          await loadAllUserServiceQuotas();
           renderUserTable(allProfiles);
           updateUserCounts(allProfiles);
           renderSubsTable();
@@ -3946,85 +3998,194 @@
       }
     }
 
+    let allUserServiceQuotas = {};
+    async function loadAllUserServiceQuotas() {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=like.service_quota_%25&select=key,value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (res.ok) {
+          const rows = await res.json().catch(() => []);
+          const map = {};
+          (Array.isArray(rows) ? rows : []).forEach(r => {
+            if (r && r.key && r.key.startsWith('service_quota_') && r.value) {
+              map[r.key.slice('service_quota_'.length)] = r.value;
+            }
+          });
+          allUserServiceQuotas = map;
+        }
+      } catch (e) { console.warn('[TowerQuota] batch load warning:', e); }
+    }
+    function getUserServiceRemMap(u, gInfo) {
+      if (gInfo.hasFamily || gInfo.isManager) {
+        return { unlimited: true, fax: '∞', bojang: '∞', silson: '∞', underwriting: '∞', hiddenclaim: '∞' };
+      }
+      if (!gInfo.isPureVip && !gInfo.isPureSvip) {
+        return { unlimited: false, fax: 0, bojang: 0, silson: 0, underwriting: 0, hiddenclaim: 0 };
+      }
+      const baseLim = gInfo.isPureSvip ? 20 : 10;
+      const qRec = allUserServiceQuotas[u.id] || {};
+      const used = (qRec && qRec.used) ? qRec.used : {};
+      const bonus = (qRec && qRec.bonus) ? qRec.bonus : {};
+      const calc = (k) => Math.max(0, baseLim + Number(bonus[k] || 0) - Number(used[k] || 0));
+      return {
+        unlimited: false,
+        fax: Number(u.fax_count ?? 0),
+        bojang: calc('bojang'),
+        silson: calc('silson'),
+        underwriting: calc('underwriting'),
+        hiddenclaim: calc('hiddenclaim')
+      };
+    }
+    function renderUserSubUnifiedBox(u, gInfo) {
+      if (gInfo.hasFamily || gInfo.isManager) {
+        return `<div class="ct-sub-box unlim"><div class="ct-sub-l"><span class="ct-sub-t">상시 이용</span><span class="ct-sub-b">기간 제한 없음</span></div></div>`;
+      }
+      if (!gInfo.isPureVip && !gInfo.isPureSvip) {
+        return `<div class="ct-sub-box none"><div class="ct-sub-l"><span class="ct-sub-t">무료 회원</span><span class="ct-sub-b">결제 시 활성화</span></div></div>`;
+      }
+      const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const today = getTowerKstToday();
+      const subEnd = /^\d{4}-\d{2}-\d{2}/.test(String(st.sub_end || '')) ? String(st.sub_end).slice(0, 10) : '';
+      let cls = '', topTxt = '기간 미설정', botTxt = '설정 필요';
+      if (subEnd) {
+        const dDay = diffYmdDays(today, subEnd);
+        const expFmt = subEnd.slice(2).replace(/-/g, '.');
+        if (dDay < 0) { cls = 'exp'; topTxt = '만료됨'; botTxt = `${expFmt} 종료`; }
+        else if (dDay <= 7) { cls = 'warn'; topTxt = dDay === 0 ? 'D-DAY' : `D-${dDay}`; botTxt = `${expFmt} 만료`; }
+        else { cls = ''; topTxt = `D-${dDay}`; botTxt = `${expFmt} 만료`; }
+      }
+      return `<div class="ct-sub-box ${cls}"><div class="ct-sub-l"><span class="ct-sub-t">${topTxt}</span><span class="ct-sub-b">${botTxt}</span></div><button type="button" class="ct-btn-mini sky" onclick="openUserModal('${u.id}')">설정</button></div>`;
+    }
     function renderUserTable(list) {
       const tbody = document.getElementById('userTableBody');
       if (!tbody) return;
-
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:35px; color:#94a3b8;">등록된 회원이 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:35px; color:#94a3b8;">등록된 회원이 없습니다.</td></tr>';
         return;
       }
-
       tbody.innerHTML = list.map(u => {
         const gInfo = getTowerGradeInfo(u.user_grade);
-        const gradeText = gInfo.label;
-        const badgeClass = gInfo.badgeClass;
-        const badgeIcon = gInfo.icon;
         const phone = u.phone || '-';
         const company = u.company || u.team || '위라클 파트너스';
-        const createdDate = u.created_at ? new Date(u.created_at).toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }) : '-';
-        const fCount = u.fax_count ?? 0;
         const isChecked = selectedUserIds.has(u.id);
-
-        return `
-          <tr>
-            <td style="text-align:center;">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectUser('${u.id}', this.checked)">
-            </td>
-            <td>
-              <div class="ct-u-info">
-                <div class="ct-u-av">${(u.nickname || '회').slice(0, 1)}</div>
-                <div class="ct-u-meta">
-                  <div class="ct-u-name">${u.nickname || '이름 없음'}</div>
-                  <div class="ct-u-email">${u.email || '-'}</div>
-                  <div class="ct-u-sub" title="${phone} · ${company}">${phone} · ${company}</div>
-                </div>
-              </div>
-            </td>
-            <td style="text-align:center;">
-              <span class="grade-badge ${badgeClass}" ${gInfo.isVipFamily ? 'style="background:#e0f2fe; color:#0369a1;"' : (gInfo.isPureSvip ? 'style="background:#0284c7; color:#fff;"' : '')}>
-                ${badgeIcon} ${gradeText}
-              </span>
-              <div style="font-size:10.5px; color:#94a3b8; margin-top:4px; font-weight:600;">${createdDate}</div>
-            </td>
-            <td>
-              <div class="grade-quick-group">
-                <button class="btn-grade-toggle basic ${gInfo.isBasic ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'basic', '${u.nickname || u.email}')">일반</button>
-                <button class="btn-grade-toggle vip ${gInfo.isPureVip ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'VIP', '${u.nickname || u.email}')">VIP</button>
-                <button class="btn-grade-toggle vip ${gInfo.isPureSvip ? 'active' : ''}" style="${gInfo.isPureSvip ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : ''}" onclick="quickChangeGrade('${u.id}', 'SVIP', '${u.nickname || u.email}')">SVIP</button>
-                <button class="btn-grade-toggle family ${gInfo.isPureFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'family', '${u.nickname || u.email}')">식구</button>
-                <button class="btn-grade-toggle family ${gInfo.isVipFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'vip, family', '${u.nickname || u.email}')">위라클</button>
-                <button class="btn-grade-toggle manager ${gInfo.isManager ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'manager', '${u.nickname || u.email}')">관리자</button>
-              </div>
-            </td>
-            <td>
-              ${renderUserSubCell(u, gInfo)}
-            </td>
-            <td style="text-align:center;">
-              <div class="ct-fax-col">
-                ${(gInfo.hasFamily || gInfo.isManager)
-                  ? '<span style="font-weight:800; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:999px; font-size:11.5px;">무제한</span>'
-                  : `<span style="font-weight:900; color:#0284c7; font-size:13px;">${fCount}회</span>
-                <div style="display:flex;gap:3px;">
-                  <button class="btn-action-sm outline" style="padding:2px 6px; font-size:10.5px;" onclick="addFaxQuota('${u.id}', 10)">+10</button>
-                  <button class="btn-action-sm outline" style="padding:2px 6px; font-size:10.5px;" onclick="addFaxQuota('${u.id}', 30)">+30</button>
-                </div>`}
-              </div>
-            </td>
-            <td>
-              <div class="ct-act-col">
-                <button class="btn-action-sm primary" onclick="openUserModal('${u.id}')" title="회원 360° 상세 및 수정">
-                  <i class="fa-solid fa-pen-to-square"></i> 관리
-                </button>
-                <button class="btn-action-sm danger" onclick="deleteUser('${u.id}')" title="회원 삭제">
-                  <i class="fa-solid fa-trash"></i> 삭제
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
+        const selCls = gInfo.isManager ? 'mgr' : (gInfo.isPureSvip ? 'svip' : (gInfo.isPureVip ? 'vip' : (gInfo.hasFamily ? 'fam' : '')));
+        const q = getUserServiceRemMap(u, gInfo);
+        const isPaid = gInfo.isPureVip || gInfo.isPureSvip;
+        const chipList = [
+          ['팩스', q.fax], ['보장', q.bojang], ['실손', q.silson], ['언더', q.underwriting], ['숨은', q.hiddenclaim]
+        ].map(([lbl, val]) => {
+          const c = q.unlimited ? 'u' : (Number(val) <= 0 ? 'z' : '');
+          return `<span class="ct-q-chip ${c}">${lbl} <b>${val}</b></span>`;
+        }).join('');
+        const safeName = String(u.nickname || u.email || '회원').replace(/'/g, "\\'");
+        return `<tr>
+          <td style="text-align:center;"><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectUser('${u.id}', this.checked)"></td>
+          <td>
+            <div class="ct-u-top">
+              <span class="ct-u-name">${u.nickname || '이름 없음'}</span>
+              <span class="ct-u-email">${u.email || '-'}</span>
+            </div>
+            <div class="ct-u-sub" title="${phone} · ${company}">${phone} · ${company}</div>
+          </td>
+          <td style="text-align:center;">
+            <select class="ct-g-sel ${selCls}" onchange="quickChangeGrade('${u.id}', this.value, '${safeName}')">
+              <option value="basic" ${gInfo.normalized === 'basic' ? 'selected' : ''}>일반</option>
+              <option value="VIP" ${gInfo.normalized === 'VIP' ? 'selected' : ''}>VIP</option>
+              <option value="SVIP" ${gInfo.normalized === 'SVIP' ? 'selected' : ''}>SVIP</option>
+              <option value="family" ${gInfo.normalized === 'family' ? 'selected' : ''}>식구</option>
+              <option value="vip, family" ${gInfo.normalized === 'vip, family' ? 'selected' : ''}>위라클</option>
+              <option value="manager" ${gInfo.normalized === 'manager' ? 'selected' : ''}>관리자</option>
+            </select>
+          </td>
+          <td>${renderUserSubUnifiedBox(u, gInfo)}</td>
+          <td>
+            <div class="ct-q-row">
+              <div class="ct-q-chips">${chipList}</div>
+              ${isPaid ? `<button type="button" class="ct-btn-mini" onclick="openCtQuotaModal('${u.id}')">조정</button>` : ''}
+            </div>
+          </td>
+          <td style="text-align:center;">
+            <div style="display:inline-flex;gap:5px;">
+              <button type="button" class="ct-btn-mini pri" onclick="openUserModal('${u.id}')">관리</button>
+              <button type="button" class="ct-btn-mini del" onclick="deleteUser('${u.id}')">삭제</button>
+            </div>
+          </td>
+        </tr>`;
       }).join('');
     }
+
+    window.openCtQuotaModal = function(userId) {
+      const u = allProfiles.find(p => p.id === userId);
+      if (!u) return;
+      const gInfo = getTowerGradeInfo(u.user_grade);
+      const q = getUserServiceRemMap(u, gInfo);
+      document.getElementById('ctQuotaUserId').value = userId;
+      document.getElementById('ctQuotaModalTitle').textContent = `${u.nickname || u.email} (${gInfo.label}) · 5대 서비스 잔여 조정`;
+      document.getElementById('ctQFax').value = Number(q.fax) || 0;
+      document.getElementById('ctQBojang').value = Number(q.bojang) || 0;
+      document.getElementById('ctQSilson').value = Number(q.silson) || 0;
+      document.getElementById('ctQUw').value = Number(q.underwriting) || 0;
+      document.getElementById('ctQHc').value = Number(q.hiddenclaim) || 0;
+      document.getElementById('ctQuotaModal').classList.add('open');
+    };
+    window.closeCtQuotaModal = function() {
+      const el = document.getElementById('ctQuotaModal');
+      if (el) el.classList.remove('open');
+    };
+    window.resetCtQuotaInputsToGradeDefault = function() {
+      const uid = document.getElementById('ctQuotaUserId').value;
+      const u = allProfiles.find(p => p.id === uid);
+      if (!u) return;
+      const gInfo = getTowerGradeInfo(u.user_grade);
+      const faxDef = gInfo.isPureSvip ? 30 : (gInfo.isPureVip ? 20 : 0);
+      const fourDef = gInfo.isPureSvip ? 20 : (gInfo.isPureVip ? 10 : 0);
+      document.getElementById('ctQFax').value = faxDef;
+      document.getElementById('ctQBojang').value = fourDef;
+      document.getElementById('ctQSilson').value = fourDef;
+      document.getElementById('ctQUw').value = fourDef;
+      document.getElementById('ctQHc').value = fourDef;
+    };
+    window.saveCtQuotaModal = async function() {
+      const uid = document.getElementById('ctQuotaUserId').value;
+      const u = allProfiles.find(p => p.id === uid);
+      if (!u) return;
+      const gInfo = getTowerGradeInfo(u.user_grade);
+      const baseLim = gInfo.isPureSvip ? 20 : (gInfo.isPureVip ? 10 : 0);
+      const wantFax = Math.max(0, parseInt(document.getElementById('ctQFax').value, 10) || 0);
+      const wantBoj = Math.max(0, parseInt(document.getElementById('ctQBojang').value, 10) || 0);
+      const wantSil = Math.max(0, parseInt(document.getElementById('ctQSilson').value, 10) || 0);
+      const wantUw  = Math.max(0, parseInt(document.getElementById('ctQUw').value, 10) || 0);
+      const wantHc  = Math.max(0, parseInt(document.getElementById('ctQHc').value, 10) || 0);
+
+      // 1) Update fax_count in profiles
+      const faxRes = await adminPatchProfile(uid, { fax_count: wantFax });
+      if (faxRes.isSuccess) u.fax_count = wantFax;
+
+      // 2) Update 4-service quota in partners_settings (service_quota_<uid>)
+      const prev = allUserServiceQuotas[uid] || {};
+      const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const cycleKey = prev.cycleKey || st.sub_start || getCurrentKstMonth();
+      const calcBonusUsed = (want) => (want >= baseLim ? { used: 0, bonus: want - baseLim } : { used: baseLim - want, bonus: 0 });
+      const bBoj = calcBonusUsed(wantBoj), bSil = calcBonusUsed(wantSil), bUw = calcBonusUsed(wantUw), bHc = calcBonusUsed(wantHc);
+      const nextQuotaObj = {
+        ym: getCurrentKstMonth(),
+        cycleKey,
+        used: { bojang: bBoj.used, silson: bSil.used, underwriting: bUw.used, hiddenclaim: bHc.used },
+        bonus: { bojang: bBoj.bonus, silson: bSil.bonus, underwriting: bUw.bonus, hiddenclaim: bHc.bonus },
+        updated_at: new Date().toISOString()
+      };
+      await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ key: 'service_quota_' + uid, value: nextQuotaObj, description: '회원 결제주기별 서비스 이용 횟수 (' + uid + ')' })
+      });
+      allUserServiceQuotas[uid] = nextQuotaObj;
+      closeCtQuotaModal();
+      filterUserTable();
+      showToast(`✅ [${u.nickname || u.email}] 5대 서비스 잔여 횟수가 저장되었습니다!`);
+    };
 
     function parseTowerGrades(raw) {
       return String(raw || 'basic').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);

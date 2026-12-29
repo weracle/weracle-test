@@ -1791,9 +1791,9 @@
                         @media(max-width:780px){.mp-tab2-grid{grid-template-columns:1fr;}.mp-seg-btn{font-size:12.5px;padding:10px 6px;}}
                     </style>
                     <div class="mp-seg-tabs" id="mpSegTabs">
-                        <button type="button" class="mp-seg-btn active" data-mptab="profile" onclick="window.mypageInstance && window.mypageInstance.switchMpTab('profile')">프로필 · 명함</button>
-                        <button type="button" class="mp-seg-btn" data-mptab="sub" onclick="window.mypageInstance && window.mypageInstance.switchMpTab('sub')">구독 · 기기 보안</button>
-                        <button type="button" class="mp-seg-btn" data-mptab="market" onclick="window.mypageInstance && window.mypageInstance.switchMpTab('market')">브랜딩 마켓 주문 <span class="mp-seg-cnt">${(this.marketOrders || []).length}</span></button>
+                        <button type="button" class="mp-seg-btn active" data-mptab="profile" onclick="window.switchMyPageTab('profile')">프로필 · 명함</button>
+                        <button type="button" class="mp-seg-btn" data-mptab="sub" onclick="window.switchMyPageTab('sub')">구독 · 기기 보안</button>
+                        <button type="button" class="mp-seg-btn" data-mptab="market" onclick="window.switchMyPageTab('market')">브랜딩 마켓 주문 <span class="mp-seg-cnt">${(this.marketOrders || []).length}</span></button>
                     </div>
 
                     <!-- TAB 1: 프로필 · 명함 -->
@@ -2093,10 +2093,12 @@
                             </div>
                         `}
                     </div>
+                    </div><!-- /#mpPaneMarket -->
 
                 </div>
             `;
             
+            window.switchMyPageTab = (k) => this.switchMpTab(k);
             this.bindEvents();
             this.renderMyQuotaDashboard(profile);
         }
@@ -2943,7 +2945,6 @@
                         <button type="button" id="avatarCropCancelBtn">취소</button>
                         <button type="button" class="primary" id="avatarCropApplyBtn"><i class="fa-solid fa-check"></i> 프로필에 적용</button>
                     </div>
-                    </div><!-- /#mpPaneMarket -->
                 </div>
             `;
             document.body.appendChild(overlay);

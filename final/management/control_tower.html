@@ -7490,6 +7490,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     let towerStLoadedOnce = false;
     let towerStLoading = false;
     let towerStLoadSucceeded = false;
+    let towerStBaseUpdatedAt = '';
+    let towerStBaseSnapshot = [];
     let towerStDirty = false;
     let towerStUploading = false;
 
@@ -8215,7 +8217,9 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
 
       if (dbPayload && Array.isArray(dbPayload.items)) {
         towerStLoadSucceeded = true;
+        towerStBaseUpdatedAt = String(dbPayload.updated_at || '');
         towerStItems = dbPayload.items.map((r, i) => normalizeStItem(r, i));
+        towerStBaseSnapshot = towerStItems.map(it => ({ ...it }));
         setStCmsDirty(false);
         setStUpdatedLabel(dbPayload.updated_at);
         renderStrategyCatBars();
@@ -8268,6 +8272,43 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
       }
+
+      // 동시 작업 덮어쓰기 방지: 저장 직전 서버 최신본과 3-Way 자동 병합
+      let stMergedAddedFromServer = 0;
+      try {
+        const chkRes = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_ST_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (chkRes.ok) {
+          const chkRows = await chkRes.json().catch(() => []);
+          const srvVal = Array.isArray(chkRows) && chkRows[0] && chkRows[0].value;
+          if (srvVal && Array.isArray(srvVal.items) && String(srvVal.updated_at || '') && String(srvVal.updated_at || '') !== towerStBaseUpdatedAt) {
+            const stKey = (x) => x.uid ? ('u:' + x.uid) : ('k:' + x.mainCategory + '|' + x.subCategory + '|' + x.title + '|' + x.image);
+            const stSig = (x) => JSON.stringify([x.mainCategory, x.subCategory, x.title, x.image, x.script, x.proposalImages, x.proposalScript, x.statusText, x.companies, x.conceptTags]);
+            const baseMap = new Map(towerStBaseSnapshot.map(x => [stKey(x), stSig(x)]));
+            const localMap = new Map(towerStItems.map(x => [stKey(x), x]));
+            const srvNorm = srvVal.items.map((r, i) => normalizeStItem(r, i));
+            const srvMap = new Map(srvNorm.map(x => [stKey(x), x]));
+            const merged = [];
+            for (const s of srvNorm) {
+              const k = stKey(s);
+              if (localMap.has(k)) {
+                const loc = localMap.get(k);
+                merged.push(baseMap.get(k) !== stSig(loc) ? loc : s);
+              } else if (!baseMap.has(k)) {
+                merged.push(s);
+                stMergedAddedFromServer++;
+              }
+            }
+            for (const l of towerStItems) {
+              const k = stKey(l);
+              if (!srvMap.has(k) && !baseMap.has(k)) merged.push(l);
+            }
+            towerStItems = merged;
+          }
+        }
+      } catch (mergeErr) { console.warn('[StrategyCMS] Pre-save merge check warning:', mergeErr); }
 
       const payload = {
         version: 1,
@@ -8327,12 +8368,19 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
         }
 
+        towerStBaseUpdatedAt = payload.updated_at;
+        towerStBaseSnapshot = towerStItems.map(it => ({ ...it }));
         try { localStorage.setItem(TOWER_ST_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
         try {
           if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'WERACLE_STRATEGY_CMS_UPDATED', config: payload }, '*');
           }
         } catch (_) {}
+        if (stMergedAddedFromServer > 0) {
+          renderStrategyCatBars();
+          renderStrategyCmsList(false, false);
+          showToast(`🔄 다른 창에서 추가된 전략 ${stMergedAddedFromServer}건과 자동 병합하여 저장했습니다!`);
+        }
 
         setStCmsDirty(false);
         setStUpdatedLabel(payload.updated_at);
@@ -8606,6 +8654,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     let towerTgLoadedOnce = false;
     let towerTgLoading = false;
     let towerTgLoadSucceeded = false;
+    let towerTgBaseUpdatedAt = '';
+    let towerTgBaseSnapshot = [];
     let towerTgDirty = false;
     let towerTgUploading = false;
 
@@ -8651,8 +8701,10 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     function normalizeTgContent(raw, idx) {
       const r = raw && typeof raw === 'object' ? raw : {};
       const mc = TOWER_TG_MAIN_CATS.includes(r.mainCategory) ? r.mainCategory : '오늘의 추천 타겟';
+      const stableUid = String(r.uid || r._uid || ('tgc_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)));
       return {
-        _uid: String(r._uid || ('tgc_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
+        uid: String(r.uid || '').trim(),
+        _uid: stableUid,
         mainCategory: mc,
         menu: String(r.menu || '').trim(),
         num: Number(r.num) || 1,
@@ -9355,10 +9407,12 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
 
       if (dbPayload && Array.isArray(dbPayload.contents)) {
         towerTgLoadSucceeded = true;
+        towerTgBaseUpdatedAt = String(dbPayload.updated_at || '');
         towerTgMenus = (Array.isArray(dbPayload.menus) ? dbPayload.menus : [])
           .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
           .map((m, i) => normalizeTgMenu(m, i));
         towerTgContents = dbPayload.contents.map((c, i) => normalizeTgContent(c, i));
+        towerTgBaseSnapshot = towerTgContents.map(c => ({ ...c }));
         setTgCmsDirty(false);
         setTgUpdatedLabel(dbPayload.updated_at);
         renderTargetMenuTable();
@@ -9411,6 +9465,43 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       const prevHtml = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...'; }
 
+      // 동시 작업 덮어쓰기 방지: 저장 직전 서버 최신본과 3-Way 자동 병합 (다른 창/관리자가 추가한 콘텐츠 절대 유실 방지)
+      let tgMergedAddedFromServer = 0;
+      try {
+        const chkRes = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_TG_DB_KEY}&select=value`, {
+          cache: 'no-store',
+          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+        });
+        if (chkRes.ok) {
+          const chkRows = await chkRes.json().catch(() => []);
+          const srvVal = Array.isArray(chkRows) && chkRows[0] && chkRows[0].value;
+          if (srvVal && Array.isArray(srvVal.contents) && String(srvVal.updated_at || '') && String(srvVal.updated_at || '') !== towerTgBaseUpdatedAt) {
+            const tgKey = (x) => x.uid ? ('u:' + x.uid) : ('k:' + x.mainCategory + '|' + x.menu + '|' + x.title + '|' + x.image);
+            const tgSig = (x) => JSON.stringify([x.mainCategory, x.menu, Number(x.num) || 1, x.title, x.image, x.text, x.createdAt]);
+            const baseMap = new Map(towerTgBaseSnapshot.map(x => [tgKey(x), tgSig(x)]));
+            const localMap = new Map(towerTgContents.map(x => [tgKey(x), x]));
+            const srvNorm = srvVal.contents.map((c, i) => normalizeTgContent(c, i));
+            const srvMap = new Map(srvNorm.map(x => [tgKey(x), x]));
+            const merged = [];
+            for (const s of srvNorm) {
+              const k = tgKey(s);
+              if (localMap.has(k)) {
+                const loc = localMap.get(k);
+                merged.push(baseMap.get(k) !== tgSig(loc) ? loc : s);
+              } else if (!baseMap.has(k)) {
+                merged.push(s);
+                tgMergedAddedFromServer++;
+              }
+            }
+            for (const l of towerTgContents) {
+              const k = tgKey(l);
+              if (!srvMap.has(k) && !baseMap.has(k)) merged.push(l);
+            }
+            towerTgContents = merged;
+          }
+        }
+      } catch (mergeErr) { console.warn('[TargetCMS] Pre-save merge check warning:', mergeErr); }
+
       const payload = {
         version: 1,
         updated_at: new Date().toISOString(),
@@ -9422,15 +9513,20 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           desc: String(m.desc || '').trim(),
           targetType: Boolean(m.targetType)
         })).filter(m => m.title !== ''),
-        contents: towerTgContents.map(c => ({
-          mainCategory: c.mainCategory,
-          menu: String(c.menu || '').trim(),
-          num: Number(c.num) || 1,
-          title: String(c.title || '').trim(),
-          image: String(c.image || '').trim(),
-          text: String(c.text || ''),
-          createdAt: String(c.createdAt || '').trim()
-        }))
+        contents: towerTgContents.map(c => {
+          const uid = String(c.uid || c._uid || '').trim();
+          c.uid = uid;
+          return {
+            uid,
+            mainCategory: c.mainCategory,
+            menu: String(c.menu || '').trim(),
+            num: Number(c.num) || 1,
+            title: String(c.title || '').trim(),
+            image: String(c.image || '').trim(),
+            text: String(c.text || ''),
+            createdAt: String(c.createdAt || '').trim()
+          };
+        })
       };
 
       try {
@@ -9477,10 +9573,18 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           }
         } catch (_) {}
 
+        towerTgBaseUpdatedAt = payload.updated_at;
+        towerTgBaseSnapshot = towerTgContents.map(c => ({ ...c }));
         setTgCmsDirty(false);
         setTgUpdatedLabel(payload.updated_at);
         const statusEl = document.getElementById('tgCmsSourceStatus');
-        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중 (' + payload.contents.length + '건)';
+        if (tgMergedAddedFromServer > 0) {
+          renderTargetMenuTable();
+          renderTargetCatBars();
+          renderTargetCmsList(false, false);
+          showToast(`🔄 다른 창/관리자가 저장한 콘텐츠 ${tgMergedAddedFromServer}건과 자동 병합하여 저장했습니다!`);
+        }
         showToast(`🎯 타겟관리 메뉴 ${payload.menus.length}건 · 콘텐츠 ${payload.contents.length}건이 즉시 반영되었습니다!`);
       } catch (err) {
         alert('타겟관리 저장 중 오류가 발생했습니다: ' + err.message);

@@ -7488,6 +7488,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     let towerStSubCat = '전체';
     let towerStSelectedUid = '';
     let towerStLoadedOnce = false;
+    let towerStLoading = false;
+    let towerStLoadSucceeded = false;
     let towerStDirty = false;
     let towerStUploading = false;
 
@@ -8185,42 +8187,77 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
 
     async function loadTowerStrategyCms(showFeedback = false) {
       towerStLoadedOnce = true;
+      towerStLoading = true;
       const statusEl = document.getElementById('stCmsSourceStatus');
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 수파베이스 최신 전략 불러오는 중...';
       let dbPayload = null;
+      let dbHadRow = false;
 
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_ST_DB_KEY}&select=value`, {
-          cache: 'no-store',
-          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
-        });
-        if (res.ok) {
-          const rows = await res.json().catch(() => []);
-          if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.items)) {
-            dbPayload = rows[0].value;
+      for (let attempt = 0; attempt < 2 && !dbPayload; attempt++) {
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_ST_DB_KEY}&select=value`, {
+            cache: 'no-store',
+            headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+          });
+          if (res.ok) {
+            const rows = await res.json().catch(() => []);
+            if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.items)) {
+              dbPayload = rows[0].value;
+              dbHadRow = true;
+            }
           }
+        } catch (err) {
+          console.warn('[StrategyCMS] DB load attempt ' + (attempt + 1) + ' warning:', err);
         }
-      } catch (err) {
-        console.warn('[StrategyCMS] DB load warning:', err);
+        if (!dbPayload && attempt === 0) await new Promise(r => setTimeout(r, 400));
       }
+      towerStLoading = false;
 
       if (dbPayload && Array.isArray(dbPayload.items)) {
+        towerStLoadSucceeded = true;
         towerStItems = dbPayload.items.map((r, i) => normalizeStItem(r, i));
         setStCmsDirty(false);
         setStUpdatedLabel(dbPayload.updated_at);
         renderStrategyCatBars();
         renderStrategyCmsList(true, true);
-        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중 (' + towerStItems.length + '건)';
         try { localStorage.setItem(TOWER_ST_STORAGE_KEY, JSON.stringify(dbPayload)); } catch (_) {}
-        if (showFeedback) showToast('🔄 세일즈 전략플랜 콘텐츠를 새로 불러왔습니다.');
+        if (showFeedback) showToast('🔄 세일즈 전략플랜 콘텐츠(' + towerStItems.length + '건)를 새로 불러왔습니다.');
         return;
       }
 
-      await importStrategyFromGoogleSheets(false);
-      setStCmsDirty(false);
-      setStUpdatedLabel('');
+      if (!dbHadRow) {
+        try {
+          const cachedRaw = localStorage.getItem(TOWER_ST_STORAGE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+              towerStItems = cached.items.map((r, i) => normalizeStItem(r, i));
+              renderStrategyCatBars();
+              renderStrategyCmsList(true, true);
+              if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> 네트워크 지연 — 임시 캐시 표시 중 (새로고침 후 저장하세요)';
+              showToast('⚠️ 서버 연결이 지연되어 임시 캐시를 표시 중입니다. 새로고침 후 저장해 주세요.', 'error');
+              return;
+            }
+          }
+        } catch (_) {}
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> 서버 불러오기 실패 — [새로고침]을 눌러주세요';
+        showToast('⚠️ 서버에서 기존 전략 콘텐츠를 불러오지 못했습니다. 데이터 보호를 위해 [새로고침] 후 작업해 주세요.', 'error');
+      }
     }
 
     async function saveTowerStrategyCms() {
+      if (towerStLoading) {
+        alert('기존 전략 콘텐츠를 불러오는 중입니다. 로딩 완료 후 저장해 주세요.');
+        return;
+      }
+      if (!towerStLoadSucceeded) {
+        alert('서버에서 기존 전략 콘텐츠를 정상적으로 불러오지 못한 상태입니다.\n데이터 유실 방지를 위해 먼저 [새로고침] 버튼을 눌러 기존 목록을 불러온 뒤 저장해 주세요.');
+        return;
+      }
+      if (towerStItems.length === 0) {
+        if (!confirm('⚠️ 현재 세일즈 전략 콘텐츠가 0건입니다. 정말 빈 목록으로 저장하시겠습니까?')) return;
+      }
       if (towerStUploading) {
         alert('이미지 업로드가 진행 중입니다. 잠시 후 다시 저장해 주세요.');
         return;
@@ -8567,6 +8604,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
     let towerTgSubMenu = '전체';
     let towerTgSelectedUid = '';
     let towerTgLoadedOnce = false;
+    let towerTgLoading = false;
+    let towerTgLoadSucceeded = false;
     let towerTgDirty = false;
     let towerTgUploading = false;
 
@@ -9289,24 +9328,33 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
 
     async function loadTowerTargetCms(showFeedback = false) {
       towerTgLoadedOnce = true;
+      towerTgLoading = true;
       const statusEl = document.getElementById('tgCmsSourceStatus');
+      if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 수파베이스 최신 콘텐츠 불러오는 중...';
       let dbPayload = null;
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_TG_DB_KEY}&select=value`, {
-          cache: 'no-store',
-          headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
-        });
-        if (res.ok) {
-          const rows = await res.json().catch(() => []);
-          if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.contents)) {
-            dbPayload = rows[0].value;
+      let dbHadRow = false;
+      for (let attempt = 0; attempt < 2 && !dbPayload; attempt++) {
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings?key=eq.${TOWER_TG_DB_KEY}&select=value`, {
+            cache: 'no-store',
+            headers: { 'apikey': SUPABASE_ANON, 'Authorization': 'Bearer ' + SUPABASE_ANON }
+          });
+          if (res.ok) {
+            const rows = await res.json().catch(() => []);
+            if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].value && Array.isArray(rows[0].value.contents)) {
+              dbPayload = rows[0].value;
+              dbHadRow = true;
+            }
           }
+        } catch (err) {
+          console.warn('[TargetCMS] DB load attempt ' + (attempt + 1) + ' warning:', err);
         }
-      } catch (err) {
-        console.warn('[TargetCMS] DB load warning:', err);
+        if (!dbPayload && attempt === 0) await new Promise(r => setTimeout(r, 400));
       }
+      towerTgLoading = false;
 
       if (dbPayload && Array.isArray(dbPayload.contents)) {
+        towerTgLoadSucceeded = true;
         towerTgMenus = (Array.isArray(dbPayload.menus) ? dbPayload.menus : [])
           .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
           .map((m, i) => normalizeTgMenu(m, i));
@@ -9316,18 +9364,45 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         renderTargetMenuTable();
         renderTargetCatBars();
         renderTargetCmsList(true, true);
-        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중';
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> 수파베이스 실시간 연동 중 (' + towerTgContents.length + '건)';
         try { localStorage.setItem(TOWER_TG_STORAGE_KEY, JSON.stringify(dbPayload)); } catch (_) {}
-        if (showFeedback) showToast('🔄 타겟관리 메뉴 및 콘텐츠를 새로 불러왔습니다.');
+        if (showFeedback) showToast('🔄 타겟관리 메뉴 및 콘텐츠(' + towerTgContents.length + '건)를 새로 불러왔습니다.');
         return;
       }
 
-      await importTargetCmsFromGoogleSheet(false);
-      setTgCmsDirty(false);
-      setTgUpdatedLabel('');
+      // 수파베이스 조회 일시 실패 시 절대 옛날 구글시트로 덮어쓰지 않고 안전하게 경고!
+      if (!dbHadRow) {
+        try {
+          const cachedRaw = localStorage.getItem(TOWER_TG_STORAGE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached && Array.isArray(cached.contents) && cached.contents.length > 0) {
+              towerTgMenus = (Array.isArray(cached.menus) ? cached.menus : []).map((m, i) => normalizeTgMenu(m, i));
+              towerTgContents = cached.contents.map((c, i) => normalizeTgContent(c, i));
+              renderTargetMenuTable(); renderTargetCatBars(); renderTargetCmsList(true, true);
+              if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> 네트워크 지연 — 임시 캐시 표시 중 (새로고침 후 저장하세요)';
+              showToast('⚠️ 서버 연결이 지연되어 임시 캐시를 표시 중입니다. 새로고침 후 저장해 주세요.', 'error');
+              return;
+            }
+          }
+        } catch (_) {}
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> 서버 불러오기 실패 — [새로고침]을 눌러주세요';
+        showToast('⚠️ 서버에서 기존 콘텐츠를 불러오지 못했습니다. 데이터 보호를 위해 [새로고침] 후 작업해 주세요.', 'error');
+      }
     }
 
     async function saveTowerTargetCms() {
+      if (towerTgLoading) {
+        alert('기존 콘텐츠를 불러오는 중입니다. 로딩 완료 후 저장해 주세요.');
+        return;
+      }
+      if (!towerTgLoadSucceeded) {
+        alert('서버에서 기존 콘텐츠를 정상적으로 불러오지 못한 상태입니다.\n데이터 유실 방지를 위해 먼저 [새로고침] 버튼을 눌러 기존 목록을 불러온 뒤 저장해 주세요.');
+        return;
+      }
+      if (towerTgContents.length === 0) {
+        if (!confirm('⚠️ 현재 발송 콘텐츠가 0건입니다. 정말 빈 목록으로 저장하시겠습니까?')) return;
+      }
       if (towerTgUploading) {
         alert('이미지 업로드가 진행 중입니다. 잠시 후 다시 저장해 주세요.');
         return;

@@ -2462,28 +2462,36 @@
             }
 
             //  기본 데이터 즉시 렌더링
+            // 1) 로컬 캐시 먼저 복원 (화면 깜빡임·빈 화면 방지)
+            try {
+                const cachedCmsRaw = localStorage.getItem('weracle_target_cms_v1');
+                if (cachedCmsRaw) {
+                    const parsedCms = JSON.parse(cachedCmsRaw);
+                    if (parsedCms && Array.isArray(parsedCms.contents) && parsedCms.contents.length > 0) {
+                        globalContents = parsedCms.contents;
+                    }
+                } else {
+                    const cachedContents = localStorage.getItem('weracle_target_contents_cache');
+                    if (cachedContents) {
+                        const parsed = JSON.parse(cachedContents);
+                        if (Array.isArray(parsed) && parsed.length > 0) globalContents = parsed;
+                    }
+                }
+            } catch(e) {}
+
             try {
                 if (DEFAULT_TARGET_DATA.menus && DEFAULT_TARGET_DATA.menus.length > 0) {
                     menus.product = DEFAULT_TARGET_DATA.menus.sort((a,b) => a.order - b.order).map(m => ({ icon: m.icon, title: m.title, desc: m.desc }));
                     if(menus.product.length > 0) menus.product[0].active = true;
                 }
-                if (contentsChanged || currentMenuType === 'product' || !document.querySelector('.filter-item')) {
-                    const prevTitle = currentLeftMenuTitle;
+                if (currentMenuType === 'product' || !document.querySelector('.filter-item')) {
+                    const _prevEl0 = document.querySelector('.filter-item.active'); const prevTitle = _prevEl0 ? (_prevEl0.getAttribute('data-key') || _prevEl0.querySelector('.filter-title')?.innerText || '').trim() : '';
                     renderFilters(currentMenuType);
                     const sameItem = prevTitle ? Array.from(document.querySelectorAll('.filter-item')).find(el => (el.getAttribute('data-key') || el.querySelector('.filter-title')?.innerText || '').trim() === prevTitle) : null;
                     const activeItem = sameItem || document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
                     if (activeItem) activeItem.click();
                 }
             } catch(e) { console.error('Initial preload render error:', e); }
-
-            // [백그라운드 비동기 처리] 세션 및 로고/청구내역 비차단 처리
-            try {
-                const cachedContents = localStorage.getItem('weracle_target_contents_cache');
-                if (cachedContents) {
-                    const parsed = JSON.parse(cachedContents);
-                    if (parsed && parsed.length > 0) globalContents = parsed;
-                }
-            } catch(e) {}
 
             function applyTargetMasterData(data) {
                 if (!data) return;
@@ -2502,35 +2510,41 @@
                         menus.product[0].active = true;
                     }
                 }
+                const _prevEl1 = document.querySelector('.filter-item.active'); const prevMenuTitle = _prevEl1 ? (_prevEl1.getAttribute('data-key') || _prevEl1.querySelector('.filter-title')?.innerText || '').trim() : '';
                 renderFilters(currentMenuType);
-                const activeItem = document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
+                const sameItem = prevMenuTitle ? Array.from(document.querySelectorAll('.filter-item')).find(el => (el.getAttribute('data-key') || '').trim() === prevMenuTitle) : null;
+                const activeItem = sameItem || document.querySelector('.filter-item.active') || document.querySelector('.filter-item');
                 if (activeItem) activeItem.click();
             }
 
             (async function loadTargetMasterContents() {
-                // 1) 수파베이스 통합관제센터 데이터 우선 로드
+                // 1) 수파베이스 통합관제센터 데이터 우선 로드 (일시 네트워크 오류 대비 2회 시도)
                 let loadedFromSupabase = false;
-                try {
-                    const sbRes = await fetch('https://tjohrovsvgnkrlqhjkwt.supabase.co/rest/v1/partners_settings?key=eq.target_cms_v1&select=value', {
-                        cache: 'no-store',
-                        headers: {
-                            'apikey': 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR',
-                            'Authorization': 'Bearer sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR'
+                for (let attempt = 0; attempt < 2 && !loadedFromSupabase; attempt++) {
+                    try {
+                        const sbRes = await fetch('https://tjohrovsvgnkrlqhjkwt.supabase.co/rest/v1/partners_settings?key=eq.target_cms_v1&select=value', {
+                            cache: 'no-store',
+                            headers: {
+                                'apikey': 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR',
+                                'Authorization': 'Bearer sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR'
+                            }
+                        });
+                        if (sbRes.ok) {
+                            const sbRows = await sbRes.json().catch(() => []);
+                            if (Array.isArray(sbRows) && sbRows.length > 0 && sbRows[0] && sbRows[0].value && Array.isArray(sbRows[0].value.contents) && sbRows[0].value.contents.length > 0) {
+                                try { localStorage.setItem('weracle_target_cms_v1', JSON.stringify(sbRows[0].value)); } catch(_) {}
+                                applyTargetMasterData(sbRows[0].value);
+                                loadedFromSupabase = true;
+                            }
                         }
-                    });
-                    if (sbRes.ok) {
-                        const sbRows = await sbRes.json().catch(() => []);
-                        if (Array.isArray(sbRows) && sbRows.length > 0 && sbRows[0] && sbRows[0].value && Array.isArray(sbRows[0].value.contents) && sbRows[0].value.contents.length > 0) {
-                            applyTargetMasterData(sbRows[0].value);
-                            loadedFromSupabase = true;
-                        }
+                    } catch (sbErr) {
+                        console.warn('[TargetCMS] Supabase load attempt ' + (attempt + 1) + ' warning:', sbErr);
                     }
-                } catch (sbErr) {
-                    console.warn('[TargetCMS] Supabase load warning:', sbErr);
+                    if (!loadedFromSupabase && attempt === 0) await new Promise(r => setTimeout(r, 400));
                 }
 
-                // 2) 수파베이스 미저장 시 기존 구글 시트 웹앱 자동 폴백
-                if (!loadedFromSupabase) {
+                // 2) 수파베이스 실패 시에도 기존 로컬 최신 캐시가 있으면 절대 구 구글시트로 덮어쓰지 않음!
+                if (!loadedFromSupabase && (!Array.isArray(globalContents) || globalContents.length === 0)) {
                     fetch(API_URL)
                         .then(res => res.json())
                         .then(data => {

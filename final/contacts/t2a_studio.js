@@ -3513,13 +3513,20 @@
         ? `<div class="t2a-my-grid ${myList.length <= 3 ? 'cols-3' : ''}">${myList.map(m => {
             const on = state.filters.insights.has(m.name);
             const cnt = countMap.get(m.name) || 0;
-            return `<button type="button" class="t2a-stat-card ${cnt === 0 ? 'is-zero' : ''} ${on ? 'on' : ''}" onclick="toggleInsightFilter('${escapeHtml(m.name).replace(/'/g, "\\'")}')">
+            const safeJs = escapeHtml(m.name).replace(/'/g, "\\'");
+            return `<div role="button" tabindex="0" class="t2a-stat-card ${cnt === 0 ? 'is-zero' : ''} ${on ? 'on' : ''}" onclick="toggleInsightFilter('${safeJs}')">
               <span class="t2a-my-l">
                 <span class="t2a-my-dot" style="background:${escapeHtml(m.color)}"></span>
                 <span class="t2a-stat-k">${escapeHtml(m.name)}</span>
               </span>
-              <span class="t2a-m5-cnt">${cnt}명</span>
-            </button>`;
+              <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+                <span class="t2a-m5-cnt">${cnt}명</span>
+                <span class="t2a-my-actions">
+                  <button type="button" class="t2a-my-ico-btn" title="이름 수정 및 고객 일괄 배정" onclick="event.stopPropagation();openEditInsightModal('${safeJs}')"><i class="fa-solid fa-pen"></i></button>
+                  <button type="button" class="t2a-my-ico-btn del" title="인사이트 삭제" onclick="event.stopPropagation();quickDeleteCustomInsight('${safeJs}')"><i class="fa-solid fa-trash"></i></button>
+                </span>
+              </span>
+            </div>`;
           }).join('')}</div>`
         : '';
 
@@ -4239,7 +4246,7 @@
           </div>`;
         const groupBtns = myGroups.map(m => {
           const safe = m.name.replace(/'/g, "\\'");
-          return mkPlusBtn(escapeHtml(m.name), `t2aAbApply('${safe}')`, allHave(c => (c.insights || []).includes(m.name)));
+          return `<div class="t2a-ab-custom-wrap">${mkPlusBtn(escapeHtml(m.name), `t2aAbApply('${safe}')`, allHave(c => (c.insights || []).includes(m.name)))}<button type="button" class="t2a-my-ico-btn" style="width:32px;height:36px;border-radius:10px;" title="이름 수정 및 고객 일괄 배정" onclick="openEditInsightModal('${safe}')"><i class="fa-solid fa-pen"></i></button><button type="button" class="t2a-my-ico-btn del" style="width:32px;height:36px;border-radius:10px;" title="인사이트 삭제" onclick="quickDeleteCustomInsight('${safe}')"><i class="fa-solid fa-trash"></i></button></div>`;
         }).join('');
         if (!myGroups.length) gridCls = 'is-flex';
         btnsHtml = `

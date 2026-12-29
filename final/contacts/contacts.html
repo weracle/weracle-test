@@ -2982,6 +2982,12 @@
     .t2a-tcard.on .t2a-tcard-lbl { color: #ffffff; font-weight: 900; }
 
     .t2a-my-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .t2a-my-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; flex-shrink: 0; }
+    .t2a-my-ico-btn { width: 24px; height: 24px; border-radius: 7px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; transition: all .14s ease; padding: 0; }
+    .t2a-my-ico-btn:hover { background: #e0f2fe; border-color: #38bdf8; color: #0284c7; }
+    .t2a-my-ico-btn.del:hover { background: #fee2e2; border-color: #fca5a5; color: #dc2626; }
+    .t2a-ab-custom-wrap { display: inline-flex; align-items: center; gap: 4px; width: 100%; }
+    .t2a-ab-custom-wrap .t2a-ab-plus { flex: 1; min-width: 0; }
     .t2a-my-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
     @media (max-width: 780px) { .t2a-my-grid, .t2a-my-grid.cols-3 { grid-template-columns: repeat(2, 1fr); } }
     .t2a-my-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
@@ -7463,6 +7469,7 @@
       persistContacts(true);
       closeModal('insightEditModal');
       renderAll();
+      if (typeof renderT2AAssignBoard === 'function') renderT2AAssignBoard();
       showToast(`'${newName}' 인사이트(${state.imMemberKeys.size}명)가 저장되었습니다.`);
     }
 
@@ -7480,8 +7487,23 @@
       persistContacts(true);
       closeModal('insightEditModal');
       renderAll();
+      if (typeof renderT2AAssignBoard === 'function') renderT2AAssignBoard();
       showToast(`'${oldName}' 인사이트가 삭제되었습니다.`, 'fa-trash');
     }
+
+    window.quickDeleteCustomInsight = function(name) {
+      if (!name || TOUCH_INSIGHT_SET.has(name)) return;
+      if (!confirm(`'${name}' 나만의 인사이트를 삭제할까요?\n(고객 연락처는 삭제되지 않고 해당 태그만 제거됩니다)`)) return;
+      state.insightsMeta = state.insightsMeta.filter(m => m.name !== name);
+      state.filters.insights.delete(name);
+      state.contacts.forEach(c => {
+        c.insights = (c.insights || []).filter(n => n !== name);
+      });
+      persistContacts(true);
+      renderAll();
+      if (typeof renderT2AAssignBoard === 'function') renderT2AAssignBoard();
+      showToast(`'${name}' 인사이트가 삭제되었습니다.`, 'fa-trash');
+    };
 
     /* ================= Modal 3: 선택 고객 일괄 인사이트 넣기 ================= */
     function openBulkAssignModal() {
@@ -8253,6 +8275,6 @@
     </div>
   </div>
 
-  <script src="t2a_studio.js?v=20261228_sync2" charset="UTF-8"></script>
+  <script src="t2a_studio.js?v=20261229_my1" charset="UTF-8"></script>
 </body>
 </html>

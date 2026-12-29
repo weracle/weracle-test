@@ -1747,17 +1747,33 @@
                         </button>
                     </div>
 
-                    <!-- 0. 이번 달 5대 서비스 잔여 횟수 카드 -->
-                    <div id="mpQuotaCard" style="width:100%;max-width:1160px;background:#ffffff;border:1.5px solid #dbe7f4;border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(15,37,71,0.05);box-sizing:border-box;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-                            <div style="display:flex;align-items:center;gap:8px;">
-                                <span style="font-size:15.5px;font-weight:900;color:#0f2547;letter-spacing:-0.3px;">📊 이번 달 내 서비스 잔여 횟수</span>
-                                <span id="mpQuotaMonthPill" style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#e0f2fe;color:#0369a1;">매월 1일 자동 초기화</span>
-                            </div>
-                            <span style="font-size:12px;font-weight:700;color:#64748b;">사용 시 실시간 차감됩니다</span>
+                    <!-- 0. 이번 달 5대 서비스 잔여 횟수 카드 (A안: 미니멀 링 게이지) -->
+                    <style>
+                        .mp-ring-card{width:100%;max-width:1160px;background:#fff;border-radius:22px;padding:22px 26px 24px;margin-bottom:18px;box-shadow:0 8px 30px rgba(15,37,71,0.06);border:1px solid #e6eef7;box-sizing:border-box;}
+                        .mp-ring-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:18px;}
+                        .mp-ring-title{font-size:16px;font-weight:800;color:#0f172a;letter-spacing:-0.4px;display:flex;align-items:center;gap:10px;}
+                        .mp-ring-tier{font-size:11.5px;font-weight:800;color:#0284c7;background:#eff8ff;border:1px solid #bae6fd;padding:3px 10px;border-radius:999px;}
+                        .mp-ring-meta{font-size:12px;color:#94a3b8;font-weight:600;}
+                        .mp-ring-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
+                        .mp-ring-item{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 10px 14px;border-radius:16px;background:#fafcff;border:1px solid #edf3fa;transition:transform .16s ease,box-shadow .16s ease;}
+                        .mp-ring-item:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,37,71,0.06);}
+                        .mp-ring-svgwrap{position:relative;width:74px;height:74px;margin-bottom:10px;}
+                        .mp-ring-svgwrap svg{transform:rotate(-90deg);width:74px;height:74px;}
+                        .mp-ring-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;}
+                        .mp-ring-num strong{font-size:20px;font-weight:900;color:#0f172a;letter-spacing:-0.6px;}
+                        .mp-ring-num span{font-size:10.5px;font-weight:700;color:#94a3b8;margin-top:1px;}
+                        .mp-ring-lbl{font-size:13px;font-weight:800;color:#1e293b;letter-spacing:-0.3px;}
+                        .mp-ring-sub{font-size:11px;font-weight:600;color:#94a3b8;margin-top:2px;}
+                        @media(max-width:860px){.mp-ring-grid{grid-template-columns:repeat(3,1fr);}}
+                        @media(max-width:540px){.mp-ring-card{padding:18px 16px;}.mp-ring-grid{grid-template-columns:repeat(2,1fr);gap:10px;}}
+                    </style>
+                    <div id="mpQuotaCard" class="mp-ring-card">
+                        <div class="mp-ring-top">
+                            <div class="mp-ring-title">이번 달 이용 현황 <span id="mpQuotaTierPill" class="mp-ring-tier">확인 중</span></div>
+                            <div id="mpQuotaMonthPill" class="mp-ring-meta">매월 1일 자동 초기화</div>
                         </div>
-                        <div id="mpQuotaGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
-                            <div style="grid-column:1/-1;text-align:center;padding:14px;font-size:13px;color:#94a3b8;font-weight:700;">잔여 횟수를 불러오는 중...</div>
+                        <div id="mpQuotaGrid" class="mp-ring-grid">
+                            <div style="grid-column:1/-1;text-align:center;padding:18px;font-size:13px;color:#94a3b8;font-weight:600;">이용 현황을 불러오는 중...</div>
                         </div>
                     </div>
 
@@ -2268,51 +2284,55 @@
         async renderMyQuotaDashboard(profile) {
             const grid = document.getElementById('mpQuotaGrid');
             const monthPill = document.getElementById('mpQuotaMonthPill');
+            const tierPill = document.getElementById('mpQuotaTierPill');
             if (!grid || !window.WeracleQuota) return;
             try {
                 const services = [
-                    { key: 'fax', label: '보험금 청구 (팩스)', ico: '📠' },
-                    { key: 'bojang', label: '보장 리포트', ico: '📑' },
-                    { key: 'silson', label: '실손계산기 (파일)', ico: '🧮' },
-                    { key: 'underwriting', label: '언더라이팅', ico: '🩺' },
-                    { key: 'hiddenclaim', label: '숨은보험금 찾기', ico: '🔍' }
+                    { key: 'fax', label: '보험금 청구', sub: '모바일 팩스', color: '#0ea5e9' },
+                    { key: 'bojang', label: '보장 리포트', sub: 'PDF 브리핑', color: '#2563eb' },
+                    { key: 'silson', label: '실손계산기', sub: '파일 자동계산', color: '#0284c7' },
+                    { key: 'underwriting', label: '언더라이팅', sub: '인수심사 조회', color: '#059669' },
+                    { key: 'hiddenclaim', label: '숨은보험금', sub: '미청구 조회', color: '#f59e0b' }
                 ];
                 const q0 = await window.WeracleQuota.getStatus('bojang', true);
-                if (monthPill) monthPill.textContent = `${q0.ym} 기준 · 매월 1일 초기화`;
+                const ymFmt = String(q0.ym || '').replace('-', '.');
+                if (monthPill) monthPill.textContent = `${ymFmt} 기준 · 매월 1일 자동 초기화`;
+                const tierMap = { admin: '관리자 · 무제한', family: '식구 · 무제한', svip: 'SVIP 멤버십', vip: 'VIP 멤버십', basic: 'BASIC 무료' };
+                if (tierPill) tierPill.textContent = tierMap[q0.tier] || q0.tier.toUpperCase();
+                const C = 2 * Math.PI * 30;
                 const htmlParts = [];
                 for (const sv of services) {
+                    let rem = 0, tot = 0, isUnlim = q0.isUnlimited, subTxt = sv.sub;
                     if (sv.key === 'fax') {
-                        const faxLimit = window.WeracleQuota.MONTHLY_LIMITS[q0.tier]?.fax ?? 0;
-                        const isUnlim = q0.isUnlimited;
-                        const rem = isUnlim ? 9999 : Number((profile && profile.fax_count) ?? 0);
-                        const pct = isUnlim ? 100 : (faxLimit > 0 ? Math.min(100, Math.round((rem / faxLimit) * 100)) : 0);
-                        const valText = isUnlim ? '무제한' : (q0.tier === 'basic' ? '0회 (VIP+)' : `${rem} / ${faxLimit}회`);
-                        const clr = isUnlim ? '#059669' : (rem > 0 ? '#0284c7' : '#ef4444');
-                        htmlParts.push(`<div style="background:#f8fbff;border:1px solid #dbe7f4;border-radius:13px;padding:12px 14px;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <span style="font-size:12.5px;font-weight:800;color:#334155;">${sv.ico} ${sv.label}</span>
-                                <span style="font-size:13px;font-weight:900;color:${clr};">${valText}</span>
-                            </div>
-                            <div style="height:6px;background:#e2ecf6;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${clr};border-radius:999px;"></div></div>
-                        </div>`);
+                        tot = window.WeracleQuota.MONTHLY_LIMITS[q0.tier]?.fax ?? 0;
+                        rem = isUnlim ? 9999 : Number((profile && profile.fax_count) ?? 0);
                     } else {
                         const st = await window.WeracleQuota.getStatus(sv.key, false);
-                        const total = st.limit + st.bonus;
-                        const pct = st.isUnlimited ? 100 : (total > 0 ? Math.min(100, Math.round((st.remaining / total) * 100)) : 0);
-                        const valText = st.isUnlimited ? '무제한' : (st.tier === 'basic' ? (sv.key === 'silson' ? '0회 (수동 가능)' : '0회 (VIP+)') : `${st.remaining} / ${total}회`);
-                        const clr = st.isUnlimited ? '#059669' : (st.remaining > 0 ? '#0284c7' : '#ef4444');
-                        htmlParts.push(`<div style="background:#f8fbff;border:1px solid #dbe7f4;border-radius:13px;padding:12px 14px;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <span style="font-size:12.5px;font-weight:800;color:#334155;">${sv.ico} ${sv.label}</span>
-                                <span style="font-size:13px;font-weight:900;color:${clr};">${valText}</span>
-                            </div>
-                            <div style="height:6px;background:#e2ecf6;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${clr};border-radius:999px;"></div></div>
-                        </div>`);
+                        tot = st.limit + st.bonus;
+                        rem = st.remaining;
+                        if (st.tier === 'basic' && sv.key === 'silson') subTxt = '수동입력 무료';
                     }
+                    const pct = isUnlim ? 100 : (tot > 0 ? Math.max(0, Math.min(100, (rem / tot) * 100)) : 0);
+                    const off = C * (1 - pct / 100);
+                    const strokeCol = isUnlim ? sv.color : (rem > 0 ? sv.color : '#e2e8f0');
+                    const bigNum = isUnlim ? '∞' : String(rem);
+                    const smallSub = isUnlim ? '무제한' : (tot > 0 ? `/ ${tot}` : 'VIP+');
+                    const numStyle = (!isUnlim && rem === 0) ? 'color:#94a3b8;' : '';
+                    htmlParts.push(`<div class="mp-ring-item">
+                        <div class="mp-ring-svgwrap">
+                            <svg viewBox="0 0 74 74">
+                                <circle cx="37" cy="37" r="30" fill="none" stroke="#e9f0f8" stroke-width="6"></circle>
+                                <circle cx="37" cy="37" r="30" fill="none" stroke="${strokeCol}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"></circle>
+                            </svg>
+                            <div class="mp-ring-num"><strong style="${numStyle}">${bigNum}</strong><span>${smallSub}</span></div>
+                        </div>
+                        <div class="mp-ring-lbl">${sv.label}</div>
+                        <div class="mp-ring-sub">${subTxt}</div>
+                    </div>`);
                 }
                 grid.innerHTML = htmlParts.join('');
             } catch (e) {
-                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:10px;font-size:12.5px;color:#94a3b8;">잔여 횟수를 불러오지 못했습니다.</div>';
+                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:12px;font-size:12.5px;color:#94a3b8;">이용 현황을 불러오지 못했습니다.</div>';
             }
         }
 

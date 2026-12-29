@@ -1779,7 +1779,7 @@
 
                     <!-- 3-Tab Segmented Bar (2안: 프로필·명함 / 구독·기기보안 / 브랜딩 마켓 주문) -->
                     <style>
-                        .mp-seg-tabs{width:100%;max-width:1160px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#e5eef8;padding:5px;border-radius:15px;margin-bottom:18px;box-sizing:border-box;}
+                        .mp-seg-tabs{width:100%;max-width:1160px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#e5eef8;padding:5px;border-radius:15px;margin-bottom:18px;box-sizing:border-box;}
                         .mp-seg-btn{border:none;background:transparent;padding:12px 10px;border-radius:11px;font-family:inherit;font-size:14px;font-weight:800;color:#475569;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:all .16s ease;}
                         .mp-seg-btn:hover{color:#0f2547;}
                         .mp-seg-btn.active{background:#ffffff;color:#0f2547;box-shadow:0 4px 12px rgba(15,37,71,0.1);}
@@ -1788,10 +1788,11 @@
                         .mp-tab-pane.active{display:block;}
                         .mp-tab2-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch;}
                         .mp-card-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;background:linear-gradient(90deg,#f0f9ff 0%,#ffffff 100%);border:1.5px solid #bae6fd;border-radius:18px;padding:18px 22px;margin-top:16px;box-shadow:0 6px 18px rgba(2,132,199,0.06);}
-                        @media(max-width:780px){.mp-tab2-grid{grid-template-columns:1fr;}.mp-seg-btn{font-size:12.5px;padding:10px 6px;}}
+                        @media(max-width:780px){.mp-tab2-grid{grid-template-columns:1fr;}.mp-seg-tabs{grid-template-columns:repeat(2,1fr);}.mp-seg-btn{font-size:12.5px;padding:10px 6px;}}
                     </style>
                     <div class="mp-seg-tabs" id="mpSegTabs">
-                        <button type="button" class="mp-seg-btn active" data-mptab="profile" onclick="window.switchMyPageTab('profile')">프로필 · 명함</button>
+                        <button type="button" class="mp-seg-btn active" data-mptab="profile" onclick="window.switchMyPageTab('profile')">내 프로필</button>
+                        <button type="button" class="mp-seg-btn" data-mptab="brand" onclick="window.switchMyPageTab('brand')">로고 · 디지털 명함</button>
                         <button type="button" class="mp-seg-btn" data-mptab="sub" onclick="window.switchMyPageTab('sub')">구독 · 기기 보안</button>
                         <button type="button" class="mp-seg-btn" data-mptab="market" onclick="window.switchMyPageTab('market')">브랜딩 마켓 주문 <span class="mp-seg-cnt">${(this.marketOrders || []).length}</span></button>
                     </div>
@@ -1847,6 +1848,83 @@
                                 </div>
                             </div>
 
+
+                        </div>
+
+                        <!-- 우측: 프로필 상세 입력 폼 -->
+                        <div class="studio-card studio-right-panel">
+                            <form id="mypage-profile-form" onsubmit="event.preventDefault();">
+                                
+                                <!-- 대표 슬로건 히어로 배너 -->
+                                <div class="slogan-hero-banner">
+                                    <label for="input-slogan">
+                                        <i class="fa-solid fa-quote-left"></i> 대표 슬로건 / 한 줄 각오
+                                    </label>
+                                    <input type="text" id="input-slogan" class="slogan-hero-input" value="${this.escapeHtml(profile.slogan || userMeta.slogan || '')}" placeholder="예: 언제나 고객 곁을 든든하게 지키는 평생 금융 파트너" />
+                                    <div style="font-size: 11.5px; opacity: 0.9; margin-top: 8px; display: flex; align-items: center; gap: 5px;">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        <span>대시보드 메인 홈 상단 배너와 모바일 명함에 실시간 반영됩니다.</span>
+                                    </div>
+                                </div>
+
+                                <!-- 2열 그리드 입력 필드 -->
+                                <div class="studio-fields-grid">
+                                    <div class="studio-field-item">
+                                        <label for="input-name">성함 (실명) <span style="color:#ef4444;">*</span></label>
+                                        <input type="text" id="input-name" value="${this.escapeHtml(profile.name || userMeta.name || '')}" placeholder="실명을 입력하세요" required />
+                                    </div>
+
+                                    <div class="studio-field-item">
+                                        <label for="input-nickname">플랫폼 닉네임 <span style="color:#ef4444;">*</span></label>
+                                        <input type="text" id="input-nickname" value="${this.escapeHtml(profile.nickname || '')}" placeholder="활동 닉네임" required />
+                                    </div>
+
+                                    <div class="studio-field-item">
+                                        <label for="input-card-slug">나만의 모바일 명함 주소 (영문 슬러그)</label>
+                                        <input type="text" id="input-card-slug" value="${this.escapeHtml(profile.card_slug || '')}" placeholder="예: sangsoo, leesangsoo" />
+                                    </div>
+
+                                    <div class="studio-field-item">
+                                        <label for="input-company">소속 회사 / 지점 <span style="color:#ef4444;">*</span></label>
+                                        <input type="text" id="input-company" value="${this.escapeHtml(profile.company || '')}" placeholder="예: 한화생명 금융서비스 강남지점" required />
+                                    </div>
+
+                                    <div class="studio-field-item">
+                                        <label for="input-position">직책 <span style="color:#ef4444;">*</span></label>
+                                        <input type="text" id="input-position" value="${this.escapeHtml(profile.position || userMeta.position || '')}" placeholder="예: 팀장 / 지점장 / FC" required />
+                                    </div>
+
+                                    <div class="studio-field-item" style="grid-column: 1 / -1;">
+                                        <label for="input-phone">연락처 (휴대폰 번호) <span style="color:#ef4444;">*</span></label>
+                                        <input type="tel" id="input-phone" value="${this.escapeHtml(profile.phone || userMeta.phone || '')}" placeholder="예: 010-1234-5678" required />
+                                    </div>
+                                </div>
+
+                                <!-- 저장 버튼 -->
+                                <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+                                    <button type="submit" id="btn-save-all-profile" class="btn-save-all">
+                                        <i class="fa-solid fa-check"></i> 프로필 정보 저장 완료
+                                    </button>
+                                </div>
+
+                            </form>
+                        </div>
+
+                    </div>
+
+                    </div><!-- /#mpPaneProfile -->
+
+                    <!-- TAB 2: 로고 · 디지털 명함 -->
+                    <div class="mp-tab-pane" id="mpPaneBrand">
+                        <div class="mp-tab2-grid">
+                            <!-- 좌측: 내 전용 로고 -->
+                            <div class="studio-mini-card" style="min-height:250px;">
+                                <div>
+                                    <div class="studio-mini-card-head">
+                                        <span class="studio-mini-card-title"><i class="fa-solid fa-stamp" style="color:#0284c7;"></i> 내 전용 로고 설정</span>
+                                        <span style="font-size:11px;font-weight:800;background:#e0f2fe;color:#0284c7;padding:2px 9px;border-radius:999px;">자동 합성</span>
+                                    </div>
+                                    <div style="font-size:12px;color:#64748b;margin-bottom:12px;">선택한 로고는 카드뉴스 · 전략플랜 · 모바일 명함에 자동 적용됩니다.</div>
                             <!-- 전용 로고 선택 (04. 미니멀 라디오 리스트) -->
                             ${(() => {
                                 const slots = this.getLogoSlots(profile);
@@ -1915,88 +1993,31 @@
                                 </div>`;
                             })()}
                             <input type="file" id="sb-logo-file-input" accept="image/*" style="opacity: 0; position: absolute; z-index: -1; width: 0.1px; height: 0.1px; overflow: hidden;" />
-                        </div>
-
-                        <!-- 우측: 프로필 상세 입력 폼 -->
-                        <div class="studio-card studio-right-panel">
-                            <form id="mypage-profile-form" onsubmit="event.preventDefault();">
-                                
-                                <!-- 대표 슬로건 히어로 배너 -->
-                                <div class="slogan-hero-banner">
-                                    <label for="input-slogan">
-                                        <i class="fa-solid fa-quote-left"></i> 대표 슬로건 / 한 줄 각오
-                                    </label>
-                                    <input type="text" id="input-slogan" class="slogan-hero-input" value="${this.escapeHtml(profile.slogan || userMeta.slogan || '')}" placeholder="예: 언제나 고객 곁을 든든하게 지키는 평생 금융 파트너" />
-                                    <div style="font-size: 11.5px; opacity: 0.9; margin-top: 8px; display: flex; align-items: center; gap: 5px;">
-                                        <i class="fa-solid fa-circle-check"></i>
-                                        <span>대시보드 메인 홈 상단 배너와 모바일 명함에 실시간 반영됩니다.</span>
-                                    </div>
-                                </div>
-
-                                <!-- 2열 그리드 입력 필드 -->
-                                <div class="studio-fields-grid">
-                                    <div class="studio-field-item">
-                                        <label for="input-name">성함 (실명) <span style="color:#ef4444;">*</span></label>
-                                        <input type="text" id="input-name" value="${this.escapeHtml(profile.name || userMeta.name || '')}" placeholder="실명을 입력하세요" required />
-                                    </div>
-
-                                    <div class="studio-field-item">
-                                        <label for="input-nickname">플랫폼 닉네임 <span style="color:#ef4444;">*</span></label>
-                                        <input type="text" id="input-nickname" value="${this.escapeHtml(profile.nickname || '')}" placeholder="활동 닉네임" required />
-                                    </div>
-
-                                    <div class="studio-field-item">
-                                        <label for="input-card-slug">나만의 모바일 명함 주소 (영문 슬러그)</label>
-                                        <input type="text" id="input-card-slug" value="${this.escapeHtml(profile.card_slug || '')}" placeholder="예: sangsoo, leesangsoo" />
-                                    </div>
-
-                                    <div class="studio-field-item">
-                                        <label for="input-company">소속 회사 / 지점 <span style="color:#ef4444;">*</span></label>
-                                        <input type="text" id="input-company" value="${this.escapeHtml(profile.company || '')}" placeholder="예: 한화생명 금융서비스 강남지점" required />
-                                    </div>
-
-                                    <div class="studio-field-item">
-                                        <label for="input-position">직책 <span style="color:#ef4444;">*</span></label>
-                                        <input type="text" id="input-position" value="${this.escapeHtml(profile.position || userMeta.position || '')}" placeholder="예: 팀장 / 지점장 / FC" required />
-                                    </div>
-
-                                    <div class="studio-field-item" style="grid-column: 1 / -1;">
-                                        <label for="input-phone">연락처 (휴대폰 번호) <span style="color:#ef4444;">*</span></label>
-                                        <input type="tel" id="input-phone" value="${this.escapeHtml(profile.phone || userMeta.phone || '')}" placeholder="예: 010-1234-5678" required />
-                                    </div>
-                                </div>
-
-                                <!-- 저장 버튼 -->
-                                <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
-                                    <button type="submit" id="btn-save-all-profile" class="btn-save-all">
-                                        <i class="fa-solid fa-check"></i> 프로필 정보 저장 완료
-                                    </button>
-                                </div>
-
-                            </form>
-                        </div>
-
-                    </div>
-
-                        <!-- 1-하단: 모바일 디지털 명함 가로 스트립 -->
-                        <div class="mp-card-strip">
-                            <div>
-                                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-                                    <i class="fa-solid fa-address-card" style="color:#0284c7;font-size:16px;"></i>
-                                    <span style="font-size:15px;font-weight:900;color:#0f2547;">모바일 디지털 명함</span>
-                                    <span style="font-size:10.5px;background:#0284c7;color:#fff;padding:2px 8px;border-radius:999px;font-weight:800;">LIVE</span>
-                                </div>
-                                <div style="font-size:12.5px;color:#475569;font-weight:600;">
-                                    <span style="color:#0284c7;font-weight:800;">${baseCardOrigin}/c/${profile.card_slug || 'my'}</span> · 링크나 QR로 고객에게 바로 전달하세요
                                 </div>
                             </div>
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <button type="button" onclick="navigator.clipboard.writeText('${baseCardOrigin}/c/${profile.card_slug || 'my'}').then(() => alert('디지털 명함 주소가 클립보드에 복사되었습니다!'));" style="background:#ffffff;color:#0369a1;border:1.5px solid #bae6fd;padding:9px 14px;border-radius:10px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i class="fa-regular fa-copy"></i> 주소 복사</button>
-                                <a href="../card/card.html?u=${encodeURIComponent(profile.card_slug || profile.id)}" target="_blank" style="background:#ffffff;color:#0369a1;border:1.5px solid #bae6fd;padding:9px 14px;border-radius:10px;font-size:12.5px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-arrow-up-right-from-square"></i> 바로보기</a>
-                                <a href="../card/card_edit.html" class="sb-pc-only-card-btn" style="background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#ffffff;padding:9px 16px;border-radius:10px;font-size:12.5px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-pen-to-square"></i> 명함 꾸미기 에디터</a>
+
+                            <!-- 우측: 모바일 디지털 명함 -->
+                            <div class="studio-mini-card" style="min-height:250px;background:linear-gradient(180deg,#f5fbff 0%,#ffffff 100%);border-color:#bae6fd;">
+                                <div>
+                                    <div class="studio-mini-card-head">
+                                        <span class="studio-mini-card-title"><i class="fa-solid fa-address-card" style="color:#0284c7;"></i> 모바일 디지털 명함</span>
+                                        <span style="font-size:10.5px;background:#0284c7;color:#fff;padding:2px 9px;border-radius:999px;font-weight:800;">LIVE</span>
+                                    </div>
+                                    <div style="font-size:12.5px;color:#475569;line-height:1.55;margin-bottom:12px;">고객에게 링크나 QR로 간편하게 전달할 수 있는 나만의 모바일 명함입니다.</div>
+                                    <div style="background:#ffffff;border:1px solid #dbe7f4;border-radius:10px;padding:11px 13px;font-size:12.5px;color:#0284c7;font-weight:800;word-break:break-all;margin-bottom:14px;">
+                                        ${baseCardOrigin}/c/${profile.card_slug || 'my'}
+                                    </div>
+                                </div>
+                                <div style="display:flex;flex-direction:column;gap:8px;">
+                                    <div style="display:flex;gap:8px;">
+                                        <button type="button" onclick="navigator.clipboard.writeText('${baseCardOrigin}/c/${profile.card_slug || 'my'}').then(() => alert('디지털 명함 주소가 클립보드에 복사되었습니다!'));" style="flex:1;background:#ffffff;color:#0369a1;border:1.5px solid #bae6fd;padding:9px;border-radius:10px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;"><i class="fa-regular fa-copy"></i> 주소 복사</button>
+                                        <a href="../card/card.html?u=${encodeURIComponent(profile.card_slug || profile.id)}" target="_blank" style="flex:1;background:#ffffff;color:#0369a1;border:1.5px solid #bae6fd;padding:9px;border-radius:10px;font-size:12.5px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;"><i class="fa-solid fa-arrow-up-right-from-square"></i> 바로보기</a>
+                                    </div>
+                                    <a href="../card/card_edit.html" class="sb-pc-only-card-btn" style="width:100%;box-sizing:border-box;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#ffffff;padding:10px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;"><i class="fa-solid fa-pen-to-square"></i> 명함 꾸미기 에디터</a>
+                                </div>
                             </div>
                         </div>
-                    </div><!-- /#mpPaneProfile -->
+                    </div><!-- /#mpPaneBrand -->
 
                     <!-- TAB 2: 구독 · 기기 보안 -->
                     <div class="mp-tab-pane" id="mpPaneSub">
@@ -2278,7 +2299,7 @@
         }
 
         switchMpTab(tabKey) {
-            const map = { profile: 'mpPaneProfile', sub: 'mpPaneSub', market: 'mpPaneMarket' };
+            const map = { profile: 'mpPaneProfile', brand: 'mpPaneBrand', sub: 'mpPaneSub', market: 'mpPaneMarket' };
             document.querySelectorAll('#mpSegTabs .mp-seg-btn').forEach(b => {
                 b.classList.toggle('active', b.getAttribute('data-mptab') === tabKey);
             });

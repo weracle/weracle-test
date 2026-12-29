@@ -1,10 +1,14 @@
 /**
- * Weracle Lab Unified Monthly Service Quota Engine (BASIC / VIP / SVIP / Family / Admin)
- * - Monthly limits (KST YYYY-MM auto-reset):
+ * Weracle Lab Unified Monthly Service Quota & Billing-Cycle Engine
+ * - Grades & Monthly Limits:
  *   BASIC:  fax 0,  bojang 0,  silson(file) 0,  underwriting 0,  hiddenclaim 0
  *   VIP:    fax 20, bojang 10, silson(file) 10, underwriting 10, hiddenclaim 10
  *   SVIP:   fax 30, bojang 20, silson(file) 20, underwriting 20, hiddenclaim 20
- *   Family / Admin: Unlimited
+ *   Family / Admin: Unlimited (never expires)
+ * - Personal Billing-Cycle Reset & Auto-Expiry:
+ *   Uses profile.settings.sub_start & sub_end (KST YYYY-MM-DD).
+ *   If today(KST) > sub_end for VIP/SVIP -> automatically treated as BASIC (expired).
+ *   Resets monthly counts on the user's personal billing anniversary date each month.
  */
 (function (global) {
   'use strict';
@@ -28,9 +32,104 @@
     hiddenclaim: '숨은보험금 찾기'
   };
 
+  function getKstNow() {
+    return new Date(Date.now() + 9 * 60 * 60 * 1000);
+  }
+
+  function formatYmd(y, m, d) {
+    return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+
+  function getKstTodayStr() {
+    const k = getKstNow();
+    return formatYmd(k.getUTCFullYear(), k.getUTCMonth() + 1, k.getUTCDate());
+  }
+
   function getKstMonth() {
-    const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
-    return kst.getUTCFullYear() + '-' + String(kst.getUTCMonth() + 1).padStart(2, '0');
+    const k = getKstNow();
+    return k.getUTCFullYear() + '-' + String(k.getUTCMonth() + 1).padStart(2, '0');
+  }
+
+  function parseYmd(str) {
+    const m = String(str || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+  }
+
+  function daysInMonth(y, m) {
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+
+  function addMonthsClamped(ymdStr, addM) {
+    const p = parseYmd(ymdStr);
+    if (!p) return '';
+    const totalM = (p.y * 12 + (p.m - 1)) + addM;
+    const ny = Math.floor(totalM / 12);
+    const nm = (totalM % 12) + 1;
+    const nd = Math.min(p.d, daysInMonth(ny, nm));
+    return formatYmd(ny, nm, nd);
+  }
+
+  function addDaysYmd(ymdStr, deltaDays) {
+    const p = parseYmd(ymdStr);
+    if (!p) return '';
+    const dt = new Date(Date.UTC(p.y, p.m - 1, p.d + deltaDays));
+    return formatYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+  }
+
+  function diffDaysYmd(fromYmd, toYmd) {
+    const a = parseYmd(fromYmd);
+    const b = parseYmd(toYmd);
+    if (!a || !b) return null;
+    const msA = Date.UTC(a.y, a.m - 1, a.d);
+    const msB = Date.UTC(b.y, b.m - 1, b.d);
+    return Math.round((msB - msA) / 86400000);
+  }
+
+  function computeBillingCycle(settings, tier) {
+    const today = getKstTodayStr();
+    const st = (settings && typeof settings === 'object') ? settings : {};
+    const subStart = parseYmd(st.sub_start) ? String(st.sub_start).slice(0, 10) : '';
+    const subEnd = parseYmd(st.sub_end) ? String(st.sub_end).slice(0, 10) : '';
+    const isPaidTier = (tier === 'vip' || tier === 'svip');
+    const isExpired = Boolean(isPaidTier && subEnd && today > subEnd);
+    const dDay = subEnd ? diffDaysYmd(today, subEnd) : null;
+
+    // Personal billing cycle based on sub_start anniversary
+    if (subStart && today >= subStart) {
+      let k = 0;
+      while (k < 240) {
+        const nextStart = addMonthsClamped(subStart, k + 1);
+        if (today < nextStart) {
+          const cycleStart = addMonthsClamped(subStart, k);
+          return {
+            cycleKey: cycleStart,
+            cycleStart,
+            nextResetDate: nextStart,
+            subStart,
+            subEnd,
+            dDay,
+            isExpired,
+            isPersonalCycle: true
+          };
+        }
+        k++;
+      }
+    }
+
+    // Fallback: KST calendar month (1st of next month)
+    const ym = getKstMonth();
+    const nextMonthStart = addMonthsClamped(ym + '-01', 1);
+    return {
+      cycleKey: ym,
+      cycleStart: ym + '-01',
+      nextResetDate: nextMonthStart,
+      subStart,
+      subEnd,
+      dDay,
+      isExpired,
+      isPersonalCycle: false
+    };
   }
 
   function parseTierFromGrade(raw) {
@@ -44,10 +143,8 @@
 
   function readCachedUserProfile(overrideProf) {
     if (overrideProf && (overrideProf.id || overrideProf.user_grade || overrideProf.email)) return overrideProf;
-    // 1) Try own window (window.currentProfile is the primary global in Weracle Lab!)
     if (window.currentProfile && (window.currentProfile.id || window.currentProfile.user_grade)) return window.currentProfile;
     if (window.currentUserProfile && (window.currentUserProfile.id || window.currentUserProfile.user_grade)) return window.currentUserProfile;
-    // 2) Try parent / top window if running inside iframe
     try {
       for (const w of [window.parent, window.top]) {
         if (!w || w === window) continue;
@@ -56,7 +153,6 @@
         if (w.userProfile && (w.userProfile.id || w.userProfile.user_grade)) return w.userProfile;
       }
     } catch (_) {}
-    // 3) Try localStorage / sessionStorage caches (cached_profile is the primary Weracle key!)
     const keys = ['cached_profile', 'weracle_user_profile', 'weracle_cached_profile', 'userProfile', 'currentUserProfile'];
     for (const st of [localStorage, sessionStorage]) {
       for (const k of keys) {
@@ -68,7 +164,6 @@
         } catch (_) {}
       }
     }
-    // 4) Try Supabase auth token to get user id
     try {
       for (const st of [localStorage, sessionStorage]) {
         const raw = st.getItem('sb-tjohrovsvgnkrlqhjkwt-auth-token');
@@ -89,7 +184,7 @@
     let prof = overrideProf || ((!forceRefresh && _cachedProfile) ? _cachedProfile : readCachedUserProfile());
     if (prof && prof.id && (!prof._verifiedFromDb || forceRefresh)) {
       try {
-        const res = await fetch(SB_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(prof.id) + '&select=id,email,nickname,user_grade,role,access_grades,team', {
+        const res = await fetch(SB_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(prof.id) + '&select=id,email,nickname,user_grade,role,access_grades,team,fax_count,settings', {
           cache: 'no-store',
           headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
         });
@@ -105,23 +200,41 @@
     const rawGrade = prof
       ? [prof.user_grade, prof.access_grades, prof.role, (prof.team === '관리자' || prof.team === '본사') ? 'admin' : ''].filter(Boolean).join(',')
       : 'basic';
-    const tier = parseTierFromGrade(rawGrade);
-    return { userId: prof ? String(prof.id || prof.user_id || '') : '', tier, profile: prof };
+    let tier = parseTierFromGrade(rawGrade);
+    const cycle = computeBillingCycle(prof && prof.settings, tier);
+
+    // Auto-expire VIP/SVIP when today(KST) > sub_end
+    if (cycle.isExpired) {
+      tier = 'basic';
+      if (prof && prof.id && !prof._expirySynced) {
+        prof._expirySynced = true;
+        try {
+          fetch(SB_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(prof.id), {
+            method: 'PATCH',
+            headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_grade: 'basic', fax_count: 0 })
+          }).catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    return { userId: prof ? String(prof.id || prof.user_id || '') : '', tier, profile: prof, cycle };
   }
 
-  function makeEmptyUsage(ym) {
+  function makeEmptyUsage(cycleKey) {
     return {
-      ym,
+      ym: getKstMonth(),
+      cycleKey,
       used: { bojang: 0, silson: 0, underwriting: 0, hiddenclaim: 0 },
       bonus: { bojang: 0, silson: 0, underwriting: 0, hiddenclaim: 0 },
       updated_at: new Date().toISOString()
     };
   }
 
-  async function loadUsage(userId, forceRefresh) {
-    const ym = getKstMonth();
-    if (!userId) return makeEmptyUsage(ym);
-    if (!forceRefresh && _cachedUsage && _usageLoadedForUid === userId && _cachedUsage.ym === ym) {
+  async function loadUsage(userId, cycleKey, forceRefresh) {
+    const ck = cycleKey || getKstMonth();
+    if (!userId) return makeEmptyUsage(ck);
+    if (!forceRefresh && _cachedUsage && _usageLoadedForUid === userId && (_cachedUsage.cycleKey || _cachedUsage.ym) === ck) {
       return _cachedUsage;
     }
 
@@ -140,9 +253,11 @@
       }
     } catch (_) {}
 
-    if (!data || data.ym !== ym) {
-      data = makeEmptyUsage(ym);
+    const storedCk = data ? (data.cycleKey || data.ym) : '';
+    if (!data || storedCk !== ck) {
+      data = makeEmptyUsage(ck);
     } else {
+      data.cycleKey = ck;
       data.used = Object.assign({ bojang: 0, silson: 0, underwriting: 0, hiddenclaim: 0 }, data.used || {});
       data.bonus = Object.assign({ bojang: 0, silson: 0, underwriting: 0, hiddenclaim: 0 }, data.bonus || {});
     }
@@ -174,7 +289,7 @@
         body: JSON.stringify({
           key: dbKey,
           value: usageObj,
-          description: '회원 월간 서비스 이용 횟수 (' + userId + ')'
+          description: '회원 결제주기별 서비스 이용 횟수 (' + userId + ')'
         })
       });
       return res.ok;
@@ -189,12 +304,17 @@
 
     const label = SERVICE_LABELS[serviceKey] || serviceKey;
     const isBasic = status.tier === 'basic';
-    const title = isBasic
-      ? `${label}은 VIP 이상 전용 기능입니다`
-      : `이번 달 ${label} 횟수를 모두 사용하셨습니다`;
-    const body = isBasic
-      ? `현재 <b>BASIC(무료)</b> 등급은 월 <b>0회</b>입니다.<br/><b>VIP(월 ${MONTHLY_LIMITS.vip[serviceKey]}회)</b> 또는 <b>SVIP(월 ${MONTHLY_LIMITS.svip[serviceKey]}회)</b> 멤버십으로 업그레이드하시면 바로 이용하실 수 있습니다.${customNote ? '<br/><span style="color:#0284c7;font-weight:700;">' + customNote + '</span>' : ''}`
-      : `현재 <b>${status.tier.toUpperCase()}</b> 등급 월 제공 횟수(<b>${status.limit + status.bonus}회</b>)를 모두 소진하셨습니다.<br/>다음 달 1일(KST) 자동 초기화되며, ${status.tier === 'vip' ? `<b>SVIP</b> 업그레이드 시 <b>월 ${MONTHLY_LIMITS.svip[serviceKey]}회</b>로 2배 확대됩니다.` : '추가 충전이 필요하시면 관리자에게 문의해 주세요.'}`;
+    const nextResetFmt = (status.cycle && status.cycle.nextResetDate) ? status.cycle.nextResetDate.replace(/-/g, '.') : '다음 결제일';
+    const title = (status.cycle && status.cycle.isExpired)
+      ? '구독 기간이 만료되었습니다'
+      : (isBasic
+          ? `${label}은 VIP 이상 전용 기능입니다`
+          : `이번 주기 ${label} 횟수를 모두 사용하셨습니다`);
+    const body = (status.cycle && status.cycle.isExpired)
+      ? `이용 기간(${status.cycle.subEnd})이 종료되어 <b>BASIC(무료)</b> 등급으로 자동 전환되었습니다.<br/>구독을 연장하시면 즉시 모든 기능과 월간 횟수가 복구됩니다.`
+      : (isBasic
+          ? `현재 <b>BASIC(무료)</b> 등급은 월 <b>0회</b>입니다.<br/><b>VIP(월 ${MONTHLY_LIMITS.vip[serviceKey]}회)</b> 또는 <b>SVIP(월 ${MONTHLY_LIMITS.svip[serviceKey]}회)</b> 멤버십으로 업그레이드하시면 바로 이용하실 수 있습니다.${customNote ? '<br/><span style="color:#0284c7;font-weight:700;">' + customNote + '</span>' : ''}`
+          : `현재 <b>${status.tier.toUpperCase()}</b> 등급 제공 횟수(<b>${status.limit + status.bonus}회</b>)를 모두 소진하셨습니다.<br/>다음 초기화일(<b>${nextResetFmt}</b>)에 자동 충전되며, ${status.tier === 'vip' ? `<b>SVIP</b> 업그레이드 시 <b>월 ${MONTHLY_LIMITS.svip[serviceKey]}회</b>로 2배 확대됩니다.` : '추가 충전이 필요하시면 관리자에게 문의해 주세요.'}`);
 
     const wrap = document.createElement('div');
     wrap.id = 'weracleQuotaModalBg';
@@ -229,24 +349,24 @@
       pill.innerHTML = `<span style="color:#cbd5e1;">BASIC</span> · ${SERVICE_LABELS[serviceKey] || serviceKey} <b style="color:#fca5a5;">0회 (VIP+)</b>`;
     } else {
       const clr = status.remaining > 0 ? '#38bdf8' : '#fca5a5';
-      pill.innerHTML = `<span style="color:#7dd3fc;">${tierLbl}</span> · 이번 달 잔여 <b style="color:${clr};">${status.remaining} / ${status.limit + status.bonus}회</b>`;
+      pill.innerHTML = `<span style="color:#7dd3fc;">${tierLbl}</span> · 잔여 <b style="color:${clr};">${status.remaining} / ${status.limit + status.bonus}회</b>`;
     }
   }
 
   async function getStatus(serviceKey, forceRefresh, overrideProf) {
-    const { userId, tier } = await resolveUserAndTier(forceRefresh, overrideProf);
+    const { userId, tier, profile, cycle } = await resolveUserAndTier(forceRefresh, overrideProf);
     const isUnlimited = (tier === 'admin' || tier === 'family');
     const limit = (MONTHLY_LIMITS[tier] && MONTHLY_LIMITS[tier][serviceKey] !== undefined)
       ? MONTHLY_LIMITS[tier][serviceKey]
       : 0;
     if (isUnlimited) {
-      return { userId, tier, isUnlimited: true, limit: 9999, bonus: 0, used: 0, remaining: 9999, ym: getKstMonth() };
+      return { userId, tier, profile, cycle, isUnlimited: true, limit: 9999, bonus: 0, used: 0, remaining: 9999, ym: getKstMonth() };
     }
-    const usage = await loadUsage(userId, forceRefresh);
+    const usage = await loadUsage(userId, cycle.cycleKey, forceRefresh);
     const used = Number((usage.used && usage.used[serviceKey]) || 0);
     const bonus = Number((usage.bonus && usage.bonus[serviceKey]) || 0);
     const remaining = Math.max(0, limit + bonus - used);
-    return { userId, tier, isUnlimited: false, limit, bonus, used, remaining, ym: usage.ym };
+    return { userId, tier, profile, cycle, isUnlimited: false, limit, bonus, used, remaining, ym: getKstMonth() };
   }
 
   async function consume(serviceKey, customNote) {
@@ -257,7 +377,7 @@
       showQuotaBlockedModal(serviceKey, status, customNote);
       return false;
     }
-    const usage = await loadUsage(status.userId, false);
+    const usage = await loadUsage(status.userId, status.cycle.cycleKey, false);
     usage.used[serviceKey] = Number(usage.used[serviceKey] || 0) + 1;
     await saveUsage(status.userId, usage);
     const nextStatus = await getStatus(serviceKey, false);
@@ -287,6 +407,11 @@
     MONTHLY_LIMITS,
     SERVICE_LABELS,
     getKstMonth,
+    getKstTodayStr,
+    addMonthsClamped,
+    addDaysYmd,
+    diffDaysYmd,
+    computeBillingCycle,
     parseTierFromGrade,
     getStatus,
     consume,

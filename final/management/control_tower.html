@@ -3157,6 +3157,11 @@
               <input type="date" class="form-input" id="modalSubEndInput">
             </div>
           </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(1)">+1개월 세팅</button>
+            <button type="button" class="btn-action-sm outline" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(3)">+3개월 세팅</button>
+            <button type="button" class="btn-action-sm primary" style="font-size:11.5px;padding:4px 10px;" onclick="applyModalSubMonths(4)">🎁 +4개월 (3+1 오픈이벤트)</button>
+          </div>
         </div>
       </div>
       <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
@@ -4045,7 +4050,21 @@
       let nextSettings = null;
       if (targetInfo.isPureSvip || targetInfo.isPureVip) {
         const autoFax = targetInfo.isPureSvip ? 30 : 20;
-        nextSettings = { ...((u && u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: getCurrentKstMonth() };
+        const prevSt = (u && u.settings && typeof u.settings === 'object') ? u.settings : {};
+        const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+        const todayStr = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(kstNow.getUTCDate()).padStart(2, '0')}`;
+        const calcSubEnd = (startYmd, months) => {
+          const [y, m, d] = startYmd.split('-').map(Number);
+          const tm = (y * 12 + (m - 1)) + months;
+          const ny = Math.floor(tm / 12), nm = (tm % 12) + 1;
+          const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+          const dt = new Date(Date.UTC(ny, nm - 1, Math.min(d, maxD) - 1));
+          return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+        };
+        const needsNewPeriod = !prevSt.sub_end || prevSt.sub_end < todayStr;
+        const subStart = needsNewPeriod ? todayStr : (prevSt.sub_start || todayStr);
+        const subEnd = needsNewPeriod ? calcSubEnd(subStart, 1) : prevSt.sub_end;
+        nextSettings = { ...prevSt, sub_start: subStart, sub_end: subEnd, fax_reset_month: getCurrentKstMonth(), fax_reset_cycle: subStart };
         payload.fax_count = autoFax;
         payload.settings = nextSettings;
       } else if (targetInfo.isBasic) {
@@ -5101,6 +5120,23 @@
     function closeUserModal() {
       document.getElementById('userModal').classList.remove('open');
     }
+
+    window.applyModalSubMonths = function(months) {
+      const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      const todayStr = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}`;
+      const startEl = document.getElementById('modalSubStartInput');
+      const endEl = document.getElementById('modalSubEndInput');
+      const startYmd = (startEl && startEl.value) ? startEl.value : todayStr;
+      if (startEl && !startEl.value) startEl.value = startYmd;
+      const [y, m, d] = startYmd.split('-').map(Number);
+      const tm = (y * 12 + (m - 1)) + Number(months || 1);
+      const ny = Math.floor(tm / 12), nm = (tm % 12) + 1;
+      const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+      const dt = new Date(Date.UTC(ny, nm - 1, Math.min(d, maxD) - 1));
+      const endYmd = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+      if (endEl) endEl.value = endYmd;
+      showToast(`📅 구독 기간이 ${startYmd} ~ ${endYmd} (${months}개월)로 세팅되었습니다.`);
+    };
 
     async function saveUserModalData() {
       const userId = document.getElementById('modalUserId').value;

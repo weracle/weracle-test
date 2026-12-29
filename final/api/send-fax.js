@@ -37,6 +37,30 @@ function getCurrentKstMonth() {
   const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
   return `${y}-${m}`;
 }
+function getCurrentKstDate() {
+  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}`;
+}
+function computePersonalCycleKey(settings) {
+  const today = getCurrentKstDate();
+  const st = (settings && typeof settings === 'object') ? settings : {};
+  const subStart = /^\d{4}-\d{2}-\d{2}/.test(String(st.sub_start || '')) ? String(st.sub_start).slice(0, 10) : '';
+  const subEnd = /^\d{4}-\d{2}-\d{2}/.test(String(st.sub_end || '')) ? String(st.sub_end).slice(0, 10) : '';
+  const isExpired = Boolean(subEnd && today > subEnd);
+  if (subStart && today >= subStart) {
+    const [sy, sm, sd] = subStart.split('-').map(Number);
+    const addM = (k) => {
+      const tm = (sy * 12 + (sm - 1)) + k;
+      const ny = Math.floor(tm / 12), nm = (tm % 12) + 1;
+      const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+      return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(sd, maxD)).padStart(2, '0')}`;
+    };
+    for (let k = 0; k < 240; k++) {
+      if (today < addM(k + 1)) return { cycleKey: addM(k), nextResetDate: addM(k + 1), subEnd, isExpired };
+    }
+  }
+  return { cycleKey: getCurrentKstMonth(), nextResetDate: '', subEnd, isExpired };
+}
 
 function parseGradeTokens(rawGrade) {
   return String(rawGrade || 'basic')
@@ -193,9 +217,23 @@ async function checkUserFaxQuota(userId) {
     let currentCount = Number(u.fax_count ?? 0);
     let resetApplied = false;
 
-    // 매월 1일(KST) 기준: VIP(20회)/SVIP(30회) 이번 달 미초기화 시 자동 초기화
-    if (monthlyQuota > 0 && currentSettings.fax_reset_month !== currentMonth) {
-      const nextSettings = { ...currentSettings, fax_reset_month: currentMonth };
+    const cycle = computePersonalCycleKey(currentSettings);
+    // 1) 구독 만료일(sub_end) 초과 시 자동 BASIC 전환 + 팩스 0회 처리
+    if (monthlyQuota > 0 && cycle.isExpired) {
+      await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        headers: { 'apikey': key, 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_grade: 'basic', fax_count: 0 })
+      }).catch(() => {});
+      return {
+        allowed: false, unlimited: false, currentCount: 0, resetApplied: false, month: currentMonth,
+        message: `구독 기간(${cycle.subEnd})이 만료되어 BASIC 등급으로 자동 전환되었습니다. 연장 후 이용해 주세요.`
+      };
+    }
+    // 2) 개인 결제일 기준 주기 리셋 (미설정 시 월 1일 폴백)
+    const lastCycleKey = currentSettings.fax_reset_cycle || currentSettings.fax_reset_month || '';
+    if (monthlyQuota > 0 && lastCycleKey !== cycle.cycleKey) {
+      const nextSettings = { ...currentSettings, fax_reset_month: currentMonth, fax_reset_cycle: cycle.cycleKey };
       const patchRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
         method: 'PATCH',
         headers: {
@@ -211,7 +249,7 @@ async function checkUserFaxQuota(userId) {
       if (patchRes.ok) {
         currentCount = monthlyQuota;
         resetApplied = true;
-        console.log(`[Fax Monthly Reset] ${isSvip ? 'SVIP' : 'VIP'} 유저 ${userId} (${currentMonth}) 팩스 ${monthlyQuota}회 자동 초기화 완료`);
+        console.log(`[Fax Cycle Reset] ${isSvip ? 'SVIP' : 'VIP'} 유저 ${userId} (${cycle.cycleKey}) 팩스 ${monthlyQuota}회 자동 초기화 완료`);
       } else {
         console.warn('[Fax Monthly Reset Patch Warning]', patchRes.status);
       }

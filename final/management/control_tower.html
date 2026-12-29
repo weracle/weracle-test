@@ -7539,7 +7539,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         script: String(r.script || ''),
         proposalImages,
         proposalScript: String(r.proposalScript || ''),
-        statusText: String(r.statusText || '').trim()
+        statusText: String(r.statusText || '').trim(),
+        createdAt: String(r.createdAt || '').trim()
       };
     }
 
@@ -7961,7 +7962,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         script: '',
         proposalImages: [],
         proposalScript: '',
-        statusText: ''
+        statusText: '',
+        createdAt: new Date().toISOString()
       }, towerStItems.length);
       towerStItems.unshift(newItem);
       towerStSelectedUid = newItem._uid;
@@ -7983,7 +7985,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         id: String(maxId + 1),
         title: (orig.title || '전략 콘텐츠') + ' (복사본)',
         companies: [...(orig.companies || [])],
-        proposalImages: [...(orig.proposalImages || [])]
+        proposalImages: [...(orig.proposalImages || [])],
+        createdAt: new Date().toISOString()
       }, towerStItems.length);
       towerStItems.unshift(copy);
       towerStSelectedUid = copy._uid;
@@ -8327,7 +8330,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             script: norm.script,
             proposalImages: norm.proposalImages,
             proposalScript: norm.proposalScript,
-            statusText: norm.statusText
+            statusText: norm.statusText,
+            createdAt: norm.createdAt || ''
           };
         })
       };

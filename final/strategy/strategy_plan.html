@@ -339,6 +339,7 @@
       .t-tab { padding-bottom: 8px; cursor: pointer; font-size: 16px; font-weight: 700; color: #64748b; border-bottom: 3px solid transparent; transition: 0.2s; white-space: nowrap; user-select: none; }
       .t-tab:hover:not(.active) { color: #0284c7; }
       .t-tab.active { color: #0284c7; border-bottom: 3px solid #0284c7; font-weight: 800; }
+    .st-new-pill { display:inline-flex; align-items:center; justify-content:center; padding:1px 5px; border-radius:99px; background:#ef4444; color:#fff !important; font-size:9px; font-weight:900; letter-spacing:0.3px; line-height:1.25; margin-left:5px; vertical-align:middle; flex-shrink:0; }
       
       /* 하위 알약 탭 디자인: 타겟관리와 완벽히 동일 */
       .pill-tab { padding: 6px 16px; font-size: 13.5px; font-weight: 700; border-radius: 20px; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; cursor: pointer; transition: all 0.2s; letter-spacing: -0.3px; }
@@ -2038,6 +2039,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                           matchSubs: norm.matchSubs,
                           matchMains: norm.matchMains,
                           yearMonth: String(it.yearMonth || '').trim(),
+                          createdAt: String(it.createdAt || '').trim(),
                           title: String(it.title || ''),
                           image: String(it.image || '').trim(),
                           script: String(it.script || ''),
@@ -2146,7 +2148,34 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           } catch(_) {}
       }
 
+      const ST_NEW_BADGE_MS = 30 * 24 * 60 * 60 * 1000;
+      function isStItemNew30Days(it) {
+          if (!it || !it.createdAt) return false;
+          const t = new Date(it.createdAt).getTime();
+          if (isNaN(t)) return false;
+          const diff = Date.now() - t;
+          return diff >= 0 && diff <= ST_NEW_BADGE_MS;
+      }
+      function updateSsMainTabNewBadges() {
+          const list = Array.isArray(strategySupabaseCache) ? strategySupabaseCache : ssAllData;
+          if (!Array.isArray(list)) return;
+          document.querySelectorAll('.w-seg-tabs .t-tab.sales-link').forEach(tab => {
+              const old = tab.querySelector('.st-new-pill');
+              if (old) old.remove();
+              const label = tab.textContent.trim();
+              const hasNew = label === '전체보기'
+                  ? list.some(it => isStItemNew30Days(it))
+                  : list.some(it => isStItemNew30Days(it) && (it.mainCategory === label || (Array.isArray(it.matchMains) && it.matchMains.includes(label))));
+              if (hasNew) {
+                  const sp = document.createElement('span');
+                  sp.className = 'st-new-pill';
+                  sp.textContent = 'NEW';
+                  tab.appendChild(sp);
+              }
+          });
+      }
       function renderSsSubTabs() {
+          updateSsMainTabNewBadges();
           const container = document.getElementById('ssSubTabContainer');
           const subRow = container ? container.closest('.w-sub-row') : null;
           if (!container) return;
@@ -2168,7 +2197,8 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           subCats.forEach(cat => {
               const btn = document.createElement('button');
               btn.className = `pill-tab ${ssCurrentSubCat === cat ? 'active' : ''}`;
-              btn.innerText = cat;
+              const hasSubNew = Array.isArray(ssAllData) && ssAllData.some(it => isStItemNew30Days(it) && (it.subCategory === cat || (Array.isArray(it.matchSubs) && it.matchSubs.includes(cat))));
+              btn.innerHTML = hasSubNew ? `${cat}<span class="st-new-pill">NEW</span>` : cat;
               btn.onclick = () => { ssCurrentSubCat = cat; updateSsActiveTab(btn); applySsFilters(); };
               container.appendChild(btn);
           });
@@ -2306,7 +2336,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                       ${companyBadgesHtml} <!--  보험사 뱃지 삽입 영역 -->
                   </div>
                   <div class="ss-card-info">
-                      <div class="ss-card-title">${item.title}</div>
+                      <div class="ss-card-title">${item.title}${isStItemNew30Days(item) ? '<span class="st-new-pill">NEW</span>' : ''}</div>
                       ${(Array.isArray(item.conceptTags) && item.conceptTags.length > 0) ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 4px;">${item.conceptTags.slice(0, 3).map(t => `<span style="font-size:10px; font-weight:750; padding:2px 6px; border-radius:999px; background:#e0f2fe; color:#0369a1;">#${t}</span>`).join('')}${item.conceptTags.length > 3 ? `<span style="font-size:10px; font-weight:700; color:#64748b;">+${item.conceptTags.length - 3}</span>` : ''}</div>` : ''}
                       <div class="ss-card-meta">
                           <span>${item.subCategory}</span>

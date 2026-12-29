@@ -883,6 +883,60 @@
     .ev-tbl thead th { padding: 12px; font-size: 13.5px; }
     .ev-tbl tbody tr.sec-row td { padding: 7px 18px; font-size: 11.5px; }
     .ev-pill-cnt { padding: 2px 8px; font-size: 11.5px; }
+    /* ===== Mobile-First Clean Slim Polish ===== */
+    .ev-mob-tier-tabs { display: none; }
+    .ev-cmp-toggle-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 15px 20px; border-radius: 16px; border: 1.5px solid #cfe0f2;
+      background: #ffffff; color: #0f2547; font-family: inherit; font-size: 14.5px; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 14px rgba(15, 37, 71, 0.04); transition: all 0.16s ease;
+    }
+    .ev-cmp-toggle-btn:hover { border-color: #38bdf8; background: #f8fbff; }
+    .ev-cmp-toggle-btn i.chev { transition: transform 0.2s ease; color: #0284c7; }
+    .ev-cmp-wrap { display: none; margin-top: 12px; }
+    .ev-cmp-wrap.open { display: block; }
+    .ev-cmp-toggle-btn.open i.chev { transform: rotate(180deg); }
+    .ev-quota-compact {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px;
+    }
+    .ev-qc-pill {
+      font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 7px;
+      background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;
+    }
+    .ev-plan.vip .ev-qc-pill { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+    .ev-plan.svip .ev-qc-pill { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    @media (max-width: 760px) {
+      .ev-topbar-inner { padding: 10px 14px; }
+      .ev-logo { font-size: 16.5px; }
+      .ev-top-pill { padding: 5px 11px; font-size: 11.5px; }
+      .ev-hero { padding: 34px 16px 38px; }
+      .ev-badge { font-size: 11.5px; padding: 5px 12px; margin-bottom: 14px; }
+      .ev-hero h1 { font-size: 24px; margin-bottom: 12px; }
+      .ev-hero-sub { font-size: 13.5px; margin-bottom: 18px; }
+      .ev-hero-cta-row { gap: 8px; }
+      .ev-btn-primary, .ev-btn-ghost { width: 100%; padding: 13px 16px; font-size: 14.5px; }
+      .ev-sec { padding: 30px 14px; }
+      .ev-sec-hd { margin-bottom: 18px; }
+      .ev-sec-hd h2 { font-size: 20px; }
+      .ev-sec-hd p { font-size: 13px; }
+      .ev-mob-tier-tabs {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+        background: #e5eef8; padding: 4px; border-radius: 13px; margin-bottom: 14px;
+      }
+      .ev-mob-tier-btn {
+        border: none; background: transparent; padding: 9px 6px; border-radius: 9px;
+        font-family: inherit; font-size: 13px; font-weight: 800; color: #475569; cursor: pointer;
+      }
+      .ev-mob-tier-btn.active { background: #fff; color: #0f2547; box-shadow: 0 3px 10px rgba(15,37,71,0.1); }
+      .ev-plans .ev-plan { display: none; }
+      .ev-plans .ev-plan.mob-show { display: flex; }
+      .ev-plan-ribbon { position: static; transform: none; display: inline-flex; margin-bottom: 10px; align-self: flex-start; }
+      .ev-card { padding: 20px 16px; border-radius: 18px; }
+      .ev-bank-box { padding: 16px; }
+      .ev-bank-num { font-size: 19px; }
+      .ev-faq-q { padding: 14px 16px; font-size: 14px; }
+      .ev-faq-a { padding: 0 16px 14px; font-size: 13px; }
+    }
   </style>
 </head>
 <body>
@@ -948,6 +1002,13 @@
       </div>
     </div>
 
+    <!-- 모바일 전용 3등급 탭 (세로 스크롤 최소화) -->
+    <div class="ev-mob-tier-tabs" id="evMobTierTabs">
+      <button type="button" class="ev-mob-tier-btn" data-tier="basic" onclick="setMobileTier('basic')">BASIC 무료</button>
+      <button type="button" class="ev-mob-tier-btn active" data-tier="vip" onclick="setMobileTier('vip')">VIP 추천</button>
+      <button type="button" class="ev-mob-tier-btn" data-tier="svip" onclick="setMobileTier('svip')">SVIP 프리미엄</button>
+    </div>
+
     <div class="ev-plans">
       <!-- BASIC -->
       <div class="ev-plan basic">
@@ -967,15 +1028,9 @@
             <div class="ev-price-sub free">별도 결제 없이 가입 즉시 이용</div>
           </div>
 
-          <div class="ev-quota-box">
-            <div class="ev-quota-title"><i class="fa-solid fa-gauge"></i> 핵심 5대 서비스 월 제공 횟수</div>
-            <ul class="ev-quota-list">
-              <li><span>보험금 청구 (모바일 팩스)</span><span class="ev-quota-val">0회</span></li>
-              <li><span>보장 리포트</span><span class="ev-quota-val">0회</span></li>
-              <li><span>실손계산기 (파일 자동)</span><span class="ev-quota-val">0회</span></li>
-              <li><span>언더라이팅</span><span class="ev-quota-val">0회</span></li>
-              <li><span>숨은보험금 찾기</span><span class="ev-quota-val">0회</span></li>
-            </ul>
+          <div class="ev-quota-compact">
+            <span class="ev-qc-pill">5대 핵심서비스 0회</span>
+            <span class="ev-qc-pill">실손 수동입력 가능</span>
           </div>
 
           <ul class="ev-feat-list">
@@ -991,7 +1046,7 @@
       </div>
 
       <!-- VIP -->
-      <div class="ev-plan vip">
+      <div class="ev-plan vip mob-show">
         <div>
           <div class="ev-plan-top">
             <span class="ev-plan-tier">VIP</span>
@@ -1008,15 +1063,9 @@
             <div class="ev-price-sub" id="vipSub">🔥 월 환산 21,750원 · 29,000원 절약!</div>
           </div>
 
-          <div class="ev-quota-box">
-            <div class="ev-quota-title"><i class="fa-solid fa-bolt"></i> 핵심 5대 서비스 월 제공 횟수</div>
-            <ul class="ev-quota-list">
-              <li><span>보험금 청구 (모바일 팩스)</span><span class="ev-quota-val">월 20회</span></li>
-              <li><span>보장 리포트</span><span class="ev-quota-val">월 10회</span></li>
-              <li><span>실손계산기 (파일 자동)</span><span class="ev-quota-val">월 10회</span></li>
-              <li><span>언더라이팅</span><span class="ev-quota-val">월 10회</span></li>
-              <li><span>숨은보험금 찾기</span><span class="ev-quota-val">월 10회</span></li>
-            </ul>
+          <div class="ev-quota-compact">
+            <span class="ev-qc-pill">팩스 월 <b>20회</b></span>
+            <span class="ev-qc-pill">보장·실손·언더·숨은 각 <b>10회</b></span>
           </div>
 
           <ul class="ev-feat-list">
@@ -1050,15 +1099,9 @@
             <div class="ev-price-sub" id="svipSub">🔥 월 환산 36,750원 · 49,000원 절약!</div>
           </div>
 
-          <div class="ev-quota-box">
-            <div class="ev-quota-title"><i class="fa-solid fa-fire"></i> 핵심 5대 서비스 월 제공 횟수 (최대 2배!)</div>
-            <ul class="ev-quota-list">
-              <li><span>보험금 청구 (모바일 팩스)</span><span class="ev-quota-val">월 30회</span></li>
-              <li><span>보장 리포트</span><span class="ev-quota-val">월 20회</span></li>
-              <li><span>실손계산기 (파일 자동)</span><span class="ev-quota-val">월 20회</span></li>
-              <li><span>언더라이팅</span><span class="ev-quota-val">월 20회</span></li>
-              <li><span>숨은보험금 찾기</span><span class="ev-quota-val">월 20회</span></li>
-            </ul>
+          <div class="ev-quota-compact">
+            <span class="ev-qc-pill">팩스 월 <b>30회</b></span>
+            <span class="ev-qc-pill">보장·실손·언더·숨은 각 <b>20회 (2배)</b></span>
           </div>
 
           <ul class="ev-feat-list">
@@ -1075,14 +1118,13 @@
     </div>
   </section>
 
-  <!-- Full Comparison Table -->
-  <section class="ev-sec" id="compareSection" style="padding-top: 12px;">
-    <div class="ev-sec-hd">
-      <span class="ev-sec-eyebrow">SERVICE COMPARISON</span>
-      <h2>등급별 이용 가능 서비스 & 월 횟수 한눈에 비교</h2>
-      <p>BASIC · VIP · SVIP 차이를 투명하게 확인하세요.</p>
-    </div>
-
+  <!-- Full Comparison Table (기본 접힘 · 1탭 펼치기) -->
+  <section class="ev-sec" id="compareSection" style="padding-top: 0; padding-bottom: 24px;">
+    <button type="button" class="ev-cmp-toggle-btn" id="evCmpToggleBtn" onclick="toggleCompareTable()">
+      <span><i class="fa-solid fa-table-list" style="color:#0284c7;margin-right:8px;"></i>등급별 전체 서비스 · 월 횟수 상세 비교표 보기</span>
+      <i class="fa-solid fa-chevron-down chev"></i>
+    </button>
+    <div class="ev-cmp-wrap" id="evCmpWrap">
     <div class="ev-table-wrap">
       <div class="ev-table-scroll">
         <table class="ev-tbl">
@@ -1205,6 +1247,7 @@
           </tbody>
         </table>
       </div>
+    </div>
     </div>
   </section>
 
@@ -1507,6 +1550,22 @@
       document.getElementById('doneModal').classList.remove('open');
     }
 
+    function setMobileTier(tier) {
+      document.querySelectorAll('#evMobTierTabs .ev-mob-tier-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tier') === tier);
+      });
+      document.querySelectorAll('.ev-plans .ev-plan').forEach(c => {
+        c.classList.toggle('mob-show', c.classList.contains(tier));
+      });
+    }
+    function toggleCompareTable() {
+      const btn = document.getElementById('evCmpToggleBtn');
+      const wrap = document.getElementById('evCmpWrap');
+      if (btn && wrap) {
+        const open = wrap.classList.toggle('open');
+        btn.classList.toggle('open', open);
+      }
+    }
     setBillingPeriod(1);
   </script>
 </body>

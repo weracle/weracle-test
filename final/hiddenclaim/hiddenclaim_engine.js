@@ -254,7 +254,12 @@ async function copyTextSafe(text) {
     }
 }
 
+if (window.WeracleQuota) { window.addEventListener('DOMContentLoaded', () => window.WeracleQuota.initBadge('hiddenclaim')); }
 async function submitCreateRequest(sendNow) {
+    if (window.WeracleQuota) {
+        const ok = await window.WeracleQuota.consume('hiddenclaim');
+        if (!ok) return;
+    }
     const customerName = document.getElementById('hcCustName').value.trim();
     const customerPhone = document.getElementById('hcCustPhone').value.trim().replace(/[^0-9]/g, '');
     const silsonGeneration = Number(document.getElementById('hcSilsonGen')?.value || 3);

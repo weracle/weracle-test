@@ -3130,7 +3130,8 @@
             <label class="form-label">회원 등급</label>
             <select class="form-input" id="modalGradeSelect">
               <option value="basic">일반 (basic)</option>
-              <option value="VIP">👑 VIP 멤버십</option>
+              <option value="VIP">👑 VIP 멤버십 (팩스 20회 · 핵심 10회)</option>
+              <option value="SVIP">⭐ SVIP 프리미엄 (팩스 30회 · 핵심 20회)</option>
               <option value="family">🤝 위라클 식구</option>
               <option value="vip, family">💎 위라클 (vip, family)</option>
               <option value="manager">⚡ 본사 관리자</option>
@@ -3968,6 +3969,7 @@
               <div class="grade-quick-group">
                 <button class="btn-grade-toggle basic ${gInfo.isBasic ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'basic', '${u.nickname || u.email}')">일반</button>
                 <button class="btn-grade-toggle vip ${gInfo.isPureVip ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'VIP', '${u.nickname || u.email}')">👑 VIP</button>
+                <button class="btn-grade-toggle vip ${gInfo.isPureSvip ? 'active' : ''}" style="${gInfo.isPureSvip ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : ''}" onclick="quickChangeGrade('${u.id}', 'SVIP', '${u.nickname || u.email}')">⭐ SVIP</button>
                 <button class="btn-grade-toggle family ${gInfo.isPureFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'family', '${u.nickname || u.email}')">🤝 식구</button>
                 <button class="btn-grade-toggle family ${gInfo.isVipFamily ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'vip, family', '${u.nickname || u.email}')">💎 위라클</button>
                 <button class="btn-grade-toggle manager ${gInfo.isManager ? 'active' : ''}" onclick="quickChangeGrade('${u.id}', 'manager', '${u.nickname || u.email}')">⚡ 관리자</button>
@@ -4005,21 +4007,25 @@
       const toks = parseTowerGrades(raw);
       const isManager = toks.includes('manager') || toks.includes('admin');
       const hasFamily = toks.includes('family') || toks.includes('식구');
-      const hasVip = toks.includes('vip') || toks.includes('premium') || toks.includes('svip');
+      const hasSvip = toks.includes('svip');
+      const hasVip = toks.includes('vip') || toks.includes('premium') || hasSvip;
       const isVipFamily = !isManager && hasVip && hasFamily;
       const isPureFamily = !isManager && hasFamily && !hasVip;
-      const isPureVip = !isManager && hasVip && !hasFamily;
+      const isPureSvip = !isManager && hasSvip && !hasFamily;
+      const isPureVip = !isManager && hasVip && !hasSvip && !hasFamily;
       const isBasic = !isManager && !hasVip && !hasFamily;
-      if (isManager) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '관리자', badgeClass: 'manager', icon: '⚡', normalized: 'manager' };
-      if (isVipFamily) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '위라클', badgeClass: 'family', icon: '💎', normalized: 'vip, family' };
-      if (isPureFamily) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '식구', badgeClass: 'family', icon: '🤝', normalized: 'family' };
-      if (isPureVip) return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: 'VIP', badgeClass: 'vip', icon: '👑', normalized: 'VIP' };
-      return { toks, isManager, hasFamily, hasVip, isVipFamily, isPureFamily, isPureVip, isBasic, label: '일반', badgeClass: 'basic', icon: '👤', normalized: 'basic' };
+      if (isManager) return { toks, isManager, hasFamily, hasVip, hasSvip, isVipFamily, isPureFamily, isPureSvip, isPureVip, isBasic, monthlyFaxQuota: 0, label: '관리자', badgeClass: 'manager', icon: '⚡', normalized: 'manager' };
+      if (isVipFamily) return { toks, isManager, hasFamily, hasVip, hasSvip, isVipFamily, isPureFamily, isPureSvip, isPureVip, isBasic, monthlyFaxQuota: 0, label: '위라클', badgeClass: 'family', icon: '💎', normalized: 'vip, family' };
+      if (isPureFamily) return { toks, isManager, hasFamily, hasVip, hasSvip, isVipFamily, isPureFamily, isPureSvip, isPureVip, isBasic, monthlyFaxQuota: 0, label: '식구', badgeClass: 'family', icon: '🤝', normalized: 'family' };
+      if (isPureSvip) return { toks, isManager, hasFamily, hasVip, hasSvip, isVipFamily, isPureFamily, isPureSvip, isPureVip, isBasic, monthlyFaxQuota: 30, label: 'SVIP', badgeClass: 'vip', icon: '⭐', normalized: 'SVIP' };
+      if (isPureVip) return { toks, isManager, hasFamily, hasVip, hasSvip, isVipFamily, isPureFamily, isPureSvip, isPureVip, isBasic, monthlyFaxQuota: 20, label: 'VIP', badgeClass: 'vip', icon: '👑', normalized: 'VIP' };
+      return { toks, isManager, hasFamily, hasVip, hasSvip, isVipFamily, isPureFamily, isPureSvip, isPureVip, isBasic, monthlyFaxQuota: 0, label: '일반', badgeClass: 'basic', icon: '👤', normalized: 'basic' };
     }
     function matchesTowerGradeFilter(u, filter) {
       if (filter === 'all') return true;
       const info = getTowerGradeInfo(u.user_grade);
       if (filter === 'vip, family') return info.isVipFamily;
+      if (filter === 'svip') return info.isPureSvip;
       if (filter === 'vip') return info.hasVip && !info.isManager;
       if (filter === 'family') return info.hasFamily && !info.isManager;
       if (filter === 'manager') return info.isManager;
@@ -4037,9 +4043,10 @@
 
       const payload = { user_grade: newGrade };
       let nextSettings = null;
-      if (targetInfo.isPureVip) {
+      if (targetInfo.isPureSvip || targetInfo.isPureVip) {
+        const autoFax = targetInfo.isPureSvip ? 30 : 20;
         nextSettings = { ...((u && u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: getCurrentKstMonth() };
-        payload.fax_count = 30;
+        payload.fax_count = autoFax;
         payload.settings = nextSettings;
       } else if (targetInfo.isBasic) {
         payload.fax_count = 0;
@@ -4048,7 +4055,7 @@
       try {
         const result = await adminPatchProfile(userId, payload);
         if (result.isSuccess) {
-          const faxMsg = targetInfo.isPureVip ? ' (팩스 30회 자동 세팅)' : (targetInfo.isBasic ? ' (팩스 0회)' : '');
+          const faxMsg = targetInfo.isPureSvip ? ' (팩스 30회 자동 세팅)' : (targetInfo.isPureVip ? ' (팩스 20회 자동 세팅)' : (targetInfo.isBasic ? ' (팩스 0회)' : ''));
           showToast(`🎉 [${userName}] 등급이 '${newGrade}'(으)로 수파베이스 DB에 즉시 변경되었습니다.${faxMsg}`);
           if (u) {
             u.user_grade = newGrade;
@@ -4156,8 +4163,8 @@
       for (const id of ids) {
         const u = allProfiles.find(p => p.id === id);
         const payload = { user_grade: newGrade };
-        if (targetInfo.isPureVip) {
-          payload.fax_count = 30;
+        if (targetInfo.isPureSvip || targetInfo.isPureVip) {
+          payload.fax_count = targetInfo.isPureSvip ? 30 : 20;
           payload.settings = { ...((u && u.settings && typeof u.settings === 'object') ? u.settings : {}), fax_reset_month: curMonth };
         } else if (targetInfo.isBasic) {
           payload.fax_count = 0;

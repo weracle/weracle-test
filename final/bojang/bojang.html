@@ -1788,6 +1788,7 @@
       .btn-primary { width: 100%; }
     }
   </style>
+  <script src="../shared_quota.js?v=20261229_svip1"></script>
 </head>
 <body>
   <div class="top-brand-bar">
@@ -5696,7 +5697,12 @@
       return clean.length > 1 ? clean : null;
     }
 
+    if (window.WeracleQuota) { window.addEventListener('DOMContentLoaded', () => window.WeracleQuota.initBadge('bojang')); }
     async function runAnalysis() {
+      if (window.WeracleQuota) {
+        const ok = await window.WeracleQuota.consume('bojang');
+        if (!ok) return;
+      }
       const apiKey = document.getElementById('apiKey').value.trim();
       const statusEl = document.getElementById('status');
       const auditEl = document.getElementById('audit-banner');

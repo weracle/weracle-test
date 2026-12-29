@@ -18,7 +18,8 @@ popbill.config({
 const faxService = popbill.FaxService();
 const kakaoService = popbill.KakaoService();
 
-const VIP_MONTHLY_FAX_QUOTA = 30;
+const VIP_MONTHLY_FAX_QUOTA = 20;
+const SVIP_MONTHLY_FAX_QUOTA = 30;
 const DEFAULT_SUPABASE_URL = 'https://tjohrovsvgnkrlqhjkwt.supabase.co';
 const DEFAULT_SUPABASE_ANON = 'sb_publishable_m2fpA60L66F8uGnynEbmvg_BBepUlmR';
 
@@ -47,13 +48,25 @@ function parseGradeTokens(rawGrade) {
 
 function isUnlimitedFaxGrade(rawGrade) {
   const tokens = parseGradeTokens(rawGrade);
-  return tokens.some(g => ['manager', 'admin', 'family', '식구', 'svip'].includes(g));
+  return tokens.some(g => ['manager', 'admin', 'family', '식구'].includes(g));
+}
+
+function isSvipFaxGrade(rawGrade) {
+  if (isUnlimitedFaxGrade(rawGrade)) return false;
+  const tokens = parseGradeTokens(rawGrade);
+  return tokens.includes('svip');
 }
 
 function isVipFaxGrade(rawGrade) {
-  if (isUnlimitedFaxGrade(rawGrade)) return false;
+  if (isUnlimitedFaxGrade(rawGrade) || isSvipFaxGrade(rawGrade)) return false;
   const tokens = parseGradeTokens(rawGrade);
   return tokens.some(g => ['vip', 'premium'].includes(g));
+}
+
+function getMonthlyFaxQuotaForGrade(rawGrade) {
+  if (isSvipFaxGrade(rawGrade)) return SVIP_MONTHLY_FAX_QUOTA;
+  if (isVipFaxGrade(rawGrade)) return VIP_MONTHLY_FAX_QUOTA;
+  return 0;
 }
 
 // 팝빌 승인 카카오 알림톡 템플릿
@@ -173,13 +186,15 @@ async function checkUserFaxQuota(userId) {
       return { allowed: true, unlimited: true, currentCount: Number(u.fax_count ?? 0), month: currentMonth };
     }
 
-    const isVip = isVipFaxGrade(u.user_grade);
+    const isSvip = isSvipFaxGrade(u.user_grade);
+    const isVip = isVipFaxGrade(u.user_grade) || isSvipFaxGrade(u.user_grade);
+    const monthlyQuota = getMonthlyFaxQuotaForGrade(u.user_grade);
     const currentSettings = (u.settings && typeof u.settings === 'object') ? { ...u.settings } : {};
     let currentCount = Number(u.fax_count ?? 0);
     let resetApplied = false;
 
-    // 매월 1일(KST) 기준: VIP 회원의 이번 달 초기화가 아직 안 되었으면 즉시 30회로 초기화 및 DB 저장
-    if (isVip && currentSettings.fax_reset_month !== currentMonth) {
+    // 매월 1일(KST) 기준: VIP(20회)/SVIP(30회) 이번 달 미초기화 시 자동 초기화
+    if (monthlyQuota > 0 && currentSettings.fax_reset_month !== currentMonth) {
       const nextSettings = { ...currentSettings, fax_reset_month: currentMonth };
       const patchRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
         method: 'PATCH',
@@ -189,20 +204,19 @@ async function checkUserFaxQuota(userId) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          fax_count: VIP_MONTHLY_FAX_QUOTA,
+          fax_count: monthlyQuota,
           settings: nextSettings
         })
       });
       if (patchRes.ok) {
-        currentCount = VIP_MONTHLY_FAX_QUOTA;
+        currentCount = monthlyQuota;
         resetApplied = true;
-        console.log(`[Fax Monthly Reset] VIP 유저 ${userId} (${currentMonth}) 팩스 횟수 ${VIP_MONTHLY_FAX_QUOTA}회 자동 초기화 완료`);
+        console.log(`[Fax Monthly Reset] ${isSvip ? 'SVIP' : 'VIP'} 유저 ${userId} (${currentMonth}) 팩스 ${monthlyQuota}회 자동 초기화 완료`);
       } else {
         console.warn('[Fax Monthly Reset Patch Warning]', patchRes.status);
       }
     }
 
-    // 일반 및 VIP는 잔여 1회 이상 필수
     if (currentCount <= 0) {
       return {
         allowed: false,
@@ -210,9 +224,9 @@ async function checkUserFaxQuota(userId) {
         currentCount: 0,
         resetApplied,
         month: currentMonth,
-        message: isVip
-          ? `이번 달 제공된 VIP 팩스 발송 횟수(${VIP_MONTHLY_FAX_QUOTA}회)를 모두 소진하셨습니다. 다음 달 1일에 ${VIP_MONTHLY_FAX_QUOTA}회로 자동 초기화됩니다.`
-          : '보유하신 팩스 전송 가능 횟수(0회)를 모두 소진하셨습니다. VIP 멤버십 구독 시 매월 30회가 제공됩니다.'
+        message: monthlyQuota > 0
+          ? `이번 달 제공된 ${isSvip ? 'SVIP' : 'VIP'} 팩스 발송 횟수(${monthlyQuota}회)를 모두 소진하셨습니다. 다음 달 1일에 ${monthlyQuota}회로 자동 초기화됩니다.`
+          : '보유하신 팩스 전송 가능 횟수(0회)를 모두 소진하셨습니다. VIP(월 20회) · SVIP(월 30회) 멤버십 구독 시 이용 가능합니다.'
       };
     }
 

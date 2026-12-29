@@ -519,7 +519,12 @@ function buildKakaoInviteMessage(custName, authUrl) {
     ].join('\n');
 }
 
+if (window.WeracleQuota) { window.addEventListener('DOMContentLoaded', () => window.WeracleQuota.initBadge('underwriting')); }
 async function createCustomerAuthLink(sendNow = true) {
+    if (window.WeracleQuota) {
+        const ok = await window.WeracleQuota.consume('underwriting');
+        if (!ok) return;
+    }
     const custName = document.getElementById('linkCustName')?.value?.trim();
     const custPhone = document.getElementById('linkCustPhone')?.value?.trim().replace(/[^0-9]/g, '');
     const custBirth6 = (document.getElementById('linkCustBirth6')?.value || '').trim().replace(/[^0-9]/g, '');
@@ -1364,6 +1369,10 @@ async function callUnderwritingApi(payload) {
 }
 
 async function requestNhisAuth() {
+    if (window.WeracleQuota) {
+        const ok = await window.WeracleQuota.consume('underwriting');
+        if (!ok) return;
+    }
     const name = document.getElementById('uAuthName')?.value?.trim();
     const ssn1 = document.getElementById('uAuthSsn1')?.value?.trim();
     const ssn2 = document.getElementById('uAuthSsn2')?.value?.trim();

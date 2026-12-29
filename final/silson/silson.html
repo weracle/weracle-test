@@ -741,6 +741,7 @@
       .result-row-payout { text-align: left; display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #edf2f7; padding-top: 8px; }
     }
   </style>
+  <script src="../shared_quota.js?v=20261229_svip1"></script>
 </head>
 <body>
   <div id="toastContainer" class="toast-container"></div>
@@ -1585,8 +1586,12 @@
       });
     }
 
-    function onUploadAreaClick() {
-      if (!hasAiDocPermission()) {
+    if (window.WeracleQuota) { window.addEventListener('DOMContentLoaded', () => window.WeracleQuota.initBadge('silson')); }
+    async function onUploadAreaClick() {
+      if (window.WeracleQuota) {
+        const ok = await window.WeracleQuota.checkOnly('silson', '※ 수동 직접입력은 BASIC 무료 회원도 무제한 이용 가능합니다.');
+        if (!ok) return;
+      } else if (!hasAiDocPermission()) {
         openPermissionModal();
         return;
       }
@@ -1619,8 +1624,11 @@
       });
     }
 
-    function onFilesPicked(e) {
-      if (!hasAiDocPermission()) {
+    async function onFilesPicked(e) {
+      if (window.WeracleQuota) {
+        const ok = await window.WeracleQuota.consume('silson', '※ 수동 직접입력은 BASIC 무료 회원도 무제한 이용 가능합니다.');
+        if (!ok) { e.target.value = ''; return; }
+      } else if (!hasAiDocPermission()) {
         e.target.value = '';
         openPermissionModal();
         return;

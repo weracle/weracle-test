@@ -963,11 +963,11 @@
         <div class="theme-tabs">
             <span class="w-page-title">상품 전략</span>
             <div class="w-seg-tabs">
-                <div class="t-tab filter-item sales-link active" data-gid="all">전체보기</div>
-                <div class="t-tab filter-item sales-link" data-gid="779884536">보장성</div>
-                <div class="t-tab filter-item sales-link" data-gid="1628117194">손보전략</div>
-                <div class="t-tab filter-item sales-link" data-gid="1751391635">생보전략</div>
-                <div class="t-tab filter-item sales-link" data-gid="185061505">보장성기타</div>
+                <div class="t-tab filter-item sales-link active" data-gid="all" data-cat="전체보기">전체보기</div>
+                <div class="t-tab filter-item sales-link" data-gid="779884536" data-cat="보장성">보장성</div>
+                <div class="t-tab filter-item sales-link" data-gid="1628117194" data-cat="손보전략">손보전략</div>
+                <div class="t-tab filter-item sales-link" data-gid="1751391635" data-cat="생보전략">생보전략</div>
+                <div class="t-tab filter-item sales-link" data-gid="185061505" data-cat="보장성기타">보장성기타</div>
                 <div class="t-tab filter-item" data-target="../target/target.html?mode=product&embed=1&v=20261223_v1">이달의 추천 상품</div>
             </div>
             <div class="w-right-tools">
@@ -1611,7 +1611,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
                       iframe.style.display = 'none';
                       studioContainer.style.display = 'none';
                       newSalesStrategyContainer.style.display = 'flex';
-                      const clickedCategory = this.innerText.trim();
+                      const clickedCategory = (this.dataset.cat || (this.childNodes[0] && this.childNodes[0].textContent) || this.innerText || '').trim();
                       initSalesStrategy(clickedCategory);
                   } else if (this.dataset.gid) {
                       iframe.style.display = 'none';
@@ -2183,7 +2183,7 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(function()
           document.querySelectorAll('.w-seg-tabs .t-tab.sales-link').forEach(tab => {
               const old = tab.querySelector('.st-new-pill');
               if (old) old.remove();
-              const label = tab.textContent.trim();
+              const label = (tab.dataset.cat || tab.textContent || '').trim();
               const hasNew = label === '전체보기'
                   ? list.some(it => isStItemNew30Days(it))
                   : list.some(it => isStItemNew30Days(it) && (it.mainCategory === label || (Array.isArray(it.matchMains) && it.matchMains.includes(label))));

@@ -3991,13 +3991,13 @@
             allProfiles.forEach(u => {
               const gi = getTowerGradeInfo(u.user_grade);
               const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
-              if (gi.isPureVip && st.fax_reset_month !== curMonth) {
-                u.fax_count = 30;
+              if ((gi.isPureSvip || gi.isPureVip) && st.fax_reset_month !== curMonth) {
+                u.fax_count = gi.isPureSvip ? 30 : 20;
                 u.settings = { ...st, fax_reset_month: curMonth };
               }
             });
             filterUserTable();
-            showToast(`📅 ${curMonth} 월간 VIP 팩스 30회 자동 초기화 완료 (${j.resetCount}명)`);
+            showToast(`📅 ${curMonth} 월간 VIP(20회)/SVIP(30회) 팩스 자동 초기화 완료 (${j.resetCount}명)`);
           }
         }
       } catch (e) {
@@ -4852,7 +4852,7 @@
       const payload = { settings: settings };
       if (!gInfo.hasVip && !gInfo.hasFamily && !gInfo.isManager) {
         payload.user_grade = 'VIP';
-        payload.fax_count = 30;
+        payload.fax_count = 20;
         settings.fax_reset_month = getCurrentKstMonth();
       }
 

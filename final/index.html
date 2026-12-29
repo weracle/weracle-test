@@ -9293,6 +9293,10 @@ window.openDynamicList = function(type, val) {
     })();
 
     function loadSubPage(menuName, subName, url) {
+        if ((url && String(url).includes('insight_compare')) || String(subName || '').replace(/\s+/g, '') === '한장비교표') {
+            alert('수정작업중입니다.\n완료되면 확인가능합니다.\n조금만 기다려주세요.');
+            return;
+        }
         const accessMode = getPageAccessMode(menuName, subName, url);
         if (accessMode === 'block') {
             const ctx = getCurrentUserGradeContext();

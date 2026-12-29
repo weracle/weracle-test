@@ -1038,7 +1038,8 @@
         }
     }
     </style>
-<link rel="stylesheet" href="auth_profile_style.css"></head>
+<link rel="stylesheet" href="auth_profile_style.css">  <script src="../shared_quota.js?v=20261229_svip1"></script>
+</head>
 <body style="margin:0; padding:0; background-color: #f8faff;">
 <div id="sb-mypage-widget-root" class="sb-platform">
   <div class="vlab-archive-wrapper">
@@ -1746,6 +1747,20 @@
                         </button>
                     </div>
 
+                    <!-- 0. 이번 달 5대 서비스 잔여 횟수 카드 -->
+                    <div id="mpQuotaCard" style="width:100%;max-width:1160px;background:#ffffff;border:1.5px solid #dbe7f4;border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(15,37,71,0.05);box-sizing:border-box;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <span style="font-size:15.5px;font-weight:900;color:#0f2547;letter-spacing:-0.3px;">📊 이번 달 내 서비스 잔여 횟수</span>
+                                <span id="mpQuotaMonthPill" style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#e0f2fe;color:#0369a1;">매월 1일 자동 초기화</span>
+                            </div>
+                            <span style="font-size:12px;font-weight:700;color:#64748b;">사용 시 실시간 차감됩니다</span>
+                        </div>
+                        <div id="mpQuotaGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+                            <div style="grid-column:1/-1;text-align:center;padding:14px;font-size:13px;color:#94a3b8;font-weight:700;">잔여 횟수를 불러오는 중...</div>
+                        </div>
+                    </div>
+
                     <!-- 1. 상단 2단 그리드: 좌측(비주얼 브랜딩 스튜디오) & 우측(프로필 폼) -->
                     <div class="studio-hero-grid">
                         
@@ -2073,6 +2088,7 @@
             `;
             
             this.bindEvents();
+            this.renderMyQuotaDashboard(profile);
         }
 
         async refreshMarketOrders() {
@@ -2246,6 +2262,57 @@
                     btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 프로필 정보 저장';
                 }
                 alert('프로필 저장 중 오류가 발생했습니다: ' + err.message);
+            }
+        }
+
+        async renderMyQuotaDashboard(profile) {
+            const grid = document.getElementById('mpQuotaGrid');
+            const monthPill = document.getElementById('mpQuotaMonthPill');
+            if (!grid || !window.WeracleQuota) return;
+            try {
+                const services = [
+                    { key: 'fax', label: '보험금 청구 (팩스)', ico: '📠' },
+                    { key: 'bojang', label: '보장 리포트', ico: '📑' },
+                    { key: 'silson', label: '실손계산기 (파일)', ico: '🧮' },
+                    { key: 'underwriting', label: '언더라이팅', ico: '🩺' },
+                    { key: 'hiddenclaim', label: '숨은보험금 찾기', ico: '🔍' }
+                ];
+                const q0 = await window.WeracleQuota.getStatus('bojang', true);
+                if (monthPill) monthPill.textContent = `${q0.ym} 기준 · 매월 1일 초기화`;
+                const htmlParts = [];
+                for (const sv of services) {
+                    if (sv.key === 'fax') {
+                        const faxLimit = window.WeracleQuota.MONTHLY_LIMITS[q0.tier]?.fax ?? 0;
+                        const isUnlim = q0.isUnlimited;
+                        const rem = isUnlim ? 9999 : Number((profile && profile.fax_count) ?? 0);
+                        const pct = isUnlim ? 100 : (faxLimit > 0 ? Math.min(100, Math.round((rem / faxLimit) * 100)) : 0);
+                        const valText = isUnlim ? '무제한' : (q0.tier === 'basic' ? '0회 (VIP+)' : `${rem} / ${faxLimit}회`);
+                        const clr = isUnlim ? '#059669' : (rem > 0 ? '#0284c7' : '#ef4444');
+                        htmlParts.push(`<div style="background:#f8fbff;border:1px solid #dbe7f4;border-radius:13px;padding:12px 14px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <span style="font-size:12.5px;font-weight:800;color:#334155;">${sv.ico} ${sv.label}</span>
+                                <span style="font-size:13px;font-weight:900;color:${clr};">${valText}</span>
+                            </div>
+                            <div style="height:6px;background:#e2ecf6;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${clr};border-radius:999px;"></div></div>
+                        </div>`);
+                    } else {
+                        const st = await window.WeracleQuota.getStatus(sv.key, false);
+                        const total = st.limit + st.bonus;
+                        const pct = st.isUnlimited ? 100 : (total > 0 ? Math.min(100, Math.round((st.remaining / total) * 100)) : 0);
+                        const valText = st.isUnlimited ? '무제한' : (st.tier === 'basic' ? (sv.key === 'silson' ? '0회 (수동 가능)' : '0회 (VIP+)') : `${st.remaining} / ${total}회`);
+                        const clr = st.isUnlimited ? '#059669' : (st.remaining > 0 ? '#0284c7' : '#ef4444');
+                        htmlParts.push(`<div style="background:#f8fbff;border:1px solid #dbe7f4;border-radius:13px;padding:12px 14px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <span style="font-size:12.5px;font-weight:800;color:#334155;">${sv.ico} ${sv.label}</span>
+                                <span style="font-size:13px;font-weight:900;color:${clr};">${valText}</span>
+                            </div>
+                            <div style="height:6px;background:#e2ecf6;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${clr};border-radius:999px;"></div></div>
+                        </div>`);
+                    }
+                }
+                grid.innerHTML = htmlParts.join('');
+            } catch (e) {
+                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:10px;font-size:12.5px;color:#94a3b8;">잔여 횟수를 불러오지 못했습니다.</div>';
             }
         }
 

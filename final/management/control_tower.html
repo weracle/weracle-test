@@ -3220,17 +3220,50 @@
     </div>
   </div>
 
+  <!-- 구독 기간 전용 설정 모달 (초고속 오픈) -->
+  <div class="modal-overlay" id="ctSubModal" onclick="if(event.target===this) closeCtSubModal()">
+    <div class="modal-box" style="max-width:450px;">
+      <div class="modal-header">
+        <div class="modal-title"><i class="fa-solid fa-calendar-check" style="color:var(--primary);"></i> <span id="ctSubModalTitle">구독 기간 설정</span></div>
+        <button type="button" onclick="closeCtSubModal()" style="border:none;background:transparent;font-size:20px;cursor:pointer;color:#94a3b8;line-height:1;">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <input type="hidden" id="ctSubUserId">
+        <div id="ctSubCurSummary" style="font-size:12.5px;color:#0369a1;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;font-weight:700;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label class="form-label">구독 시작일 (결제일)</label><input type="date" class="form-input" id="ctSubStartInp"></div>
+          <div class="form-group"><label class="form-label">구독 만료일</label><input type="date" class="form-input" id="ctSubEndInp"></div>
+        </div>
+        <div>
+          <div style="font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:6px;">원클릭 기간 추가 · 차감</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+            <button type="button" class="btn-action-sm outline" style="justify-content:center;padding:7px;color:#dc2626;border-color:#fca5a5;" onclick="ctSubShiftDays(-30)">-30일</button>
+            <button type="button" class="btn-action-sm outline" style="justify-content:center;padding:7px;color:#dc2626;border-color:#fca5a5;" onclick="ctSubShiftDays(-7)">-7일</button>
+            <button type="button" class="btn-action-sm outline" style="justify-content:center;padding:7px;" onclick="ctSubShiftDays(7)">+7일</button>
+            <button type="button" class="btn-action-sm outline" style="justify-content:center;padding:7px;" onclick="ctSubSetMonths(1)">+1개월</button>
+            <button type="button" class="btn-action-sm outline" style="justify-content:center;padding:7px;" onclick="ctSubSetMonths(3)">+3개월</button>
+            <button type="button" class="btn-action-sm primary" style="justify-content:center;padding:7px;" onclick="ctSubSetMonths(4)">+4개월 (3+1)</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn-action-sm outline" onclick="closeCtSubModal()">취소</button>
+        <button type="button" class="btn-action-sm primary" onclick="saveCtSubModal()"><i class="fa-solid fa-check"></i> 기간 저장</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 5대 서비스 잔여 횟수 조정 모달 -->
   <div class="modal-overlay" id="ctQuotaModal" onclick="if(event.target===this) closeCtQuotaModal()">
-    <div class="modal-content" style="max-width:480px;">
+    <div class="modal-box" style="max-width:460px;">
       <div class="modal-header">
-        <h3 class="modal-title" id="ctQuotaModalTitle">5대 서비스 잔여 횟수 조정</h3>
-        <button class="modal-close" onclick="closeCtQuotaModal()"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-title"><i class="fa-solid fa-sliders" style="color:var(--primary);"></i> <span id="ctQuotaModalTitle">5대 서비스 잔여 횟수 조정</span></div>
+        <button type="button" onclick="closeCtQuotaModal()" style="border:none;background:transparent;font-size:20px;cursor:pointer;color:#94a3b8;line-height:1;">&times;</button>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
         <input type="hidden" id="ctQuotaUserId">
         <div style="font-size:12.5px;color:#475569;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;">
-          각 서비스의 <b>남은 횟수</b>를 직접 입력해 조정하거나 아래 버튼으로 이번 주기 횟수를 초기화할 수 있습니다.
+          각 서비스의 <b>남은 횟수</b>를 직접 입력해 조정하거나 아래 버튼으로 등급 기본 횟수로 초기화할 수 있습니다.
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div class="form-group"><label class="form-label">보험금 청구 (팩스 잔여)</label><input type="number" min="0" class="form-input" id="ctQFax"></div>
@@ -4056,7 +4089,7 @@
         else if (dDay <= 7) { cls = 'warn'; topTxt = dDay === 0 ? 'D-DAY' : `D-${dDay}`; botTxt = `${expFmt} 만료`; }
         else { cls = ''; topTxt = `D-${dDay}`; botTxt = `${expFmt} 만료`; }
       }
-      return `<div class="ct-sub-box ${cls}"><div class="ct-sub-l"><span class="ct-sub-t">${topTxt}</span><span class="ct-sub-b">${botTxt}</span></div><button type="button" class="ct-btn-mini sky" onclick="openUserModal('${u.id}')">설정</button></div>`;
+      return `<div class="ct-sub-box ${cls}"><div class="ct-sub-l"><span class="ct-sub-t">${topTxt}</span><span class="ct-sub-b">${botTxt}</span></div><button type="button" class="ct-btn-mini sky" onclick="openCtSubModal('${u.id}')">설정</button></div>`;
     }
     function renderUserTable(list) {
       const tbody = document.getElementById('userTableBody');
@@ -4115,6 +4148,76 @@
         </tr>`;
       }).join('');
     }
+
+    window.openCtSubModal = function(userId) {
+      const u = allProfiles.find(p => p.id === userId);
+      if (!u) return;
+      const gInfo = getTowerGradeInfo(u.user_grade);
+      const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const today = getTowerKstToday();
+      const sStart = /^\d{4}-\d{2}-\d{2}/.test(String(st.sub_start || '')) ? String(st.sub_start).slice(0, 10) : today;
+      const sEnd = /^\d{4}-\d{2}-\d{2}/.test(String(st.sub_end || '')) ? String(st.sub_end).slice(0, 10) : '';
+      document.getElementById('ctSubUserId').value = userId;
+      document.getElementById('ctSubModalTitle').textContent = `${u.nickname || u.email} (${gInfo.label}) · 구독 기간 설정`;
+      document.getElementById('ctSubStartInp').value = sStart;
+      document.getElementById('ctSubEndInp').value = sEnd;
+      const sumEl = document.getElementById('ctSubCurSummary');
+      if (sumEl) {
+        if (sEnd) {
+          const dd = diffYmdDays(today, sEnd);
+          sumEl.textContent = dd < 0 ? `현재 상태: 만료됨 (${sEnd} 종료)` : `현재 남은 기간: D-${dd} (${sStart} ~ ${sEnd})`;
+        } else {
+          sumEl.textContent = '현재 상태: 기간 미설정 — 아래 버튼으로 바로 설정하세요.';
+        }
+      }
+      document.getElementById('ctSubModal').classList.add('open');
+    };
+    window.closeCtSubModal = function() {
+      const el = document.getElementById('ctSubModal');
+      if (el) el.classList.remove('open');
+    };
+    window.ctSubShiftDays = function(deltaDays) {
+      const today = getTowerKstToday();
+      const startEl = document.getElementById('ctSubStartInp');
+      const endEl = document.getElementById('ctSubEndInp');
+      if (startEl && !startEl.value) startEl.value = today;
+      const base = (endEl && endEl.value) ? endEl.value : today;
+      const nextEnd = shiftYmdByDays(base, Number(deltaDays));
+      if (endEl) endEl.value = nextEnd;
+      const dd = diffYmdDays(today, nextEnd);
+      const sumEl = document.getElementById('ctSubCurSummary');
+      if (sumEl) sumEl.textContent = dd < 0 ? `변경 예정: 만료 (${nextEnd})` : `변경 예정: D-${dd} (${startEl.value} ~ ${nextEnd})`;
+    };
+    window.ctSubSetMonths = function(months) {
+      const today = getTowerKstToday();
+      const startEl = document.getElementById('ctSubStartInp');
+      const endEl = document.getElementById('ctSubEndInp');
+      const startYmd = (startEl && startEl.value) ? startEl.value : today;
+      if (startEl && !startEl.value) startEl.value = startYmd;
+      const nextEnd = shiftYmdByDays(shiftYmdByMonths(startYmd, Number(months)), -1);
+      if (endEl) endEl.value = nextEnd;
+      const dd = diffYmdDays(today, nextEnd);
+      const sumEl = document.getElementById('ctSubCurSummary');
+      if (sumEl) sumEl.textContent = `변경 예정: D-${dd} (${startYmd} ~ ${nextEnd} · ${months}개월)`;
+    };
+    window.saveCtSubModal = async function() {
+      const uid = document.getElementById('ctSubUserId').value;
+      const u = allProfiles.find(p => p.id === uid);
+      if (!u) return;
+      const sStart = document.getElementById('ctSubStartInp').value;
+      const sEnd = document.getElementById('ctSubEndInp').value;
+      const prevSt = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const nextSettings = { ...prevSt, sub_start: sStart, sub_end: sEnd };
+      const res = await adminPatchProfile(uid, { settings: nextSettings });
+      if (res.isSuccess) {
+        u.settings = nextSettings;
+        closeCtSubModal();
+        filterUserTable();
+        showToast(`📅 [${u.nickname || u.email}] 구독 기간(${sStart} ~ ${sEnd})이 저장되었습니다!`);
+      } else {
+        alert('⚠️ 기간 저장 실패: ' + (res.rlsBlocked ? 'RLS 권한 차단' : (res.error || '오류')));
+      }
+    };
 
     window.openCtQuotaModal = function(userId) {
       const u = allProfiles.find(p => p.id === userId);

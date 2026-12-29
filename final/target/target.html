@@ -2585,9 +2585,22 @@
             fetchDailyNews();
 
             const TG_NEW_BADGE_MS = 30 * 24 * 60 * 60 * 1000;
+            function getContentCreatedMs(c) {
+                if (!c) return NaN;
+                if (c.createdAt) {
+                    const t = new Date(c.createdAt).getTime();
+                    if (!isNaN(t)) return t;
+                }
+                const img = String(c.image || '');
+                const m = img.match(/img_(\d{13})_/);
+                if (m) {
+                    const ts = Number(m[1]);
+                    if (!isNaN(ts) && ts > 1600000000000) return ts;
+                }
+                return NaN;
+            }
             function isContentNew30Days(c) {
-                if (!c || !c.createdAt) return false;
-                const t = new Date(c.createdAt).getTime();
+                const t = getContentCreatedMs(c);
                 if (isNaN(t)) return false;
                 const diff = Date.now() - t;
                 return diff >= 0 && diff <= TG_NEW_BADGE_MS;

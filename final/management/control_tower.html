@@ -4058,7 +4058,15 @@
         return { unlimited: false, fax: 0, bojang: 0, silson: 0, underwriting: 0, hiddenclaim: 0 };
       }
       const baseLim = gInfo.isPureSvip ? 20 : 10;
-      const qRec = allUserServiceQuotas[u.id] || {};
+      const rawRec = allUserServiceQuotas[u.id] || {};
+      const stObj = (u.settings && typeof u.settings === 'object') ? u.settings : {};
+      const todayStr = getTowerKstToday();
+      const ssStr = /^\d{4}-\d{2}-\d{2}/.test(String(stObj.sub_start || '')) ? String(stObj.sub_start).slice(0, 10) : '';
+      let activeCk = getCurrentKstMonth();
+      if (ssStr && todayStr >= ssStr) {
+        for (let k = 0; k < 240; k++) { if (todayStr < shiftYmdByMonths(ssStr, k + 1)) { activeCk = shiftYmdByMonths(ssStr, k); break; } }
+      }
+      const qRec = ((rawRec.cycleKey || rawRec.ym) === activeCk) ? rawRec : {};
       const used = (qRec && qRec.used) ? qRec.used : {};
       const bonus = (qRec && qRec.bonus) ? qRec.bonus : {};
       const calc = (k) => Math.max(0, baseLim + Number(bonus[k] || 0) - Number(used[k] || 0));
@@ -4269,7 +4277,17 @@
       // 2) Update 4-service quota in partners_settings (service_quota_<uid>)
       const prev = allUserServiceQuotas[uid] || {};
       const st = (u.settings && typeof u.settings === 'object') ? u.settings : {};
-      const cycleKey = prev.cycleKey || st.sub_start || getCurrentKstMonth();
+      const computeActiveCycleKey = (settingsObj) => {
+        const today = getTowerKstToday();
+        const ss = /^\d{4}-\d{2}-\d{2}/.test(String((settingsObj && settingsObj.sub_start) || '')) ? String(settingsObj.sub_start).slice(0, 10) : '';
+        if (ss && today >= ss) {
+          for (let k = 0; k < 240; k++) {
+            if (today < shiftYmdByMonths(ss, k + 1)) return shiftYmdByMonths(ss, k);
+          }
+        }
+        return getCurrentKstMonth();
+      };
+      const cycleKey = computeActiveCycleKey(st);
       const calcBonusUsed = (want) => (want >= baseLim ? { used: 0, bonus: want - baseLim } : { used: baseLim - want, bonus: 0 });
       const bBoj = calcBonusUsed(wantBoj), bSil = calcBonusUsed(wantSil), bUw = calcBonusUsed(wantUw), bHc = calcBonusUsed(wantHc);
       const nextQuotaObj = {

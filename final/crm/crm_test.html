@@ -4884,31 +4884,47 @@ function execDaumPostcode(targetId) {
         }#family-manage-modal .alert-overlay.open, #family-manage-modal .alert-box.open {
             display: block;
         }
-        /* [시원한 확대 레이아웃] 가족 관리 창 여백 축소 + 2단/3단 꽉 차는 크기 & 가독성 업그레이드 */
+        /* [시원한 확대 레이아웃 + 노트북 화면 잘림 완벽 방지] */
+        #family-manage-modal.modal-overlay {
+            padding: 10px 14px !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+        }
         #family-manage-modal .modal-card {
-            width: 96% !important;
-            max-width: 1240px !important;
+            width: min(1240px, calc(100vw - 28px)) !important;
+            max-width: calc(100vw - 28px) !important;
+            max-height: calc(100vh - 20px) !important;
+            height: min(680px, calc(100vh - 20px)) !important;
             border-radius: 18px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
         }
         #family-manage-modal .modal-card.is-two-col {
-            width: 94% !important;
-            max-width: 1040px !important;
+            width: min(1040px, calc(100vw - 28px)) !important;
+            max-width: calc(100vw - 28px) !important;
         }
         #family-manage-modal .modal-header {
-            padding: 16px 24px !important;
+            padding: 13px 20px !important;
+            flex-shrink: 0 !important;
         }
         #family-manage-modal .modal-header h2 {
-            font-size: 18px !important;
+            font-size: 17px !important;
         }
         #family-manage-modal .btn-toggle-new-box {
-            padding: 8px 14px !important;
-            font-size: 13px !important;
+            padding: 7px 13px !important;
+            font-size: 12.5px !important;
         }
         #family-manage-modal .modal-body {
-            padding: 18px 22px 16px !important;
-            gap: 18px !important;
-            min-height: 560px !important;
+            padding: 14px 18px !important;
+            gap: 16px !important;
+            min-height: 0 !important;
+            flex: 1 1 auto !important;
+            overflow-y: auto !important;
             justify-content: stretch !important;
+        }
+        #family-manage-modal .modal-footer {
+            flex-shrink: 0 !important;
         }
         #family-manage-modal .layout-without-new {
             grid-template-columns: 1fr 1fr !important;
@@ -4946,7 +4962,7 @@ function execDaumPostcode(targetId) {
             border-radius: 10px !important;
         }
         #family-manage-modal .members-slot {
-            min-height: 240px !important;
+            min-height: 180px !important;
             padding: 8px !important;
             gap: 8px !important;
             border-radius: 10px !important;

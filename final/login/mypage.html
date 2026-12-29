@@ -1038,7 +1038,7 @@
         }
     }
     </style>
-<link rel="stylesheet" href="auth_profile_style.css">  <script src="../shared_quota.js?v=20261229_svip1"></script>
+<link rel="stylesheet" href="auth_profile_style.css">  <script src="../shared_quota.js?v=20261229_svip2"></script>
 </head>
 <body style="margin:0; padding:0; background-color: #f8faff;">
 <div id="sb-mypage-widget-root" class="sb-platform">
@@ -2294,7 +2294,7 @@
                     { key: 'underwriting', label: '언더라이팅', sub: '인수심사 조회', color: '#059669' },
                     { key: 'hiddenclaim', label: '숨은보험금', sub: '미청구 조회', color: '#f59e0b' }
                 ];
-                const q0 = await window.WeracleQuota.getStatus('bojang', true);
+                const q0 = await window.WeracleQuota.getStatus('bojang', true, profile);
                 const ymFmt = String(q0.ym || '').replace('-', '.');
                 if (monthPill) monthPill.textContent = `${ymFmt} 기준 · 매월 1일 자동 초기화`;
                 const tierMap = { admin: '관리자 · 무제한', family: '식구 · 무제한', svip: 'SVIP 멤버십', vip: 'VIP 멤버십', basic: 'BASIC 무료' };
@@ -2307,7 +2307,7 @@
                         tot = window.WeracleQuota.MONTHLY_LIMITS[q0.tier]?.fax ?? 0;
                         rem = isUnlim ? 9999 : Number((profile && profile.fax_count) ?? 0);
                     } else {
-                        const st = await window.WeracleQuota.getStatus(sv.key, false);
+                        const st = await window.WeracleQuota.getStatus(sv.key, false, profile);
                         tot = st.limit + st.bonus;
                         rem = st.remaining;
                         if (st.tier === 'basic' && sv.key === 'silson') subTxt = '수동입력 무료';

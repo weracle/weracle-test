@@ -42,26 +42,31 @@
     return 'basic';
   }
 
-  function readCachedUserProfile() {
-    // 1) Try parent window if running inside iframe
+  function readCachedUserProfile(overrideProf) {
+    if (overrideProf && (overrideProf.id || overrideProf.user_grade || overrideProf.email)) return overrideProf;
+    // 1) Try own window (window.currentProfile is the primary global in Weracle Lab!)
+    if (window.currentProfile && (window.currentProfile.id || window.currentProfile.user_grade)) return window.currentProfile;
+    if (window.currentUserProfile && (window.currentUserProfile.id || window.currentUserProfile.user_grade)) return window.currentUserProfile;
+    // 2) Try parent / top window if running inside iframe
     try {
-      const p = window.parent && window.parent !== window ? window.parent : null;
-      if (p) {
-        if (p.currentUserProfile && p.currentUserProfile.id) return p.currentUserProfile;
-        if (p.userProfile && p.userProfile.id) return p.userProfile;
+      for (const w of [window.parent, window.top]) {
+        if (!w || w === window) continue;
+        if (w.currentProfile && (w.currentProfile.id || w.currentProfile.user_grade)) return w.currentProfile;
+        if (w.currentUserProfile && (w.currentUserProfile.id || w.currentUserProfile.user_grade)) return w.currentUserProfile;
+        if (w.userProfile && (w.userProfile.id || w.userProfile.user_grade)) return w.userProfile;
       }
     } catch (_) {}
-    // 2) Try own window
-    if (window.currentUserProfile && window.currentUserProfile.id) return window.currentUserProfile;
-    // 3) Try localStorage caches
-    const keys = ['weracle_user_profile', 'weracle_cached_profile', 'userProfile', 'currentUserProfile'];
-    for (const k of keys) {
-      try {
-        const raw = localStorage.getItem(k);
-        if (!raw) continue;
-        const obj = JSON.parse(raw);
-        if (obj && (obj.id || obj.user_id || obj.email)) return obj;
-      } catch (_) {}
+    // 3) Try localStorage / sessionStorage caches (cached_profile is the primary Weracle key!)
+    const keys = ['cached_profile', 'weracle_user_profile', 'weracle_cached_profile', 'userProfile', 'currentUserProfile'];
+    for (const st of [localStorage, sessionStorage]) {
+      for (const k of keys) {
+        try {
+          const raw = st.getItem(k);
+          if (!raw) continue;
+          const obj = JSON.parse(raw);
+          if (obj && (obj.id || obj.user_id || obj.email || obj.user_grade)) return obj;
+        } catch (_) {}
+      }
     }
     // 4) Try Supabase auth token to get user id
     try {
@@ -80,8 +85,8 @@
   let _cachedUsage = null;
   let _usageLoadedForUid = '';
 
-  async function resolveUserAndTier(forceRefresh) {
-    let prof = (!forceRefresh && _cachedProfile) ? _cachedProfile : readCachedUserProfile();
+  async function resolveUserAndTier(forceRefresh, overrideProf) {
+    let prof = overrideProf || ((!forceRefresh && _cachedProfile) ? _cachedProfile : readCachedUserProfile());
     if (prof && prof.id && (!prof._verifiedFromDb || forceRefresh)) {
       try {
         const res = await fetch(SB_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(prof.id) + '&select=id,email,nickname,user_grade,role,access_grades,team', {
@@ -228,8 +233,8 @@
     }
   }
 
-  async function getStatus(serviceKey, forceRefresh) {
-    const { userId, tier } = await resolveUserAndTier(forceRefresh);
+  async function getStatus(serviceKey, forceRefresh, overrideProf) {
+    const { userId, tier } = await resolveUserAndTier(forceRefresh, overrideProf);
     const isUnlimited = (tier === 'admin' || tier === 'family');
     const limit = (MONTHLY_LIMITS[tier] && MONTHLY_LIMITS[tier][serviceKey] !== undefined)
       ? MONTHLY_LIMITS[tier][serviceKey]

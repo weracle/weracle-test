@@ -2771,6 +2771,9 @@ window.addEventListener("message", (event) => {
     if (!recentlySynced) {
       fetchGoogleCalendarEvents({ refreshMeetings: true });
     }
+    if (typeof loadInsCodesForCurrentUser === 'function') {
+      loadInsCodesForCurrentUser(true);
+    }
   }
   if (event.data && event.data.type === 'WERACLE_LOGOUT') {
     window.gToken = '';
@@ -2778,6 +2781,9 @@ window.addEventListener("message", (event) => {
     upcomingMeetingEvents = [];
     crmData = [];
     crmEventsList = [];
+    if (typeof resetInsCodeStateOnLogout === 'function') {
+      resetInsCodeStateOnLogout();
+    }
     updateGoogleStatusUI();
     renderV3Calendar();
   }
@@ -2797,6 +2803,9 @@ window.addEventListener("message", (event) => {
     if (typeof syncHomeWorkspaceUserIfNeeded === 'function') {
       syncHomeWorkspaceUserIfNeeded(event.data.user, event.data.profile);
     }
+    if (typeof loadInsCodesForCurrentUser === 'function') {
+      loadInsCodesForCurrentUser(false);
+    }
     if (!window.gToken) {
       const tok = resolveValidDashboardGToken();
       if (tok) {
@@ -2804,6 +2813,9 @@ window.addEventListener("message", (event) => {
         hydrateGcalFromCache();
         updateGoogleStatusUI();
         fetchGoogleCalendarEvents({ refreshMeetings: true });
+        if (typeof loadInsCodesForCurrentUser === 'function') {
+          loadInsCodesForCurrentUser(true);
+        }
       }
     }
   }
@@ -2865,20 +2877,44 @@ function renderInsWidget() {
   if (!container) return;
   const nonLife = insData.slice(0, 13);
   const life = insData.slice(13);
+  const savedCnt = typeof getSavedInsCodeCount === 'function' ? getSavedInsCodeCount() : 0;
 
-  const renderGroup = (title, items) => {
+  const renderGroup = (title, items, isCustom) => {
     let groupHtml = `<div class="ins-group-title">${title}</div>`;
     items.forEach((ins) => {
+      const safeName = escapeHtml(ins.name || '');
+      const encName = encodeURIComponent(ins.name || '');
+      const entry = typeof getInsCodeEntry === 'function' ? getInsCodeEntry(ins.name) : null;
+      const hasCode = !!(entry && (entry.id || entry.pw));
+      const hrefAttr = ins.link
+        ? `href="${escapeHtml(ins.link)}" target="_blank" rel="noopener"`
+        : `href="javascript:void(0)" onclick="openInsCodePopover(event, '${encName}')"`;
+      const logoHtml = isCustom
+        ? `<div class="ins-sidebar-logo" style="font-size:16px;">⭐</div>`
+        : `<img class="ins-sidebar-logo" src="${ins.logoUrl}" alt="${safeName}" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.opacity='1'; this.nextElementSibling.style.transform='none';}">`;
       groupHtml += `
-        <a href="${ins.link}" target="_blank" class="ins-sidebar-item" title="${ins.name}">
-          <img class="ins-sidebar-logo" src="${ins.logoUrl}" alt="${ins.name}" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.opacity='1'; this.nextElementSibling.style.transform='none';}">
-          <span class="ins-sidebar-text">${ins.name}</span>
-        </a>`;
+        <div class="ins-sidebar-row">
+          <a ${hrefAttr} class="ins-sidebar-item" title="${safeName} 전산 열기">
+            ${logoHtml}
+            <span class="ins-sidebar-text">${safeName}</span>
+          </a>
+          <button type="button" class="ins-key-btn ${hasCode ? 'saved' : 'empty'}" title="${hasCode ? safeName + ' 코드·비번 복사' : safeName + ' 코드 등록하기'}" onclick="openInsCodePopover(event, '${encName}')">🔑</button>
+        </div>`;
     });
     return groupHtml;
   };
 
-  container.innerHTML = renderGroup('손해보험', nonLife) + renderGroup('생명보험', life);
+  const customItems = (typeof getInsCustomList === 'function' ? getInsCustomList() : [])
+    .filter(c => c && (c.name || '').trim())
+    .map(c => ({ name: c.name.trim(), link: normalizeInsLink(c.link) }));
+
+  let html = `<button type="button" class="ins-code-cfg-btn" onclick="openInsCodeSettingsModal()">⚙ 코드·비번 설정${savedCnt ? ` (${savedCnt})` : ''}</button>`;
+  html += renderGroup('손해보험', nonLife, false);
+  html += renderGroup('생명보험', life, false);
+  if (customItems.length > 0) {
+    html += renderGroup('⭐ 직접 추가', customItems, true);
+  }
+  container.innerHTML = html;
 }
 
 function renderPortalWidget() {
@@ -4639,12 +4675,62 @@ function switchMobilePortalTab(tab) {
       : `<a href="javascript:void(0)" onclick="${p.action}" class="wh-mportal-item"><span style="font-size:18px;">${p.emoji}</span><span>${p.name}</span></a>`
     ).join('');
   } else {
-    area.innerHTML = insData.map(ins => `
-      <a href="${ins.link}" target="_blank" class="wh-mportal-item">
-        <img src="${ins.logoUrl}" alt="${escapeHtml(ins.name)}" onerror="this.style.display='none'">
-        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(ins.name)}</span>
-      </a>
-    `).join('');
+    const savedCnt = typeof getSavedInsCodeCount === 'function' ? getSavedInsCodeCount() : 0;
+    const customItems = (typeof getInsCustomList === 'function' ? getInsCustomList() : [])
+      .filter(c => c && (c.name || '').trim())
+      .map(c => ({ name: c.name.trim(), link: normalizeInsLink(c.link), isCustom: true }));
+    const allList = [...insData.map(i => ({ ...i, isCustom: false })), ...customItems];
+
+    const cfgBar = `
+      <div class="wh-mp-cfgbar">
+        <span>🔑 등록된 보험사 코드: ${savedCnt}곳</span>
+        <button type="button" onclick="closeMobilePortalModal(); openInsCodeSettingsModal();">⚙ 코드·비번 설정</button>
+      </div>
+    `;
+
+    area.innerHTML = cfgBar + allList.map((ins, idx) => {
+      const safeName = escapeHtml(ins.name);
+      const encName = encodeURIComponent(ins.name);
+      const entry = typeof getInsCodeEntry === 'function' ? getInsCodeEntry(ins.name) : null;
+      const hasCode = !!(entry && (entry.id || entry.pw));
+      const isOpen = window._openMobileInsDrawer === ins.name;
+      const logoHtml = ins.isCustom
+        ? `<span style="font-size:17px;">⭐</span>`
+        : `<img src="${ins.logoUrl}" alt="${safeName}" onerror="this.style.display='none'">`;
+      const drawerHtml = (isOpen && hasCode) ? `
+        <div class="wh-mp-drawer">
+          <div class="icp-field" style="margin-bottom:0;">
+            <div class="icp-lbl">설계사 코드 (ID)</div>
+            <div class="icp-val-row">
+              <span class="icp-val">${escapeHtml(entry.id || '-')}</span>
+              ${entry.id ? `<button type="button" class="icp-copy-btn" onclick="copyInsCodeText(this, '${encodeURIComponent(entry.id)}')">복사</button>` : ''}
+            </div>
+          </div>
+          <div class="icp-field" style="margin-bottom:0;">
+            <div class="icp-lbl">비밀번호</div>
+            <div class="icp-val-row">
+              <span class="icp-val" id="mpPwVal_${idx}">${entry.pw ? '••••••••' : '-'}</span>
+              <div class="icp-btn-grp">
+                ${entry.pw ? `<button type="button" class="icp-eye-btn" onclick="toggleMobPw('mpPwVal_${idx}', '${encodeURIComponent(entry.pw)}')">👁</button><button type="button" class="icp-copy-btn" onclick="copyInsCodeText(this, '${encodeURIComponent(entry.pw)}')">복사</button>` : ''}
+              </div>
+            </div>
+          </div>
+          ${entry.memo ? `<div class="icp-memo" style="margin-bottom:0;">📝 ${escapeHtml(entry.memo)}</div>` : ''}
+        </div>
+      ` : '';
+      return `
+        <div class="wh-mp-ins-card ${isOpen ? 'open' : ''}">
+          <div class="wh-mp-ins-top">
+            <div class="wh-mp-ins-left">${logoHtml}<b>${safeName}</b></div>
+            <div class="wh-mp-ins-acts">
+              <button type="button" class="wh-mp-key ${hasCode ? 'saved' : ''}" onclick="toggleMobileInsDrawer('${encName}')">${hasCode ? (isOpen ? '🔑 닫기' : '🔑 코드') : '🔑 등록'}</button>
+              ${ins.link ? `<a href="${escapeHtml(ins.link)}" target="_blank" rel="noopener" class="wh-mp-go">열기 ↗</a>` : ''}
+            </div>
+          </div>
+          ${drawerHtml}
+        </div>
+      `;
+    }).join('');
   }
 }
 
@@ -4670,3 +4756,712 @@ window.openMobilePortalModal = openMobilePortalModal;
 window.closeMobilePortalModal = closeMobilePortalModal;
 window.switchMobilePortalTab = switchMobilePortalTab;
 
+
+
+// =========================================================================
+// 🔑 설계사 보험사별 코드·비밀번호 관리 모듈 (로그인 계정별 개인 구글 시트 자동 연동)
+// =========================================================================
+const INS_CODE_SHEET_NAME = '보험사_코드관리';
+const INS_CODE_HEADERS = ['구분', '보험사명', '코드_ID', '비밀번호', '메모', '링크URL', '수정일시'];
+
+let insCodeState = {
+  userId: '',
+  map: {},        // { [companyName]: { id, pw, memo, link, isCustom } }
+  customList: [], // [{ uid, name, id, pw, memo, link }]
+  loadedFromSheet: false
+};
+let insCodeDraft = null;
+let insCodeFilter = 'all';
+let _insCodePopoverTarget = '';
+let _insCodeSheetLoading = false;
+
+function normalizeInsLink(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  return 'https://' + s;
+}
+
+function getInsCodeUserContext() {
+  const profile = (typeof getParentProp === 'function' ? getParentProp('currentProfile') : null) || window.currentProfile || null;
+  const user = (typeof getParentProp === 'function' ? getParentProp('currentUser') : null) || window.currentUser || null;
+  let uId = (user && user.id) || (profile && profile.id) || (user && user.email) || '';
+  if (!uId) {
+    try {
+      const cp = JSON.parse(localStorage.getItem('cached_profile') || 'null');
+      if (cp && (cp.id || cp.email)) uId = cp.id || cp.email;
+    } catch (e) {}
+  }
+  const sheetId =
+    (profile && profile.google_sheet_id) ||
+    (uId ? localStorage.getItem('g_sheet_id_' + uId) : null) ||
+    localStorage.getItem('google_sheet_id') ||
+    '';
+  const token = window.gToken || (typeof resolveValidDashboardGToken === 'function' ? resolveValidDashboardGToken() : '');
+  return { uId: uId || 'guest', sheetId, token, email: (user && user.email) || (profile && profile.email) || '' };
+}
+
+function getInsCodeCacheKey(uId) {
+  return 'weracle_ins_codes_v1_' + (uId || 'guest');
+}
+
+function getInsCodeEntry(name) {
+  if (!name) return null;
+  return insCodeState.map[name] || null;
+}
+
+function getInsCustomList() {
+  return insCodeState.customList || [];
+}
+
+function getSavedInsCodeCount() {
+  let cnt = 0;
+  Object.values(insCodeState.map || {}).forEach(v => {
+    if (v && ((v.id || '').trim() || (v.pw || '').trim())) cnt++;
+  });
+  return cnt;
+}
+
+function hydrateInsCodesFromCache(uId) {
+  try {
+    const raw = localStorage.getItem(getInsCodeCacheKey(uId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      insCodeState.userId = uId;
+      insCodeState.map = parsed.map || {};
+      insCodeState.customList = Array.isArray(parsed.customList) ? parsed.customList : [];
+      return true;
+    }
+  } catch (e) {}
+  insCodeState.userId = uId;
+  insCodeState.map = {};
+  insCodeState.customList = [];
+  return false;
+}
+
+function persistInsCodesToCache(uId) {
+  try {
+    localStorage.setItem(getInsCodeCacheKey(uId), JSON.stringify({
+      map: insCodeState.map,
+      customList: insCodeState.customList,
+      updatedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+
+function resetInsCodeStateOnLogout() {
+  insCodeState = { userId: '', map: {}, customList: [], loadedFromSheet: false };
+  closeInsCodePopover();
+  renderInsWidget();
+}
+
+async function ensureInsCodeSheetTab(sheetId, token) {
+  const metaRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (!metaRes.ok) {
+    throw new Error('SHEET_META_ERR_' + metaRes.status);
+  }
+  const meta = await metaRes.json();
+  const exists = (meta.sheets || []).some(s => s.properties && s.properties.title === INS_CODE_SHEET_NAME);
+  if (exists) return true;
+
+  // 탭이 없으면 자동으로 [보험사_코드관리] 탭 생성
+  const addRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}:batchUpdate`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        requests: [{
+          addSheet: {
+            properties: {
+              title: INS_CODE_SHEET_NAME,
+              gridProperties: { frozenRowCount: 1 }
+            }
+          }
+        }]
+      })
+    }
+  );
+  if (!addRes.ok) {
+    throw new Error('SHEET_CREATE_ERR_' + addRes.status);
+  }
+
+  // 헤더 행 자동 작성
+  await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(INS_CODE_SHEET_NAME)}!A1:G1?valueInputOption=RAW`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ values: [INS_CODE_HEADERS] })
+    }
+  );
+  return true;
+}
+
+async function loadInsCodesForCurrentUser(fetchRemote) {
+  const ctx = getInsCodeUserContext();
+  if (insCodeState.userId !== ctx.uId) {
+    hydrateInsCodesFromCache(ctx.uId);
+    insCodeState.loadedFromSheet = false;
+    renderInsWidget();
+  }
+  if (!fetchRemote || !ctx.sheetId || !ctx.token || _insCodeSheetLoading) return;
+  _insCodeSheetLoading = true;
+  try {
+    // 탭이 없으면 먼저 자동 생성 (400 에러 방지)
+    await ensureInsCodeSheetTab(ctx.sheetId, ctx.token);
+    const range = `${encodeURIComponent(INS_CODE_SHEET_NAME)}!A1:G300`;
+    const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${ctx.sheetId}/values/${range}`, {
+      headers: { Authorization: `Bearer ${ctx.token}` }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const values = data.values || [];
+    const newMap = {};
+    const newCustom = [];
+    const stdSet = new Set(insData.map(i => i.name));
+
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i] || [];
+      const kind = String(row[0] || '').trim();
+      const name = String(row[1] || '').trim();
+      if (!name) continue;
+      const entry = {
+        id: String(row[2] || '').trim(),
+        pw: String(row[3] || '').trim(),
+        memo: String(row[4] || '').trim(),
+        link: String(row[5] || '').trim(),
+        isCustom: kind === '직접추가' || !stdSet.has(name)
+      };
+      newMap[name] = entry;
+      if (entry.isCustom) {
+        newCustom.push({
+          uid: 'c_' + i + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          id: entry.id,
+          pw: entry.pw,
+          memo: entry.memo,
+          link: entry.link
+        });
+      }
+    }
+    insCodeState.userId = ctx.uId;
+    insCodeState.map = newMap;
+    insCodeState.customList = newCustom;
+    insCodeState.loadedFromSheet = true;
+    persistInsCodesToCache(ctx.uId);
+    renderInsWidget();
+    const mpModal = document.getElementById('mobilePortalModal');
+    if (mpModal && mpModal.style.display !== 'none' && currentMobilePortalTab === 'ins') {
+      switchMobilePortalTab('ins');
+    }
+  } catch (err) {
+    console.warn('[InsCode] Sheet load skipped:', err);
+  } finally {
+    _insCodeSheetLoading = false;
+  }
+}
+
+function copyInsCodeText(btnEl, encodedVal) {
+  const txt = decodeURIComponent(encodedVal || '');
+  if (!txt) return;
+  const done = () => {
+    if (!btnEl) return;
+    const orig = btnEl.textContent;
+    btnEl.textContent = '✔ 복사됨';
+    btnEl.classList.add('copied');
+    setTimeout(() => {
+      btnEl.textContent = orig;
+      btnEl.classList.remove('copied');
+    }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(done).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    });
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    done();
+  }
+}
+
+function openInsCodePopover(ev, encodedName) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  const name = decodeURIComponent(encodedName || '');
+  if (!name) return;
+  const entry = getInsCodeEntry(name);
+  const hasCode = !!(entry && (entry.id || entry.pw));
+
+  // 아직 코드가 등록되지 않은 보험사면 바로 설정 모달로 안내
+  if (!hasCode) {
+    closeInsCodePopover();
+    openInsCodeSettingsModal(name);
+    return;
+  }
+
+  const pop = document.getElementById('insCodePopover');
+  const sb = document.getElementById('ins-sidebar');
+  if (!pop) return;
+
+  if (_insCodePopoverTarget === name && pop.classList.contains('show')) {
+    closeInsCodePopover();
+    return;
+  }
+  _insCodePopoverTarget = name;
+
+  const stdIns = insData.find(i => i.name === name);
+  const link = (stdIns && stdIns.link) || normalizeInsLink(entry.link);
+  const logoHtml = stdIns
+    ? `<img src="${stdIns.logoUrl}" alt="${escapeHtml(name)}" onerror="this.style.display='none'">`
+    : `<span style="font-size:15px;">⭐</span>`;
+
+  pop.innerHTML = `
+    <div class="icp-head">
+      <div class="icp-co">${logoHtml}<b>${escapeHtml(name)}</b></div>
+      <div class="icp-head-acts">
+        <button type="button" class="icp-edit-btn" onclick="closeInsCodePopover(); openInsCodeSettingsModal('${encodeURIComponent(name)}');">수정</button>
+        <button type="button" class="icp-close-btn" onclick="closeInsCodePopover()">✕</button>
+      </div>
+    </div>
+    <div class="icp-field">
+      <div class="icp-lbl">설계사 코드 (ID)</div>
+      <div class="icp-val-row">
+        <span class="icp-val">${escapeHtml(entry.id || '-')}</span>
+        ${entry.id ? `<button type="button" class="icp-copy-btn" onclick="copyInsCodeText(this, '${encodeURIComponent(entry.id)}')">복사</button>` : ''}
+      </div>
+    </div>
+    <div class="icp-field">
+      <div class="icp-lbl">비밀번호</div>
+      <div class="icp-val-row">
+        <span class="icp-val" id="icpPwVal">${entry.pw ? '••••••••••' : '-'}</span>
+        <div class="icp-btn-grp">
+          ${entry.pw ? `<button type="button" class="icp-eye-btn" onclick="togglePopPw('${encodeURIComponent(entry.pw)}')">👁</button><button type="button" class="icp-copy-btn" onclick="copyInsCodeText(this, '${encodeURIComponent(entry.pw)}')">복사</button>` : ''}
+        </div>
+      </div>
+    </div>
+    ${entry.memo ? `<div class="icp-memo">📝 ${escapeHtml(entry.memo)}</div>` : ''}
+    ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener" class="icp-go-btn">🔗 ${escapeHtml(name)} 전산 열기 ↗</a>` : ''}
+  `;
+
+  pop.classList.add('show');
+  if (sb) sb.classList.add('keep-open');
+
+  // Position cleanly to the left of the sidebar & within viewport
+  const rect = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { top: 140 };
+  const sbRect = sb ? sb.getBoundingClientRect() : { left: window.innerWidth - 220 };
+  const popH = pop.offsetHeight || 220;
+  const popW = pop.offsetWidth || 254;
+  let top = Math.max(12, Math.min(rect.top - 16, window.innerHeight - popH - 12));
+  let left = Math.max(12, sbRect.left - popW - 12);
+  pop.style.top = top + 'px';
+  pop.style.left = left + 'px';
+}
+
+function togglePopPw(encPw) {
+  const el = document.getElementById('icpPwVal');
+  if (!el) return;
+  const pw = decodeURIComponent(encPw || '');
+  if (el.dataset.shown === '1') {
+    el.textContent = '••••••••••';
+    el.dataset.shown = '0';
+  } else {
+    el.textContent = pw;
+    el.dataset.shown = '1';
+  }
+}
+
+function toggleMobPw(elId, encPw) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const pw = decodeURIComponent(encPw || '');
+  if (el.dataset.shown === '1') {
+    el.textContent = '••••••••';
+    el.dataset.shown = '0';
+  } else {
+    el.textContent = pw;
+    el.dataset.shown = '1';
+  }
+}
+
+function toggleMobileInsDrawer(encName) {
+  const name = decodeURIComponent(encName || '');
+  const entry = getInsCodeEntry(name);
+  if (!entry || (!entry.id && !entry.pw)) {
+    closeMobilePortalModal();
+    openInsCodeSettingsModal(name);
+    return;
+  }
+  window._openMobileInsDrawer = (window._openMobileInsDrawer === name) ? '' : name;
+  switchMobilePortalTab('ins');
+}
+
+function closeInsCodePopover() {
+  const pop = document.getElementById('insCodePopover');
+  const sb = document.getElementById('ins-sidebar');
+  if (pop) pop.classList.remove('show');
+  if (sb) sb.classList.remove('keep-open');
+  _insCodePopoverTarget = '';
+}
+
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('insCodePopover');
+  if (!pop || !pop.classList.contains('show')) return;
+  if (!e.target.closest('#insCodePopover') && !e.target.closest('.ins-key-btn')) {
+    closeInsCodePopover();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeInsCodePopover();
+    closeInsCodeSettingsModal();
+  }
+});
+
+// =========================================================================
+// ⚙ 설정 모달 (34개 보험사 + 직접 칸 추가 + 개인 구글 시트 저장)
+// =========================================================================
+function openInsCodeSettingsModal(focusCompany) {
+  const modal = document.getElementById('insCodeSettingsModal');
+  if (!modal) return;
+  const ctx = getInsCodeUserContext();
+  if (insCodeState.userId !== ctx.uId) {
+    hydrateInsCodesFromCache(ctx.uId);
+  }
+  // Clone current state into editable draft
+  insCodeDraft = {
+    std: {},
+    custom: (insCodeState.customList || []).map(c => ({ ...c }))
+  };
+  insData.forEach(ins => {
+    const ex = insCodeState.map[ins.name] || {};
+    insCodeDraft.std[ins.name] = { id: ex.id || '', pw: ex.pw || '', memo: ex.memo || '' };
+  });
+
+  insCodeFilter = 'all';
+  const searchEl = document.getElementById('icmSearchInput');
+  const decodedFocus = focusCompany ? decodeURIComponent(focusCompany) : '';
+  if (searchEl) searchEl.value = decodedFocus;
+
+  const statusEl = document.getElementById('icmSyncStatus');
+  if (statusEl) {
+    statusEl.style.color = '#059669';
+    statusEl.textContent = ctx.sheetId
+      ? '🔒 내 개인 구글 시트 [보험사_코드관리] 탭에 자동 저장됩니다'
+      : '💡 현재 기기에 저장됩니다 (구글 시트 연동 시 자동 동기화)';
+  }
+
+  modal.style.display = 'flex';
+  updateInsCodeFilterUI();
+  renderInsCodeSettingsRows();
+}
+
+function closeInsCodeSettingsModal() {
+  const modal = document.getElementById('insCodeSettingsModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function setInsCodeFilter(f) {
+  insCodeFilter = f;
+  updateInsCodeFilterUI();
+  renderInsCodeSettingsRows();
+}
+
+function updateInsCodeFilterUI() {
+  document.querySelectorAll('#icmFilterPills .icm-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-icmfilter') === insCodeFilter);
+  });
+  if (!insCodeDraft) return;
+  let saved = 0;
+  Object.values(insCodeDraft.std).forEach(v => { if ((v.id || '').trim() || (v.pw || '').trim()) saved++; });
+  insCodeDraft.custom.forEach(v => { if ((v.name || '').trim() && ((v.id || '').trim() || (v.pw || '').trim())) saved++; });
+  const sc = document.getElementById('icmSavedCnt');
+  const cc = document.getElementById('icmCustomCnt');
+  if (sc) sc.textContent = String(saved);
+  if (cc) cc.textContent = String(insCodeDraft.custom.length);
+}
+
+function onInsStdInput(encName, field, val) {
+  if (!insCodeDraft) return;
+  const name = decodeURIComponent(encName);
+  if (!insCodeDraft.std[name]) insCodeDraft.std[name] = { id: '', pw: '', memo: '' };
+  insCodeDraft.std[name][field] = val;
+  updateInsCodeFilterUI();
+}
+
+function clearInsStdRow(encName) {
+  if (!insCodeDraft) return;
+  const name = decodeURIComponent(encName);
+  insCodeDraft.std[name] = { id: '', pw: '', memo: '' };
+  updateInsCodeFilterUI();
+  renderInsCodeSettingsRows();
+}
+
+function addCustomInsCodeRow() {
+  if (!insCodeDraft) return;
+  insCodeDraft.custom.push({
+    uid: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+    name: '',
+    id: '',
+    pw: '',
+    memo: '',
+    link: ''
+  });
+  const searchEl = document.getElementById('icmSearchInput');
+  if (searchEl) searchEl.value = '';
+  if (insCodeFilter !== 'all' && insCodeFilter !== 'custom') {
+    insCodeFilter = 'custom';
+  }
+  updateInsCodeFilterUI();
+  renderInsCodeSettingsRows();
+  const body = document.getElementById('icmListBody');
+  if (body) body.scrollTop = body.scrollHeight;
+}
+
+function onInsCustomInput(uid, field, val) {
+  if (!insCodeDraft) return;
+  const item = insCodeDraft.custom.find(c => c.uid === uid);
+  if (item) item[field] = val;
+  updateInsCodeFilterUI();
+}
+
+function deleteCustomInsCodeRow(uid) {
+  if (!insCodeDraft) return;
+  insCodeDraft.custom = insCodeDraft.custom.filter(c => c.uid !== uid);
+  updateInsCodeFilterUI();
+  renderInsCodeSettingsRows();
+}
+
+function toggleIcmPwInput(btn) {
+  const inp = btn && btn.previousElementSibling;
+  if (!inp) return;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function renderInsCodeSettingsRows() {
+  const body = document.getElementById('icmListBody');
+  if (!body || !insCodeDraft) return;
+  const q = String((document.getElementById('icmSearchInput') || {}).value || '').trim().toLowerCase();
+
+  let html = `
+    <div class="icm-tbl-head">
+      <span>보험사 / 사이트명</span>
+      <span>설계사 코드 (ID)</span>
+      <span>비밀번호</span>
+      <span>메모 (OTP·인증서 등)</span>
+      <span></span>
+    </div>
+  `;
+
+  if (insCodeFilter !== 'custom') {
+    insData.forEach((ins, idx) => {
+      const isLife = idx >= 13;
+      if (insCodeFilter === 'nonlife' && isLife) return;
+      if (insCodeFilter === 'life' && !isLife) return;
+      const d = insCodeDraft.std[ins.name] || { id: '', pw: '', memo: '' };
+      const hasVal = !!((d.id || '').trim() || (d.pw || '').trim());
+      if (insCodeFilter === 'saved' && !hasVal) return;
+      if (q && !ins.name.toLowerCase().includes(q) && !(d.id || '').toLowerCase().includes(q) && !(d.memo || '').toLowerCase().includes(q)) return;
+
+      const enc = encodeURIComponent(ins.name);
+      html += `
+        <div class="icm-row ${hasVal ? 'has-val' : ''}">
+          <div class="icm-co">
+            <img src="${ins.logoUrl}" alt="${escapeHtml(ins.name)}" onerror="this.style.display='none'">
+            <b>${escapeHtml(ins.name)}</b>
+            <span class="icm-tag ${isLife ? 'seng' : ''}">${isLife ? '생보' : '손보'}</span>
+          </div>
+          <input class="icm-inp" type="text" placeholder="코드(ID)" value="${escapeHtml(d.id)}" oninput="onInsStdInput('${enc}','id',this.value)" />
+          <div class="icm-pw-wrap">
+            <input class="icm-inp" type="password" placeholder="비밀번호" value="${escapeHtml(d.pw)}" oninput="onInsStdInput('${enc}','pw',this.value)" />
+            <button type="button" class="icm-pw-eye" title="비밀번호 보기" onclick="toggleIcmPwInput(this)">👁</button>
+          </div>
+          <input class="icm-inp" type="text" placeholder="메모 (선택)" value="${escapeHtml(d.memo)}" oninput="onInsStdInput('${enc}','memo',this.value)" />
+          <button type="button" class="icm-clear-btn" title="초기화" onclick="clearInsStdRow('${enc}')">↺</button>
+        </div>
+      `;
+    });
+  }
+
+  // 직접 추가한 칸 영역
+  if (insCodeFilter === 'all' || insCodeFilter === 'custom' || insCodeFilter === 'saved') {
+    const filteredCustom = insCodeDraft.custom.filter(c => {
+      const hasVal = !!((c.id || '').trim() || (c.pw || '').trim());
+      if (insCodeFilter === 'saved' && !hasVal) return false;
+      if (q && !(c.name || '').toLowerCase().includes(q) && !(c.id || '').toLowerCase().includes(q) && !(c.memo || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    html += `
+      <div class="icm-sec-div">
+        <span>⭐ 내가 직접 추가한 칸 (원하는 사이트·링크·코드 자유 입력)</span>
+        <button type="button" class="icm-add-btn" style="padding:4px 10px; font-size:11px;" onclick="addCustomInsCodeRow()">+ 칸 추가</button>
+      </div>
+    `;
+
+    if (filteredCustom.length === 0) {
+      html += `<div style="text-align:center; padding:14px; font-size:12px; color:#64748b; background:#f8fafc; border-radius:10px;">필요한 사이트가 있으면 우측 상단 <b>[+ 직접 칸 추가]</b> 버튼을 눌러 추가하세요.</div>`;
+    } else {
+      filteredCustom.forEach(c => {
+        html += `
+          <div class="icm-row is-custom">
+            <input class="icm-inp" type="text" placeholder="사이트명 (예: 인카 IIMS)" value="${escapeHtml(c.name)}" oninput="onInsCustomInput('${c.uid}','name',this.value)" />
+            <input class="icm-inp" type="text" placeholder="코드(ID)" value="${escapeHtml(c.id)}" oninput="onInsCustomInput('${c.uid}','id',this.value)" />
+            <div class="icm-pw-wrap">
+              <input class="icm-inp" type="password" placeholder="비밀번호" value="${escapeHtml(c.pw)}" oninput="onInsCustomInput('${c.uid}','pw',this.value)" />
+              <button type="button" class="icm-pw-eye" title="비밀번호 보기" onclick="toggleIcmPwInput(this)">👁</button>
+            </div>
+            <input class="icm-inp" type="text" placeholder="메모 (선택)" value="${escapeHtml(c.memo)}" oninput="onInsCustomInput('${c.uid}','memo',this.value)" />
+            <button type="button" class="icm-clear-btn" title="삭제" style="color:#ef4444; font-weight:900;" onclick="deleteCustomInsCodeRow('${c.uid}')">✕</button>
+            <div class="icm-custom-sub">
+              <input class="icm-inp" type="text" placeholder="🔗 접속 링크 URL (선택, 예: https://iims.inca.co.kr)" value="${escapeHtml(c.link)}" oninput="onInsCustomInput('${c.uid}','link',this.value)" />
+            </div>
+          </div>
+        `;
+      });
+    }
+  }
+
+  body.innerHTML = html;
+}
+
+async function saveInsCodesFromModal() {
+  if (!insCodeDraft) return;
+  const ctx = getInsCodeUserContext();
+  const saveBtn = document.getElementById('icmSaveBtn');
+  const statusEl = document.getElementById('icmSyncStatus');
+
+  const newMap = {};
+  const newCustom = [];
+  const nowStr = new Date().toLocaleString('ko-KR');
+  const sheetRows = [INS_CODE_HEADERS];
+
+  insData.forEach(ins => {
+    const d = insCodeDraft.std[ins.name];
+    if (!d) return;
+    const id = (d.id || '').trim();
+    const pw = (d.pw || '').trim();
+    const memo = (d.memo || '').trim();
+    if (id || pw || memo) {
+      newMap[ins.name] = { id, pw, memo, link: ins.link, isCustom: false };
+      sheetRows.push(['기본', ins.name, id, pw, memo, ins.link, nowStr]);
+    }
+  });
+
+  insCodeDraft.custom.forEach(c => {
+    const name = (c.name || '').trim();
+    const id = (c.id || '').trim();
+    const pw = (c.pw || '').trim();
+    const memo = (c.memo || '').trim();
+    const link = (c.link || '').trim();
+    if (!name) return;
+    newCustom.push({ uid: c.uid, name, id, pw, memo, link });
+    newMap[name] = { id, pw, memo, link, isCustom: true };
+    sheetRows.push(['직접추가', name, id, pw, memo, link, nowStr]);
+  });
+
+  insCodeState.userId = ctx.uId;
+  insCodeState.map = newMap;
+  insCodeState.customList = newCustom;
+  persistInsCodesToCache(ctx.uId);
+  renderInsWidget();
+
+  if (!ctx.sheetId || !ctx.token) {
+    if (statusEl) {
+      statusEl.style.color = '#d97706';
+      statusEl.textContent = '✅ 기기에 임시 저장됨 · 구글 로그인/시트 연동 후 다시 저장하면 시트에 동기화됩니다';
+    }
+    return;
+  }
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = '⏳ 시트 저장 중...';
+  }
+  try {
+    // 탭이 없으면 자동 생성
+    await ensureInsCodeSheetTab(ctx.sheetId, ctx.token);
+    // 기존 범위 초기화 후 최신 행 덮어쓰기
+    await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${ctx.sheetId}/values/${encodeURIComponent(INS_CODE_SHEET_NAME)}!A1:G300:clear`,
+      { method: 'POST', headers: { Authorization: `Bearer ${ctx.token}` } }
+    );
+    const putRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${ctx.sheetId}/values/${encodeURIComponent(INS_CODE_SHEET_NAME)}!A1:G${sheetRows.length}?valueInputOption=RAW`,
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${ctx.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ values: sheetRows })
+      }
+    );
+    if (!putRes.ok) throw new Error('PUT_ERR_' + putRes.status);
+    insCodeState.loadedFromSheet = true;
+    if (statusEl) {
+      statusEl.style.color = '#059669';
+      statusEl.textContent = `✅ 내 구글 시트 [${INS_CODE_SHEET_NAME}]에 저장 완료! (${sheetRows.length - 1}건)`;
+    }
+  } catch (err) {
+    console.error('[InsCode] Sheet save error:', err);
+    if (statusEl) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '⚠ 기기에는 저장됐으나 구글 시트 동기화 실패 (구글 재연동 후 다시 저장해 주세요)';
+    }
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 구글 시트에 저장하기';
+    }
+  }
+}
+
+// 초기 로드: 캐시 즉시 반영 + 토큰 있으면 시트 자동 동기화
+(function bootInsCodeManager() {
+  try {
+    loadInsCodesForCurrentUser(true);
+  } catch (e) {}
+})();
+
+window.openInsCodePopover = openInsCodePopover;
+window.closeInsCodePopover = closeInsCodePopover;
+window.openInsCodeSettingsModal = openInsCodeSettingsModal;
+window.closeInsCodeSettingsModal = closeInsCodeSettingsModal;
+window.setInsCodeFilter = setInsCodeFilter;
+window.renderInsCodeSettingsRows = renderInsCodeSettingsRows;
+window.onInsStdInput = onInsStdInput;
+window.clearInsStdRow = clearInsStdRow;
+window.addCustomInsCodeRow = addCustomInsCodeRow;
+window.onInsCustomInput = onInsCustomInput;
+window.deleteCustomInsCodeRow = deleteCustomInsCodeRow;
+window.toggleIcmPwInput = toggleIcmPwInput;
+window.saveInsCodesFromModal = saveInsCodesFromModal;
+window.copyInsCodeText = copyInsCodeText;
+window.togglePopPw = togglePopPw;
+window.toggleMobPw = toggleMobPw;
+window.toggleMobileInsDrawer = toggleMobileInsDrawer;
+window.loadInsCodesForCurrentUser = loadInsCodesForCurrentUser;
+window.resetInsCodeStateOnLogout = resetInsCodeStateOnLogout;

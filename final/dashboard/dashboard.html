@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   
   <!-- 모듈화된 대시보드 스타일 -->
-  <link rel="stylesheet" href="dashboard.css?v=20261215_promo2">
+  <link rel="stylesheet" href="dashboard.css?v=20261230_inscode1">
 
 <style>
 /* [PC 데스크톱 무결성 보장] 우측 기존 원클릭 전산바 상시 노출 */
@@ -708,7 +708,48 @@ html.is-mobile-device .ins-sidebar-container {
   </div>
 </div>
 
+<!-- ==========================================
+     팝오버: 🔑 보험사 코드·비밀번호 1클릭 복사 (PC 우측 퀵바 A안)
+     ========================================== -->
+<div id="insCodePopover" class="ins-code-popover" role="dialog" aria-label="보험사 코드 복사"></div>
+
+<!-- ==========================================
+     모달 10: 🔑 내 보험사 코드·비밀번호 설정 모달 (개인 구글 시트 자동 연동)
+     ========================================== -->
+<div id="insCodeSettingsModal" class="modal-overlay" style="display:none; z-index:100260;" onclick="if(event.target===this) closeInsCodeSettingsModal();">
+  <div class="modal-content-card icm-card">
+    <div class="icm-head">
+      <div>
+        <h3>🔑 내 보험사 코드 · 비밀번호 관리</h3>
+        <p>자주 쓰는 보험사만 입력하세요 · 내 개인 구글 시트 [보험사_코드관리] 탭에 자동 저장됩니다</p>
+      </div>
+      <div class="icm-head-right">
+        <button type="button" class="icm-add-btn" onclick="addCustomInsCodeRow()">+ 직접 칸 추가</button>
+        <button type="button" class="modal-close-btn" onclick="closeInsCodeSettingsModal()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div class="icm-toolbar">
+      <div class="icm-pills" id="icmFilterPills">
+        <button type="button" class="icm-pill active" data-icmfilter="all" onclick="setInsCodeFilter('all')">전체 (34)</button>
+        <button type="button" class="icm-pill" data-icmfilter="saved" onclick="setInsCodeFilter('saved')">등록됨 (<span id="icmSavedCnt">0</span>)</button>
+        <button type="button" class="icm-pill" data-icmfilter="nonlife" onclick="setInsCodeFilter('nonlife')">손보</button>
+        <button type="button" class="icm-pill" data-icmfilter="life" onclick="setInsCodeFilter('life')">생보</button>
+        <button type="button" class="icm-pill" data-icmfilter="custom" onclick="setInsCodeFilter('custom')">⭐ 직접추가 (<span id="icmCustomCnt">0</span>)</button>
+      </div>
+      <input type="text" id="icmSearchInput" class="icm-search" placeholder="보험사·사이트 검색..." oninput="renderInsCodeSettingsRows()" />
+    </div>
+    <div id="icmListBody" class="icm-body"></div>
+    <div class="icm-foot">
+      <span id="icmSyncStatus" class="icm-status">🔒 서버 저장 없음 · 내 개인 구글 시트 [보험사_코드관리] 탭 전용</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" class="modal-btn secondary" onclick="closeInsCodeSettingsModal()" style="padding:8px 14px; font-size:12px;">닫기</button>
+        <button type="button" id="icmSaveBtn" class="icm-save-btn" onclick="saveInsCodesFromModal()">💾 구글 시트에 저장하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 모듈화된 대시보드 스크립트 -->
-<script src="dashboard.js?v=20261223_logos1"></script>
+<script src="dashboard.js?v=20261230_inscode1"></script>
 </body>
 </html>

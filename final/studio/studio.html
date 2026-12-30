@@ -3007,6 +3007,40 @@
     transition: all 0.14s ease;
   }
   .ctp-chip:hover { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
+
+  /* === v2 4종 통일 상단 헤더 (연한 스카이블루 배경 · 앞 로고 제거) === */
+  .master-header {
+    background: linear-gradient(180deg, #eaf4ff 0%, #f4f9ff 100%) !important;
+    border-bottom: 1px solid #cfe3f8 !important;
+  }
+  .studio-hd-div {
+    width: 1px;
+    height: 18px;
+    background: #cbd5e1;
+    display: inline-block;
+  }
+  .studio-hd-title {
+    font-size: 15.5px;
+    font-weight: 900;
+    color: #0c2e4d;
+    letter-spacing: -0.4px;
+  }
+  .studio-hd-sub {
+    font-size: 11px;
+    font-weight: 800;
+    color: #0369a1;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #bae6fd;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .master-header .btn-action-save {
+    background: #113f67 !important;
+    border-color: #113f67 !important;
+  }
+  .master-header .btn-action-save:hover {
+    background: #0a253d !important;
+  }
 </style>
 </head>
 <body>
@@ -3316,23 +3350,22 @@
 
   <!-- 1. Top Master Header -->
   <header class="master-header">
-    <div style="display: flex; align-items: center; gap: 12px;">
-      <button type="button" class="btn-action btn-action-ghost" onclick="openLauncher()" title="스튜디오 첫 화면으로 돌아가기" style="padding:7px 12px; font-weight:800;">
+    <div style="display: flex; align-items: center; gap: 11px;">
+      <button type="button" class="btn-action btn-action-ghost" onclick="openLauncher()" title="스튜디오 첫 화면으로 돌아가기" style="padding:6px 12px; font-weight:800; background:#ffffff;">
         <i class="fa-solid fa-arrow-left"></i> 스튜디오 홈
       </button>
-      <div class="brand" onclick="openLauncher()" style="cursor: pointer;" title="스튜디오 첫 화면 열기">
-        <div class="brand-logo"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
-        <div class="brand-title">디자인 편집스튜디오</div>
-      </div>
+      <span class="studio-hd-div"></span>
+      <span id="studioHeaderToolTitle" class="studio-hd-title">표지 제작소</span>
+      <span id="studioHeaderToolSub" class="studio-hd-sub">보장분석 · 가입제안서</span>
     </div>
 
     <!-- Right Action Bar -->
     <div class="header-actions">
-      <button type="button" class="btn-action btn-action-ghost" onclick="resetActiveDesign()">
-        <i class="fa-solid fa-rotate-left"></i> 원본 복원
+      <button type="button" class="btn-action btn-action-ghost" onclick="resetActiveDesign()" style="background:#ffffff;">
+        원본 복원
       </button>
       <button type="button" class="btn-action btn-action-save" onclick="saveActiveDesign()">
-        <i class="fa-solid fa-floppy-disk"></i> 내 보관함에 저장
+        내 보관함에 저장
       </button>
     </div>
   </header>
@@ -3394,13 +3427,10 @@
   <!-- AI 누끼 편집실 (Cutout Studio) 모달 오버레이 -->
   <div id="cutoutStudioModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.72); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:24px;">
     <div style="background:#ffffff; border-radius:18px; width:100%; max-width:1180px; height:90vh; max-height:860px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 60px -15px rgba(0,0,0,0.45); border:1px solid #cbd5e1;">
-      <div style="height:56px; padding:0 22px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; background:#ffffff;">
-        <div style="display:flex; align-items:center; gap:10px; font-weight:800; font-size:15px; color:#0f172a;">
-          <span style="display:flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd;">
-            <i class="fa-solid fa-scissors"></i>
-          </span>
-          <span>위라클 AI 누끼 편집실</span>
-          <span style="font-size:11px; font-weight:700; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; padding:3px 9px; border-radius:12px;">배경 자동 제거</span>
+      <div style="height:56px; padding:0 22px; border-bottom:1px solid #cfe3f8; display:flex; align-items:center; justify-content:space-between; background:linear-gradient(180deg, #eaf4ff 0%, #f4f9ff 100%);">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="studio-hd-title">누끼 제작소</span>
+          <span class="studio-hd-sub">배경 자동 제거</span>
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
           <span style="font-size:12px; color:#64748b;">작업 후 [캔버스 디자인에 적용]을 누르면 즉시 반영됩니다</span>
@@ -3418,16 +3448,13 @@
   <!-- 로고 디자인 (Logo Design Studio) 모달 오버레이 -->
   <div id="logoDesignModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.72); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:20px;">
     <div style="background:#ffffff; border-radius:18px; width:100%; max-width:1240px; height:92vh; max-height:900px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 60px -15px rgba(0,0,0,0.45); border:1px solid #cbd5e1;">
-      <div style="height:56px; padding:0 22px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; background:#ffffff;">
-        <div style="display:flex; align-items:center; gap:10px; font-weight:800; font-size:15px; color:#0f172a;">
-          <span style="display:flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe;">
-            <i class="fa-solid fa-pen-nib"></i>
-          </span>
-          <span>위라클 로고 디자인</span>
-          <span style="font-size:11px; font-weight:700; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:3px 9px; border-radius:12px;">마이페이지 자동 등록</span>
+      <div style="height:56px; padding:0 22px; border-bottom:1px solid #cfe3f8; display:flex; align-items:center; justify-content:space-between; background:linear-gradient(180deg, #eaf4ff 0%, #f4f9ff 100%);">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="studio-hd-title">로고 디자인</span>
+          <span class="studio-hd-sub">마이페이지 자동 등록</span>
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
-          <span style="font-size:12px; color:#64748b;">[마이페이지 로고로 저장]을 누르면 전략플랜·타겟관리·표지에 즉시 반영됩니다</span>
+          <span style="font-size:12px; color:#475569;">[마이페이지 로고로 저장]을 누르면 상품 전략·터치 전략·표지에 즉시 반영됩니다</span>
           <button type="button" onclick="closeLogoDesignModal()" style="border:none; background:#f1f5f9; color:#475569; width:34px; height:34px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:16px; transition:all 0.15s ease;" title="닫기">
             <i class="fa-solid fa-xmark"></i>
           </button>
@@ -3443,6 +3470,6 @@
   <script src="../login/config.js"></script>
   <script src="../login/auth.js"></script>
   <script src="../shared.js?v=20261223_cardphoto2"></script>
-  <script src="studio_logic.js?v=20261230_renew2"></script>
+  <script src="studio_logic.js?v=20261230_v2"></script>
 </body>
 </html>

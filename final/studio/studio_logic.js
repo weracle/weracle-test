@@ -8353,7 +8353,12 @@ function switchStudioMode(mode, docType) {
 
   const btnSwitchWf = document.getElementById('btnCoverWorkflowSwitch');
   if (btnSwitchWf) btnSwitchWf.style.display = (mode === 'cover') ? 'inline-flex' : 'none';
+  const hdTitle = document.getElementById('studioHeaderToolTitle');
+  const hdSub = document.getElementById('studioHeaderToolSub');
+
   if (mode === 'cover') {
+    if (hdTitle) hdTitle.textContent = '표지 제작소';
+    if (hdSub) hdSub.textContent = '보장분석 · 가입제안서';
     if (btnCover) btnCover.classList.toggle('active', coverDocType !== 'proposal');
     if (btnProposal) btnProposal.classList.toggle('active', coverDocType === 'proposal');
     if (btnCard) btnCard.classList.remove('active');
@@ -8363,6 +8368,12 @@ function switchStudioMode(mode, docType) {
     renderToolDrawer();
     renderCoverCanvas();
   } else {
+    if (hdTitle) hdTitle.textContent = '디지털 명함';
+    if (hdSub) hdSub.textContent = '모바일 명함';
+    const VALID_CARD_TOOLS = ['bg', 'profile', 'text', 'btn', 'photo', 'emoji', 'vault'];
+    if (!VALID_CARD_TOOLS.includes(currentTool)) {
+      currentTool = 'bg';
+    }
     if (btnCover) btnCover.classList.remove('active');
     if (btnProposal) btnProposal.classList.remove('active');
     if (btnCard) btnCard.classList.add('active');

@@ -9,206 +9,129 @@
   <script src="samples_data.js"></script>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #eef3f9;
       --card-bg: #ffffff;
       --border: #e2e8f0;
       --primary: #0284c7;
-      --primary-hover: #0369a1;
-      --emerald: #10b981;
+      --navy: #113f67;
+      --emerald: #059669;
       --text: #0f172a;
       --muted: #64748b;
     }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.02em; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+    body { display: flex; flex-direction: column; }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif; }
-    body {
-      background-color: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* Minimal Header */
+    /* Standalone header (hidden automatically when embedded inside Studio) */
     header.header-bar {
-      height: 56px;
-      background: #ffffff;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 24px;
+      height: 54px;
+      background: linear-gradient(180deg, #eaf4ff 0%, #f4f9ff 100%);
+      border-bottom: 1px solid #cfe3f8;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 22px; flex-shrink: 0;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--text);
-    }
-    .brand i { color: var(--primary); }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 900; color: #0c2e4d; }
     .badge-count {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--primary);
-      background: #f0f9ff;
-      border: 1px solid #bae6fd;
-      padding: 4px 10px;
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      font-size: 11.5px; font-weight: 800; color: #0369a1;
+      background: rgba(255,255,255,0.9); border: 1px solid #bae6fd;
+      padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px;
     }
 
-    /* Container */
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 24px;
-      width: 100%;
+    /* Unified 2-Pane Studio Layout (Left 3-STEP Panel + Right Dot-Grid Stage) */
+    .studio-shell {
       flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    /* 2-Column Grid */
-    .grid {
+      min-height: 0;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-      flex: 1;
+      grid-template-columns: 360px 1fr;
     }
     @media (max-width: 860px) {
-      .grid { grid-template-columns: 1fr; }
+      html, body { overflow: auto; height: auto; }
+      .studio-shell { grid-template-columns: 1fr; }
     }
 
-    /* Clean Card */
-    .card {
+    /* Left 3-STEP White Panel */
+    .left-panel {
       background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+      border-right: 1px solid #e2e8f0;
+      padding: 18px 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+      gap: 13px;
+      overflow-y: auto;
     }
-    .card-title-bar {
+    .step-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 13px 14px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 10px;
-      border-bottom: 1px solid #f1f5f9;
+      flex-direction: column;
+      gap: 10px;
     }
-    .card-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Upload Button */
-    .upload-btn-bar {
-      display: flex;
-    }
-    .btn-upload {
-      flex: 1;
+    .step-card.is-step1 {
+      border-color: #bae6fd;
       background: #f0f9ff;
-      border: 1.5px dashed #7dd3fc;
-      border-radius: 12px;
-      padding: 12px;
-      color: var(--primary);
-      font-size: 14px;
-      font-weight: 750;
+    }
+    .step-head {
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       gap: 8px;
+    }
+    .step-head-l {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .step-pill {
+      font-size: 10px;
+      font-weight: 900;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .step-pill.sky { background: var(--primary); }
+    .step-title { font-size: 13.5px; font-weight: 900; color: #0f172a; }
+
+    /* STEP 1 Dropzone */
+    .btn-upload {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px dashed #7dd3fc;
+      border-radius: 11px;
+      padding: 18px 12px;
+      text-align: center;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
     }
     .btn-upload:hover {
       background: #e0f2fe;
       border-color: var(--primary);
     }
+    .dz-icon { font-size: 24px; color: var(--primary); }
+    .dz-main { font-size: 13px; font-weight: 900; color: #0c2e4d; }
+    .dz-sub { font-size: 11px; font-weight: 600; color: #64748b; }
 
-    /* Viewports */
-    .viewport {
-      height: 440px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
-      position: relative;
-    }
-    .viewport-dark {
-      background: #0f172a;
-    }
-    .viewport img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      transition: filter 0.1s ease;
-    }
-    .viewport canvas {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      z-index: 2;
-    }
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      color: #94a3b8;
-      font-size: 13.5px;
-      font-weight: 600;
-    }
-    .empty-state i {
-      font-size: 36px;
-      color: #64748b;
-    }
-
-    /* Pure Transparent Background */
-    .transparent-bg {
-      background-image: 
-        linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
-        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
-        linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
-        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
-      background-size: 18px 18px;
-      background-color: #f1f5f9;
-    }
-
-    /* Simple Sliders Box */
-    .controls-box {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    /* STEP 2 Sliders & Tool Buttons */
     .control-row {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .control-label {
-      font-size: 12.5px;
-      font-weight: 750;
-      color: #475569;
-      width: 80px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      width: 62px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }
     .control-slider {
       flex: 1;
@@ -216,257 +139,226 @@
       cursor: pointer;
     }
     .control-val {
-      font-size: 12px;
-      font-weight: 750;
+      font-size: 11.5px;
+      font-weight: 800;
       color: var(--primary);
-      width: 44px;
+      width: 38px;
       text-align: right;
+      flex-shrink: 0;
+    }
+    .adj-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
     }
     .btn-tool {
       background: #ffffff;
       border: 1px solid #cbd5e1;
       color: #334155;
       font-size: 12px;
-      font-weight: 700;
-      padding: 7px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-    }
-    .btn-tool:hover {
-      background: #f1f5f9;
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-
-    /* Big Action Button */
-    .btn-cutout-main {
-      background: linear-gradient(135deg, #0284c7, #10b981);
-      color: #ffffff;
-      border: none;
-      border-radius: 12px;
-      padding: 16px 20px;
-      font-size: 16px;
-      font-weight: 850;
+      font-weight: 800;
+      padding: 8px 10px;
+      border-radius: 9px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
-      transition: all 0.2s ease;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-tool:hover {
+      background: #f0f9ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* STEP 3 Main CTA & Result Actions */
+    .step3-area {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-top: 6px;
+    }
+    .btn-cutout-main {
+      background: linear-gradient(135deg, #0284c7 0%, #113f67 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 15px 18px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.28);
+      transition: all 0.18s ease;
       width: 100%;
     }
     .btn-cutout-main:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.40);
     }
-    .btn-cutout-main:active {
-      transform: translateY(0);
-    }
-
-    /* Result Action Buttons */
     .result-actions {
       display: none;
-      gap: 10px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 7px;
     }
     .btn-action-apply {
-      flex: 1.2;
-      background: linear-gradient(135deg, #10b981, #059669);
+      width: 100%;
+      background: #059669;
       border: none;
       color: #ffffff;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 800;
-      padding: 12px;
+      padding: 11px;
       border-radius: 10px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-      transition: all 0.2s;
+      gap: 7px;
     }
-    .btn-action-apply:hover {
-      background: linear-gradient(135deg, #059669, #047857);
-      transform: translateY(-1px);
-    }
+    .btn-action-apply:hover { background: #047857; }
     .btn-action-save {
-      flex: 1.2;
-      background: linear-gradient(135deg, #0284c7, #2563eb);
+      width: 100%;
+      background: #113f67;
       border: none;
       color: #ffffff;
-      font-size: 14px;
-      font-weight: 800;
-      padding: 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
-      transition: all 0.2s;
-    }
-    .btn-action-save:hover {
-      background: linear-gradient(135deg, #0369a1, #1d4ed8);
-      transform: translateY(-1px);
-    }
-    .btn-action-download {
-      flex: 1;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      color: var(--text);
       font-size: 13px;
-      font-weight: 750;
-      padding: 12px;
+      font-weight: 800;
+      padding: 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .btn-action-save:hover { background: #0a253d; }
+    .btn-action-download {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 10px;
       border-radius: 10px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: all 0.2s;
     }
-    .btn-action-download:hover {
-      background: #f0f9ff;
-      border-color: var(--primary);
-      color: var(--primary);
-    }
+    .btn-action-download:hover { border-color: var(--primary); color: var(--primary); background: #f0f9ff; }
 
-    /* Loading Overlay */
-    .loading-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(6px);
-      display: none;
+    /* Right Dot-Grid Canvas Stage (Identical to Cover & Card Studio!) */
+    .right-stage {
+      background-color: #eef3f9;
+      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+      background-size: 16px 16px;
+      padding: 20px 24px;
+      display: flex;
       flex-direction: column;
-      justify-content: center;
       align-items: center;
+      justify-content: center;
       gap: 12px;
-      z-index: 10;
+      overflow: auto;
+      position: relative;
     }
-    .spinner {
-      width: 42px;
-      height: 42px;
-      border: 4px solid #334155;
-      border-top-color: #38bdf8;
-      border-right-color: #34d399;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* Success Pop */
-    @keyframes tadaResult {
-      0% { transform: scale(0.92); opacity: 0; }
-      50% { transform: scale(1.02); opacity: 1; }
-      100% { transform: scale(1); opacity: 1; }
-    }
-    .tada-anim {
-      animation: tadaResult 0.35s ease forwards;
-    }
-  
-    /* Refine Toolbar (누끼 결과 세부 수정 툴바) */
-    .refine-toolbar {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .refine-tip {
-      font-size: 11.5px;
-      color: #0369a1;
-      background: #f0f9ff;
-      border: 1px solid #bae6fd;
-      padding: 6px 10px;
-      border-radius: 8px;
+    .stage-mode-bar {
       display: flex;
       align-items: center;
       gap: 6px;
-      font-weight: 600;
-    }
-    .refine-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .refine-tool-group {
-      display: flex;
-      align-items: center;
-      gap: 4px;
       background: #ffffff;
-      padding: 3px;
-      border-radius: 8px;
       border: 1px solid #cbd5e1;
+      padding: 4px;
+      border-radius: 999px;
+      box-shadow: 0 3px 10px rgba(15,23,42,0.06);
     }
-    .btn-refine-tool {
+    .stage-tab {
       border: none;
       background: transparent;
-      padding: 6px 11px;
+      color: #64748b;
       font-size: 12px;
-      font-weight: 750;
-      color: #475569;
-      border-radius: 6px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      transition: all 0.15s;
     }
-    .btn-refine-tool.active {
-      background: #0284c7;
+    .stage-tab.active {
+      background: #113f67;
       color: #ffffff;
-      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);
     }
-    .btn-refine-tool.active i {
-      color: #ffffff !important;
+
+    .stage-frame {
+      width: min(560px, 92%);
+      height: min(520px, 68vh);
+      min-height: 360px;
+      position: relative;
     }
-    .refine-slider-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #334155;
-    }
-    .refine-slider-wrap input[type="range"] {
-      width: 90px;
-      accent-color: #0284c7;
-      cursor: pointer;
-    }
-    .btn-refine-sub {
-      border: 1px solid #cbd5e1;
+    .viewport {
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+      border: 1.5px solid #cbd5e1;
       background: #ffffff;
-      color: #334155;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 10px;
-      border-radius: 7px;
-      cursor: pointer;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.10);
       display: flex;
+      justify-content: center;
       align-items: center;
-      gap: 4px;
-      transition: all 0.15s;
+      overflow: hidden;
+      position: relative;
     }
-    .btn-refine-sub:hover:not(:disabled) {
-      background: #f1f5f9;
-      border-color: #94a3b8;
+    .viewport img {
+      max-width: 96%;
+      max-height: 96%;
+      object-fit: contain;
+      transition: filter 0.1s ease;
     }
-    .btn-refine-sub:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
+    .viewport canvas {
+      max-width: 96%;
+      max-height: 96%;
+      object-fit: contain;
+      z-index: 2;
+    }
+    .transparent-bg {
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+      background-color: #ffffff;
+    }
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: #64748b;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      padding: 20px;
+      cursor: pointer;
+    }
+    .empty-state i { font-size: 38px; color: #94a3b8; }
+
+    /* Refine Toolbar */
+    .refine-toolbar {
+      width: min(560px, 92%);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: none;
+      box-shadow: 0 4px 12px rgba(15,23,42,0.06);
     }
     #brushCursor {
       position: absolute;
@@ -478,167 +370,190 @@
       box-shadow: 0 0 4px rgba(0,0,0,0.25);
       z-index: 20;
     }
-
-</style>
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+    .spinner {
+      width: 42px; height: 42px;
+      border: 4px solid #334155; border-top-color: #38bdf8; border-right-color: #34d399;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes tadaResult {
+      0% { transform: scale(0.92); opacity: 0; }
+      50% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .tada-anim { animation: tadaResult 0.35s ease forwards; }
+  </style>
 </head>
 <body>
 
-  <!-- Minimal Header -->
+  <!-- Standalone Header (automatically hidden when ?from=studio) -->
   <header class="header-bar" id="topHeader">
     <div class="brand">
-      <i class="fa-solid fa-wand-magic-sparkles"></i>
-      <span>위라클 AI 누끼 스튜디오</span>
+      <span>누끼 제작소</span>
     </div>
-    <div style="display:flex; align-items:center; gap:12px;">
+    <div style="display:flex; align-items:center; gap:10px;">
       <div class="badge-count" id="countBadge" title="매일 자정(00:00)에 10회 자동 충전됩니다">
         <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i>
         <span>1일 무료 누끼: <strong id="remainText">10</strong> / <span id="limitText">10</span>회 남음</span>
       </div>
-      <button id="btnEmbedClose" onclick="if(window.parent && window.parent.closeCutoutStudioModal) window.parent.closeCutoutStudioModal();" style="display:none; padding:6px 12px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; color:#475569; cursor:pointer; align-items:center; gap:6px;">
+      <button id="btnEmbedClose" onclick="if(window.parent && window.parent.closeCutoutStudioModal) window.parent.closeCutoutStudioModal();" style="display:none; padding:6px 12px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; color:#475569; cursor:pointer; align-items:center; gap:6px;">
         <i class="fa-solid fa-xmark"></i> 닫기
       </button>
     </div>
   </header>
 
-  <div class="container">
-    <div class="grid">
-
-      <!-- Left: Upload & Simple Adjustments -->
-      <div class="card">
-        <div class="card-title-bar">
-          <div class="card-title">
-            <i class="fa-solid fa-image" style="color:var(--primary);"></i>
-            <span>1. 사진 업로드</span>
+  <div class="studio-shell">
+    <!-- Left: Clean 3-STEP Controls Panel -->
+    <aside class="left-panel">
+      <!-- STEP 1 -->
+      <div class="step-card is-step1">
+        <div class="step-head">
+          <div class="step-head-l">
+            <span class="step-pill sky">STEP 1</span>
+            <span class="step-title">이미지 불러오기</span>
+          </div>
+          <div class="badge-count" id="cardCountBadge" title="매일 자정(00:00)에 10회 자동 충전됩니다" style="font-size:10.5px; padding:2px 8px;">
+            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i>
+            <span><strong id="cardRemainText">10</strong>/<span id="cardLimitText">10</span>회</span>
           </div>
         </div>
-
-        <!-- Upload Button -->
-        <div class="upload-btn-bar">
-          <div class="btn-upload" onclick="document.getElementById('fileInput').click()">
-            <i class="fa-solid fa-cloud-arrow-up"></i>
-            <span>사진 선택 (또는 여기로 드래그)</span>
-          </div>
-          <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="onFileSelected(event)">
+        <div class="btn-upload" onclick="document.getElementById('fileInput').click()">
+          <i class="fa-solid fa-cloud-arrow-up dz-icon"></i>
+          <div class="dz-main">누끼가 필요한 이미지를 넣어주세요</div>
+          <div class="dz-sub">클릭하거나 사진을 끌어다 놓으세요 (JPG · PNG)</div>
         </div>
+        <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="onFileSelected(event)">
+      </div>
 
-        <!-- Viewport Left -->
-        <div class="viewport viewport-dark" id="viewportLeft">
-          <div class="empty-state" id="emptyLeft">
-            <i class="fa-regular fa-image"></i>
-            <span>사진을 업로드해 주세요</span>
+      <!-- STEP 2 -->
+      <div class="step-card">
+        <div class="step-head">
+          <div class="step-head-l">
+            <span class="step-pill">STEP 2</span>
+            <span class="step-title">사진 보정 (선택)</span>
           </div>
-          <img id="imgOriginal" src="" alt="원본 사진" style="display:none;">
         </div>
+        <div class="control-row">
+          <span class="control-label"><i class="fa-regular fa-sun" style="color:#f59e0b;"></i> 밝기</span>
+          <input type="range" class="control-slider" id="sliderB" min="70" max="150" value="100" oninput="updateFilters()">
+          <span class="control-val" id="valB">0%</span>
+        </div>
+        <div class="control-row">
+          <span class="control-label"><i class="fa-solid fa-circle-half-stroke" style="color:#0284c7;"></i> 대비</span>
+          <input type="range" class="control-slider" id="sliderC" min="80" max="130" value="100" oninput="updateFilters()">
+          <span class="control-val" id="valC">0%</span>
+        </div>
+        <div class="adj-btn-row">
+          <button type="button" class="btn-tool" onclick="toggleFlip()">
+            <i class="fa-solid fa-arrows-left-right"></i> 좌우 반전
+          </button>
+          <button type="button" class="btn-tool" onclick="resetFilters()">
+            <i class="fa-solid fa-rotate-left"></i> 조정 초기화
+          </button>
+        </div>
+      </div>
 
-        <!-- Minimal Sliders -->
-        <div class="controls-box">
-          <div class="control-row">
-            <span class="control-label"><i class="fa-regular fa-sun"></i> 밝기:</span>
-            <input type="range" class="control-slider" id="sliderB" min="70" max="150" value="100" oninput="updateFilters()">
-            <span class="control-val" id="valB">0%</span>
+      <!-- STEP 3 -->
+      <div class="step3-area">
+        <button type="button" class="btn-cutout-main" id="btnCutout" onclick="switchCutoutStageView('result'); runCutout();">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>누끼 따기 (배경 자동 제거)</span>
+        </button>
+
+        <div class="result-actions" id="resultActions">
+          <button type="button" class="btn-action-apply" id="btnApplyStudio" onclick="applyToStudioDesign()" style="display:none;">
+            <i class="fa-solid fa-check"></i> 캔버스 디자인에 적용
+          </button>
+          <button type="button" class="btn-action-save" onclick="applyToProfile()">
+            <i class="fa-solid fa-user-check"></i> 내 프로필 사진으로 저장
+          </button>
+          <button type="button" class="btn-action-download" onclick="downloadPng()">
+            <i class="fa-solid fa-download"></i> 투명 PNG 다운로드
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right: Dot-Grid Preview Stage -->
+    <main class="right-stage">
+      <div class="stage-mode-bar">
+        <button type="button" class="stage-tab active" id="tabStageOrig" onclick="switchCutoutStageView('orig')">원본 미리보기</button>
+        <button type="button" class="stage-tab" id="tabStageResult" onclick="switchCutoutStageView('result')">누끼 결과 (투명)</button>
+      </div>
+
+      <!-- Refine Toolbar (shown after cutout) -->
+      <div class="refine-toolbar" id="refineToolbar">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:12px; font-weight:800; color:#0284c7;"><i class="fa-solid fa-eraser" style="color:#ef4444;"></i> 배경 지우개</span>
+            <input type="range" id="brushSize" min="6" max="90" value="25" oninput="updateBrushSize(this.value)" style="width:90px; accent-color:#0284c7; cursor:pointer;">
+            <span id="brushSizeVal" style="font-size:11.5px; font-weight:800; color:#0f172a;">25px</span>
           </div>
-
-          <div class="control-row">
-            <span class="control-label"><i class="fa-solid fa-circle-half-stroke"></i> 대비:</span>
-            <input type="range" class="control-slider" id="sliderC" min="80" max="130" value="100" oninput="updateFilters()">
-            <span class="control-val" id="valC">0%</span>
-          </div>
-
-          <div style="display:flex; gap:8px; margin-top:2px;">
-            <button class="btn-tool" style="flex:1; justify-content:center;" onclick="toggleFlip()">
-              <i class="fa-solid fa-arrows-left-right"></i> 좌우 반전
-            </button>
-            <button class="btn-tool" style="flex:1; justify-content:center;" onclick="resetFilters()">
-              <i class="fa-solid fa-rotate-left"></i> 조정 초기화
-            </button>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="btn-tool" id="btnUndo" onclick="undoRefine()" disabled style="padding:5px 9px; font-size:11.5px;">되돌리기</button>
+            <button type="button" class="btn-tool" id="btnRestoreOriginal" onclick="restoreInitialCutout()" style="padding:5px 9px; font-size:11.5px; border-color:#86efac; color:#15803d;">원본 복원</button>
           </div>
         </div>
       </div>
 
-      <!-- Right: Pure Cutout Result -->
-      <div class="card">
-        <div class="card-title-bar">
-          <div class="card-title">
-            <i class="fa-solid fa-scissors" style="color:var(--emerald);"></i>
-            <span>2. 누끼 결과 (투명 배경)</span>
+      <div class="stage-frame">
+        <!-- Original Viewport -->
+        <div class="viewport" id="viewportLeft">
+          <div class="empty-state" id="emptyLeft" onclick="document.getElementById('fileInput').click()">
+            <i class="fa-regular fa-image"></i>
+            <span>누끼가 필요한 이미지를 넣어주세요</span>
           </div>
-          <div class="badge-count" id="cardCountBadge" title="매일 자정(00:00)에 10회 자동 충전됩니다" style="font-size:11.5px; padding:4px 10px;">
-            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i>
-            <span>오늘 남은 횟수: <strong id="cardRemainText">10</strong> / <span id="cardLimitText">10</span>회</span>
-          </div>
+          <img id="imgOriginal" src="" alt="원본 사진" style="display:none;">
         </div>
 
-        <!-- Viewport Right: Pure Transparent Background -->
-        
-        <!-- Refine Toolbar (누끼 완성 후 세부 다듬기 툴바) -->
-                <!-- Refine Toolbar: 지우개 & 브러시 + 원본 복원 -->
-        <div class="refine-toolbar" id="refineToolbar" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 14px; margin-bottom:12px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-            
-            <!-- 지우개 & 브러시 크기 (한 세트) -->
-            <div style="display:flex; align-items:center; gap:10px; background:#ffffff; padding:6px 14px; border-radius:10px; border:1.5px solid #0284c7; box-shadow:0 1px 4px rgba(2,132,199,0.1);">
-              <div style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:800; color:#0284c7;">
-                <i class="fa-solid fa-eraser" style="color:#ef4444; font-size:14px;"></i>
-                <span>배경 지우개</span>
-              </div>
-              <div style="height:16px; width:1px; background:#cbd5e1; margin:0 4px;"></div>
-              <div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#475569;">
-                <span>브러시 크기:</span>
-                <input type="range" id="brushSize" min="6" max="90" value="25" oninput="updateBrushSize(this.value)" style="width:100px; accent-color:#0284c7; cursor:pointer;">
-                <span id="brushSizeVal" style="min-width:32px; font-weight:800; color:#0f172a;">25px</span>
-              </div>
-            </div>
-
-            <!-- 되돌리기 & 원본 복원 버튼 -->
-            <div style="display:flex; align-items:center; gap:8px;">
-              <button type="button" class="btn-refine-sub" id="btnUndo" onclick="undoRefine()" title="직전 지우기 작업을 1회 되돌립니다" disabled style="padding:7px 12px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:5px;">
-                <i class="fa-solid fa-rotate-left"></i> 1회 되돌리기
-              </button>
-              <button type="button" class="btn-refine-sub" id="btnRestoreOriginal" onclick="restoreInitialCutout()" title="처음 추출된 원래 누끼 상태로 되돌립니다" style="padding:7px 14px; border:1px solid #86efac; background:#f0fdf4; color:#15803d; font-size:12.5px; font-weight:800; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(22,163,74,0.15);">
-                <i class="fa-solid fa-arrow-rotate-left"></i> 원본 복원
-              </button>
-            </div>
-
-          </div>
-        </div>
-        <div class="viewport transparent-bg" id="viewportRight">
+        <!-- Cutout Result Viewport -->
+        <div class="viewport transparent-bg" id="viewportRight" style="display:none;">
           <div class="empty-state" id="emptyRight">
             <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>누끼 따기 버튼을 누르면 완성됩니다</span>
+            <span>좌측 [누끼 따기] 버튼을 누르면 투명 배경 결과가 여기에 표시됩니다</span>
           </div>
           <canvas id="canvasResult" style="display:none;"></canvas>
           <div id="brushCursor"></div>
 
-          <!-- Loading -->
           <div class="loading-overlay" id="loading">
             <div class="spinner"></div>
             <div style="font-size:13.5px; font-weight:700; color:#f8fafc;">AI가 배경 누끼를 추출하고 있습니다...</div>
           </div>
         </div>
-
-        <!-- Main Button -->
-        <button class="btn-cutout-main" id="btnCutout" onclick="runCutout()">
-          <i class="fa-solid fa-scissors"></i>
-          <span>누끼 따기</span>
-        </button>
-
-        <!-- Actions after cutout -->
-        <div class="result-actions" id="resultActions">
-          <button class="btn-action-apply" id="btnApplyStudio" onclick="applyToStudioDesign()" style="display:none;">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> 캔버스 디자인에 적용
-          </button>
-          <button class="btn-action-save" onclick="applyToProfile()">
-            <i class="fa-solid fa-user-check"></i> 프로필 사진으로 저장
-          </button>
-          <button class="btn-action-download" onclick="downloadPng()">
-            <i class="fa-solid fa-download"></i> PNG 다운로드
-          </button>
-        </div>
       </div>
-
-    </div>
+    </main>
   </div>
 
+  <script>
+    function switchCutoutStageView(which) {
+      const vL = document.getElementById('viewportLeft');
+      const vR = document.getElementById('viewportRight');
+      const tL = document.getElementById('tabStageOrig');
+      const tR = document.getElementById('tabStageResult');
+      const isRes = (which === 'result');
+      if (vL) vL.style.display = isRes ? 'none' : 'flex';
+      if (vR) vR.style.display = isRes ? 'flex' : 'none';
+      if (tL) tL.classList.toggle('active', !isRes);
+      if (tR) tR.classList.toggle('active', isRes);
+    }
+    window.switchCutoutStageView = switchCutoutStageView;
+    if (new URLSearchParams(window.location.search).get('from') === 'studio') {
+      const th = document.getElementById('topHeader');
+      if (th) th.style.display = 'none';
+    }
+  </script>
   <script>
     const PHOTOROOM_KEY = 'sk_pr_default_78544789e722d555e5cb6ed55c5baf192107a090';
     let imgOriginal = document.getElementById('imgOriginal');
@@ -890,6 +805,7 @@
       hasImage = true;
       document.getElementById('emptyLeft').style.display = 'none';
       imgOriginal.style.display = 'block';
+      if (typeof switchCutoutStageView === 'function') switchCutoutStageView('orig');
       imgOriginal.src = src;
       imgOriginal.onload = () => updateFilters();
     }

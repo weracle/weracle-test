@@ -2232,6 +2232,7 @@
           <div style="font-size:26px; color:#0284c7; margin-bottom:6px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
           <div style="font-size:14px; font-weight:800; color:#0f172a; margin-bottom:4px;">여기를 클릭하거나 이미지 파일을 끌어다 놓으세요 (여러 장 동시 업로드 가능)</div>
           <div style="font-size:12px; color:#475569; line-height:1.5;">
+            📐 <strong>추천 사이즈: 가로 800 × 세로 500px (16:10 가로형 · 1080×675px 권장)</strong><br>
             💡 <strong>파일명(한글·영문·숫자 모두 가능)이나 제목은 상관없이</strong> 올리시면 자동 최적화되어 반영됩니다.<br>
             제목은 관리자 메모용(선택)이며, 배너 이미지 위를 가리지 않고 클릭 확대 시 상단에만 표시됩니다.
           </div>
@@ -2290,8 +2291,31 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">공지사항 본문 내용 <span style="color:#ef4444;">*</span></label>
-              <textarea class="form-input" id="newNoticeContent" rows="6" style="height:auto; padding:10px; resize:vertical; font-family:inherit; line-height:1.5;" placeholder="회원들에게 안내할 공지사항 상세 내용을 입력해 주세요..."></textarea>
+              <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                <span>공지 이미지 업로드 <span style="font-weight:600; color:#64748b;">(선택 · 이미지만 올려도 등록 가능)</span></span>
+              </label>
+              <div id="noticeImgDropzone" onclick="document.getElementById('newNoticeImgInput').click()"
+                   ondragover="event.preventDefault(); this.style.borderColor='#0284c7'; this.style.background='#f0f9ff';"
+                   ondragleave="this.style.borderColor='#cbd5e1'; this.style.background='#f8fafc';"
+                   ondrop="handleNoticeImgDrop(event)"
+                   style="border:1.5px dashed #cbd5e1; border-radius:10px; padding:12px; text-align:center; background:#f8fafc; cursor:pointer; transition:all 0.15s;">
+                <input type="file" id="newNoticeImgInput" accept="image/*" style="display:none;" onchange="handleNoticeImgFile(this.files && this.files[0])">
+                <div style="font-size:12.5px; font-weight:800; color:#0f172a; margin-bottom:4px;">
+                  <i class="fa-solid fa-image" style="color:#0284c7; margin-right:5px;"></i>클릭하거나 공지 이미지를 끌어다 놓으세요
+                </div>
+                <div style="font-size:11.5px; color:#0369a1; font-weight:700;">
+                  📐 추천 사이즈: <strong>가로 1080 × 세로 600px (16:9 가로형)</strong> · 정사각형(1080×1080)도 자동 최적화
+                </div>
+              </div>
+              <div id="noticeImgPreviewWrap" style="display:none; margin-top:8px; position:relative; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#fff;">
+                <img id="noticeImgPreview" src="" alt="공지 이미지 미리보기" style="width:100%; max-height:170px; object-fit:contain; display:block; background:#f8fafc;" />
+                <button type="button" onclick="clearNoticeImage()" style="position:absolute; top:6px; right:6px; border:none; background:rgba(15,23,42,0.75); color:#fff; font-size:11px; font-weight:800; padding:4px 9px; border-radius:7px; cursor:pointer;">✕ 이미지 삭제</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">공지사항 본문 내용 <span style="font-weight:600; color:#64748b;">(이미지 등록 시 생략 가능)</span></label>
+              <textarea class="form-input" id="newNoticeContent" rows="5" style="height:auto; padding:10px; resize:vertical; font-family:inherit; line-height:1.5;" placeholder="회원들에게 안내할 공지사항 상세 내용을 입력해 주세요..."></textarea>
             </div>
 
             <button type="button" id="btnSubmitNotice" class="btn-action-sm primary" style="width:100%; height:42px; justify-content:center; font-size:13.5px;" onclick="submitNewNotice()">
@@ -3457,7 +3481,7 @@
           <tr>
             <td>${pBadge}</td>
             <td>
-              <div style="font-weight:800; color:#0f172a; margin-bottom:3px; font-size:13.5px;">${escapeFn(n.title)}</div>
+              <div style="font-weight:800; color:#0f172a; margin-bottom:3px; font-size:13.5px; display:flex; align-items:center; gap:6px;">${escapeFn(n.title)} ${n.image_url ? '<span style="font-size:10px; font-weight:800; background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:999px;">🖼️ 이미지</span>' : ''}</div>
               <div style="font-size:12px; color:#64748b; line-height:1.4; max-width:480px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeFn(n.content)}</div>
             </td>
             <td><span class="badge-pill" style="font-size:11px;">${targetLabel}</span></td>
@@ -3476,6 +3500,66 @@
     }
 
     let editingNoticeId = null;
+    let currentNoticeImageDataUrl = '';
+
+    function handleNoticeImgDrop(ev) {
+      ev.preventDefault();
+      const dz = document.getElementById('noticeImgDropzone');
+      if (dz) { dz.style.borderColor = '#cbd5e1'; dz.style.background = '#f8fafc'; }
+      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) handleNoticeImgFile(f);
+    }
+
+    function handleNoticeImgFile(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        alert('이미지 파일(PNG, JPG, WebP 등)만 업로드할 수 있습니다.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxW = 1200;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          currentNoticeImageDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+          setNoticeImagePreview(currentNoticeImageDataUrl);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function setNoticeImagePreview(src) {
+      const wrap = document.getElementById('noticeImgPreviewWrap');
+      const img = document.getElementById('noticeImgPreview');
+      if (!wrap || !img) return;
+      if (src) {
+        img.src = src;
+        wrap.style.display = 'block';
+      } else {
+        img.src = '';
+        wrap.style.display = 'none';
+      }
+    }
+
+    function clearNoticeImage() {
+      currentNoticeImageDataUrl = '';
+      const inp = document.getElementById('newNoticeImgInput');
+      if (inp) inp.value = '';
+      setNoticeImagePreview('');
+    }
 
     function editNotice(noticeId) {
       const targetNotice = allNotices.find(n => n.id === noticeId);
@@ -3485,6 +3569,8 @@
       document.getElementById('newNoticePriority').value = targetNotice.priority || 'normal';
       document.getElementById('newNoticeTarget').value = targetNotice.target || 'all';
       document.getElementById('newNoticeContent').value = targetNotice.content || '';
+      currentNoticeImageDataUrl = targetNotice.image_url || '';
+      setNoticeImagePreview(currentNoticeImageDataUrl);
       const heading = document.getElementById('noticeFormHeading');
       if (heading && heading.firstElementChild) {
         heading.firstElementChild.innerHTML = '<i class="fa-solid fa-pen-to-square" style="color:#0284c7; margin-right:6px;"></i>공지사항 수정 중';
@@ -3502,6 +3588,7 @@
       document.getElementById('newNoticePriority').value = 'important';
       document.getElementById('newNoticeTarget').value = 'all';
       document.getElementById('newNoticeContent').value = '';
+      clearNoticeImage();
       const heading = document.getElementById('noticeFormHeading');
       if (heading && heading.firstElementChild) {
         heading.firstElementChild.innerHTML = '<i class="fa-solid fa-pen-nib" style="color:var(--primary); margin-right:6px;"></i>새 공지사항 작성';
@@ -3523,8 +3610,8 @@
         document.getElementById('newNoticeTitle').focus();
         return;
       }
-      if (!content) {
-        alert('공지사항 본문 내용을 입력해 주세요.');
+      if (!content && !currentNoticeImageDataUrl) {
+        alert('공지사항 본문 내용 또는 공지 이미지 중 하나 이상을 입력해 주세요.');
         document.getElementById('newNoticeContent').focus();
         return;
       }
@@ -3539,6 +3626,7 @@
             priority,
             target,
             content,
+            image_url: currentNoticeImageDataUrl || '',
             updated_at: new Date().toISOString()
           };
         }
@@ -3549,6 +3637,7 @@
           priority: priority,
           target: target,
           content: content,
+          image_url: currentNoticeImageDataUrl || '',
           author: '위라클 본사 관리자',
           created_at: new Date().toISOString()
         };

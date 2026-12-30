@@ -5643,6 +5643,7 @@ function renderDashboardNotices() {
           <span class="wh-notice-date">${escapeHtml(dt)}</span>
         </div>
         <div class="wh-notice-title">${escapeHtml(n.title)}</div>
+        ${n.image_url ? `<img class="wh-notice-thumb" src="${escapeHtml(n.image_url)}" alt="${escapeHtml(n.title)}" />` : ''}
         ${n.content ? `<div class="wh-notice-preview">${escapeHtml(String(n.content).replace(/\s+/g, ' '))}</div>` : ''}
       </button>
     `;
@@ -5671,8 +5672,21 @@ function openDashNoticeDetail(idx) {
       dateEl.textContent = n.created_at ? new Date(n.created_at).toLocaleDateString('ko-KR') : '';
     } catch (e) { dateEl.textContent = ''; }
   }
+  const imgEl = document.getElementById('dnModalImg');
+  if (imgEl) {
+    if (n.image_url) {
+      imgEl.src = n.image_url;
+      imgEl.style.display = 'block';
+    } else {
+      imgEl.src = '';
+      imgEl.style.display = 'none';
+    }
+  }
   if (titleEl) titleEl.textContent = n.title || '';
-  if (bodyEl) bodyEl.textContent = n.content || '';
+  if (bodyEl) {
+    bodyEl.textContent = n.content || '';
+    bodyEl.style.display = n.content ? 'block' : 'none';
+  }
   if (authEl) authEl.textContent = n.author || '위라클 본사 관리자';
 
   modal.style.display = 'flex';

@@ -4772,11 +4772,6 @@ function renderToolDrawer() {
           </div>
         ` : ''}
       </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
-      </div>
     `;
 
     // 선택한 템플릿이 위로 튀지 않도록 스크롤 위치 유지 / 라이트박스·재진입 시 선택된 템플릿 카드로 바로 이동
@@ -5007,11 +5002,6 @@ function renderToolDrawer() {
 
         </div>
       </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
-      </div>
     `;
 
     // RESTORE SCROLL POSITION TO PREVENT JUMPING
@@ -5233,11 +5223,6 @@ function renderToolDrawer() {
           `}
         </div>
       </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
-      </div>
     `;
   }
   // 2-2. [신설] 정보박스 탭 (카테고리 B: 박스형 10종 / 카테고리 C: 체크리스트형 4종)
@@ -5419,11 +5404,6 @@ function renderToolDrawer() {
           </div>
         ` : ''}
       </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
-      </div>
     `;
   }
 
@@ -5509,11 +5489,6 @@ function renderToolDrawer() {
             </button>
           `}
         </div>
-      </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
       </div>
     `;
   }
@@ -5639,11 +5614,6 @@ function renderToolDrawer() {
           `}
         </div>
       </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
-      </div>
     `;
   }
   // 4. 로고
@@ -5740,11 +5710,6 @@ function renderToolDrawer() {
             </div>
           ` : ''}
         </div>
-      </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
       </div>
     `;
   }
@@ -5933,11 +5898,6 @@ function renderToolDrawer() {
           </div>
         </div>
       </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 보관함에 저장
-        </button>
-      </div>
     `;
   }
   // 6. 보관함
@@ -5985,11 +5945,6 @@ function renderToolDrawer() {
             </div>
           </div>
         `; }).join('')}
-      </div>
-      <div class="drawer-footer">
-        <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
-          <i class="fa-solid fa-floppy-disk"></i> 현재 표지 저장하기
-        </button>
       </div>
     `;
   }

@@ -9315,7 +9315,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         title: String(r.title || '').trim(),
         image: String(r.image || '').trim(),
         text: String(r.text || ''),
-        createdAt: String(r.createdAt || '').trim()
+        createdAt: String(r.createdAt || '').trim(),
+        month: Number(r.month) || 0
       };
     }
 
@@ -9515,6 +9516,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
               <div class="meta-card-badges">
                 <span class="meta-pill image">${escapePromoAttr(c.menu || '미분류')}</span>
                 <span class="meta-pill">카드 #${c.num || 1}</span>
+                ${c.mainCategory === '라이프 인사이트' ? `<span class="meta-pill" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;font-weight:800;">📅 ${Number(c.month) ? (Number(c.month) + '월') : '상시'}</span>` : ''}
                 ${isTgContentNew30(c) ? '<span class="meta-pill" style="background:#ef4444;color:#fff;border-color:#ef4444;font-weight:900;">NEW</span>' : ''}
               </div>
               <div class="meta-card-title">${escapePromoAttr(c.title || '(카드 제목 미입력)')}</div>
@@ -9603,6 +9605,16 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
                 <input type="number" min="1" max="20" class="form-input" value="${escapePromoAttr(it.num)}" oninput="updateTgItemField('num', Number(this.value) || 1, true)">
               </div>
             </div>
+            ${it.mainCategory === '라이프 인사이트' ? `
+            <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <label class="form-label" style="margin:0; color:#0369a1; font-weight:800;">📅 월별 분류 (라이프·안부)</label>
+              <select class="form-input" style="width:170px; height:36px; font-weight:800; color:#0f172a; border-color:#7dd3fc; background:#f0f9ff;" onchange="updateTgItemField('month', Number(this.value) || 0, true)">
+                <option value="0" ${!Number(it.month) ? 'selected' : ''}>상시 (전체 월)</option>
+                ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m => `<option value="${m}" ${Number(it.month) === m ? 'selected' : ''}>${m}월</option>`).join('')}
+              </select>
+              <span style="font-size:11.5px; color:#64748b;">터치전략 [라이프·안부]에서 현재 월이 기본값으로 자동 표시됩니다.</span>
+            </div>
+            ` : ''}
           </div>
 
           <!-- 2. 카드 제목 & 이미지 -->
@@ -9695,7 +9707,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         title: '새 발송 콘텐츠 제목',
         image: '',
         text: '',
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        month: towerTgMainCat === '라이프 인사이트' ? (new Date().getMonth() + 1) : 0
       }, towerTgContents.length);
       towerTgContents.push(item);
       towerTgSelectedUid = item._uid;
@@ -10081,7 +10094,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           const srvVal = Array.isArray(chkRows) && chkRows[0] && chkRows[0].value;
           if (srvVal && Array.isArray(srvVal.contents) && String(srvVal.updated_at || '') && String(srvVal.updated_at || '') !== towerTgBaseUpdatedAt) {
             const tgKey = (x) => x.uid ? ('u:' + x.uid) : ('k:' + x.mainCategory + '|' + x.menu + '|' + x.title + '|' + x.image);
-            const tgSig = (x) => JSON.stringify([x.mainCategory, x.menu, Number(x.num) || 1, x.title, x.image, x.text, x.createdAt]);
+            const tgSig = (x) => JSON.stringify([x.mainCategory, x.menu, Number(x.num) || 1, x.title, x.image, x.text, x.createdAt, Number(x.month) || 0]);
             const baseMap = new Map(towerTgBaseSnapshot.map(x => [tgKey(x), tgSig(x)]));
             const localMap = new Map(towerTgContents.map(x => [tgKey(x), x]));
             const srvNorm = srvVal.contents.map((c, i) => normalizeTgContent(c, i));
@@ -10128,7 +10141,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             title: String(c.title || '').trim(),
             image: String(c.image || '').trim(),
             text: String(c.text || ''),
-            createdAt: String(c.createdAt || '').trim()
+            createdAt: String(c.createdAt || '').trim(),
+            month: Number(c.month) || 0
           };
         })
       };

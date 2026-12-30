@@ -4687,6 +4687,18 @@ function renderToolDrawer() {
         <span class="drawer-badge">50종 바로사용</span>
       </div>
       <div class="drawer-body">
+        <div class="cover-title-preset-box">
+          <div class="ctp-head">
+            <span class="ctp-lbl">✏️ 원클릭 제목 변경</span>
+            <button type="button" class="ctp-blank-btn" onclick="startCoverWorkflow('custom')">✨ 빈 용지 꾸미기</button>
+          </div>
+                    <div class="ctp-chips">
+            <button type="button" class="ctp-chip" onclick="applyQuickCoverTitle('analysis')">보장분석 리포트</button>
+            <button type="button" class="ctp-chip" onclick="applyQuickCoverTitle('proposal')">가입제안서</button>
+            <button type="button" class="ctp-chip" onclick="applyQuickCoverTitle('remodel')">리모델링 제안서</button>
+            <button type="button" class="ctp-chip" onclick="applyQuickCoverTitle('corp')">법인·상속</button>
+          </div>
+        </div>
         <!-- 2-Way 작업 방식 전환 -->
         <div class="el-seg-tabs" style="margin-bottom:8px;">
           <button type="button" class="el-seg-btn active" onclick="setStudioTool('templates')">
@@ -5943,24 +5955,36 @@ function renderToolDrawer() {
             보관함에 저장된 표지가 없습니다.<br>
             아래 버튼을 눌러 현재 편집본을 저장하세요.
           </div>
-        ` : list.map((item, idx) => `
+        ` : list.map((item, idx) => {
+          const bgStyle = resolveStudioThumbBgStyle(item);
+          const hlShort = String(item.headline || item.title || '표지').replace(/\n/g, ' ');
+          return `
           <div class="vault-item-card">
-            <div class="vault-item-title">${item.title || '맞춤 표지'}</div>
-            <div class="vault-item-meta">
-              <span>${item.clientName || '고객님'}</span>
-              <span>|</span>
-              <span>${item.date}</span>
-            </div>
-            <div class="vault-item-actions">
-              <button type="button" class="btn-vault-load" onclick="loadDesignFromVault(${idx})">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> 불러오기
-              </button>
-              <button type="button" class="btn-vault-del" onclick="deleteFromVault(${idx})" title="보관함에서 삭제">
-                <i class="fa-solid fa-trash-can"></i> 삭제
-              </button>
+            <div class="vault-thumb-row">
+              <div class="vault-mini-preview" style="${bgStyle}" onclick="loadDesignFromVault(${idx})" title="클릭하여 불러오기">
+                <span>${hlShort.replace(/</g,'&lt;')}</span>
+              </div>
+              <div style="flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                  <div class="vault-item-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title || '맞춤 표지'}</div>
+                  <div class="vault-item-meta">
+                    <span>${item.clientName || '고객님'}</span>
+                    <span>|</span>
+                    <span>${item.date || ''}</span>
+                  </div>
+                </div>
+                <div class="vault-item-actions" style="margin-top:6px;">
+                  <button type="button" class="btn-vault-load" onclick="loadDesignFromVault(${idx})">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> 불러오기
+                  </button>
+                  <button type="button" class="btn-vault-del" onclick="deleteFromVault(${idx})" title="보관함에서 삭제">
+                    <i class="fa-solid fa-trash-can"></i> 삭제
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        `).join('')}
+        `; }).join('')}
       </div>
       <div class="drawer-footer">
         <button type="button" class="btn-action btn-action-save" style="width:100%; justify-content:center;" onclick="saveDesignToVault()">
@@ -9938,12 +9962,19 @@ function selectLauncherMode(mode) {
   if (mode === 'proposal') {
     coverDocType = 'proposal';
     launcherMode = 'cover';
+    startCoverWorkflow('complete');
+    return;
   } else if (mode === 'cover') {
     coverDocType = 'analysis';
     launcherMode = 'cover';
-  } else {
-    launcherMode = mode;
+    startCoverWorkflow('complete');
+    return;
+  } else if (mode === 'card') {
+    launcherMode = 'card';
+    startNewDesign();
+    return;
   }
+  launcherMode = mode;
   openLauncherStep2(launcherMode);
 }
 
@@ -10035,19 +10066,26 @@ function updateLauncherStepper(activeNum) {
   });
 }
 
+let launcherVaultFilter = 'all';
+
+function setLauncherVaultFilter(f) {
+  launcherVaultFilter = f || 'all';
+  document.querySelectorAll('#launcherVaultFilterBar .vault-filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-vf') === launcherVaultFilter);
+  });
+  renderLauncherVaultGrid();
+}
+window.setLauncherVaultFilter = setLauncherVaultFilter;
+
 function openLauncherAllVault() {
-  const covers = (typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault();
-  const cards = (typeof getCardVault === 'function') ? getCardVault() : [];
-  if (Array.isArray(covers) && covers.length > 0) {
-    launcherMode = 'cover';
-    coverDocType = 'analysis';
-    openLauncherVault();
-  } else if (Array.isArray(cards) && cards.length > 0) {
-    launcherMode = 'card';
-    openLauncherVault();
-  } else {
-    selectLauncherMode('cover');
-  }
+  launcherVaultFilter = 'all';
+  hideAllLauncherSteps();
+  updateLauncherStepper(2);
+  const s3 = document.getElementById('launcherStep3');
+  if (s3) s3.style.display = 'flex';
+  const badge = document.getElementById('launcherVaultModeBadge');
+  if (badge) badge.innerHTML = '<i class="fa-solid fa-box-archive"></i> 내 보관함';
+  setLauncherVaultFilter('all');
 }
 window.openLauncherAllVault = openLauncherAllVault;
 
@@ -10173,93 +10211,118 @@ function getVaultItemsForLauncher(mode) {
   }
 }
 
+function resolveStudioThumbBgStyle(item) {
+  const meta = (typeof getCoverThemeDisplayMeta === 'function') ? getCoverThemeDisplayMeta(item) : {};
+  let imgUrl = item.bgImageUrl || meta.bgImageUrl || '';
+  if (imgUrl && imgUrl.startsWith('studio/')) imgUrl = imgUrl.replace(/^studio\//, '');
+  if (!imgUrl && item.themeStyle && String(item.themeStyle).startsWith('tpl_')) {
+    imgUrl = 'assets/tpl_bg/' + item.themeStyle + '.jpg';
+  }
+  const grad = item.bgGradient || meta.bgGradient || 'linear-gradient(135deg, #0f2942 0%, #0284c7 100%)';
+  if (imgUrl) {
+    return `background-image: url('${imgUrl.replace(/'/g, "\\'")}'), ${grad};`;
+  }
+  return `background: ${grad};`;
+}
+
 function renderLauncherVaultGrid() {
   const container = document.getElementById('launcherVaultGrid');
   if (!container) return;
-  const list = getVaultItemsForLauncher(launcherMode);
 
-  if (!list || list.length === 0) {
+  const covers = ((typeof getCoverVault === 'function') ? getCoverVault() : getStoredVault()) || [];
+  const cards = ((typeof getCardVault === 'function') ? getCardVault() : []) || [];
+
+  // Update filter tab counts
+  const allCnt = covers.length + cards.length;
+  document.querySelectorAll('#launcherVaultFilterBar .vault-filter-pill').forEach(btn => {
+    const vf = btn.getAttribute('data-vf');
+    if (vf === 'all') btn.textContent = '전체 (' + allCnt + ')';
+    else if (vf === 'cover') btn.textContent = '표지 제작소 (' + covers.length + ')';
+    else if (vf === 'card') btn.textContent = '디지털 명함 (' + cards.length + ')';
+  });
+
+  const combined = [];
+  if (launcherVaultFilter === 'all' || launcherVaultFilter === 'cover') {
+    covers.forEach((item, idx) => combined.push({ kind: 'cover', idx, item }));
+  }
+  if (launcherVaultFilter === 'all' || launcherVaultFilter === 'card') {
+    cards.forEach((item, idx) => combined.push({ kind: 'card', idx, item }));
+  }
+
+  if (combined.length === 0) {
     container.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 46px 20px; background: #0f172a; border: 1.5px dashed #334155; border-radius: 14px; color: #94a3b8;">
-        <i class="fa-solid fa-folder-open" style="font-size: 36px; color: #64748b; margin-bottom: 12px; display: block;"></i>
-        <div style="font-size: 15px; font-weight: 750; color: #f8fafc; margin-bottom: 6px;">보관함에 저장된 맞춤 디자인이 없습니다</div>
-        <div style="font-size: 12.5px; color: #94a3b8;">하단 [새 디자인 만들기] 버튼을 눌러 나만의 맞춤 디자인을 시작해 보세요.</div>
+      <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 16px; color: #64748b;">
+        <i class="fa-solid fa-folder-open" style="font-size: 36px; color: #94a3b8; margin-bottom: 12px; display: block;"></i>
+        <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">저장된 디자인이 아직 없습니다</div>
+        <div style="font-size: 12.5px; color: #64748b;">표지 제작소나 디지털 명함에서 디자인을 저장하면 이곳에 썸네일로 정리됩니다.</div>
       </div>
     `;
     return;
   }
 
-  if (launcherMode === 'cover') {
-    container.innerHTML = list.map((item, idx) => `
-      <div class="launcher-vault-card" onclick="loadLauncherVaultItem(${idx})">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:11px; padding:3px 8px; border-radius:4px; background:#1e293b; color:#38bdf8; font-weight:800; border:1px solid #334155;">
-              ${(typeof getCoverThemeDisplayMeta === 'function') ? getCoverThemeDisplayMeta(item).themeName : (item.themeName || '맞춤 표지')}
-            </span>
-            <span style="font-size:11.5px; color:#64748b;">${item.date || '저장됨'}</span>
-          </div>
-          <div style="font-size:16px; font-weight:850; color:#f8fafc; margin-bottom:6px; line-height:1.35;">
-            ${item.title || (item.headline ? item.headline.replace('\n', ' ') : '보장분석 제안서')}
-          </div>
-          <div style="font-size:13px; color:#94a3b8; margin-bottom:14px; display:flex; align-items:center; gap:6px;">
-            <i class="fa-solid fa-user" style="color:#0284c7; font-size:11px;"></i>
-            <span>${item.clientName || '고객님'}</span>
-            <span style="color:#475569;">|</span>
-            <span>${item.plannerName || '설계사'}</span>
-          </div>
-        </div>
+  const escV = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:14px; border-top:1px solid #1e293b; margin-top:8px;">
-          <div style="display:flex; gap:6px; align-items:center;">
-            <span style="width:14px; height:14px; border-radius:50%; background:${item.mainColor || '#0284c7'}; border:1.5px solid #fff;"></span>
-            <span style="width:14px; height:14px; border-radius:50%; background:${item.accentColor || '#f59e0b'}; border:1.5px solid #fff;"></span>
+  container.innerHTML = combined.map(({ kind, idx, item }) => {
+    if (kind === 'cover') {
+      const bgStyle = resolveStudioThumbBgStyle(item);
+      const hl = (item.headline || item.title || '맞춤 리포트 표지').replace(/\n/g, ' ');
+      const sub = (item.clientName || '고객님') + ' · ' + (item.plannerName || '설계사');
+      return `
+        <div class="lv-thumb-card" onclick="openUnifiedVaultItem('cover', ${idx})">
+          <div class="lv-thumb-box">
+            <span class="lv-cat-badge">표지</span>
+            <div class="lv-mini-a4" style="${bgStyle}">
+              <div class="lv-mini-hl">${escV(hl)}</div>
+              <div class="lv-mini-sub">${escV(sub)}</div>
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="btn-launcher-vault-del" onclick="event.stopPropagation(); deleteLauncherVaultItem(${idx})" title="보관함에서 삭제">
-              <i class="fa-solid fa-trash-can"></i> 삭제
-            </button>
-            <button type="button" class="btn-action btn-action-save" style="padding:6px 14px; font-size:12px; pointer-events:none;">
-              <i class="fa-solid fa-pen-to-square"></i> 이 디자인 편집
-            </button>
-          </div>
-        </div>
-      </div>
-    `).join('');
-  } else {
-    container.innerHTML = list.map((item, idx) => `
-      <div class="launcher-vault-card" onclick="loadLauncherVaultItem(${idx})">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:11px; padding:3px 8px; border-radius:4px; background:#1e293b; color:#c084fc; font-weight:800; border:1px solid #334155;">
-              ${item.tag || '모바일 명함'}
-            </span>
-            <span style="font-size:11.5px; color:#64748b;">스마트 명함</span>
-          </div>
-          <div style="font-size:16px; font-weight:850; color:#f8fafc; margin-bottom:6px; line-height:1.35;">
-            ${item.themeName || item.name + ' 명함'}
-          </div>
-          <div style="font-size:13px; color:#94a3b8; margin-bottom:14px; display:flex; align-items:center; gap:6px;">
-            <i class="fa-solid fa-address-card" style="color:#a855f7; font-size:11px;"></i>
-            <span>${item.name} ${item.officialTitle || ''}</span>
+          <div class="lv-card-body">
+            <div class="lv-card-title">${escV(item.title || hl)}</div>
+            <div class="lv-card-meta">${escV(item.date || '저장됨')} · ${escV(item.clientName || '고객님')}</div>
+            <div class="lv-card-acts">
+              <button type="button" class="lv-btn-open">불러오기</button>
+              <button type="button" class="lv-btn-del" onclick="event.stopPropagation(); deleteUnifiedVaultItem('cover', ${idx})">삭제</button>
+            </div>
           </div>
         </div>
-
-        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:14px; border-top:1px solid #1e293b; margin-top:8px;">
-          <div style="width:24px; height:24px; border-radius:6px; background:${item.bgGradient || '#0284c7'}; border:1px solid #475569;"></div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="btn-launcher-vault-del" onclick="event.stopPropagation(); deleteLauncherVaultItem(${idx})" title="보관함에서 삭제">
-              <i class="fa-solid fa-trash-can"></i> 삭제
-            </button>
-            <button type="button" class="btn-action btn-action-save" style="padding:6px 14px; font-size:12px; pointer-events:none;">
-              <i class="fa-solid fa-pen-to-square"></i> 이 디자인 편집
-            </button>
+      `;
+    } else {
+      const grad = item.bgGradient || 'linear-gradient(135deg, #0f2942 0%, #059669 100%)';
+      const title = item.themeName || ((item.name || '내') + ' 디지털 명함');
+      return `
+        <div class="lv-thumb-card" onclick="openUnifiedVaultItem('card', ${idx})">
+          <div class="lv-thumb-box">
+            <span class="lv-cat-badge card">명함</span>
+            <div class="lv-mini-a4" style="background: ${grad};">
+              <div class="lv-mini-hl">${escV(item.name || '디지털 명함')}</div>
+              <div class="lv-mini-sub">${escV(item.officialTitle || item.tag || '모바일 명함')}</div>
+            </div>
+          </div>
+          <div class="lv-card-body">
+            <div class="lv-card-title">${escV(title)}</div>
+            <div class="lv-card-meta">${escV(item.name || '')} ${escV(item.officialTitle || '')}</div>
+            <div class="lv-card-acts">
+              <button type="button" class="lv-btn-open">불러오기</button>
+              <button type="button" class="lv-btn-del" onclick="event.stopPropagation(); deleteUnifiedVaultItem('card', ${idx})">삭제</button>
+            </div>
           </div>
         </div>
-      </div>
-    `).join('');
-  }
+      `;
+    }
+  }).join('');
 }
+
+function openUnifiedVaultItem(kind, idx) {
+  launcherMode = kind;
+  loadLauncherVaultItem(idx);
+}
+window.openUnifiedVaultItem = openUnifiedVaultItem;
+
+function deleteUnifiedVaultItem(kind, idx) {
+  launcherMode = kind;
+  deleteLauncherVaultItem(idx);
+}
+window.deleteUnifiedVaultItem = deleteUnifiedVaultItem;
 
 function loadLauncherVaultItem(idx) {
   const list = getVaultItemsForLauncher(launcherMode);
@@ -10772,3 +10835,21 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 });
+
+
+function applyQuickCoverTitle(presetKey) {
+  const MAP = {
+    analysis: { headline: '보장분석\n리포트', docType: 'analysis' },
+    proposal: { headline: '맞춤 보험\n가입제안서', docType: 'proposal' },
+    remodel:  { headline: '보장 리모델링\n제안서', docType: 'proposal' },
+    corp:     { headline: '법인 · 상속\n컨설팅 리포트', docType: 'analysis' }
+  };
+  const p = MAP[presetKey] || MAP.analysis;
+  coverDocType = p.docType;
+  if (typeof coverState === 'object' && coverState) {
+    coverState.headline = p.headline;
+    if (typeof renderCoverCanvas === 'function') renderCoverCanvas();
+    if (typeof showToast === 'function') showToast('표지 제목이 [' + p.headline.replace(/\n/g, ' ') + ']로 변경되었습니다.');
+  }
+}
+window.applyQuickCoverTitle = applyQuickCoverTitle;

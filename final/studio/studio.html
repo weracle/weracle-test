@@ -2738,7 +2738,276 @@
       }
     }
 
-  </style>
+    /* === 스튜디오 3대 리뉴얼: 4카드 런처 · 밝은 썸네일 보관함 · 원클릭 제목 프리셋 === */
+  .sl-pgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  @media (max-width: 960px) {
+    .sl-pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+  .sl-pcard.is-unified-cover {
+    border: 2px solid #0284c7 !important;
+    box-shadow: 0 10px 26px rgba(2, 132, 199, 0.14) !important;
+  }
+  .sl-pcard.is-unified-cover .sl-pbtn {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+  }
+
+  /* 통일된 밝은 보관함 썸네일 갤러리 */
+  .vault-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 6px 0 18px;
+    flex-wrap: wrap;
+  }
+  .vault-filter-pill {
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 800;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .vault-filter-pill:hover {
+    border-color: #0284c7;
+    color: #0284c7;
+    background: #f0f9ff;
+  }
+  .vault-filter-pill.active {
+    background: #113f67;
+    border-color: #113f67;
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(17, 63, 103, 0.22);
+  }
+  .launcher-vault-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)) !important;
+    gap: 16px !important;
+    width: 100% !important;
+    max-width: 1040px !important;
+  }
+  .lv-thumb-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .lv-thumb-card:hover {
+    border-color: #0284c7;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgba(2, 132, 199, 0.16);
+  }
+  .lv-thumb-box {
+    height: 185px;
+    position: relative;
+    overflow: hidden;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lv-cat-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: #ffffff;
+    background: #0284c7;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  }
+  .lv-cat-badge.card { background: #059669; }
+  .lv-mini-a4 {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 12px;
+    text-align: left;
+  }
+  .lv-mini-a4::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.15) 55%, rgba(15, 23, 42, 0.65) 100%);
+    pointer-events: none;
+  }
+  .lv-mini-a4 > * { position: relative; z-index: 2; }
+  .lv-mini-hl {
+    font-size: 12.5px;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.3;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    margin-top: 22px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .lv-mini-sub {
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  }
+  .lv-card-body {
+    padding: 11px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+  .lv-card-title {
+    font-size: 13px;
+    font-weight: 900;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lv-card-meta {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .lv-card-acts {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    margin-top: auto;
+  }
+  .lv-btn-open {
+    border: none;
+    background: #113f67;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 7px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .lv-btn-open:hover { background: #0284c7; }
+  .lv-btn-del {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #dc2626;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 7px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .lv-btn-del:hover { background: #fee2e2; }
+
+  /* 편집기 좌측 보관함 미니 썸네일 카드 */
+  .vault-thumb-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .vault-mini-preview {
+    width: 66px;
+    height: 86px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid #cbd5e1;
+    position: relative;
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 5px;
+  }
+  .vault-mini-preview::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.68) 100%);
+  }
+  .vault-mini-preview span {
+    position: relative;
+    z-index: 2;
+    font-size: 8.5px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* 원클릭 표지 제목 프리셋 바 (템플릿 드로어 상단) */
+  .cover-title-preset-box {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 11px;
+    padding: 9px 10px;
+    margin-bottom: 12px;
+  }
+  .ctp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 7px;
+  }
+  .ctp-lbl {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #0369a1;
+  }
+  .ctp-blank-btn {
+    border: 1px dashed #64748b;
+    background: #ffffff;
+    color: #334155;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .ctp-blank-btn:hover { border-color: #0284c7; color: #0284c7; }
+  .ctp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ctp-chip {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .ctp-chip:hover { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
+</style>
 </head>
 <body>
 
@@ -2836,45 +3105,31 @@
             </div>
           </div>
 
-          <!-- 3. 보장분석 표지 -->
-          <div class="sl-pcard" onclick="selectLauncherMode('cover')">
+          <!-- 3. 표지 제작소 (보장분석 · 가입제안서 통합) -->
+          <div class="sl-pcard is-unified-cover" onclick="selectLauncherMode('cover')">
             <div class="sl-pvis sl-vis-a4">
               <span class="sl-pnum">3</span>
               <span id="launcherCountCover" class="sl-ptag-right sl-pill-vault launcher-count-pill"></span>
-              <img class="sl-cover-img" src="assets/tpl_bg/tpl_general_a.jpg" alt="보장분석 표지">
+              <img class="sl-cover-img" src="assets/tpl_bg/tpl_general_a.jpg" alt="표지 제작소">
             </div>
             <div class="sl-pbody">
-              <div class="sl-pnm">보장분석 표지</div>
-              <div class="sl-pds">고객 맞춤 제목·로고 A4 리포트 표지 제작</div>
-              <button type="button" class="sl-pbtn">표지 시작 →</button>
+              <div class="sl-pnm" style="color:#0284c7;">표지 제작소</div>
+              <div class="sl-pds">보장분석 · 가입제안서 · 맞춤 리포트 A4 표지 제작</div>
+              <button type="button" class="sl-pbtn">표지 만들기 →</button>
             </div>
           </div>
 
-          <!-- 4. 가입제안서 표지 -->
-          <div class="sl-pcard" onclick="selectLauncherMode('proposal')">
-            <div class="sl-pvis sl-vis-a4">
-              <span class="sl-pnum">4</span>
-              <span id="launcherCountProposal" class="sl-ptag-right sl-pill-vault launcher-count-pill"></span>
-              <img class="sl-cover-img" src="../branding/assets/sol_proposal.png" alt="가입제안서 표지">
-            </div>
-            <div class="sl-pbody">
-              <div class="sl-pnm">가입제안서 표지</div>
-              <div class="sl-pds">제안서 요약 브리핑 결합용 맞춤 A4 표지</div>
-              <button type="button" class="sl-pbtn">표지 시작 →</button>
-            </div>
-          </div>
-
-          <!-- 5. 디지털 명함 -->
+          <!-- 4. 디지털 명함 -->
           <div class="sl-pcard" onclick="selectLauncherMode('card')">
             <div class="sl-pvis sl-vis-a4">
-              <span class="sl-pnum">5</span>
+              <span class="sl-pnum">4</span>
               <span id="launcherCountCard" class="sl-ptag-right sl-pill-vault launcher-count-pill"></span>
               <img class="sl-cover-img" src="../branding/assets/sol_card.png" alt="디지털 명함">
             </div>
             <div class="sl-pbody">
               <div class="sl-pnm">디지털 명함</div>
               <div class="sl-pds">스마트폰으로 바로 공유하는 모바일 명함</div>
-              <button type="button" class="sl-pbtn">명함 시작 →</button>
+              <button type="button" class="sl-pbtn">명함 만들기 →</button>
             </div>
           </div>
         </div>
@@ -2998,23 +3253,29 @@
         </button>
       </div>
 
-      <!-- STEP 3: 보관함 목록 (기존 디자인 선택) -->
+      <!-- STEP 3: 보관함 목록 (통합 썸네일 갤러리) -->
       <div id="launcherStep3" style="width: 100%; display: none; flex-direction: column; align-items: center;">
         <div class="launcher-badge" id="launcherVaultModeBadge">
-          <i class="fa-solid fa-box-archive"></i> 내 보관함 디자인 목록
+          <i class="fa-solid fa-box-archive"></i> 내 보관함
         </div>
-        <h1 class="launcher-title">수정할 디자인을 선택하세요</h1>
-        <p class="launcher-desc">
-          보관함에서 원하는 항목을 클릭하시면 해당 디자인이 적용된 상태로 편집기가 열립니다.
+        <h1 class="launcher-title" style="font-size:24px; margin-bottom:4px;">저장된 디자인을 한눈에 보고 불러오세요</h1>
+        <p class="launcher-desc" style="margin-bottom:8px;">
+          원하는 썸네일을 클릭하면 해당 디자인이 적용된 상태로 편집기가 바로 열립니다.
         </p>
 
-        <!-- Dynamic Vault Cards Grid -->
+        <div class="vault-filter-bar" id="launcherVaultFilterBar">
+          <button type="button" class="vault-filter-pill active" data-vf="all" onclick="setLauncherVaultFilter('all')">전체</button>
+          <button type="button" class="vault-filter-pill" data-vf="cover" onclick="setLauncherVaultFilter('cover')">표지 제작소</button>
+          <button type="button" class="vault-filter-pill" data-vf="card" onclick="setLauncherVaultFilter('card')">디지털 명함</button>
+        </div>
+
+        <!-- Dynamic Thumbnail Vault Cards Grid -->
         <div class="launcher-vault-grid" id="launcherVaultGrid">
           <!-- Injected dynamically by JS -->
         </div>
 
-        <button type="button" class="launcher-back-btn" onclick="backToLauncherStep2()">
-          <i class="fa-solid fa-arrow-left"></i> 작업 방식 선택으로 돌아가기
+        <button type="button" class="launcher-back-btn" onclick="backToLauncherStep1()" style="margin-top:20px;">
+          <i class="fa-solid fa-arrow-left"></i> 스튜디오 처음으로 돌아가기
         </button>
       </div>
 
@@ -3216,6 +3477,6 @@
   <script src="../login/config.js"></script>
   <script src="../login/auth.js"></script>
   <script src="../shared.js?v=20261223_cardphoto2"></script>
-  <script src="studio_logic.js?v=20261223_cardphoto2"></script>
+  <script src="studio_logic.js?v=20261230_renew1"></script>
 </body>
 </html>

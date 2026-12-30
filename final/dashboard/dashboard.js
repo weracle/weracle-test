@@ -5005,55 +5005,107 @@ function copyInsCodeText(btnEl, encodedVal) {
   }
 }
 
-function openInsCodePopover(ev, encodedName) {
+function openInsCodePopover(ev, encodedName, forceEdit) {
   if (ev) {
     ev.preventDefault();
     ev.stopPropagation();
   }
   const name = decodeURIComponent(encodedName || '');
   if (!name) return;
-  const entry = getInsCodeEntry(name);
-  const hasCode = !!(entry && (entry.id || entry.pw));
-
-  // 아직 코드가 등록되지 않은 보험사면 바로 설정 모달로 안내
-  if (!hasCode) {
-    closeInsCodePopover();
-    openInsCodeSettingsModal(name);
-    return;
-  }
 
   const pop = document.getElementById('insCodePopover');
   const sb = document.getElementById('ins-sidebar');
   if (!pop) return;
 
-  if (_insCodePopoverTarget === name && pop.classList.contains('show')) {
+  if (!forceEdit && _insCodePopoverTarget === name && pop.classList.contains('show')) {
     closeInsCodePopover();
     return;
   }
   _insCodePopoverTarget = name;
 
+  const entry = getInsCodeEntry(name);
+  const hasCode = !!(entry && ((entry.id || '').trim() || (entry.pw || '').trim()));
+  const isEditMode = !!forceEdit || !hasCode;
+
+  renderInsCodePopoverContent(name, isEditMode);
+
+  pop.classList.add('show');
+  if (sb) sb.classList.add('keep-open');
+
+  // Position cleanly to the left of the sidebar & within viewport
+  const rect = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { top: 140 };
+  const sbRect = sb ? sb.getBoundingClientRect() : { left: window.innerWidth - 220 };
+  const popH = pop.offsetHeight || 200;
+  const popW = pop.offsetWidth || 254;
+  let top = Math.max(12, Math.min(rect.top - 16, window.innerHeight - popH - 12));
+  let left = Math.max(12, sbRect.left - popW - 12);
+  pop.style.top = top + 'px';
+  pop.style.left = left + 'px';
+}
+
+function renderInsCodePopoverContent(name, isEditMode) {
+  const pop = document.getElementById('insCodePopover');
+  if (!pop) return;
+  const entry = getInsCodeEntry(name) || { id: '', pw: '', memo: '', link: '' };
   const stdIns = insData.find(i => i.name === name);
-  const link = (stdIns && stdIns.link) || normalizeInsLink(entry.link);
+  const encName = encodeURIComponent(name);
   const logoHtml = stdIns
     ? `<img src="${stdIns.logoUrl}" alt="${escapeHtml(name)}" onerror="this.style.display='none'">`
     : `<span style="font-size:15px;">⭐</span>`;
 
+  if (isEditMode) {
+    pop.innerHTML = `
+      <div class="icp-head">
+        <div class="icp-co">${logoHtml}<b>${escapeHtml(name)}</b></div>
+        <div class="icp-head-acts">
+          <button type="button" class="icp-close-btn" onclick="closeInsCodePopover()">✕</button>
+        </div>
+      </div>
+      <div class="icp-field">
+        <div class="icp-lbl">아이디 (설계사 코드)</div>
+        <input type="text" id="icpEditId" class="icm-inp" placeholder="아이디 / 코드 입력" value="${escapeHtml(entry.id || '')}" />
+      </div>
+      <div class="icp-field">
+        <div class="icp-lbl">비밀번호</div>
+        <div class="icm-pw-wrap">
+          <input type="password" id="icpEditPw" class="icm-inp" placeholder="비밀번호 입력" value="${escapeHtml(entry.pw || '')}" />
+          <button type="button" class="icm-pw-eye" onclick="toggleIcmPwInput(this)" title="비밀번호 보기">👁</button>
+        </div>
+      </div>
+      <div class="icp-field">
+        <div class="icp-lbl">메모 (선택)</div>
+        <input type="text" id="icpEditMemo" class="icm-inp" placeholder="OTP·인증서 등 메모" value="${escapeHtml(entry.memo || '')}" />
+      </div>
+      <div id="icpSaveMsg" style="font-size:11px; font-weight:700; color:#059669; margin-bottom:6px; display:none;"></div>
+      <div style="display:flex; gap:6px;">
+        ${(entry.id || entry.pw) ? `<button type="button" class="icp-edit-btn" style="flex:0 0 auto; padding:7px 10px;" onclick="renderInsCodePopoverContent(decodeURIComponent('${encName}'), false)">취소</button>` : ''}
+        <button type="button" id="icpQuickSaveBtn" class="icp-go-btn" style="border:none; cursor:pointer;" onclick="saveSingleInsCodeFromPopover('${encName}')">💾 저장</button>
+      </div>
+    `;
+    setTimeout(() => {
+      const inp = document.getElementById('icpEditId');
+      if (inp) inp.focus();
+    }, 30);
+    return;
+  }
+
+  // 깔끔하게 딱 그 회사의 아이디·비번(+메모)만 표시
   pop.innerHTML = `
     <div class="icp-head">
       <div class="icp-co">${logoHtml}<b>${escapeHtml(name)}</b></div>
       <div class="icp-head-acts">
-        <button type="button" class="icp-edit-btn" onclick="closeInsCodePopover(); openInsCodeSettingsModal('${encodeURIComponent(name)}');">수정</button>
+        <button type="button" class="icp-edit-btn" onclick="renderInsCodePopoverContent(decodeURIComponent('${encName}'), true)">수정</button>
         <button type="button" class="icp-close-btn" onclick="closeInsCodePopover()">✕</button>
       </div>
     </div>
     <div class="icp-field">
-      <div class="icp-lbl">설계사 코드 (ID)</div>
+      <div class="icp-lbl">아이디 (코드)</div>
       <div class="icp-val-row">
         <span class="icp-val">${escapeHtml(entry.id || '-')}</span>
         ${entry.id ? `<button type="button" class="icp-copy-btn" onclick="copyInsCodeText(this, '${encodeURIComponent(entry.id)}')">복사</button>` : ''}
       </div>
     </div>
-    <div class="icp-field">
+    <div class="icp-field" style="margin-bottom:${entry.memo ? '7px' : '0'};">
       <div class="icp-lbl">비밀번호</div>
       <div class="icp-val-row">
         <span class="icp-val" id="icpPwVal">${entry.pw ? '••••••••••' : '-'}</span>
@@ -5062,22 +5114,93 @@ function openInsCodePopover(ev, encodedName) {
         </div>
       </div>
     </div>
-    ${entry.memo ? `<div class="icp-memo">📝 ${escapeHtml(entry.memo)}</div>` : ''}
-    ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener" class="icp-go-btn">🔗 ${escapeHtml(name)} 전산 열기 ↗</a>` : ''}
+    ${entry.memo ? `<div class="icp-memo" style="margin-bottom:0;">📝 ${escapeHtml(entry.memo)}</div>` : ''}
   `;
+}
 
-  pop.classList.add('show');
-  if (sb) sb.classList.add('keep-open');
+async function saveSingleInsCodeFromPopover(encName) {
+  const name = decodeURIComponent(encName || '');
+  if (!name) return;
+  const id = String((document.getElementById('icpEditId') || {}).value || '').trim();
+  const pw = String((document.getElementById('icpEditPw') || {}).value || '').trim();
+  const memo = String((document.getElementById('icpEditMemo') || {}).value || '').trim();
+  const btn = document.getElementById('icpQuickSaveBtn');
+  const msg = document.getElementById('icpSaveMsg');
 
-  // Position cleanly to the left of the sidebar & within viewport
-  const rect = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { top: 140 };
-  const sbRect = sb ? sb.getBoundingClientRect() : { left: window.innerWidth - 220 };
-  const popH = pop.offsetHeight || 220;
-  const popW = pop.offsetWidth || 254;
-  let top = Math.max(12, Math.min(rect.top - 16, window.innerHeight - popH - 12));
-  let left = Math.max(12, sbRect.left - popW - 12);
-  pop.style.top = top + 'px';
-  pop.style.left = left + 'px';
+  const ctx = getInsCodeUserContext();
+  if (insCodeState.userId !== ctx.uId) {
+    hydrateInsCodesFromCache(ctx.uId);
+  }
+  const stdIns = insData.find(i => i.name === name);
+  const existing = insCodeState.map[name];
+
+  if (!id && !pw && !memo) {
+    delete insCodeState.map[name];
+  } else {
+    const link = (stdIns && stdIns.link) || (existing && existing.link) || '';
+    const isCustom = !stdIns;
+    insCodeState.map[name] = { id, pw, memo, link, isCustom };
+    if (isCustom) {
+      const idx = (insCodeState.customList || []).findIndex(c => c.name === name);
+      if (idx >= 0) {
+        insCodeState.customList[idx] = { ...insCodeState.customList[idx], id, pw, memo };
+      }
+    }
+  }
+
+  insCodeState.userId = ctx.uId;
+  persistInsCodesToCache(ctx.uId);
+  renderInsWidget();
+
+  // 구글 시트에도 즉시 동기화
+  if (ctx.sheetId && ctx.token) {
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 저장 중...'; }
+    try {
+      const nowStr = new Date().toLocaleString('ko-KR');
+      const sheetRows = [INS_CODE_HEADERS];
+      insData.forEach(ins => {
+        const d = insCodeState.map[ins.name];
+        if (d && (d.id || d.pw || d.memo)) {
+          sheetRows.push(['기본', ins.name, d.id || '', d.pw || '', d.memo || '', ins.link || '', nowStr]);
+        }
+      });
+      (insCodeState.customList || []).forEach(c => {
+        if (!c || !c.name) return;
+        const d = insCodeState.map[c.name] || c;
+        sheetRows.push(['직접추가', c.name, d.id || '', d.pw || '', d.memo || '', d.link || '', nowStr]);
+      });
+      await ensureInsCodeSheetTab(ctx.sheetId, ctx.token);
+      await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${ctx.sheetId}/values/${encodeURIComponent(INS_CODE_SHEET_NAME)}!A1:G300:clear`,
+        { method: 'POST', headers: { Authorization: `Bearer ${ctx.token}` } }
+      );
+      const putRes = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${ctx.sheetId}/values/${encodeURIComponent(INS_CODE_SHEET_NAME)}!A1:G${sheetRows.length}?valueInputOption=RAW`,
+        {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${ctx.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values: sheetRows })
+        }
+      );
+      if (!putRes.ok) throw new Error('PUT_ERR_' + putRes.status);
+    } catch (err) {
+      console.warn('[InsCode] Quick save sheet sync failed:', err);
+      if (msg) {
+        msg.style.display = 'block';
+        msg.style.color = '#d97706';
+        msg.textContent = '기기에 저장됨 (시트 재연동 필요)';
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 저장'; }
+    }
+  }
+
+  // 저장 완료 후 깔끔한 보기 화면으로 전환 (비웠으면 닫기)
+  if (!id && !pw) {
+    closeInsCodePopover();
+  } else {
+    renderInsCodePopoverContent(name, false);
+  }
 }
 
 function togglePopPw(encPw) {
@@ -5447,6 +5570,8 @@ async function saveInsCodesFromModal() {
 })();
 
 window.openInsCodePopover = openInsCodePopover;
+window.renderInsCodePopoverContent = renderInsCodePopoverContent;
+window.saveSingleInsCodeFromPopover = saveSingleInsCodeFromPopover;
 window.closeInsCodePopover = closeInsCodePopover;
 window.openInsCodeSettingsModal = openInsCodeSettingsModal;
 window.closeInsCodeSettingsModal = closeInsCodeSettingsModal;

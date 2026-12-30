@@ -5629,7 +5629,7 @@ function renderDashboardNotices() {
   if (cntEl) cntEl.textContent = visible.length + '건';
 
   if (visible.length === 0) {
-    listEl.innerHTML = '<div class="wh-notice-empty">등록된 주요소식이 없습니다.<br>통합관리자페이지에서 공지를 등록하면 이곳에 표시됩니다.</div>';
+    listEl.innerHTML = '<div class="wh-notice-empty">등록된 주요소식이 없습니다.</div>';
     return;
   }
 

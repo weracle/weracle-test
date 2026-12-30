@@ -411,8 +411,13 @@
   }
 
   function getFilteredVaultItems() {
+    // 표지 제작소 통합 이후: 저장된 모든 표지를 보장분석·가입제안서 어디서든 불러올 수 있도록 전체 노출 (현재 문서 유형과 일치하는 표지를 상단 우선 정렬)
     const target = state.activeDocCategory === 'analysis' ? 'analysis' : 'proposal';
-    return state.vaultItems.filter(v => v._purpose === target);
+    return [...state.vaultItems].sort((a, b) => {
+      const aMatch = a._purpose === target ? 0 : 1;
+      const bMatch = b._purpose === target ? 0 : 1;
+      return aMatch - bMatch;
+    });
   }
 
   function getSelectedCover() {

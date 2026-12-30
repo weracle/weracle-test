@@ -4715,7 +4715,6 @@ function switchMobilePortalTab(tab) {
               </div>
             </div>
           </div>
-          ${entry.memo ? `<div class="icp-memo" style="margin-bottom:0;">📝 ${escapeHtml(entry.memo)}</div>` : ''}
         </div>
       ` : '';
       return `
@@ -5072,10 +5071,6 @@ function renderInsCodePopoverContent(name, isEditMode) {
           <button type="button" class="icm-pw-eye" onclick="toggleIcmPwInput(this)" title="비밀번호 보기">👁</button>
         </div>
       </div>
-      <div class="icp-field">
-        <div class="icp-lbl">메모 (선택)</div>
-        <input type="text" id="icpEditMemo" class="icm-inp" placeholder="OTP·인증서 등 메모" value="${escapeHtml(entry.memo || '')}" />
-      </div>
       <div id="icpSaveMsg" style="font-size:11px; font-weight:700; color:#059669; margin-bottom:6px; display:none;"></div>
       <div style="display:flex; gap:6px;">
         ${(entry.id || entry.pw) ? `<button type="button" class="icp-edit-btn" style="flex:0 0 auto; padding:7px 10px;" onclick="renderInsCodePopoverContent(decodeURIComponent('${encName}'), false)">취소</button>` : ''}
@@ -5105,7 +5100,7 @@ function renderInsCodePopoverContent(name, isEditMode) {
         ${entry.id ? `<button type="button" class="icp-copy-btn" onclick="copyInsCodeText(this, '${encodeURIComponent(entry.id)}')">복사</button>` : ''}
       </div>
     </div>
-    <div class="icp-field" style="margin-bottom:${entry.memo ? '7px' : '0'};">
+    <div class="icp-field" style="margin-bottom:0;">
       <div class="icp-lbl">비밀번호</div>
       <div class="icp-val-row">
         <span class="icp-val" id="icpPwVal">${entry.pw ? '••••••••••' : '-'}</span>
@@ -5114,7 +5109,6 @@ function renderInsCodePopoverContent(name, isEditMode) {
         </div>
       </div>
     </div>
-    ${entry.memo ? `<div class="icp-memo" style="margin-bottom:0;">📝 ${escapeHtml(entry.memo)}</div>` : ''}
   `;
 }
 
@@ -5391,9 +5385,8 @@ function renderInsCodeSettingsRows() {
   let html = `
     <div class="icm-tbl-head">
       <span>보험사 / 사이트명</span>
-      <span>설계사 코드 (ID)</span>
+      <span>아이디 (설계사 코드)</span>
       <span>비밀번호</span>
-      <span>메모 (OTP·인증서 등)</span>
       <span></span>
     </div>
   `;
@@ -5421,7 +5414,6 @@ function renderInsCodeSettingsRows() {
             <input class="icm-inp" type="password" placeholder="비밀번호" value="${escapeHtml(d.pw)}" oninput="onInsStdInput('${enc}','pw',this.value)" />
             <button type="button" class="icm-pw-eye" title="비밀번호 보기" onclick="toggleIcmPwInput(this)">👁</button>
           </div>
-          <input class="icm-inp" type="text" placeholder="메모 (선택)" value="${escapeHtml(d.memo)}" oninput="onInsStdInput('${enc}','memo',this.value)" />
           <button type="button" class="icm-clear-btn" title="초기화" onclick="clearInsStdRow('${enc}')">↺</button>
         </div>
       `;
@@ -5456,7 +5448,6 @@ function renderInsCodeSettingsRows() {
               <input class="icm-inp" type="password" placeholder="비밀번호" value="${escapeHtml(c.pw)}" oninput="onInsCustomInput('${c.uid}','pw',this.value)" />
               <button type="button" class="icm-pw-eye" title="비밀번호 보기" onclick="toggleIcmPwInput(this)">👁</button>
             </div>
-            <input class="icm-inp" type="text" placeholder="메모 (선택)" value="${escapeHtml(c.memo)}" oninput="onInsCustomInput('${c.uid}','memo',this.value)" />
             <button type="button" class="icm-clear-btn" title="삭제" style="color:#ef4444; font-weight:900;" onclick="deleteCustomInsCodeRow('${c.uid}')">✕</button>
             <div class="icm-custom-sub">
               <input class="icm-inp" type="text" placeholder="🔗 접속 링크 URL (선택, 예: https://iims.inca.co.kr)" value="${escapeHtml(c.link)}" oninput="onInsCustomInput('${c.uid}','link',this.value)" />

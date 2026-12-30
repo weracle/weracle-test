@@ -5581,3 +5581,150 @@ window.toggleMobPw = toggleMobPw;
 window.toggleMobileInsDrawer = toggleMobileInsDrawer;
 window.loadInsCodesForCurrentUser = loadInsCodesForCurrentUser;
 window.resetInsCodeStateOnLogout = resetInsCodeStateOnLogout;
+
+
+// =========================================================================
+// 📢 홈화면 우측 상단: 위라클 주요소식 (통합관리자페이지 app_notices 실시간 연동)
+// =========================================================================
+const DASH_NOTICE_CACHE_KEY = 'weracle_dashboard_notices_v1';
+let dashNoticesList = [];
+
+function formatDashNoticeDate(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return mm + '.' + dd;
+  } catch (e) { return ''; }
+}
+
+function getDashNoticePriorityMeta(p) {
+  if (p === 'urgent') return { cls: 'urgent', label: '🚨 긴급' };
+  if (p === 'important') return { cls: 'important', label: '🔴 중요' };
+  return { cls: 'normal', label: '📢 공지' };
+}
+
+function filterNoticesForCurrentUser(items) {
+  const profile = (typeof getParentProp === 'function' ? getParentProp('currentProfile') : null) || window.currentProfile || null;
+  const grade = String((profile && (profile.grade || profile.membership_grade)) || '').toLowerCase();
+  const isVip = grade.includes('vip') || grade.includes('svip') || grade.includes('admin');
+  return (Array.isArray(items) ? items : []).filter(n => {
+    if (!n || !n.title) return false;
+    const t = String(n.target || 'all').toLowerCase();
+    if (t === 'all' || !t) return true;
+    if (t === 'vip') return isVip;
+    if (t === 'basic') return !isVip;
+    return true;
+  });
+}
+
+function renderDashboardNotices() {
+  const listEl = document.getElementById('dashboardNoticeList');
+  const cntEl = document.getElementById('dashNoticeCount');
+  if (!listEl) return;
+
+  const visible = filterNoticesForCurrentUser(dashNoticesList);
+  if (cntEl) cntEl.textContent = visible.length + '건';
+
+  if (visible.length === 0) {
+    listEl.innerHTML = '<div class="wh-notice-empty">등록된 주요소식이 없습니다.<br>통합관리자페이지에서 공지를 등록하면 이곳에 표시됩니다.</div>';
+    return;
+  }
+
+  listEl.innerHTML = visible.map((n, idx) => {
+    const pm = getDashNoticePriorityMeta(n.priority);
+    const dt = formatDashNoticeDate(n.created_at);
+    return `
+      <button type="button" class="wh-notice-item" onclick="openDashNoticeDetail(${idx})">
+        <div class="wh-notice-top">
+          <span class="wh-notice-pill ${pm.cls}">${pm.label}</span>
+          <span class="wh-notice-date">${escapeHtml(dt)}</span>
+        </div>
+        <div class="wh-notice-title">${escapeHtml(n.title)}</div>
+        ${n.content ? `<div class="wh-notice-preview">${escapeHtml(String(n.content).replace(/\s+/g, ' '))}</div>` : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+function openDashNoticeDetail(idx) {
+  const visible = filterNoticesForCurrentUser(dashNoticesList);
+  const n = visible[idx];
+  if (!n) return;
+  const modal = document.getElementById('dashNoticeDetailModal');
+  if (!modal) return;
+  const pm = getDashNoticePriorityMeta(n.priority);
+  const badgeEl = document.getElementById('dnModalBadge');
+  const dateEl = document.getElementById('dnModalDate');
+  const titleEl = document.getElementById('dnModalTitle');
+  const bodyEl = document.getElementById('dnModalBody');
+  const authEl = document.getElementById('dnModalAuthor');
+
+  if (badgeEl) {
+    badgeEl.className = 'wh-notice-pill ' + pm.cls;
+    badgeEl.textContent = pm.label;
+  }
+  if (dateEl) {
+    try {
+      dateEl.textContent = n.created_at ? new Date(n.created_at).toLocaleDateString('ko-KR') : '';
+    } catch (e) { dateEl.textContent = ''; }
+  }
+  if (titleEl) titleEl.textContent = n.title || '';
+  if (bodyEl) bodyEl.textContent = n.content || '';
+  if (authEl) authEl.textContent = n.author || '위라클 본사 관리자';
+
+  modal.style.display = 'flex';
+}
+
+function closeDashNoticeDetail() {
+  const modal = document.getElementById('dashNoticeDetailModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function loadDashboardNotices() {
+  // 1. 캐시 즉시 렌더
+  try {
+    const cached = localStorage.getItem(DASH_NOTICE_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed)) {
+        dashNoticesList = parsed;
+        renderDashboardNotices();
+      }
+    }
+  } catch (e) {}
+
+  // 2. Supabase partners_settings (key='app_notices') 실시간 로드
+  try {
+    const url = `${PROMO_SUPABASE_URL}/rest/v1/partners_settings?key=eq.app_notices&select=value`;
+    const res = await fetch(url, {
+      headers: {
+        apikey: PROMO_SUPABASE_ANON,
+        Authorization: 'Bearer ' + PROMO_SUPABASE_ANON
+      }
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0 && Array.isArray(rows[0].value)) {
+        dashNoticesList = rows[0].value;
+        try { localStorage.setItem(DASH_NOTICE_CACHE_KEY, JSON.stringify(dashNoticesList)); } catch (e) {}
+      } else {
+        dashNoticesList = [];
+      }
+      renderDashboardNotices();
+    }
+  } catch (err) {
+    console.warn('[DashNotices] load error:', err);
+    renderDashboardNotices();
+  }
+}
+
+(function bootDashNotices() {
+  try { loadDashboardNotices(); } catch (e) {}
+})();
+
+window.loadDashboardNotices = loadDashboardNotices;
+window.openDashNoticeDetail = openDashNoticeDetail;
+window.closeDashNoticeDetail = closeDashNoticeDetail;

@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   
   <!-- 모듈화된 대시보드 스타일 -->
-  <link rel="stylesheet" href="dashboard.css?v=20261230_inscode3">
+  <link rel="stylesheet" href="dashboard.css?v=20261230_home2">
 
 <style>
 /* [PC 데스크톱 무결성 보장] 우측 기존 원클릭 전산바 상시 노출 */
@@ -197,14 +197,30 @@ html.is-mobile-device .ins-sidebar-container {
       </div>
     </div>
 
-    <!-- COLUMN 3 (RIGHT): 이달의 주요 시책 & 세일즈 노하우 영상 (기존 기능 100% 보존) -->
+    <!-- COLUMN 3 (RIGHT): 위라클 주요소식(공지) & 제휴업체 소개(배너) -->
     <div class="dashboard-side-panel">
-      <!-- 3-1. 이달의 프로모션 배너 슬라이더 (5장 이미지 & < > 슬라이드) -->
+      <!-- 3-1. 위라클 주요소식 (통합관리자페이지 공지사항 실시간 연동) -->
+      <div class="side-slider-card wh-card wh-notice-card">
+        <div class="slider-card-head">
+          <div class="slider-title-wrap">
+            <span class="slider-badge promo"><i class="fa-solid fa-bullhorn"></i> 공지</span>
+            <h4 class="slider-card-title">위라클 주요소식</h4>
+          </div>
+          <div class="slider-controls">
+            <span class="slider-counter" id="dashNoticeCount">0건</span>
+          </div>
+        </div>
+        <div class="wh-notice-list" id="dashboardNoticeList">
+          <div class="wh-notice-empty">주요소식을 불러오는 중...</div>
+        </div>
+      </div>
+
+      <!-- 3-2. 제휴업체 소개 (기존 손해사정사 배너 슬라이더 + 제휴문의 · 통합관리자페이지 실시간 연동) -->
       <div class="side-slider-card wh-card">
         <div class="slider-card-head">
           <div class="slider-title-wrap">
-            <span class="slider-badge promo"><i class="fa-solid fa-bullhorn"></i> 알림</span>
-            <h4 class="slider-card-title">위라클 주요소식</h4>
+            <span class="slider-badge partner"><i class="fa-solid fa-handshake"></i> 제휴</span>
+            <h4 class="slider-card-title">제휴업체 소개</h4>
           </div>
           <div class="slider-controls">
             <button type="button" class="slider-arrow-btn" onclick="prevPromoSlide()" title="이전 이미지"><i class="fa-solid fa-chevron-left"></i></button>
@@ -213,7 +229,7 @@ html.is-mobile-device .ins-sidebar-container {
           </div>
         </div>
         <div class="slider-content-area" id="promoSliderArea" onmouseenter="pausePromoAutoSlide()" onmouseleave="resumePromoAutoSlide()">
-          <!-- dashboard.js에서 동적으로 위라클 주요소식 이미지 렌더링 -->
+          <!-- dashboard.js에서 동적으로 제휴업체 소개 배너 이미지 렌더링 -->
         </div>
         <!-- 광고 & 제휴 문의 안내 바 -->
         <div class="wh-promo-contact-bar">
@@ -222,24 +238,6 @@ html.is-mobile-device .ins-sidebar-container {
             <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">제휴 문의 <strong style="color: #0284c7;">010-4606-5189</strong></span>
           </div>
           <a href="tel:010-4606-5189" class="wh-promo-call-btn">전화걸기</a>
-        </div>
-      </div>
-
-      <!-- 3-2. 영업 인사이트 콘텐츠 (영상 슬라이더 & 유튜브 링크) -->
-      <div class="side-slider-card wh-card wh-video-card">
-        <div class="slider-card-head">
-          <div class="slider-title-wrap">
-            <span class="slider-badge insight"><i class="fa-brands fa-youtube"></i> 영상</span>
-            <h4 class="slider-card-title">세일즈 노하우</h4>
-          </div>
-          <div class="slider-controls">
-            <button type="button" class="slider-arrow-btn" onclick="prevVideoSlide()" title="이전 영상"><i class="fa-solid fa-chevron-left"></i></button>
-            <span class="slider-counter" id="videoSlideCounter">1 / 3</span>
-            <button type="button" class="slider-arrow-btn" onclick="nextVideoSlide()" title="다음 영상"><i class="fa-solid fa-chevron-right"></i></button>
-          </div>
-        </div>
-        <div class="slider-video-area" id="videoSliderArea">
-          <!-- dashboard.js에서 동적으로 유튜브 영상 렌더링 -->
         </div>
       </div>
     </div>
@@ -687,8 +685,8 @@ html.is-mobile-device .ins-sidebar-container {
   <div class="promo-lightbox-card">
     <div class="promo-lightbox-head">
       <div class="promo-lightbox-title">
-        <span style="background:#e0f2fe; color:#0369a1; font-size:11px; padding:2px 8px; border-radius:999px;">위라클 주요소식</span>
-        <span id="promoLightboxTitleText">주요소식</span>
+        <span style="background:#e0f2fe; color:#0369a1; font-size:11px; padding:2px 8px; border-radius:999px;">제휴업체 소개</span>
+        <span id="promoLightboxTitleText">제휴업체</span>
         <span id="promoLightboxCounter" style="font-size:12px; color:#64748b; font-weight:700;">1 / 2</span>
       </div>
       <button type="button" class="modal-close-btn" onclick="closePromoLightbox()" title="닫기"><i class="fa-solid fa-xmark"></i></button>
@@ -749,7 +747,30 @@ html.is-mobile-device .ins-sidebar-container {
   </div>
 </div>
 
+<!-- ==========================================
+     모달 11: 📢 위라클 주요소식(공지사항) 상세 보기 모달
+     ========================================== -->
+<div id="dashNoticeDetailModal" class="modal-overlay" style="display:none; z-index:100270;" onclick="if(event.target===this) closeDashNoticeDetail();">
+  <div class="modal-content-card" style="max-width:520px; width:92vw; padding:0; overflow:hidden;">
+    <div class="icm-head" style="padding:15px 18px;">
+      <div style="min-width:0;">
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+          <span id="dnModalBadge" class="wh-notice-pill normal">📢 공지</span>
+          <span id="dnModalDate" style="font-size:11.5px; color:#64748b; font-weight:700;"></span>
+        </div>
+        <h3 id="dnModalTitle" style="font-size:15.5px; font-weight:900; color:#0f172a; line-height:1.35;">공지 제목</h3>
+      </div>
+      <button type="button" class="modal-close-btn" onclick="closeDashNoticeDetail()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="dnModalBody" style="padding:16px 20px; font-size:13.5px; color:#1e293b; line-height:1.68; white-space:pre-wrap; max-height:60vh; overflow-y:auto;"></div>
+    <div class="icm-foot" style="padding:10px 18px;">
+      <span id="dnModalAuthor" style="font-size:11.5px; color:#64748b; font-weight:700;">위라클 본사 관리자</span>
+      <button type="button" class="modal-btn primary" onclick="closeDashNoticeDetail()" style="padding:7px 14px; font-size:12px;">확인</button>
+    </div>
+  </div>
+</div>
+
 <!-- 모듈화된 대시보드 스크립트 -->
-<script src="dashboard.js?v=20261230_inscode3"></script>
+<script src="dashboard.js?v=20261230_home2"></script>
 </body>
 </html>

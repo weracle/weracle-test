@@ -2177,13 +2177,13 @@
           <div>
             <h2 class="panel-title" style="margin-bottom:4px;">
               <i class="fa-solid fa-images" style="color:#0284c7;"></i>
-              첫화면 위라클 주요소식 배너 관리
+              첫화면 제휴업체 소개 배너 관리
               <span style="font-size:11px; font-weight:800; background:#e0f2fe; color:#0369a1; padding:3px 9px; border-radius:999px; margin-left:6px;">
                 자동 슬라이드 · 클릭 확대
               </span>
             </h2>
             <p class="panel-desc" style="margin:0;">
-              홈 대시보드 우측 <strong>위라클 주요소식</strong> 배너를 업로드·순서변경·삭제하고 자동 슬라이드 속도를 설정합니다. 저장 즉시 모든 회원 첫화면에 반영됩니다.
+              홈 대시보드 우측 하단 <strong>제휴업체 소개</strong> 배너(손해사정사 등)를 업로드·순서변경·삭제하고 자동 슬라이드 속도를 설정합니다. 저장 즉시 모든 회원 첫화면에 반영됩니다.
             </p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2194,13 +2194,13 @@
               <i class="fa-solid fa-rotate"></i> 불러오기
             </button>
             <button type="button" class="btn-action-sm primary" id="btnSavePromoBanners" onclick="saveTowerPromoBanners()">
-              <i class="fa-solid fa-floppy-disk"></i> 주요소식 저장 · 즉시 반영
+              <i class="fa-solid fa-floppy-disk"></i> 제휴배너 저장 · 즉시 반영
             </button>
           </div>
         </div>
 
         <div class="promo-dirty-note" id="promoDirtyBanner">
-          <span><i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>변경사항이 있습니다. 우측 <strong>[주요소식 저장 · 즉시 반영]</strong> 버튼을 눌러야 회원 첫화면에 적용됩니다.</span>
+          <span><i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>변경사항이 있습니다. 우측 <strong>[제휴배너 저장 · 즉시 반영]</strong> 버튼을 눌러야 회원 첫화면에 적용됩니다.</span>
           <button type="button" class="btn-action-sm primary" onclick="saveTowerPromoBanners()">지금 저장하기</button>
         </div>
 
@@ -2246,8 +2246,8 @@
 
       <div class="panel-header">
         <div>
-          <h2 class="panel-title"><i class="fa-solid fa-bullhorn" style="color:#0284c7;"></i> 실시간 공지사항 작성 & 알림 발송 센터</h2>
-          <p class="panel-desc">등록하신 공지사항은 수파베이스 DB에 실시간 저장되며, 모든 사용자 화면의 상단 알림 벨에 즉시 <strong>빨간색 불(Glow)</strong>이 켜집니다.</p>
+          <h2 class="panel-title"><i class="fa-solid fa-bullhorn" style="color:#0284c7;"></i> 첫화면 위라클 주요소식 · 실시간 공지사항 관리</h2>
+          <p class="panel-desc">등록·수정하신 공지사항은 <strong>홈 대시보드 우측 상단 [위라클 주요소식]</strong>과 상단 알림 벨에 즉시 반영됩니다.</p>
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn-action-sm primary" onclick="loadTowerNotices()">
@@ -2259,8 +2259,9 @@
       <div style="display:grid; grid-template-columns: 420px 1fr; gap:20px; align-items:start;">
         <!-- 좌측: 공지사항 신규 작성 폼 -->
         <div style="background:#ffffff; border:1px solid var(--border); border-radius:14px; padding:22px; box-shadow:0 4px 15px rgba(0,0,0,0.03);">
-          <h3 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:16px; display:flex; align-items:center; gap:8px;">
-            <i class="fa-solid fa-pen-nib" style="color:var(--primary);"></i> 새 공지사항 작성
+          <h3 id="noticeFormHeading" style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span><i class="fa-solid fa-pen-nib" style="color:var(--primary); margin-right:6px;"></i>새 공지사항 작성</span>
+            <button type="button" id="btnCancelEditNotice" class="btn-action-sm outline" style="display:none; padding:4px 9px; font-size:11px;" onclick="cancelEditNotice()">수정 취소</button>
           </h3>
           
           <div style="display:flex; flex-direction:column; gap:14px;">
@@ -2293,8 +2294,8 @@
               <textarea class="form-input" id="newNoticeContent" rows="6" style="height:auto; padding:10px; resize:vertical; font-family:inherit; line-height:1.5;" placeholder="회원들에게 안내할 공지사항 상세 내용을 입력해 주세요..."></textarea>
             </div>
 
-            <button type="button" class="btn-action-sm primary" style="width:100%; height:42px; justify-content:center; font-size:13.5px;" onclick="submitNewNotice()">
-              <i class="fa-solid fa-paper-plane"></i> 공지사항 등록 및 즉시 알림 발송
+            <button type="button" id="btnSubmitNotice" class="btn-action-sm primary" style="width:100%; height:42px; justify-content:center; font-size:13.5px;" onclick="submitNewNotice()">
+              <i class="fa-solid fa-paper-plane"></i> 위라클 주요소식 등록 · 즉시 반영
             </button>
           </div>
         </div>
@@ -3461,7 +3462,10 @@
             </td>
             <td><span class="badge-pill" style="font-size:11px;">${targetLabel}</span></td>
             <td style="font-size:12px; color:#64748b;">${dateStr}</td>
-            <td style="text-align:center;">
+            <td style="text-align:center; white-space:nowrap;">
+              <button class="btn-action-sm outline" onclick="editNotice('${n.id}')" title="공지사항 수정" style="margin-right:4px;">
+                <i class="fa-solid fa-pen"></i>
+              </button>
               <button class="btn-action-sm danger" onclick="deleteNotice('${n.id}')" title="공지사항 삭제">
                 <i class="fa-solid fa-trash"></i>
               </button>
@@ -3469,6 +3473,43 @@
           </tr>
         `;
       }).join('');
+    }
+
+    let editingNoticeId = null;
+
+    function editNotice(noticeId) {
+      const targetNotice = allNotices.find(n => n.id === noticeId);
+      if (!targetNotice) return;
+      editingNoticeId = noticeId;
+      document.getElementById('newNoticeTitle').value = targetNotice.title || '';
+      document.getElementById('newNoticePriority').value = targetNotice.priority || 'normal';
+      document.getElementById('newNoticeTarget').value = targetNotice.target || 'all';
+      document.getElementById('newNoticeContent').value = targetNotice.content || '';
+      const heading = document.getElementById('noticeFormHeading');
+      if (heading && heading.firstElementChild) {
+        heading.firstElementChild.innerHTML = '<i class="fa-solid fa-pen-to-square" style="color:#0284c7; margin-right:6px;"></i>공지사항 수정 중';
+      }
+      const cancelBtn = document.getElementById('btnCancelEditNotice');
+      if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+      const submitBtn = document.getElementById('btnSubmitNotice');
+      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 수정 내용 저장 · 즉시 반영';
+      document.getElementById('newNoticeTitle').focus();
+    }
+
+    function cancelEditNotice() {
+      editingNoticeId = null;
+      document.getElementById('newNoticeTitle').value = '';
+      document.getElementById('newNoticePriority').value = 'important';
+      document.getElementById('newNoticeTarget').value = 'all';
+      document.getElementById('newNoticeContent').value = '';
+      const heading = document.getElementById('noticeFormHeading');
+      if (heading && heading.firstElementChild) {
+        heading.firstElementChild.innerHTML = '<i class="fa-solid fa-pen-nib" style="color:var(--primary); margin-right:6px;"></i>새 공지사항 작성';
+      }
+      const cancelBtn = document.getElementById('btnCancelEditNotice');
+      if (cancelBtn) cancelBtn.style.display = 'none';
+      const submitBtn = document.getElementById('btnSubmitNotice');
+      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> 위라클 주요소식 등록 · 즉시 반영';
     }
 
     async function submitNewNotice() {
@@ -3488,17 +3529,31 @@
         return;
       }
 
-      const newNotice = {
-        id: 'notice_' + Date.now() + '_' + Math.random().toString(36).substring(7),
-        title: title,
-        priority: priority,
-        target: target,
-        content: content,
-        author: '위라클 본사 관리자',
-        created_at: new Date().toISOString()
-      };
-
-      allNotices.unshift(newNotice); // 최신 공지 맨 위에 배치
+      const isEdit = !!editingNoticeId;
+      if (isEdit) {
+        const idx = allNotices.findIndex(n => n.id === editingNoticeId);
+        if (idx >= 0) {
+          allNotices[idx] = {
+            ...allNotices[idx],
+            title,
+            priority,
+            target,
+            content,
+            updated_at: new Date().toISOString()
+          };
+        }
+      } else {
+        const newNotice = {
+          id: 'notice_' + Date.now() + '_' + Math.random().toString(36).substring(7),
+          title: title,
+          priority: priority,
+          target: target,
+          content: content,
+          author: '위라클 본사 관리자',
+          created_at: new Date().toISOString()
+        };
+        allNotices.unshift(newNotice);
+      }
 
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/partners_settings`, {
@@ -3510,14 +3565,13 @@
           body: JSON.stringify({
             key: 'app_notices',
             value: allNotices,
-            description: '위라클 전체 공지사항 및 실시간 알림 목록'
+            description: '위라클 주요소식 공지사항 및 실시간 알림 목록'
           })
         });
 
         if (res.ok) {
-          showToast('📢 공지사항이 수파베이스 DB에 등록되었으며, 회원 알림 불이 켜졌습니다!');
-          document.getElementById('newNoticeTitle').value = '';
-          document.getElementById('newNoticeContent').value = '';
+          showToast(isEdit ? '✅ 공지사항이 수정되어 첫화면 위라클 주요소식에 즉시 반영되었습니다!' : '📢 공지사항이 등록되어 첫화면 위라클 주요소식과 알림에 즉시 반영되었습니다!');
+          cancelEditNotice();
           renderTowerNoticesTable();
         } else {
           alert('공지사항 저장 중 오류가 발생했습니다.');

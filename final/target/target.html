@@ -2840,13 +2840,24 @@ const menuTitle = (this.getAttribute("data-key") || this.querySelector(".filter-
                                 window._selectedLifeMonth = curMonth;
                             }
                             const selM = window._selectedLifeMonth;
+                            const isInMonthRange = (m, c) => {
+                                const s = Number(c.month) || 0;
+                                if (s < 1 || s > 12) return false;
+                                const rawE = Number(c.monthEnd) || 0;
+                                const e = (rawE >= 1 && rawE <= 12) ? rawE : s;
+                                return s <= e ? (m >= s && m <= e) : (m >= s || m <= e);
+                            };
                             const monthCounts = {};
                             let hasAnyMonthTagged = false;
                             allMenuItems.forEach(c => {
-                                const m = Number(c.month) || 0;
-                                if (m >= 1 && m <= 12) {
+                                const s = Number(c.month) || 0;
+                                if (s >= 1 && s <= 12) {
                                     hasAnyMonthTagged = true;
-                                    monthCounts[m] = (monthCounts[m] || 0) + 1;
+                                    for (let m = 1; m <= 12; m++) {
+                                        if (isInMonthRange(m, c)) {
+                                            monthCounts[m] = (monthCounts[m] || 0) + 1;
+                                        }
+                                    }
                                 }
                             });
                             if (lifeMonthBar) {
@@ -2865,7 +2876,7 @@ const menuTitle = (this.getAttribute("data-key") || this.querySelector(".filter-
                             if (selM === 0) {
                                 filteredData = allMenuItems;
                             } else if (hasAnyMonthTagged) {
-                                filteredData = allMenuItems.filter(c => Number(c.month) === selM);
+                                filteredData = allMenuItems.filter(c => isInMonthRange(selM, c));
                             } else {
                                 // 아직 월 태그가 없는 기존 콘텐츠만 있을 때는 빈 화면 방지
                                 filteredData = allMenuItems;

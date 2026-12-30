@@ -9316,7 +9316,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         image: String(r.image || '').trim(),
         text: String(r.text || ''),
         createdAt: String(r.createdAt || '').trim(),
-        month: Number(r.month) || 0
+        month: Number(r.month) || 0,
+        monthEnd: Number(r.monthEnd) || 0
       };
     }
 
@@ -9516,7 +9517,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
               <div class="meta-card-badges">
                 <span class="meta-pill image">${escapePromoAttr(c.menu || '미분류')}</span>
                 <span class="meta-pill">카드 #${c.num || 1}</span>
-                ${c.mainCategory === '라이프 인사이트' ? `<span class="meta-pill" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;font-weight:800;">📅 ${Number(c.month) ? (Number(c.month) + '월') : '상시'}</span>` : ''}
+                ${c.mainCategory === '라이프 인사이트' ? `<span class="meta-pill" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;font-weight:800;">📅 ${Number(c.month) ? (Number(c.monthEnd) && Number(c.monthEnd) !== Number(c.month) ? (Number(c.month) + '월~' + Number(c.monthEnd) + '월') : (Number(c.month) + '월')) : '상시'}</span>` : ''}
                 ${isTgContentNew30(c) ? '<span class="meta-pill" style="background:#ef4444;color:#fff;border-color:#ef4444;font-weight:900;">NEW</span>' : ''}
               </div>
               <div class="meta-card-title">${escapePromoAttr(c.title || '(카드 제목 미입력)')}</div>
@@ -9606,13 +9607,18 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
               </div>
             </div>
             ${it.mainCategory === '라이프 인사이트' ? `
-            <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <label class="form-label" style="margin:0; color:#0369a1; font-weight:800;">📅 월별 분류 (라이프·안부)</label>
-              <select class="form-input" style="width:170px; height:36px; font-weight:800; color:#0f172a; border-color:#7dd3fc; background:#f0f9ff;" onchange="updateTgItemField('month', Number(this.value) || 0, true)">
+            <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <label class="form-label" style="margin:0; color:#0369a1; font-weight:800;">📅 월별 기간 (라이프·안부)</label>
+              <select class="form-input" style="width:140px; height:36px; font-weight:800; color:#0f172a; border-color:#7dd3fc; background:#f0f9ff;" onchange="updateTgLifeMonthRange(Number(this.value) || 0, null)">
                 <option value="0" ${!Number(it.month) ? 'selected' : ''}>상시 (전체 월)</option>
-                ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m => `<option value="${m}" ${Number(it.month) === m ? 'selected' : ''}>${m}월</option>`).join('')}
+                ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m => `<option value="${m}" ${Number(it.month) === m ? 'selected' : ''}>${m}월부터</option>`).join('')}
               </select>
-              <span style="font-size:11.5px; color:#64748b;">터치전략 [라이프·안부]에서 현재 월이 기본값으로 자동 표시됩니다.</span>
+              <span style="font-weight:900; color:#64748b;">~</span>
+              <select class="form-input" style="width:140px; height:36px; font-weight:800; color:#0f172a; border-color:#7dd3fc; background:#f0f9ff;" ${!Number(it.month) ? 'disabled' : ''} onchange="updateTgLifeMonthRange(null, Number(this.value) || 0)">
+                <option value="0" ${!Number(it.monthEnd) || Number(it.monthEnd) === Number(it.month) ? 'selected' : ''}>해당 월만</option>
+                ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m => `<option value="${m}" ${Number(it.monthEnd) === m && Number(it.monthEnd) !== Number(it.month) ? 'selected' : ''}>${m}월까지</option>`).join('')}
+              </select>
+              <span style="font-size:11.5px; color:#64748b;">예: 12월부터 ~ 2월까지 설정 시 겨울(12·1·2월)에 모두 표시됩니다.</span>
             </div>
             ` : ''}
           </div>
@@ -9694,6 +9700,20 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
       renderTargetCmsList(false, true);
     }
 
+    function updateTgLifeMonthRange(startVal, endVal) {
+      const it = getSelectedTgItem();
+      if (!it) return;
+      if (startVal !== null) {
+        it.month = Number(startVal) || 0;
+        if (!it.month) it.monthEnd = 0;
+      }
+      if (endVal !== null) {
+        it.monthEnd = Number(endVal) || 0;
+      }
+      setTgCmsDirty(true);
+      renderTargetCmsList(false, true);
+    }
+
     function addNewTargetContentItem() {
       const avail = getTgMenusForMainCat(towerTgMainCat);
       const targetMenu = (towerTgSubMenu !== '전체' && avail.includes(towerTgSubMenu)) ? towerTgSubMenu : (avail[0] || '');
@@ -9708,7 +9728,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
         image: '',
         text: '',
         createdAt: new Date().toISOString(),
-        month: towerTgMainCat === '라이프 인사이트' ? (new Date().getMonth() + 1) : 0
+        month: towerTgMainCat === '라이프 인사이트' ? (new Date().getMonth() + 1) : 0,
+        monthEnd: 0
       }, towerTgContents.length);
       towerTgContents.push(item);
       towerTgSelectedUid = item._uid;
@@ -10094,7 +10115,7 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
           const srvVal = Array.isArray(chkRows) && chkRows[0] && chkRows[0].value;
           if (srvVal && Array.isArray(srvVal.contents) && String(srvVal.updated_at || '') && String(srvVal.updated_at || '') !== towerTgBaseUpdatedAt) {
             const tgKey = (x) => x.uid ? ('u:' + x.uid) : ('k:' + x.mainCategory + '|' + x.menu + '|' + x.title + '|' + x.image);
-            const tgSig = (x) => JSON.stringify([x.mainCategory, x.menu, Number(x.num) || 1, x.title, x.image, x.text, x.createdAt, Number(x.month) || 0]);
+            const tgSig = (x) => JSON.stringify([x.mainCategory, x.menu, Number(x.num) || 1, x.title, x.image, x.text, x.createdAt, Number(x.month) || 0, Number(x.monthEnd) || 0]);
             const baseMap = new Map(towerTgBaseSnapshot.map(x => [tgKey(x), tgSig(x)]));
             const localMap = new Map(towerTgContents.map(x => [tgKey(x), x]));
             const srvNorm = srvVal.contents.map((c, i) => normalizeTgContent(c, i));
@@ -10142,7 +10163,8 @@ CREATE POLICY "allow_select_site_analytics_service" ON public.site_analytics_log
             image: String(c.image || '').trim(),
             text: String(c.text || ''),
             createdAt: String(c.createdAt || '').trim(),
-            month: Number(c.month) || 0
+            month: Number(c.month) || 0,
+            monthEnd: Number(c.monthEnd) || 0
           };
         })
       };

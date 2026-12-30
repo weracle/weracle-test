@@ -4463,7 +4463,7 @@ function openCutoutStudioModal() {
   }
   const iframe = document.getElementById('cutoutStudioIframe');
   if (iframe && (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('cutout/'))) {
-    iframe.src = '../cutout/profile_studio.html?from=studio&v=20261230_3step';
+    iframe.src = '../cutout/profile_studio.html?from=studio&v=20261230_3step2';
   }
   modal.style.display = 'flex';
 }

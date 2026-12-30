@@ -181,26 +181,33 @@
       gap: 9px;
       padding-top: 6px;
     }
-    .btn-cutout-main {
-      background: linear-gradient(135deg, #0284c7 0%, #113f67 100%);
-      color: #ffffff;
-      border: none;
-      border-radius: 12px;
-      padding: 15px 18px;
-      font-size: 15px;
-      font-weight: 900;
+    .btn-cutout-main,
+    .btn-action-apply,
+    .btn-action-save,
+    .btn-action-download {
+      width: 100%;
+      height: 43px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.28);
-      transition: all 0.18s ease;
-      width: 100%;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+    .btn-cutout-main {
+      background: #0284c7;
+      border: 1px solid #0284c7;
+      color: #ffffff;
+      font-size: 13.5px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22);
     }
     .btn-cutout-main:hover {
+      background: #0369a1;
+      border-color: #0369a1;
       transform: translateY(-1px);
-      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.40);
     }
     .result-actions {
       display: none;
@@ -208,53 +215,23 @@
       gap: 7px;
     }
     .btn-action-apply {
-      width: 100%;
-      background: #059669;
-      border: none;
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 800;
-      padding: 11px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-    }
-    .btn-action-apply:hover { background: #047857; }
-    .btn-action-save {
-      width: 100%;
       background: #113f67;
-      border: none;
+      border: 1px solid #113f67;
       color: #ffffff;
-      font-size: 13px;
-      font-weight: 800;
-      padding: 11px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
     }
-    .btn-action-save:hover { background: #0a253d; }
+    .btn-action-apply:hover { background: #0a253d; border-color: #0a253d; }
+    .btn-action-save {
+      background: #e0f2fe;
+      border: 1px solid #7dd3fc;
+      color: #0369a1;
+    }
+    .btn-action-save:hover { background: #bae6fd; border-color: #0284c7; }
     .btn-action-download {
-      width: 100%;
       background: #ffffff;
-      border: 1.5px solid #cbd5e1;
+      border: 1px solid #cbd5e1;
       color: #334155;
-      font-size: 12.5px;
-      font-weight: 800;
-      padding: 10px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
     }
-    .btn-action-download:hover { border-color: var(--primary); color: var(--primary); background: #f0f9ff; }
+    .btn-action-download:hover { border-color: #0284c7; color: #0284c7; background: #f0f9ff; }
 
     /* Right Dot-Grid Canvas Stage (Identical to Cover & Card Studio!) */
     .right-stage {
@@ -833,8 +810,15 @@
       document.getElementById('valB').innerText = (diffB >= 0 ? '+' : '') + diffB + '%';
       document.getElementById('valC').innerText = (diffC >= 0 ? '+' : '') + diffC + '%';
 
-      imgOriginal.style.filter = `brightness(${b}) contrast(${c})`;
-      imgOriginal.style.transform = isFlipped ? 'scaleX(-1)' : 'none';
+      const filterCss = `brightness(${b}) contrast(${c})`;
+      const transformCss = isFlipped ? 'scaleX(-1)' : 'none';
+      imgOriginal.style.filter = filterCss;
+      imgOriginal.style.transform = transformCss;
+      const resCanvas = document.getElementById('canvasResult');
+      if (resCanvas) {
+        resCanvas.style.filter = filterCss;
+        resCanvas.style.transform = transformCss;
+      }
     }
 
     function toggleFlip() {
@@ -890,14 +874,7 @@
           tempCanvas.width = imgOriginal.naturalWidth || 600;
           tempCanvas.height = imgOriginal.naturalHeight || 800;
           const tCtx = tempCanvas.getContext('2d');
-          tCtx.save();
-          if (isFlipped) {
-            tCtx.translate(tempCanvas.width, 0);
-            tCtx.scale(-1, 1);
-          }
-          tCtx.filter = `brightness(${b}) contrast(${c})`;
           tCtx.drawImage(imgOriginal, 0, 0, tempCanvas.width, tempCanvas.height);
-          tCtx.restore();
 
           blob = await new Promise((res, rej) => {
             tempCanvas.toBlob(rb => rb ? res(rb) : rej(new Error('Canvas null')), 'image/jpeg', 0.95);
@@ -952,6 +929,7 @@
           canvas.classList.remove('tada-anim');
           void canvas.offsetWidth;
           canvas.classList.add('tada-anim');
+          updateFilters();
 
           loading.style.display = 'none';
           recordDailyCutoutUsage();
@@ -966,21 +944,41 @@
       }
     }
 
+    // 현재 밝기·대비·좌우반전 보정이 반영된 최종 투명 PNG 추출
+    function exportFilteredCutoutDataUrl() {
+      const canvas = document.getElementById('canvasResult');
+      if (!canvas || !canvas.width) return '';
+      const b = (document.getElementById('sliderB')?.value || 100) / 100;
+      const c = (document.getElementById('sliderC')?.value || 100) / 100;
+      const out = document.createElement('canvas');
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const ctx = out.getContext('2d');
+      ctx.save();
+      if (isFlipped) {
+        ctx.translate(out.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.filter = `brightness(${b}) contrast(${c})`;
+      ctx.drawImage(canvas, 0, 0);
+      ctx.restore();
+      return out.toDataURL('image/png');
+    }
+
     // Download PNG
     function downloadPng() {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
+      const dataUrl = exportFilteredCutoutDataUrl();
+      if (!dataUrl) return;
       const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
+      a.href = dataUrl;
       a.download = `위라클_누끼_${Date.now()}.png`;
       a.click();
     }
 
     // Apply to User Profile (프로필 사진으로 저장)
     async function applyToProfile() {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
-      const dataUrl = canvas.toDataURL('image/png');
+      const dataUrl = exportFilteredCutoutDataUrl();
+      if (!dataUrl) return;
 
       // 1. Save locally across all weracle profile keys
       try {
@@ -1036,9 +1034,8 @@
 
     // Apply to Design Studio Canvas
     function applyToStudioDesign() {
-      const canvas = document.getElementById('canvasResult');
-      if (!canvas || !canvas.width) return;
-      const dataUrl = canvas.toDataURL('image/png');
+      const dataUrl = exportFilteredCutoutDataUrl();
+      if (!dataUrl) return;
       try {
         localStorage.setItem('weracle_profile_cutout_latest', dataUrl);
         localStorage.setItem('weracle_user_photo', dataUrl);

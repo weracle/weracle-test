@@ -1788,7 +1788,6 @@
       .btn-primary { width: 100%; }
     }
   </style>
-  <script src="../shared_quota.js?v=20261229_sub1"></script>
 </head>
 <body>
   <div class="top-brand-bar">
@@ -4505,14 +4504,50 @@
     // JSON 안전 파서 · 병렬 실행 큐 · 자동 재시도 Gemini 호출기
     // =========================================================================
     function safeJson(txt) {
-      let c = (txt || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      let c = String(txt || '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
       const s = c.indexOf('{');
       if (s !== -1) c = c.slice(s);
+
+      // 1) 첫 번째 최상위 JSON 객체({ ... })가 정확히 닫히는 지점까지만 추출 (뒤에 붙은 AI 군더더기·여분 '}' 100% 차단!)
+      let firstObjEnd = -1;
+      {
+        let depth = 0, inS = false, escC = false;
+        for (let i = 0; i < c.length; i++) {
+          const ch = c[i];
+          if (inS) {
+            if (escC) escC = false;
+            else if (ch === '\\') escC = true;
+            else if (ch === '"') inS = false;
+          } else {
+            if (ch === '"') inS = true;
+            else if (ch === '{') depth++;
+            else if (ch === '}') {
+              depth--;
+              if (depth === 0) { firstObjEnd = i; break; }
+            }
+          }
+        }
+      }
+      if (firstObjEnd > 0) {
+        const balanced = c.slice(0, firstObjEnd + 1);
+        try { return JSON.parse(balanced); } catch (_) {}
+        const balancedClean = balanced.replace(/,\s*([}\]])/g, '$1');
+        try { return JSON.parse(balancedClean); } catch (_) {}
+      }
+
+      // 2) 기존 전체 범위 시도
       const e = c.lastIndexOf('}');
       const candidate = (e > 0) ? c.slice(0, e + 1) : c;
       try { return JSON.parse(candidate); } catch (_) {}
       const cleaned = candidate.replace(/,\s*([}\]])/g, '$1');
       try { return JSON.parse(cleaned); } catch (_) {}
+
+      // 3) 토큰 상한으로 중간 절단된 JSON 자동 닫기 복구
       let fixed = c.replace(/,\s*$/, '');
       let inStr = false, escChar = false;
       const stack = [];
@@ -4526,7 +4561,9 @@
           if (ch === '"') inStr = true;
           else if (ch === '{') stack.push('}');
           else if (ch === '[') stack.push(']');
-          else if (ch === '}' || ch === ']') stack.pop();
+          else if (ch === '}' || ch === ']') {
+            if (stack.length && stack[stack.length - 1] === ch) stack.pop();
+          }
         }
       }
       if (inStr) fixed += '"';
@@ -4625,7 +4662,9 @@
               }
               break;
             }
-            const isRetryable = /429|502|503|504|시간 초과|timeout|rate/i.test(String(proxyErr?.message || '')) || [429, 502, 503, 504].includes(proxyErr?.status);
+            const isRetryable = /429|502|503|504|시간 초과|timeout|rate|json|unexpected|unterminated|syntax/i.test(String(proxyErr?.message || ''))
+              || proxyErr?.name === 'SyntaxError'
+              || [429, 502, 503, 504].includes(proxyErr?.status);
             if (isRetryable && attempt === 0) {
               await sleepMs(1200);
               continue;
@@ -5697,12 +5736,7 @@
       return clean.length > 1 ? clean : null;
     }
 
-    if (window.WeracleQuota) { window.addEventListener('DOMContentLoaded', () => window.WeracleQuota.initBadge('bojang')); }
     async function runAnalysis() {
-      if (window.WeracleQuota) {
-        const ok = await window.WeracleQuota.consume('bojang');
-        if (!ok) return;
-      }
       const apiKey = document.getElementById('apiKey').value.trim();
       const statusEl = document.getElementById('status');
       const auditEl = document.getElementById('audit-banner');
